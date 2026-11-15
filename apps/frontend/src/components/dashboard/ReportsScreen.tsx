@@ -27,6 +27,8 @@ import {
   FileText,
   Smartphone
 } from 'lucide-react';
+import { PageHeader } from '../ui/Page';
+import { fieldClasses } from '../ui/Field';
 import { escapeHtml } from '../../utils/escapeHtml';
 
 interface ReportCard {
@@ -67,7 +69,7 @@ const DailyRevenueChart = ({ dailyData }: { dailyData: any[] }) => {
   const costAreaPath = `${costPath} L ${getX(days - 1)},${height - paddingY} L ${getX(0)},${height - paddingY} Z`;
 
   return (
-    <div className="p-6 bg-white border border-slate-300 rounded-3xl shadow-sm mb-6">
+    <div className="p-6 bg-white border border-slate-300 rounded-2xl shadow-sm mb-6">
       <h4 className="text-[11px] font-bold uppercase text-slate-600 tracking-wider mb-4">Curva Diaria de Rendimiento (Facturación vs Costos)</h4>
       
       <div className="relative w-full overflow-x-auto">
@@ -90,7 +92,7 @@ const DailyRevenueChart = ({ dailyData }: { dailyData: any[] }) => {
             return (
               <g key={idx}>
                 <line x1={paddingX} y1={y} x2={width - paddingX} y2={y} stroke="#f1f5f9" strokeWidth="1" strokeDasharray="4 4" />
-                <text x={paddingX - 8} y={y + 4} textAnchor="end" className="text-[9px] font-bold fill-slate-400">
+                <text x={paddingX - 8} y={y + 4} textAnchor="end" className="text-nota font-bold fill-slate-400">
                   {new Intl.NumberFormat('es-AR', { notation: 'compact' }).format(val)}
                 </text>
               </g>
@@ -104,7 +106,7 @@ const DailyRevenueChart = ({ dailyData }: { dailyData: any[] }) => {
             return (
               <g key={i}>
                 <line x1={x} y1={paddingY} x2={x} y2={height - paddingY} stroke="#f1f5f9" strokeWidth="1" />
-                <text x={x} y={height - paddingY + 14} textAnchor="middle" className="text-[9px] font-bold fill-slate-400">
+                <text x={x} y={height - paddingY + 14} textAnchor="middle" className="text-nota font-bold fill-slate-400">
                   Día {d.day}
                 </text>
               </g>
@@ -136,7 +138,7 @@ const DailyRevenueChart = ({ dailyData }: { dailyData: any[] }) => {
         </svg>
       </div>
 
-      <div className="flex gap-5 mt-3 justify-center text-[10px] font-bold uppercase tracking-wider text-slate-700">
+      <div className="flex gap-5 mt-3 justify-center text-nota font-bold text-slate-700">
         <div className="flex items-center gap-1.5">
           <span className="w-3 h-1 bg-emerald-500 rounded-full" />
           <span>Facturación</span>
@@ -160,7 +162,7 @@ const DonutChart = ({ data }: { data: any[] }) => {
   const circ = 2 * Math.PI * radius; // ~377
 
   return (
-    <div className="flex flex-col md:flex-row items-center justify-center gap-10 p-6 bg-white border border-slate-300 rounded-3xl shadow-sm mb-6">
+    <div className="flex flex-col md:flex-row items-center justify-center gap-10 p-6 bg-white border border-slate-300 rounded-2xl shadow-sm mb-6">
       <div className="relative w-48 h-48 flex-shrink-0">
         <svg viewBox="0 0 200 200" className="w-full h-full">
           <circle cx="100" cy="100" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="16" />
@@ -191,7 +193,7 @@ const DonutChart = ({ data }: { data: any[] }) => {
             );
           })}
           
-          <text x="100" y="98" textAnchor="middle" className="text-[10px] font-bold fill-slate-400 uppercase tracking-widest">Ventas</text>
+          <text x="100" y="98" textAnchor="middle" className="text-nota font-bold fill-slate-400">Ventas</text>
           <text x="100" y="118" textAnchor="middle" className="text-xs font-bold fill-slate-800 tracking-tight">
             {new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(total)}
           </text>
@@ -210,7 +212,7 @@ const DonutChart = ({ data }: { data: any[] }) => {
               </div>
               <div className="text-right">
                 <span className="text-xs font-bold text-slate-800 block">{new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(item.sales)}</span>
-                <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider block">{percent.toFixed(1)}%</span>
+                <span className="text-nota font-bold text-slate-600 block">{percent.toFixed(1)}%</span>
               </div>
             </div>
           );
@@ -229,7 +231,7 @@ const CostVsSaleBar = ({ cost, sale }: { cost: number; sale: number }) => {
   const salePercent = (safeSale / max) * 100;
 
   return (
-    <div className="p-6 bg-white border border-slate-300 rounded-3xl shadow-sm mb-6 space-y-5">
+    <div className="p-6 bg-white border border-slate-300 rounded-2xl shadow-sm mb-6 space-y-5">
       <h4 className="text-[11px] font-bold uppercase text-slate-600 tracking-wider">Comparativa de Capital: Costo de Adquisición vs. Retorno Potencial</h4>
       
       <div className="space-y-4">
@@ -294,7 +296,7 @@ const ABCProgressChart = ({ data }: { data: any[] }) => {
         { cls: 'B', count: bItems.length, rev: bRevenue, percent: bPercentRev, color: 'bg-blue-500 border-blue-100 text-blue-600 bg-blue-50' },
         { cls: 'C', count: cItems.length, rev: cRevenue, percent: cPercentRev, color: 'bg-slate-400 border-slate-300 text-slate-700 bg-slate-50' }
       ].map((item) => (
-        <div key={item.cls} className="p-5 rounded-3xl border-2 bg-white flex flex-col justify-between shadow-sm relative overflow-hidden">
+        <div key={item.cls} className="p-5 rounded-2xl border-2 bg-white flex flex-col justify-between shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-slate-50 rounded-full blur-xl opacity-60" />
           
           <div>
@@ -303,12 +305,12 @@ const ABCProgressChart = ({ data }: { data: any[] }) => {
               <span className="text-xs font-bold text-slate-600">{item.count} Prods</span>
             </div>
             
-            <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-1">Aporte de Ingresos</p>
+            <p className="text-nota font-bold text-slate-600 mb-1">Aporte de ingresos</p>
             <p className="text-2xl font-bold text-slate-800">{new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(item.rev)}</p>
           </div>
 
           <div className="mt-5 space-y-1.5">
-            <div className="flex justify-between text-[10px] font-bold uppercase text-slate-600">
+            <div className="flex justify-between text-nota font-bold uppercase text-slate-600">
               <span>Porcentaje de ventas</span>
               <span>{item.percent.toFixed(1)}%</span>
             </div>
@@ -330,6 +332,8 @@ const ABCProgressChart = ({ data }: { data: any[] }) => {
 // ----------------------------------------------------
 // Main Reports Screen Component
 // ----------------------------------------------------
+
+const CATEGORIA: Record<string, string> = { FINANCIAL: 'Plata', INVENTORY: 'Stock', ANALYSIS: 'Análisis', SALES: 'Ventas' };
 
 export default function ReportsScreen() {
   const isManager = useCanAskBusiness();
@@ -421,15 +425,15 @@ export default function ReportsScreen() {
       const rows = reportData.map((p: any) => [p.name, p.sku || '', p.stock, p.minStock]);
       downloadCSV(`Stock_Bajo_${periodStr}.csv`, headers, rows);
     } else if (activeReport === 'rentabilidad') {
-      const headers = ['Producto', 'Cant. Vendida', 'Ingresos', 'Costos', 'Ganancia'];
+      const headers = ['Producto', 'Cant. vendida', 'Ingresos', 'Costos', 'Ganancia'];
       const rows = reportData.topProfitable.map((p: any) => [p.name, p.qty, p.revenue, p.cost, p.profit]);
       downloadCSV(`Rentabilidad_${periodStr}.csv`, headers, rows);
     } else if (activeReport === 'rentabilidad_categoria') {
-      const headers = ['Categoría', 'Ventas Totales', 'Costo Total', 'Ganancia', 'Margen %'];
+      const headers = ['Categoría', 'Ventas totales', 'Costo Total', 'Ganancia', 'Margen %'];
       const rows = reportData.map((c: any) => [c.name, c.sales, c.cost, c.profit, c.sales > 0 ? ((c.profit / c.sales) * 100).toFixed(2) : '0']);
       downloadCSV(`Rentabilidad_Por_Categoria_${periodStr}.csv`, headers, rows);
     } else if (activeReport === 'rotacion_inventario') {
-      const headers = ['Producto', 'U. Vendidas', 'Facturación', 'Clasificación ABC'];
+      const headers = ['Producto', 'U. vendidas', 'Facturación', 'Clasificación ABC'];
       const rows = reportData.map((p: any) => [p.name, p.qty, p.revenue, `Clase ${p.classification}`]);
       downloadCSV(`Rotacion_Inventario_${periodStr}.csv`, headers, rows);
     } else if (activeReport === 'valorizacion') {
@@ -554,7 +558,7 @@ export default function ReportsScreen() {
         </div>
         <table>
           <thead>
-            <tr><th>Categoría</th><th class="text-right">Ventas Totales</th><th class="text-right">Costos</th><th class="text-right">Ganancia</th><th class="text-right">Margen %</th></tr>
+            <tr><th>Categoría</th><th class="text-right">Ventas totales</th><th class="text-right">Costos</th><th class="text-right">Ganancia</th><th class="text-right">Margen %</th></tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
@@ -575,7 +579,7 @@ export default function ReportsScreen() {
         </div>
         <table>
           <thead>
-            <tr><th>Producto</th><th class="text-right">U. Vendidas</th><th class="text-right">Facturación</th><th class="text-right">Clasificación ABC</th></tr>
+            <tr><th>Producto</th><th class="text-right">U. vendidas</th><th class="text-right">Facturación</th><th class="text-right">Clasificación ABC</th></tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
@@ -593,7 +597,7 @@ export default function ReportsScreen() {
           <div class="card"><div class="card-title">Markup Promedio</div><div class="card-value">${reportData.margin.toFixed(1)}%</div></div>
         </div>
         <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; padding: 20px; border-radius: 12px; margin-top: 30px;">
-          <span style="font-size: 10px; font-weight: bold; color: #047857; text-transform: uppercase;">GANANCIA POTENCIAL EN ESTANTERÍAS</span>
+          <span style="font-size: 10px; font-weight: bold; color: #047857; text-transform: uppercase;">Ganancia posible con el stock de hoy</span>
           <h2 style="font-size: 24px; font-weight: bold; color: #065f46; margin: 5px 0 0 0;">${fmt(reportData.potentialProfit)}</h2>
           <p style="font-size: 11px; color: #047857; margin-top: 5px; margin-bottom: 0;">Representa el retorno de capital estimado al vender todo el inventario disponible al público.</p>
         </div>
@@ -685,7 +689,7 @@ export default function ReportsScreen() {
     },
     {
       id: 'rentabilidad_categoria',
-      title: 'Rentabilidad por Categoría',
+      title: 'Rentabilidad por categoría',
       description: 'Análisis de ventas, ganancias y márgenes agrupados por categoría de productos.',
       category: 'FINANCIAL',
       tag: 'BASIC',
@@ -694,7 +698,7 @@ export default function ReportsScreen() {
     },
     {
       id: 'rotacion_inventario',
-      title: 'Rotación de Inventario',
+      title: 'Rotación de inventario',
       description: 'Velocidad de rotación, productos estrella y clasificación ABC (últimos 30 días).',
       category: 'INVENTORY',
       tag: 'PRO',
@@ -703,7 +707,7 @@ export default function ReportsScreen() {
     },
     {
       id: 'stock_actual',
-      title: 'Stock Actual',
+      title: 'Stock actual',
       description: 'Reporte detallado del inventario actual con valores y estados.',
       category: 'INVENTORY',
       tag: 'FREE',
@@ -712,7 +716,7 @@ export default function ReportsScreen() {
     },
     {
       id: 'stock_bajo',
-      title: 'Stock Bajo',
+      title: 'Stock bajo',
       description: 'Productos con stock por debajo del mínimo establecido.',
       category: 'INVENTORY',
       tag: 'FREE',
@@ -757,7 +761,7 @@ export default function ReportsScreen() {
     },
     {
       id: 'cargas_virtuales',
-      title: 'Cargas Virtuales',
+      title: 'Cargas virtuales',
       description: 'Reporte detallado de cargas virtuales (1 y 2) vendidas en el periodo.',
       category: 'SALES',
       tag: 'FULL',
@@ -877,12 +881,7 @@ export default function ReportsScreen() {
     <div className="h-full flex flex-col gap-5 overflow-hidden">
       {/* Header */}
       <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-7 h-7 text-emerald-500" /> Analítica y Reportes
-          </h1>
-          <p className="text-[11px] text-slate-600 font-bold uppercase tracking-widest mt-0.5">Análisis y estadísticas de tu negocio</p>
-        </div>
+        <PageHeader title="Reportes" description="Análisis y estadísticas de tu negocio" />
 
         {/* Search */}
         <div className="relative w-full md:w-80">
@@ -894,8 +893,8 @@ export default function ReportsScreen() {
             type="text" 
             value={searchQuery} 
             onChange={(e) => setSearchQuery(e.target.value)} 
-            placeholder="Buscar reportes..." 
-            className="w-full bg-white border border-slate-300 rounded-2xl pl-11 pr-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-emerald-500 transition-all placeholder:text-slate-600"
+            placeholder="Buscar reportes…" 
+            className={fieldClasses(false, 'pl-11 pr-4')}
           />
         </div>
       </div>
@@ -911,20 +910,20 @@ export default function ReportsScreen() {
                 setReportData(null);
                 setActiveReport(report.id);
               }}
-              className="card p-6 flex flex-col items-start text-left border border-slate-300 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-500/5 transition-all duration-300 group select-none cursor-pointer relative overflow-hidden"
+              className="card p-6 flex flex-col items-start text-left hover:border-rose-300 transition-colors duration-fast group select-none cursor-pointer relative overflow-hidden"
             >
               <div className="flex items-center justify-between w-full">
-                <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-300 flex items-center justify-center shrink-0">
+                <div className="size-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
                   <report.icon className={`w-6 h-6 ${report.color.split(' ')[2]}`} />
                 </div>
               </div>
-              <h3 className="text-sm font-bold text-slate-800 tracking-tight mt-5 group-hover:text-emerald-600 transition-colors">
+              <h3 className="text-medio font-bold text-slate-800 tracking-tight mt-4 group-hover:text-rose-700 transition-colors">
                 {report.title}
               </h3>
-              <p className="text-[11px] text-slate-600 font-bold uppercase tracking-wider mt-1">
-                {report.category}
+              <p className="text-nota text-rose-700 font-semibold mt-1">
+                {CATEGORIA[report.category]}
               </p>
-              <p className="text-[11px] text-slate-600/80 font-medium leading-relaxed mt-2.5">
+              <p className="text-chico text-slate-500 leading-relaxed mt-2">
                 {report.description}
               </p>
             </button>
@@ -956,7 +955,7 @@ export default function ReportsScreen() {
                   <h2 className="text-xl font-bold text-slate-800 tracking-tight">
                     {reportCards.find(r => r.id === activeReport)?.title}
                   </h2>
-                  <p className="text-[11px] text-slate-600 font-bold uppercase tracking-widest mt-0.5">Reportes & Estadísticas en Vivo</p>
+                  <p className="text-[11px] text-slate-600 font-bold mt-0.5">Con los datos de ahora</p>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -966,7 +965,7 @@ export default function ReportsScreen() {
                       <select 
                         value={selectedMonth} 
                         onChange={(e) => setSelectedMonth(Number(e.target.value))} 
-                        className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-[10px] font-bold text-slate-700 outline-none capitalize"
+                        className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-nota font-bold text-slate-700 outline-none capitalize"
                       >
                         {months.map((m, i) => (
                           <option key={m} value={i}>{m}</option>
@@ -975,7 +974,7 @@ export default function ReportsScreen() {
                       <select 
                         value={selectedYear} 
                         onChange={(e) => setSelectedYear(Number(e.target.value))} 
-                        className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-[10px] font-bold text-slate-700 outline-none"
+                        className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-nota font-bold text-slate-700 outline-none"
                       >
                         {years.map(y => (
                           <option key={y} value={y}>{y}</option>
@@ -988,7 +987,7 @@ export default function ReportsScreen() {
                     <div className="flex items-center gap-1.5 ml-2 border-l border-slate-300 pl-3">
                       <button
                         onClick={handleExportExcel}
-                        className="px-3 py-1.5 rounded-xl border border-slate-400 bg-white text-slate-700 hover:bg-slate-50 transition-all font-bold text-[10px] shadow-sm flex items-center gap-1 cursor-pointer active:scale-95"
+                        className="px-3 py-1.5 rounded-xl border border-slate-400 bg-white text-slate-700 hover:bg-slate-50 transition-all font-bold text-nota shadow-sm flex items-center gap-1 cursor-pointer active:scale-95"
                         title="Descargar Excel"
                       >
                         <Download className="w-3.5 h-3.5 text-emerald-600" />
@@ -996,7 +995,7 @@ export default function ReportsScreen() {
                       </button>
                       <button
                         onClick={handleExportPDF}
-                        className="px-3 py-1.5 rounded-xl bg-slate-800 text-white hover:bg-slate-700 transition-all font-bold text-[10px] shadow-sm flex items-center gap-1 cursor-pointer active:scale-95"
+                        className="px-3 py-1.5 rounded-xl bg-slate-800 text-white hover:bg-slate-700 transition-all font-bold text-nota shadow-sm flex items-center gap-1 cursor-pointer active:scale-95"
                         title="Exportar PDF"
                       >
                         <FileText className="w-3.5 h-3.5" />
@@ -1035,19 +1034,19 @@ export default function ReportsScreen() {
                         {/* Summary Header */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white border border-slate-300 p-4 rounded-2xl shadow-sm">
                           <div>
-                            <span className="text-[9px] font-bold text-slate-600 uppercase">Productos Activos</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase">Productos Activos</span>
                             <p className="text-lg font-bold text-slate-700 mt-0.5">{reportData.length}</p>
                           </div>
                           <div>
-                            <span className="text-[9px] font-bold text-slate-600 uppercase">Stock Total</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase">Stock Total</span>
                             <p className="text-lg font-bold text-slate-700 mt-0.5">{reportData.reduce((s: number, p: any) => s + p.stock, 0)} u.</p>
                           </div>
                           <div>
-                            <span className="text-[9px] font-bold text-slate-600 uppercase">Valor a Costo</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase">Valor a Costo</span>
                             <p className="text-lg font-bold text-rose-600 mt-0.5">{fmt(reportData.reduce((s: number, p: any) => s + (p.costPrice * p.stock), 0))}</p>
                           </div>
                           <div>
-                            <span className="text-[9px] font-bold text-slate-600 uppercase">Valor a Venta</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase">Valor a Venta</span>
                             <p className="text-lg font-bold text-emerald-600 mt-0.5">{fmt(reportData.reduce((s: number, p: any) => s + (p.salePrice * p.stock), 0))}</p>
                           </div>
                         </div>
@@ -1056,7 +1055,7 @@ export default function ReportsScreen() {
                         <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                           <table className="w-full min-w-[650px] text-xs text-left border-collapse">
                             <thead>
-                              <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest"><th className="p-3 pl-4">Producto</th><th className="p-3">SKU</th><th className="p-3 text-right">Stock</th><th className="p-3 text-right">P. Costo</th><th className="p-3 text-right">P. Venta</th><th className="p-3 text-right pr-4">Total Costo</th></tr>
+                              <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">SKU</th><th className="p-3 text-right">Stock</th><th className="p-3 text-right">P. Costo</th><th className="p-3 text-right">P. Venta</th><th className="p-3 text-right pr-4">Total Costo</th></tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
                               {reportData.map((p: any) => (
@@ -1092,7 +1091,7 @@ export default function ReportsScreen() {
                             <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                               <table className="w-full min-w-[600px] text-xs text-left border-collapse">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest"><th className="p-3 pl-4">Producto</th><th className="p-3">SKU</th><th className="p-3 text-right">Stock Actual</th><th className="p-3 text-right pr-4">Mínimo</th></tr>
+                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">SKU</th><th className="p-3 text-right">Stock Actual</th><th className="p-3 text-right pr-4">Mínimo</th></tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50">
                                   {reportData.map((p: any) => (
@@ -1117,19 +1116,19 @@ export default function ReportsScreen() {
                         {/* 4 Cards */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="p-4 rounded-2xl bg-white border border-slate-300 shadow-sm">
-                            <span className="text-[9px] font-bold text-slate-600 uppercase block">Facturación</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase block">Facturación</span>
                             <span className="text-xl font-bold text-slate-800 mt-1 block">{fmt(reportData.totalSales)}</span>
                           </div>
                           <div className="p-4 rounded-2xl bg-white border border-slate-300 shadow-sm">
-                            <span className="text-[9px] font-bold text-slate-600 uppercase block">Costo de Ventas</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase block">Costo de Ventas</span>
                             <span className="text-xl font-bold text-slate-800 mt-1 block">{fmt(reportData.totalCost)}</span>
                           </div>
                           <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 shadow-sm">
-                            <span className="text-[9px] font-bold text-emerald-600 uppercase block">Ganancia Neta</span>
+                            <span className="text-nota font-bold text-emerald-600 uppercase block">Ganancia Neta</span>
                             <span className="text-xl font-bold text-emerald-700 mt-1 block">{fmt(reportData.netProfit)}</span>
                           </div>
                           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 shadow-sm">
-                            <span className="text-[9px] font-bold text-rose-600 uppercase block">Margen Promedio</span>
+                            <span className="text-nota font-bold text-rose-600 uppercase block">Margen Promedio</span>
                             <span className="text-xl font-bold text-rose-700 mt-1 block">{reportData.margin.toFixed(1)}%</span>
                           </div>
                         </div>
@@ -1143,7 +1142,7 @@ export default function ReportsScreen() {
                           <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                             <table className="w-full min-w-[650px] text-xs text-left border-collapse">
                               <thead>
-                                <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest"><th className="p-3 pl-4">Producto</th><th className="p-3 text-right">Cant. Vendida</th><th className="p-3 text-right">Ingresos</th><th className="p-3 text-right">Costo</th><th className="p-3 text-right pr-4">Ganancia</th></tr>
+                                <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3 text-right">Cant. vendida</th><th className="p-3 text-right">Ingresos</th><th className="p-3 text-right">Costo</th><th className="p-3 text-right pr-4">Ganancia</th></tr>
                               </thead>
                               <tbody className="divide-y divide-slate-50">
                                 {reportData.topProfitable.map((p: any, i: number) => (
@@ -1175,7 +1174,7 @@ export default function ReportsScreen() {
                             <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                               <table className="w-full min-w-[650px] text-xs text-left border-collapse">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest"><th className="p-3 pl-4">Categoría</th><th className="p-3 text-right">Ventas Totales</th><th className="p-3 text-right">Costos</th><th className="p-3 text-right">Ganancia</th><th className="p-3 text-right pr-4">Margen %</th></tr>
+                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Categoría</th><th className="p-3 text-right">Ventas totales</th><th className="p-3 text-right">Costos</th><th className="p-3 text-right">Ganancia</th><th className="p-3 text-right pr-4">Margen %</th></tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50">
                                   {reportData.map((c: any, i: number) => (
@@ -1218,14 +1217,14 @@ export default function ReportsScreen() {
 
                             {/* Filtro ABC */}
                             <div className="flex items-center justify-between bg-slate-50 border border-slate-150 p-4 rounded-2xl shadow-sm">
-                              <span className="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Filtrar por clasificación:</span>
+                              <span className="text-nota font-extrabold text-slate-700">Filtrar por clasificación:</span>
                               <div className="flex gap-2">
                                 {(['ALL', 'A', 'B', 'C'] as const).map((type) => (
                                   <button
                                     key={type}
                                     type="button"
                                     onClick={() => setAbcFilter(type)}
-                                    className={`px-4 py-2 rounded-xl text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                                    className={`px-4 py-2 rounded-xl text-nota font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
                                       abcFilter === type
                                         ? 'bg-rose-600 text-white shadow-md active:scale-95'
                                         : 'bg-white border border-slate-400 text-slate-700 hover:bg-slate-100 hover:text-slate-700 active:scale-95'
@@ -1240,7 +1239,7 @@ export default function ReportsScreen() {
                             <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                               <table className="w-full min-w-[650px] text-xs text-left border-collapse">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest"><th className="p-3 pl-4">Producto</th><th className="p-3 text-right">U. Vendidas</th><th className="p-3 text-right">Facturación</th><th className="p-3 text-right pr-4">Clasificación</th></tr>
+                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3 text-right">U. vendidas</th><th className="p-3 text-right">Facturación</th><th className="p-3 text-right pr-4">Clasificación</th></tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50">
                                   {reportData
@@ -1251,7 +1250,7 @@ export default function ReportsScreen() {
                                         <td className="p-3 text-right text-slate-700 font-semibold">{p.qty}</td>
                                         <td className="p-3 text-right font-bold text-slate-700">{fmt(p.revenue)}</td>
                                         <td className="p-3 text-right pr-4">
-                                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border uppercase tracking-wider ${p.classification === 'A' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : p.classification === 'B' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-slate-50 text-slate-600 border-slate-300'}`}>
+                                          <span className={`text-nota font-bold px-2.5 py-0.5 rounded-lg border uppercase tracking-wider ${p.classification === 'A' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : p.classification === 'B' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-slate-50 text-slate-600 border-slate-300'}`}>
                                             Clase {p.classification}
                                           </span>
                                         </td>
@@ -1271,19 +1270,19 @@ export default function ReportsScreen() {
                         {/* 4 Cards */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="p-4 rounded-2xl bg-white border border-slate-300 shadow-sm">
-                            <span className="text-[9px] font-bold text-slate-600 uppercase block">Existencias Totales</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase block">Existencias Totales</span>
                             <span className="text-xl font-bold text-slate-800 mt-1 block">{reportData.itemCount} u.</span>
                           </div>
                           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 shadow-sm">
-                            <span className="text-[9px] font-bold text-rose-600 uppercase block">Valor a Costo</span>
+                            <span className="text-nota font-bold text-rose-600 uppercase block">Valor a Costo</span>
                             <span className="text-xl font-bold text-rose-700 mt-1 block">{fmt(reportData.totalCost)}</span>
                           </div>
                           <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 shadow-sm">
-                            <span className="text-[9px] font-bold text-emerald-600 uppercase block">Valor a Venta</span>
+                            <span className="text-nota font-bold text-emerald-600 uppercase block">Valor a Venta</span>
                             <span className="text-xl font-bold text-emerald-700 mt-1 block">{fmt(reportData.totalSale)}</span>
                           </div>
                           <div className="p-4 rounded-2xl bg-white border border-slate-300 shadow-sm">
-                            <span className="text-[9px] font-bold text-slate-600 uppercase block">Markup / Retorno Potencial</span>
+                            <span className="text-nota font-bold text-slate-600 uppercase block">Markup / Retorno Potencial</span>
                             <span className="text-xl font-bold text-slate-800 mt-1 block">{reportData.margin.toFixed(1)}%</span>
                           </div>
                         </div>
@@ -1293,9 +1292,9 @@ export default function ReportsScreen() {
 
                         <div className="p-6 rounded-2xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/10 flex items-center justify-between">
                           <div>
-                            <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-100 block">GANANCIA POTENCIAL EN ESTANTERÍAS</span>
+                            <span className="text-nota font-bold text-emerald-100 block">Ganancia posible con el stock de hoy</span>
                             <h3 className="text-2xl font-bold mt-1">{fmt(reportData.potentialProfit)}</h3>
-                            <p className="text-[10px] text-emerald-100 font-bold mt-1.5">Si vendés el 100% de la mercadería disponible a precio de catálogo.</p>
+                            <p className="text-nota text-emerald-100 font-bold mt-1.5">Si vendés el 100% de la mercadería disponible a precio de catálogo.</p>
                           </div>
                           <DollarSign className="w-12 h-12 text-white/30" />
                         </div>
@@ -1314,7 +1313,7 @@ export default function ReportsScreen() {
                           <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                             <table className="w-full min-w-[600px] text-xs text-left border-collapse">
                               <thead>
-                                <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest"><th className="p-3 pl-4">Producto</th><th className="p-3">Fecha</th><th className="p-3 text-right">Cant. Mermada</th><th className="p-3 pr-4">Motivo</th></tr>
+                                <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">Fecha</th><th className="p-3 text-right">Cant. Mermada</th><th className="p-3 pr-4">Motivo</th></tr>
                               </thead>
                               <tbody className="divide-y divide-slate-50">
                                 {reportData.map((m: any) => (
@@ -1338,14 +1337,14 @@ export default function ReportsScreen() {
                         <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                           <table className="w-full min-w-[650px] text-xs text-left border-collapse">
                             <thead>
-                              <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest"><th className="p-3 pl-4">Producto</th><th className="p-3">Tipo</th><th className="p-3 text-right">Cantidad</th><th className="p-3">Fecha/Hora</th><th className="p-3 pr-4">Detalle / Referencia</th></tr>
+                              <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">Tipo</th><th className="p-3 text-right">Cantidad</th><th className="p-3">Fecha/Hora</th><th className="p-3 pr-4">Detalle / Referencia</th></tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
                               {reportData.map((m: any) => (
                                 <tr key={m.id} className="hover:bg-slate-50/40 text-slate-700">
                                   <td className="p-3 pl-4 font-bold text-slate-800">{m.product?.name}</td>
                                   <td className="p-3">
-                                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ${m.type === 'ENTRY' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : m.type === 'EXIT' ? 'bg-rose-50 text-rose-600 border-rose-100' : m.type === 'SALE' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
+                                    <span className={`text-nota font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ${m.type === 'ENTRY' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : m.type === 'EXIT' ? 'bg-rose-50 text-rose-600 border-rose-100' : m.type === 'SALE' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
                                       {m.type === 'ENTRY' ? 'Entrada' : m.type === 'EXIT' ? 'Salida/Merma' : m.type === 'SALE' ? 'Venta' : 'Devolución'}
                                     </span>
                                   </td>
@@ -1378,7 +1377,7 @@ export default function ReportsScreen() {
                             <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                               <table className="w-full min-w-[700px] text-xs text-left border-collapse">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest">
+                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600">
                                     <th className="p-3 pl-4">Ticket</th>
                                     <th className="p-3">Fecha</th>
                                     <th className="p-3">Cajero</th>
@@ -1401,7 +1400,7 @@ export default function ReportsScreen() {
                                       <tr key={sale.id} className="hover:bg-slate-50/40 text-slate-700">
                                         <td className="p-3 pl-4 font-bold text-slate-800">
                                           #{sale.saleNumber}
-                                          <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ml-2 ${isCancelled ? 'bg-rose-50 text-rose-650 border-rose-100' : 'bg-amber-50 text-amber-650 border-amber-100'}`}>
+                                          <span className={`text-nota font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ml-2 ${isCancelled ? 'bg-rose-50 text-rose-650 border-rose-100' : 'bg-amber-50 text-amber-650 border-amber-100'}`}>
                                             {isCancelled ? 'Cancelación' : 'Cambio'}
                                           </span>
                                         </td>
@@ -1426,15 +1425,15 @@ export default function ReportsScreen() {
                         {/* Grid cards */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                           <div className="p-5 bg-rose-50/45 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900 rounded-2xl shadow-sm">
-                            <span className="text-[10px] font-bold text-rose-500 uppercase tracking-wider block mb-1">Carga Virtual 1</span>
+                            <span className="text-nota font-bold text-rose-500 block mb-1">Carga virtual 1</span>
                             <span className="text-2xl font-black text-rose-600 dark:text-rose-400">{fmt(reportData.totalVirtual1)}</span>
                           </div>
                           <div className="p-5 bg-blue-50/45 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900 rounded-2xl shadow-sm">
-                            <span className="text-[10px] font-bold text-blue-500 uppercase tracking-wider block mb-1">Carga Virtual 2</span>
+                            <span className="text-nota font-bold text-blue-500 block mb-1">Carga virtual 2</span>
                             <span className="text-2xl font-black text-blue-600 dark:text-blue-400">{fmt(reportData.totalVirtual2)}</span>
                           </div>
                           <div className="p-5 bg-emerald-50/45 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900 rounded-2xl shadow-sm">
-                            <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider block mb-1">Total Acumulado</span>
+                            <span className="text-nota font-bold text-emerald-500 block mb-1">Total acumulado</span>
                             <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{fmt(reportData.totalVirtualAmount)}</span>
                           </div>
                         </div>
@@ -1443,7 +1442,7 @@ export default function ReportsScreen() {
                         <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
                           <table className="w-full min-w-[600px] text-xs text-left border-collapse">
                             <thead>
-                              <tr className="bg-slate-50 border-b border-slate-300 text-[9px] font-bold text-slate-600 uppercase tracking-widest">
+                              <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600">
                                 <th className="p-3 pl-4">Fecha / Hora</th>
                                 <th className="p-3">Tipo de Carga</th>
                                 <th className="p-3 text-right pr-4">Monto</th>
@@ -1461,7 +1460,7 @@ export default function ReportsScreen() {
                                   <tr key={idx} className="hover:bg-slate-50/40 text-slate-700">
                                     <td className="p-3 pl-4 font-medium text-slate-650">{fmtDate(item.createdAt)}</td>
                                     <td className="p-3">
-                                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ${item.type.includes('1') ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-blue-50 text-blue-600 border-blue-100'}`}>
+                                      <span className={`text-nota font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ${item.type.includes('1') ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-blue-50 text-blue-600 border-blue-100'}`}>
                                         {item.type}
                                       </span>
                                     </td>

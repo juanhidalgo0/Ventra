@@ -11,7 +11,11 @@ import CierreDiaModal from './CierreDiaModal';
 import XReportPrint, { parseXSession } from './XReportPrint';
 import { cashClosingResult } from '../../utils/cashDifference';
 import { useAuthStore } from '../../stores/authStore';
-import { PageHeader, Panel, StatCard, EmptyState, Segmented, ui } from '../ui/Page';
+import { PageHeader, Panel, StatCard, Segmented, ui } from '../ui/Page';
+import { EmptyState } from '../ui/EmptyState';
+import { fieldClasses } from '../ui/Field';
+import { Money } from '../ui/Money';
+import { StatusChip } from '../ui/StatusChip';
 import { escapeHtml } from '../../utils/escapeHtml';
 import { MpSessionControl } from './MpReconcilePanel';
 import { printReport } from '../../utils/ticketPrinter';
@@ -649,25 +653,25 @@ export default function CashControlScreen() {
             />
             {filterMode === 'month' && (
               <>
-                <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className={ui.field}>
+                <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className={fieldClasses(false, 'px-3 w-auto')}>
                   {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
                 </select>
-                <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className={ui.field}>
+                <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className={fieldClasses(false, 'px-3 w-auto')}>
                   {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
                 </select>
               </>
             )}
             {filterMode === 'day' && (
-              <input type="date" value={selectedDay} onChange={(e) => setSelectedDay(e.target.value)} className={ui.field} />
+              <input type="date" value={selectedDay} onChange={(e) => setSelectedDay(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} />
             )}
             {filterMode === 'range' && (
               <>
-                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={ui.field} aria-label="Desde" />
+                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} aria-label="Desde" />
                 <span className="text-[13px] text-slate-400">a</span>
-                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={ui.field} aria-label="Hasta" />
+                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} aria-label="Hasta" />
               </>
             )}
-            <select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} className={ui.field}>
+            <select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')}>
               <option value="all">Todos los vendedores</option>
               {users.map((u: any, idx: number) => <option key={u.id || `seller-${idx}`} value={u.id}>{u.fullName}</option>)}
             </select>
@@ -681,13 +685,13 @@ export default function CashControlScreen() {
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <StatCard label="Ventas totales" value={fmt(totalSales)} hint="Ingresos del período" icon={TrendingUp} tone="brand" />
-        <StatCard label="Gastos operativos" value={fmt(totalExpenses)} hint="Egresos registrados" icon={ArrowDownRight} tone="danger" />
-        <StatCard label="Cobros de deuda" value={fmt(totalDebtCollection)} hint="Cuentas corrientes" icon={Wallet} tone="info" />
-        <StatCard label="Balance neto" value={fmt(balance)} hint="Ventas menos gastos" icon={LayoutDashboard} />
+        <StatCard label="Ventas totales" value={<Money value={totalSales} />} hint="Ingresos del período" icon={TrendingUp} tone="brand" />
+        <StatCard label="Gastos operativos" value={<Money value={totalExpenses} />} hint="Egresos registrados" icon={ArrowDownRight} tone="danger" />
+        <StatCard label="Cobros de deuda" value={<Money value={totalDebtCollection} />} hint="Cuentas corrientes" icon={Wallet} tone="info" />
+        <StatCard label="Balance neto" value={<Money value={balance} />} hint="Ventas menos gastos" icon={LayoutDashboard} />
         <StatCard
           label="Diferencias"
-          value={fmt(totalDifferences)}
+          value={<Money value={totalDifferences} />}
           valueTone={totalDifferences < 0 ? 'danger' : totalDifferences > 0 ? 'success' : 'neutral'}
           hint={totalDifferences < 0 ? 'Faltante en caja' : totalDifferences > 0 ? 'Sobrante en caja' : 'Sin diferencias'}
           icon={AlertCircle}
@@ -708,7 +712,7 @@ export default function CashControlScreen() {
             {[0, 1].map(i => <div key={i} className="h-[132px] rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />)}
           </div>
         ) : activeSessions.length === 0 ? (
-          <EmptyState icon={Lock} title="No hay cajas abiertas" description="Cuando un cajero abre su turno en el punto de venta, la caja aparece acá en vivo." className="py-6" />
+          <EmptyState compacto dibujo="plata" title="No hay cajas abiertas" description="Cuando un cajero abre su turno en la caja, aparece acá en vivo." className="py-6" />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {sortedActiveSessions.map((s) => (
@@ -719,18 +723,16 @@ export default function CashControlScreen() {
                       {s.terminalName?.[0] || 'T'}
                     </div>
                     <div className="min-w-0">
-                      <h4 className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">{s.terminalName}</h4>
-                      <p className="text-[12.5px] text-slate-500 truncate">{s.user?.fullName}</p>
+                      <h4 className="text-medio font-semibold text-slate-900 dark:text-white truncate">{s.terminalName}</h4>
+                      <p className="text-chico text-slate-500 truncate">{s.user?.fullName}</p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 text-[12px] font-medium shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Abierta
-                  </span>
+                  <StatusChip estado="abierta" className="shrink-0" />
                 </div>
 
                 <div>
                   <p className="text-[12.5px] text-slate-500">Efectivo esperado</p>
-                  <p className="text-[22px] font-bold text-slate-900 dark:text-white tracking-[-0.02em] leading-tight">{hideTotals ? '•••••' : fmt(s.expectedAmount || 0)}</p>
+                  <p className="text-titulo font-bold text-slate-900 dark:text-white tracking-[-0.02em] leading-tight">{hideTotals ? '•••••' : fmt(s.expectedAmount || 0)}</p>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -771,11 +773,11 @@ export default function CashControlScreen() {
           <div className="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 mb-3 flex flex-wrap gap-3 items-end">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-medium text-slate-500">Día</span>
-              <input type="date" value={localDay} onChange={(e) => setLocalDay(e.target.value)} className={ui.field} />
+              <input type="date" value={localDay} onChange={(e) => setLocalDay(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-medium text-slate-500">Cajero</span>
-              <select value={localCashier} onChange={(e) => setLocalCashier(e.target.value)} className={ui.field}>
+              <select value={localCashier} onChange={(e) => setLocalCashier(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')}>
                 <option value="all">Todos los cajeros</option>
                 {users.map((u: any, idx: number) => <option key={u.id || `local-seller-${idx}`} value={u.id}>{u.fullName}</option>)}
               </select>
@@ -806,7 +808,7 @@ export default function CashControlScreen() {
               {[0, 1, 2, 3].map(i => <div key={i} className="h-12 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />)}
             </div>
           ) : locallyFilteredClosedSessions.length === 0 ? (
-            <EmptyState icon={History} title="Sin cierres para mostrar" description="Cuando se cierre un turno en el punto de venta, su reporte X queda guardado acá." className="flex-1" />
+            <EmptyState dibujo="lista" title="Sin cierres para mostrar" description="Cuando se cierre un turno en la caja, su cierre X queda guardado acá." className="flex-1" />
           ) : (
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full min-w-[650px] text-left">
@@ -869,7 +871,7 @@ export default function CashControlScreen() {
           )
         ) : (
           locallyFilteredZReports.length === 0 ? (
-            <EmptyState icon={FileOutput} title="Sin cierres Z" description="Generá el cierre Z al final del día para consolidar todos los turnos." className="flex-1" />
+            <EmptyState dibujo="calendario" title="Sin cierres Z" description="Generá el cierre Z al final del día para consolidar todos los turnos." className="flex-1" />
           ) : (
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full min-w-[650px] text-left">
@@ -898,8 +900,8 @@ export default function CashControlScreen() {
                         <p className="text-[13px] font-medium text-slate-800 dark:text-slate-100">{formatDateAR(z.generatedAt)}</p>
                         <p className="text-[12px] text-slate-500">{formatTimeAR(z.generatedAt)}</p>
                       </td>
-                      <td className="py-3 px-3 text-right text-[13px] font-semibold text-slate-900 dark:text-white">{fmt(z.totalExpected || 0)}</td>
-                      <td className="py-3 px-3 text-right text-[13px] font-semibold text-slate-900 dark:text-white">{fmt(z.totalDeclared || 0)}</td>
+                      <td className="py-3 px-3 text-right text-cuerpo font-semibold text-slate-900 dark:text-white"><Money value={z.totalExpected || 0} /></td>
+                      <td className="py-3 px-3 text-right text-cuerpo font-semibold text-slate-900 dark:text-white"><Money value={z.totalDeclared || 0} /></td>
                       <td className="py-3 px-3 text-right">
                         <span className={`text-[13px] font-semibold ${z.differenceTotal === 0 ? 'text-slate-500' : z.differenceTotal > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                           {z.differenceTotal > 0 && '+'}{fmt(z.differenceTotal || 0)}
@@ -994,7 +996,7 @@ export default function CashControlScreen() {
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-800">Detalles de Arqueo y Conciliación</h3>
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Sesión ID: #{selectedSession.id?.substring(0, 8).toUpperCase()}</p>
+                    <p className="text-nota font-semibold text-slate-400 mt-0.5">Turno n.º {selectedSession.id?.substring(0, 8).toUpperCase()}</p>
                   </div>
                 </div>
                 <button onClick={() => setSelectedSession(null)} className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-rose-500 transition-all"><X className="w-5 h-5" /></button>
@@ -1003,20 +1005,20 @@ export default function CashControlScreen() {
               <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar bg-slate-50/20">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div className="bg-white border border-slate-200/60 p-4 rounded-xl shadow-sm">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Responsable</span>
+                    <span className="text-nota font-semibold text-slate-500 block mb-1">Responsable</span>
                     <span className="text-xs font-bold text-slate-800">{selectedSession.user?.fullName || '---'}</span>
                   </div>
                   <div className="bg-white border border-slate-200/60 p-4 rounded-xl shadow-sm">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Terminal</span>
+                    <span className="text-nota font-semibold text-slate-500 block mb-1">Terminal</span>
                     <span className="text-xs font-extrabold text-slate-800 uppercase block">{selectedSession.terminalName}</span>
                   </div>
                   <div className="bg-white border border-slate-200/60 p-4 rounded-xl shadow-sm">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Apertura</span>
-                    <span className="text-[10.5px] font-semibold text-slate-700 block">{new Date(selectedSession.openedAt).toLocaleString('es-AR')}</span>
+                    <span className="text-nota font-semibold text-slate-500 block mb-1">Apertura</span>
+                    <span className="text-nota font-semibold text-slate-700 block">{new Date(selectedSession.openedAt).toLocaleString('es-AR')}</span>
                   </div>
                   <div className="bg-white border border-slate-200/60 p-4 rounded-xl shadow-sm">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Cierre</span>
-                    <span className="text-[10.5px] font-semibold text-slate-700 block">{new Date(selectedSession.closedAt).toLocaleString('es-AR')}</span>
+                    <span className="text-nota font-semibold text-slate-500 block mb-1">Cierre</span>
+                    <span className="text-nota font-semibold text-slate-700 block">{new Date(selectedSession.closedAt).toLocaleString('es-AR')}</span>
                   </div>
                 </div>
 
@@ -1053,7 +1055,7 @@ export default function CashControlScreen() {
                     ) : (
                       <div className="py-12 text-center text-slate-400">
                         <p className="text-xs font-bold uppercase tracking-wider">Desglose no registrado</p>
-                        <p className="text-[10px] text-slate-300 font-semibold mt-1">Este cierre se realizó en una versión previa.</p>
+                        <p className="text-nota text-slate-300 font-semibold mt-1">Este cierre se realizó en una versión previa.</p>
                       </div>
                     )}
                   </div>
@@ -1087,7 +1089,7 @@ export default function CashControlScreen() {
                       </div>
                     </div>
                     <div className={`mt-4 p-4 rounded-xl border flex items-center justify-between ${selectedSession.difference === 0 ? 'bg-emerald-50/50 border-emerald-200/60' : 'bg-rose-50/50 border-rose-200/60'}`}>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Desviación Efectivo</span>
+                      <span className="text-nota font-bold text-slate-400 uppercase tracking-wider">Desviación Efectivo</span>
                       <span className={`text-base font-extrabold ${selectedSession.difference >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {selectedSession.difference > 0 && '+'}{fmt(selectedSession.difference || 0)}
                       </span>
@@ -1105,20 +1107,20 @@ export default function CashControlScreen() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="bg-slate-50/50 border border-slate-200/60 p-4 rounded-xl space-y-2">
                       <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Clover (Posnet)</span>
-                        <span className="text-[9px] font-extrabold text-rose-500 uppercase">Tarjetas</span>
+                        <span className="text-nota font-bold text-slate-500 uppercase tracking-wider">Clover (Posnet)</span>
+                        <span className="text-nota font-extrabold text-rose-500 uppercase">Tarjetas</span>
                       </div>
                       <div className="grid grid-cols-3 text-xs gap-2 pt-1">
                         <div>
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Esperado</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Esperado</p>
                           <p className="font-bold text-slate-600">{fmt(selectedSessionData.summary.paymentBreakdown?.CLOVER || 0)}</p>
                         </div>
                         <div>
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Declarado</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Declarado</p>
                           <p className="font-bold text-slate-700">{fmt(selectedSessionData.metadata.virtualClover || 0)}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Diferencia</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Diferencia</p>
                           <p className={`font-extrabold ${(selectedSessionData.metadata.virtualClover - (selectedSessionData.summary.paymentBreakdown?.CLOVER || 0)) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                             {fmt(selectedSessionData.metadata.virtualClover - (selectedSessionData.summary.paymentBreakdown?.CLOVER || 0))}
                           </p>
@@ -1128,20 +1130,20 @@ export default function CashControlScreen() {
 
                     <div className="bg-slate-50/50 border border-slate-200/60 p-4 rounded-xl space-y-2">
                       <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">MercadoPago (Cajas 1 y 2)</span>
-                        <span className="text-[9px] font-extrabold text-teal-600 uppercase">Virtual</span>
+                        <span className="text-nota font-bold text-slate-500 uppercase tracking-wider">MercadoPago (Cajas 1 y 2)</span>
+                        <span className="text-nota font-extrabold text-teal-600 uppercase">Virtual</span>
                       </div>
                       <div className="grid grid-cols-3 text-xs gap-2 pt-1">
                         <div>
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Esperado</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Esperado</p>
                           <p className="font-bold text-slate-600">{fmt(selectedSessionData.summary.paymentBreakdown?.MERCADOPAGO || 0)}</p>
                         </div>
                         <div>
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Declarado</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Declarado</p>
                           <p className="font-bold text-slate-700">{fmt(selectedSessionData.metadata.virtualMP1 + selectedSessionData.metadata.virtualMP2)}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Diferencia</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Diferencia</p>
                           <p className={`font-extrabold ${((selectedSessionData.metadata.virtualMP1 + selectedSessionData.metadata.virtualMP2) - (selectedSessionData.summary.paymentBreakdown?.MERCADOPAGO || 0)) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                             {fmt((selectedSessionData.metadata.virtualMP1 + selectedSessionData.metadata.virtualMP2) - (selectedSessionData.summary.paymentBreakdown?.MERCADOPAGO || 0))}
                           </p>
@@ -1151,17 +1153,17 @@ export default function CashControlScreen() {
 
                     <div className="bg-pink-50/40 border border-pink-200/60 p-4 rounded-xl space-y-2">
                       <div className="flex justify-between border-b border-pink-100 pb-1.5">
-                        <span className="text-[10px] font-bold text-pink-700 uppercase tracking-wider">Cuenta Corriente</span>
-                        <span className="text-[9px] font-extrabold text-pink-500 uppercase">A Crédito</span>
+                        <span className="text-nota font-bold text-pink-700 uppercase tracking-wider">Cuenta Corriente</span>
+                        <span className="text-nota font-extrabold text-pink-500 uppercase">A Crédito</span>
                       </div>
                       <div className="grid grid-cols-2 text-xs gap-2 pt-1 font-semibold text-slate-600">
                         <div>
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Total Ventas</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Total Ventas</p>
                           <p className="font-bold text-slate-700">{fmt(selectedSessionData.summary.paymentBreakdown?.DEBT || 0)}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase leading-none mb-1">Estado</p>
-                          <p className="font-bold text-pink-600 uppercase text-[9px]">No Afecta Caja</p>
+                          <p className="text-nota font-bold text-slate-400 uppercase leading-none mb-1">Estado</p>
+                          <p className="font-bold text-pink-600 uppercase text-nota">No Afecta Caja</p>
                         </div>
                       </div>
                     </div>
@@ -1176,7 +1178,7 @@ export default function CashControlScreen() {
                     <div className="overflow-x-auto max-h-[200px] pr-1 custom-scrollbar">
                       <table className="w-full text-left text-xs font-semibold text-slate-600 border-collapse">
                         <thead>
-                          <tr className="border-b border-slate-100 text-[10px] uppercase text-slate-400 font-bold tracking-wider">
+                          <tr className="border-b border-slate-100 text-nota uppercase text-slate-400 font-bold tracking-wider">
                             <th className="pb-2 text-left">Categoría</th>
                             <th className="pb-2 text-left">Descripción</th>
                             <th className="pb-2 text-left">Hora</th>
@@ -1211,7 +1213,7 @@ export default function CashControlScreen() {
                             return (
                               <tr key={mov.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/40 transition-colors">
                                 <td className="py-2.5">
-                                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded border uppercase ${getCatStyles(category)}`}>
+                                  <span className={`text-nota font-bold px-2 py-0.5 rounded border uppercase ${getCatStyles(category)}`}>
                                     {category}
                                   </span>
                                 </td>
@@ -1231,7 +1233,7 @@ export default function CashControlScreen() {
 
                 {selectedSessionData.notesClean && (
                   <div className="bg-amber-50/40 border border-amber-200/60 p-4 rounded-xl">
-                    <span className="text-[9px] font-bold text-amber-700 uppercase tracking-wider block mb-1">Observaciones / Anotaciones</span>
+                    <span className="text-nota font-bold text-amber-700 uppercase tracking-wider block mb-1">Observaciones / Anotaciones</span>
                     <p className="text-xs font-medium text-slate-600 italic">"{selectedSessionData.notesClean}"</p>
                   </div>
                 )}
@@ -1294,7 +1296,7 @@ export default function CashControlScreen() {
                   El monto esperado en caja según el sistema es de <span className="font-extrabold">{fmt(closingSession.expectedAmount || 0)}</span>.
                 </div>
                 
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Monto físico contado ($)</label>
+                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Monto físico contado ($)</label>
                 <input 
                   type="number" 
                   value={closingAmount || ''} 
@@ -1306,7 +1308,7 @@ export default function CashControlScreen() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Observaciones / Notas de cierre</label>
+                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Observaciones / Notas de cierre</label>
                 <textarea 
                   value={closingNotes} 
                   onChange={(e) => setClosingNotes(e.target.value)} 
@@ -1377,7 +1379,7 @@ export default function CashControlScreen() {
                   Este turno se cerró sin completar el conteo de caja. El monto esperado según el sistema es de <span className="font-extrabold">{fmt(resolvingArqueo.closingAmountExpected || 0)}</span>.
                 </div>
 
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Monto físico contado ($)</label>
+                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Monto físico contado ($)</label>
                 <input
                   type="number"
                   value={arqueoAmount || ''}
@@ -1389,7 +1391,7 @@ export default function CashControlScreen() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Observaciones / Notas de arqueo</label>
+                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Observaciones / Notas de arqueo</label>
                 <textarea
                   value={arqueoNotes}
                   onChange={(e) => setArqueoNotes(e.target.value)}
@@ -1451,7 +1453,7 @@ export default function CashControlScreen() {
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-800">Monitoreo en Tiempo Real</h3>
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{monitoringSession.terminalName} - Responsable: {monitoringSession.user?.fullName}</p>
+                    <p className="text-nota font-bold text-slate-400 uppercase tracking-widest mt-0.5">{monitoringSession.terminalName} - Responsable: {monitoringSession.user?.fullName}</p>
                   </div>
                 </div>
                 <button onClick={() => setMonitoringSession(null)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400"><X className="w-5 h-5" /></button>
@@ -1460,7 +1462,7 @@ export default function CashControlScreen() {
               <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-gradient-to-br from-rose-50 to-rose-100/50 border border-rose-100 p-4 rounded-xl">
-                    <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider block mb-1">Efectivo en Caja en Vivo</span>
+                    <span className="text-nota font-bold text-rose-500 uppercase tracking-wider block mb-1">Efectivo en Caja en Vivo</span>
                     <span className="text-2xl font-black text-rose-700">{fmt(monitoringSession.expectedAmount)}</span>
                   </div>
                 </div>
@@ -1516,7 +1518,7 @@ export default function CashControlScreen() {
                       {monitoringSession.cashMovements.map((mov: any) => (
                         <div key={mov.id} className="flex justify-between items-center text-xs py-1.5 border-b border-slate-50 last:border-0 font-medium">
                           <div>
-                            <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider mr-2 ${
+                            <span className={`px-2 py-0.5 rounded text-nota font-bold uppercase tracking-wider mr-2 ${
                               mov.type === 'INCOME' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'
                             }`}>
                               {mov.type === 'INCOME' ? 'Ingreso' : mov.type === 'EXPENSE' ? 'Gasto' : 'Retiro'}
