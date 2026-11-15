@@ -4,16 +4,19 @@ import type { LucideIcon } from 'lucide-react';
 // títulos 20px, etiquetas 12.5–13px en minúscula normal, cifras con números
 // tabulares, bordes finos y color solo donde significa algo.
 
-/** Encabezado de pantalla: título, descripción corta y acciones a la derecha. */
-export function PageHeader({ title, description, actions, className = '' }: {
+/** Encabezado de pantalla: título, descripción corta y acciones a la derecha.
+ *  `eyebrow`: palabra corta en verde arriba del título (la sección: "Stock", "Plata"…). */
+export function PageHeader({ title, description, actions, eyebrow, className = '' }: {
   title: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  eyebrow?: string;
   className?: string;
 }) {
   return (
     <div className={`flex flex-col sm:flex-row sm:items-end justify-between gap-3 ${className}`}>
       <div className="min-w-0">
+        {eyebrow && <p className="eyebrow text-nota mb-1">{eyebrow}</p>}
         <h1 className="text-[20px] font-bold text-slate-900 dark:text-white tracking-[-0.02em] leading-tight">{title}</h1>
         {description && <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1">{description}</p>}
       </div>
