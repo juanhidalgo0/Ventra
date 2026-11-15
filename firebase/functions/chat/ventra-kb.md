@@ -84,6 +84,7 @@ Vencimiento: si un pago no entra, hay 7 días de gracia en los que todo funciona
 - Varias cajas y terminales al mismo tiempo, cada usuario con su rol y permisos, sin pagar por cada una.
 - Impresora de tickets: cualquier impresora térmica de 80 mm instalada en la PC; también imprime etiquetas de código de barras. Lectores USB funcionan sin configurar nada.
 - Requisitos de la app instalada: Windows 10 u 11 de 64 bits.
+- Letra más grande: en la app instalada, Configuración → General y caja → Tamaño de letra → Grande agranda toda la pantalla un 15% (solo en esa PC; los tickets se imprimen igual). En la caja web desde el navegador se agranda con Ctrl y + (Ctrl y 0 para volver).
 - Funciones por rubro (se activan según el rubro elegido):
   - Ferretería / corralón: presupuestos, acopio y remitos parciales, lista gremio, sustitutos, venta por metro/kilo/litro, fotos por medida.
   - Ropa / calzado: cada modelo con talles y colores, cada variante con su stock y código; cambio de talle en la caja.

@@ -52,6 +52,7 @@ import StoreLogoField from '../common/StoreLogoField';
 import { useBusinessStore, ALL_FEATURES, FEATURE_LABELS, PROFILE_LABELS, featuresOfProfile, ALL_INTENTS, INTENT_AREA, INTENT_LABELS, type BusinessProfile, type BusinessIntent } from '../../stores/businessStore';
 import { usePlanStore } from '../../stores/planStore';
 import { effectiveIntents } from '../../utils/gettingStarted';
+import { isLetraGrande, setLetraGrande, letraDisponible } from '../../utils/letra';
 
 const RESTORE_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -115,6 +116,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     const saved = localStorage.getItem('hourly_rate');
     return saved ? Number(saved) : 1500;
   });
+  const [letraGrande, setLetraGrandeState] = useState(isLetraGrande);
   const [performanceMode, setPerformanceMode] = useState(() => {
     const saved = localStorage.getItem('performance_mode');
     return saved ? saved === 'true' : true;
@@ -1093,11 +1095,39 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         </div>
                         <input 
                           type="checkbox" 
-                          checked={performanceMode} 
-                          onChange={(e) => setPerformanceMode(e.target.checked)} 
+                          checked={performanceMode}
+                          onChange={(e) => setPerformanceMode(e.target.checked)}
                           className="rounded-md border-slate-400 text-rose-600 focus:ring-rose-500 h-4.5 w-4.5 cursor-pointer"
                         />
                       </label>
+
+                      {/* Tamaño de letra: de esta PC y se aplica al instante (no espera a "Guardar") */}
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-300/50">
+                        <div className="max-w-[60%]">
+                          <span className="text-xs font-bold text-slate-700 block">Tamaño de letra</span>
+                          <span className="text-nota text-slate-600 block font-medium leading-tight">
+                            {letraDisponible()
+                              ? 'Grande agranda toda la pantalla un 15%. Los tickets se imprimen igual. Solo en esta PC.'
+                              : 'En el navegador usá Ctrl y + para agrandar y Ctrl y 0 para volver. El navegador lo recuerda.'}
+                          </span>
+                        </div>
+                        {letraDisponible() && (
+                          <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 shrink-0" role="radiogroup" aria-label="Tamaño de letra">
+                            {([['Normal', false], ['Grande', true]] as const).map(([t, on]) => (
+                              <button
+                                key={t}
+                                type="button"
+                                role="radio"
+                                aria-checked={letraGrande === on}
+                                onClick={() => { setLetraGrandeState(on); void setLetraGrande(on); }}
+                                className={`h-8 px-3 rounded-md text-chico font-bold transition-colors cursor-pointer ${letraGrande === on ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                              >
+                                {t}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="h-px bg-slate-100" />

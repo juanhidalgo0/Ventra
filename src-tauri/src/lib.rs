@@ -116,6 +116,16 @@ fn save_performance_mode(enabled: bool) {
     }
 }
 
+/// "Tamaño de letra" de Configuración: zoom de la ventana (1.0 normal, 1.15 grande).
+/// Es el zoom propio del WebView: la pantalla se reacomoda sola (no como el zoom de CSS,
+/// que agranda también los altos de pantalla completa). La impresión lo deja en 1
+/// mientras imprime (ver start_silent_print).
+#[tauri::command]
+fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), String> {
+    let f = if factor.is_finite() { factor.clamp(0.8, 1.5) } else { 1.0 };
+    window.set_zoom(f).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn get_backend_port(port_state: tauri::State<'_, BackendPort>) -> u16 {
     port_state.0
@@ -275,7 +285,17 @@ unsafe fn start_silent_print(
         let s2: ICoreWebView2PrintSettings2 = settings.cast().map_err(e)?;
         s2.SetPrinterName(&HSTRING::from(name)).map_err(e)?;
     }
+    // Con "Letra grande" la ventana tiene zoom: se imprime siempre al 100% y después se devuelve
+    let controller = wv.controller();
+    let mut zoom_previo: f64 = 1.0;
+    let _ = controller.ZoomFactor(&mut zoom_previo);
+    if (zoom_previo - 1.0).abs() > f64::EPSILON {
+        let _ = controller.SetZoomFactor(1.0);
+    }
     let handler = PrintCompletedHandler::create(Box::new(move |res, status| {
+        if (zoom_previo - 1.0).abs() > f64::EPSILON {
+            let _ = controller.SetZoomFactor(zoom_previo);
+        }
         let r = match res {
             Ok(()) if status == COREWEBVIEW2_PRINT_STATUS_SUCCEEDED => Ok(()),
             Ok(()) if status == COREWEBVIEW2_PRINT_STATUS_PRINTER_UNAVAILABLE => Err("La impresora no está disponible".to_string()),
@@ -670,7 +690,7 @@ Detalle: {}", e));
                  }
              }
          })
-         .invoke_handler(tauri::generate_handler![save_performance_mode, get_backend_port, toggle_fullscreen, open_auth_window, open_browser, restart_app, stop_backend_for_update, list_printers, silent_print]);
+         .invoke_handler(tauri::generate_handler![save_performance_mode, set_zoom, get_backend_port, toggle_fullscreen, open_auth_window, open_browser, restart_app, stop_backend_for_update, list_printers, silent_print]);
 
     let app = builder
         .build(tauri::generate_context!())

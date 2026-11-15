@@ -15,6 +15,10 @@ import AppToaster from './components/common/AppToaster';
 import App from './App';
 import './fonts';
 import './index.css';
+import { aplicarLetra } from './utils/letra';
+
+// Tamaño de letra de esta PC (solo en la app de escritorio: zoom de la ventana)
+void aplicarLetra();
 
 // React root render
 
