@@ -86,7 +86,7 @@ export default function MobileExpensesScreen() {
                   {byCategory.map(([c, v], i) => (
                     <div key={c} className="flex items-center justify-between text-[13px]">
                       <span className="flex items-center gap-2 text-slate-600"><span className="w-2 h-2 rounded-full" style={{ background: BAR_COLORS[i % BAR_COLORS.length] }} />{c}</span>
-                      <span className="font-medium text-slate-800 tabular-nums">{money(v)} <span className="text-slate-400 text-[11.5px]">{Math.round((v / total) * 100)}%</span></span>
+                      <span className="font-medium text-slate-800 tabular-nums">{money(v)} <span className="text-slate-400 text-chico">{Math.round((v / total) * 100)}%</span></span>
                     </div>
                   ))}
                 </div>

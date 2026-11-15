@@ -176,7 +176,7 @@ function ProductRow({ product: p, low, onClick }: { product: any; low: boolean; 
       <span className="flex-1 min-w-0">
         <span className="block text-[14px] font-medium text-slate-800 leading-snug line-clamp-2">{p.name}</span>
         {hasStock(p) && (
-          <span className={`inline-block mt-0.5 text-[11.5px] font-medium ${out ? 'text-red-600' : low ? 'text-amber-700' : 'text-slate-500'}`}>
+          <span className={`inline-block mt-0.5 text-chico font-medium ${out ? 'text-red-600' : low ? 'text-amber-700' : 'text-slate-500'}`}>
             {out ? 'Sin stock' : `${qty(p.stock)} en stock`}{low && !out ? ' · bajo' : ''}
           </span>
         )}
@@ -401,7 +401,7 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
                     {qty(product.stock)}
                     {delta !== 0 && <span className="text-[16px] font-semibold text-rose-700"> → {qty(product.stock + delta)}</span>}
                   </p>
-                  {product.minStock > 0 && <p className="text-[11.5px] text-slate-400">Mínimo {qty(product.minStock)}</p>}
+                  {product.minStock > 0 && <p className="text-chico text-slate-400">Mínimo {qty(product.minStock)}</p>}
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => setDelta((d) => d - 1)} className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center active:scale-90" aria-label="Restar">
@@ -641,7 +641,7 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
           <div>
             <span className="block mb-1.5 text-[12.5px] font-medium text-slate-500">Categoría</span>
             <CategoryPicker value={category?.id ?? null} onChange={setCategory} />
-            <p className="mt-1.5 text-[11.5px] text-slate-400">En la tienda online los productos se agrupan por categoría.</p>
+            <p className="mt-1.5 text-chico text-slate-400">En la tienda online los productos se agrupan por categoría.</p>
           </div>
         </div>
       </Sheet>

@@ -135,11 +135,11 @@ export default function MobileMovementsScreen() {
         </div>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <div className="rounded-2xl bg-white px-3 py-2 shadow-sm">
-            <p className="text-[11.5px] text-slate-500">Ventas · {totals.count}</p>
+            <p className="text-chico text-slate-500">Ventas · {totals.count}</p>
             <p className="text-[17px] font-bold text-emerald-700 tabular-nums">{money(totals.sales)}</p>
           </div>
           <div className="rounded-2xl bg-white px-3 py-2 shadow-sm">
-            <p className="text-[11.5px] text-slate-500">Gastos y retiros</p>
+            <p className="text-chico text-slate-500">Gastos y retiros</p>
             <p className="text-[17px] font-bold text-red-600 tabular-nums">{money(totals.out)}</p>
           </div>
         </div>

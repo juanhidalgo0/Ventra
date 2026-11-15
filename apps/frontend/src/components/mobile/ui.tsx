@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronLeft, Package } from 'lucide-react';
+import { X, ChevronLeft, Package, Wallet, Receipt, Users, Truck, Search, Calendar, CalendarDays, Star, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { EmptyState as EmptyStatePC, type Dibujo } from '../ui/EmptyState';
 
 /** Piezas compartidas de la app móvil del dueño: mismo look en todas las pestañas. */
 
@@ -193,16 +194,25 @@ export const parseAmount = (v: string) => {
   return isNaN(n) ? 0 : n;
 };
 
-export function EmptyState({ icon: Icon, title, text, action }: { icon: any; title: string; text?: string; action?: React.ReactNode }) {
+// El mismo dibujo que en la PC, elegido por el ícono que ya pasa cada pantalla.
+// Si llega un ícono sin dibujo propio (o un aviso), queda el dibujo de lista.
+const DIBUJO_POR_ICONO = new Map<any, Dibujo>([
+  [Package, 'productos'], [AlertTriangle, 'productos'],
+  [Wallet, 'plata'], [Receipt, 'plata'],
+  [Users, 'clientes'], [Truck, 'proveedores'],
+  [Search, 'busqueda'], [Star, 'busqueda'],
+  [Calendar, 'calendario'], [CalendarDays, 'calendario'],
+]);
+
+export function EmptyState({ icon, title, text, action }: { icon: any; title: string; text?: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center text-center px-8 py-14">
-      <span className="w-14 h-14 rounded-2xl bg-rose-50 flex items-center justify-center">
-        <Icon className="w-6 h-6 text-rose-600" />
-      </span>
-      <p className="mt-4 text-[15px] font-semibold text-slate-800">{title}</p>
-      {text && <p className="mt-1 text-[13px] text-slate-500">{text}</p>}
-      {action && <div className="mt-5">{action}</div>}
-    </div>
+    <EmptyStatePC
+      dibujo={DIBUJO_POR_ICONO.get(icon) ?? 'lista'}
+      title={title}
+      description={text}
+      action={action}
+      className="!px-8 !py-14"
+    />
   );
 }
 

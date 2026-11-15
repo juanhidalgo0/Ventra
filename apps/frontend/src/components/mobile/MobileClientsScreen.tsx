@@ -201,7 +201,7 @@ function ClientSheet({ clientId, onClose, onChanged }: { clientId: string | null
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-[13.5px] text-slate-800 truncate">{isDebt ? (items || m.description || 'Compra a cuenta') : isReturn ? `Devolución${items ? `: ${items}` : ''}` : 'Pago'}</span>
-                        <span className="block text-[11.5px] text-slate-500">{new Date(m.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} · saldo {money(m.balanceAfter)}</span>
+                        <span className="block text-chico text-slate-500">{new Date(m.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} · saldo {money(m.balanceAfter)}</span>
                       </span>
                       <span className={`text-[14px] font-semibold tabular-nums ${isDebt ? 'text-red-600' : 'text-emerald-700'}`}>{isDebt ? '+' : '−'}{money(Math.abs(m.amount))}</span>
                     </div>

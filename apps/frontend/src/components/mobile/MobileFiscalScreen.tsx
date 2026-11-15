@@ -140,7 +140,7 @@ export default function MobileFiscalScreen() {
                   </span>
                   <span className="text-right shrink-0">
                     <span className="block text-[14px] font-semibold text-slate-900 tabular-nums">{d.kind === 'NOTA_CREDITO' ? '−' : ''}{money(d.total || d.saleTotal || 0)}</span>
-                    <span className="block text-[11px] font-semibold text-slate-500">{st.label}</span>
+                    <span className="block text-chico font-semibold text-slate-500">{st.label}</span>
                   </span>
                 </button>
               );
@@ -298,8 +298,8 @@ function FiscalConfigSheet({ open, config, onClose, onSaved }: { open: boolean; 
 
         <Field label="Condición frente al IVA">
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => set({ ivaCondition: 'MONOTRIBUTO' })} className={seg(form.ivaCondition !== 'RESPONSABLE_INSCRIPTO')}>Monotributo<span className="block text-[11px] text-slate-500 font-normal">Factura C</span></button>
-            <button onClick={() => set({ ivaCondition: 'RESPONSABLE_INSCRIPTO' })} className={seg(form.ivaCondition === 'RESPONSABLE_INSCRIPTO')}>Resp. Inscripto<span className="block text-[11px] text-slate-500 font-normal">Facturas A y B</span></button>
+            <button onClick={() => set({ ivaCondition: 'MONOTRIBUTO' })} className={seg(form.ivaCondition !== 'RESPONSABLE_INSCRIPTO')}>Monotributo<span className="block text-chico text-slate-500 font-normal">Factura C</span></button>
+            <button onClick={() => set({ ivaCondition: 'RESPONSABLE_INSCRIPTO' })} className={seg(form.ivaCondition === 'RESPONSABLE_INSCRIPTO')}>Resp. Inscripto<span className="block text-chico text-slate-500 font-normal">Facturas A y B</span></button>
           </div>
         </Field>
 

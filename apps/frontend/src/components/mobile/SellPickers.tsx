@@ -91,7 +91,7 @@ function VariantSheet({ group, onClose, onPick }: { group: any | null; onClose: 
               className={`text-left p-3 rounded-2xl border-2 active:scale-[0.98] ${hasStock(v) ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50 opacity-60'}`}>
               <span className="block text-[15px] font-bold text-slate-900 leading-tight">{label}</span>
               <span className="block text-[13px] text-slate-600 tabular-nums mt-0.5">{money(v.salePrice)}</span>
-              <span className={`block text-[11.5px] mt-0.5 ${hasStock(v) ? 'text-slate-400' : 'text-red-600 font-medium'}`}>
+              <span className={`block text-chico mt-0.5 ${hasStock(v) ? 'text-slate-400' : 'text-red-600 font-medium'}`}>
                 {v.unlimitedStock ? '' : (v.stock ?? 0) > 0 ? `${qty(v.stock)} en stock` : 'Sin stock'}
               </span>
             </button>

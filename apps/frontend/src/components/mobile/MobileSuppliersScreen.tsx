@@ -178,8 +178,8 @@ function SupplierSheet({ supplier: s, purchases, debt, onClose, onChanged }: { s
           )}
           {s.stats && (
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-2xl bg-slate-50 px-3 py-2.5"><p className="text-[11.5px] text-slate-500">Vendiste de sus productos</p><p className="text-[15px] font-bold text-slate-900 tabular-nums">{money(s.stats.totalSales)}</p></div>
-              <div className="rounded-2xl bg-slate-50 px-3 py-2.5"><p className="text-[11.5px] text-slate-500">Ganancia</p><p className="text-[15px] font-bold text-emerald-700 tabular-nums">{money(s.stats.netProfit)}</p></div>
+              <div className="rounded-2xl bg-slate-50 px-3 py-2.5"><p className="text-chico text-slate-500">Vendiste de sus productos</p><p className="text-[15px] font-bold text-slate-900 tabular-nums">{money(s.stats.totalSales)}</p></div>
+              <div className="rounded-2xl bg-slate-50 px-3 py-2.5"><p className="text-chico text-slate-500">Ganancia</p><p className="text-[15px] font-bold text-emerald-700 tabular-nums">{money(s.stats.netProfit)}</p></div>
             </div>
           )}
           <div>
@@ -191,11 +191,11 @@ function SupplierSheet({ supplier: s, purchases, debt, onClose, onChanged }: { s
                     <ShoppingBag className="w-4 h-4 text-slate-400 shrink-0" />
                     <span className="flex-1 min-w-0">
                       <span className="block text-[13.5px] text-slate-800">{new Date(p.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })}{p.invoiceNumber ? ` · Fact. ${p.invoiceNumber}` : ''}</span>
-                      <span className="block text-[11.5px] text-slate-500">{p.items?.length || 0} productos</span>
+                      <span className="block text-chico text-slate-500">{p.items?.length || 0} productos</span>
                     </span>
                     <span className="text-right">
                       <span className="block text-[14px] font-semibold text-slate-900 tabular-nums">{money(p.total)}</span>
-                      <span className={`block text-[11px] font-semibold ${p.status === 'CANCELLED' ? 'text-slate-400' : p.paymentStatus === 'OWED' ? 'text-red-600' : 'text-emerald-600'}`}>
+                      <span className={`block text-chico font-semibold ${p.status === 'CANCELLED' ? 'text-slate-400' : p.paymentStatus === 'OWED' ? 'text-red-600' : 'text-emerald-600'}`}>
                         {p.status === 'CANCELLED' ? 'Anulada' : p.paymentStatus === 'OWED' ? 'Debés' : 'Pagada'}
                       </span>
                     </span>

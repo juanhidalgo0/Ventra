@@ -10,6 +10,7 @@ import {
 import api from '../../services/api';
 import InstallAppCard from './InstallAppCard';
 import { PullToRefresh } from './ui';
+import { Money } from '../ui/Money';
 import PushCard from './PushCard';
 import { useOnlineOrders, isNewOrder } from '../../services/onlineStoreOrders';
 import { useAuthStore } from '../../stores/authStore';
@@ -189,7 +190,7 @@ export default function MobileHomeScreen() {
             exit={{ opacity: 0 }}
             className="text-[34px] leading-tight font-bold tracking-tight tabular-nums"
           >
-            {data ? money(data.profit) : '—'}
+            {data ? <Money value={data.profit} centavos="nunca" negativoRojo={false} /> : "—"}
           </motion.p>
         </AnimatePresence>
         {profitChange !== null && (
@@ -250,7 +251,7 @@ export default function MobileHomeScreen() {
             <Row label="Gastos" value={`− ${money(data.expenses)}`} muted />
             <div className="border-t border-dashed border-slate-200 my-2" />
             <Row label="Ganancia" value={money(data.profit)} strong />
-            <p className="text-[11px] text-slate-400 mt-2">Ticket promedio {money(data.averageTicket)}</p>
+            <p className="text-chico text-slate-400 mt-2">Ticket promedio {money(data.averageTicket)}</p>
           </Card>
         )}
 
@@ -267,7 +268,7 @@ export default function MobileHomeScreen() {
           <div className="flex items-baseline justify-between">
             <p className="text-[13px] font-semibold text-slate-800">{period === 'day' ? 'Ventas por hora' : 'Ventas por día'}</p>
             {data && chart[peak]?.revenue > 0 && (
-              <p className="text-[11px] text-slate-500">Pico: {period === 'month' ? `día ${chart[peak].label}` : chart[peak].label}</p>
+              <p className="text-chico text-slate-500">Pico: {period === 'month' ? `día ${chart[peak].label}` : chart[peak].label}</p>
             )}
           </div>
           <div className="h-36 mt-3 -mx-1">
@@ -303,13 +304,13 @@ export default function MobileHomeScreen() {
               <button key={s.id} onClick={() => navigate('/cash-control')} className="w-full flex items-center justify-between py-2.5 border-b last:border-0 border-slate-100 text-left">
                 <div className="min-w-0">
                   <p className="text-[13px] font-medium text-slate-800 truncate">{s.terminalName}</p>
-                  <p className="text-[11.5px] text-slate-500 truncate">
+                  <p className="text-chico text-slate-500 truncate">
                     {s.userName} · desde las {new Date(s.openedAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
                 <div className="text-right shrink-0 pl-3">
                   <p className="text-[13px] font-semibold text-slate-800 tabular-nums">{money(s.expectedCash)}</p>
-                  <p className="text-[11px] text-slate-500">en efectivo</p>
+                  <p className="text-chico text-slate-500">en efectivo</p>
                 </div>
               </button>
             ))}
@@ -345,10 +346,10 @@ export default function MobileHomeScreen() {
             <p className="text-[13px] font-semibold text-slate-800 mb-1">Lo más vendido</p>
             {data.topProducts.map((p, i) => (
               <div key={p.name + i} className="flex items-center gap-3 py-2 border-b last:border-0 border-slate-100">
-                <span className="w-6 h-6 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
+                <span className="w-6 h-6 rounded-lg bg-rose-50 text-rose-700 text-chico font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] text-slate-800 truncate">{p.name}</p>
-                  <p className="text-[11px] text-slate-500">{Math.round(p.quantity * 100) / 100} unidades</p>
+                  <p className="text-chico text-slate-500">{Math.round(p.quantity * 100) / 100} unidades</p>
                 </div>
                 <p className="text-[13px] font-medium text-slate-800 tabular-nums">{money(p.revenue)}</p>
               </div>
@@ -366,7 +367,7 @@ export default function MobileHomeScreen() {
         {showInstall && <InstallAppCard />}
 
         {updatedAt && (
-          <p className="text-center text-[11px] text-slate-400 pt-1">Actualizado {timeAgo(updatedAt, now)}</p>
+          <p className="text-center text-chico text-slate-400 pt-1">Actualizado {timeAgo(updatedAt, now)}</p>
         )}
       </div>
     </div>
@@ -389,7 +390,7 @@ function StatCard({ label, value, sub, tone, loading }: { label: string; value?:
       ) : (
         <p className={`text-[19px] font-bold tracking-tight tabular-nums mt-0.5 ${tone}`}>{money(value || 0)}</p>
       )}
-      <p className="text-[11px] text-slate-400 mt-0.5">{sub}</p>
+      <p className="text-chico text-slate-400 mt-0.5">{sub}</p>
     </div>
   );
 }
@@ -409,7 +410,7 @@ function QuickAction({ icon: Icon, label, onClick }: { icon: any; label: string;
       <span className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center">
         <Icon className="w-[18px] h-[18px] text-rose-600" />
       </span>
-      <span className="text-[11.5px] font-medium text-slate-700">{label}</span>
+      <span className="text-chico font-medium text-slate-700">{label}</span>
     </button>
   );
 }

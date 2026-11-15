@@ -8,6 +8,7 @@ import { flushScans, queuedScans } from '../../utils/scanQueue';
 import { useScanJob } from '../../utils/scanInvoiceJob';
 import { useManagerAccess } from '../../utils/managerAccess';
 import { ScreenHeader, headerInput, Chips, Sheet, EmptyState, ListSkeleton, money, qty } from './ui';
+import { Money } from '../ui/Money';
 
 type Filter = 'ALL' | 'OWED' | 'PAID';
 
@@ -63,11 +64,11 @@ export default function MobilePurchasesScreen() {
       >
         <div className="grid grid-cols-2 gap-2 mb-3">
           <div className="rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-3 py-2.5">
-            <p className="text-[11.5px] text-rose-100">Comprado este mes</p>
+            <p className="text-chico text-rose-100">Comprado este mes</p>
             <p className="text-[18px] font-bold tabular-nums">{money(monthTotal)}</p>
           </div>
           <div className="rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-3 py-2.5">
-            <p className="text-[11.5px] text-rose-100">Falta pagar</p>
+            <p className="text-chico text-rose-100">Falta pagar</p>
             <p className="text-[18px] font-bold tabular-nums">{money(owed.reduce((s, p) => s + p.total, 0))}</p>
           </div>
         </div>
@@ -125,8 +126,8 @@ export default function MobilePurchasesScreen() {
                   <span className="text-right shrink-0">
                     <span className="block text-[14.5px] font-semibold text-slate-900 tabular-nums">{money(p.total)}</span>
                     {p.status === 'PENDING'
-                      ? <span className="block text-[11px] font-semibold text-amber-700">Por revisar</span>
-                      : <span className={`block text-[11px] font-semibold ${p.paymentStatus === 'OWED' ? 'text-red-600' : 'text-emerald-600'}`}>{p.paymentStatus === 'OWED' ? 'A pagar' : 'Pagada'}</span>}
+                      ? <span className="block text-chico font-semibold text-amber-700">Por revisar</span>
+                      : <span className={`block text-chico font-semibold ${p.paymentStatus === 'OWED' ? 'text-red-600' : 'text-emerald-600'}`}>{p.paymentStatus === 'OWED' ? 'A pagar' : 'Pagada'}</span>}
                   </span>
                 </button>
               ))}
@@ -141,7 +142,7 @@ export default function MobilePurchasesScreen() {
         {selected && (
           <div className="space-y-4 pt-1">
             <div className="text-center">
-              <p className="text-[30px] font-bold text-slate-900 tabular-nums tracking-tight">{money(selected.total)}</p>
+              <p className="text-[30px] font-bold text-slate-900 tabular-nums tracking-tight"><Money value={selected.total} centavos="nunca" /></p>
               <p className="text-[13px] text-slate-500">
                 {new Date(selected.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}
                 {selected.invoiceNumber ? ` · Factura ${selected.invoiceNumber}` : ''}
