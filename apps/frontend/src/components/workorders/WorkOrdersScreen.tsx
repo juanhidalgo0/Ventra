@@ -12,7 +12,10 @@ import { useMobileFocus } from '../mobile/MobileShell';
 import { useCashSession } from '../mobile/useCashSession';
 import { getPaymentMethods } from '../mobile/checkout';
 import { parseAmount, ScreenHeader, HeaderAction, Chips, headerInput } from '../mobile/ui';
-import { PageHeader, StatCard, Segmented, EmptyState, ui } from '../ui/Page';
+import { PageHeader, StatCard, Segmented, ui } from '../ui/Page';
+import { EmptyState } from '../ui/EmptyState';
+import { Money } from '../ui/Money';
+import { SkeletonList } from '../ui/Skeleton';
 import DocumentPreview from '../common/DocumentPreview';
 import { loadEmisor, MissingStoreNameError, type Emisor } from '../pos/SalesNoteSheet';
 import { WorkOrderReceipt, PRIORITY_LABEL } from './WorkOrderReceipt';
@@ -125,10 +128,10 @@ export default function WorkOrdersScreen() {
   const newButton = production ? undefined : <button onClick={() => setEditing(blankOrder())} className={`${ui.btn} ${ui.btnPrimary}`}><Plus className="w-4 h-4" /> Nuevo encargo</button>;
 
   const list = orders === null ? (
-    <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 text-slate-400 animate-spin" /></div>
+    <div className="rounded-2xl bg-white border border-slate-200 px-4"><SkeletonList rows={5} /></div>
   ) : !orders.length ? (
     <div className="rounded-2xl bg-white border border-slate-200">
-      <EmptyState icon={ClipboardList}
+      <EmptyState dibujo={search ? 'busqueda' : 'lista'}
         title={search ? 'Sin resultados' : filter === 'ACTIVOS' ? 'No hay encargos para entregar' : 'No hay encargos acá'}
         description={search ? 'Probá con otro nombre, trabajo o número.' : production ? 'Cuando el mostrador cargue un trabajo, aparece acá.' : 'Cargá el primero: cliente, trabajo, fecha de entrega y seña.'}
         action={search ? undefined : newButton} />
@@ -202,7 +205,7 @@ export default function WorkOrdersScreen() {
           <StatCard label="Atrasados" value={stats.late} icon={AlertTriangle} tone={stats.late ? 'danger' : 'neutral'} valueTone={stats.late ? 'danger' : 'neutral'} hint="Ya pasó la fecha de entrega" />
           <StatCard label="Para hoy" value={stats.today} icon={CalendarClock} tone="brand" hint="Se entregan hoy" />
           <StatCard label="Listos para retirar" value={stats.ready} icon={PackageCheck} tone="success" hint={production ? 'Ya terminados' : 'Avisale al cliente'} onClick={() => setFilter('LISTO')} />
-          {!production && <StatCard label="Por cobrar" value={money(stats.toCollect)} icon={Wallet} tone="warning" hint={`${stats.count} encargo${stats.count === 1 ? '' : 's'} sin entregar`} />}
+          {!production && <StatCard label="Por cobrar" value={<Money value={stats.toCollect} />} icon={Wallet} tone="warning" hint={`${stats.count} encargo${stats.count === 1 ? '' : 's'} sin entregar`} />}
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <Segmented<Filter> options={filters.map(({ id, label }) => ({ id, label }))} value={filter} onChange={setFilter} />

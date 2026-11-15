@@ -355,7 +355,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
               <button key={k} onClick={() => setDay(k)} className={`ag-press transition-colors ${mobile ? 'h-16' : 'h-14'} min-w-0 rounded-xl flex flex-col items-center justify-center ${on ? 'bg-rose-600 text-white' : k === today ? 'bg-rose-50 text-rose-700' : 'text-slate-700 hover:bg-slate-50'}`}>
                 <span className="text-[11px] font-semibold uppercase opacity-80">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
                 <span className="text-[17px] font-bold leading-tight">{+k.slice(8)}</span>
-                <span className={`text-[10px] font-semibold ${on ? 'text-white/85' : 'text-slate-400'}`}>{n ? (mobile ? n : `${n} turno${n === 1 ? '' : 's'}`) : '·'}</span>
+                <span className={`text-nota font-semibold ${on ? 'text-white/85' : 'text-slate-400'}`}>{n ? (mobile ? n : `${n} turno${n === 1 ? '' : 's'}`) : '·'}</span>
               </button>
             );
           })}
@@ -730,7 +730,7 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
           {/* Horas */}
           <div className="relative">
             {Array.from({ length: endH - startH }, (_, i) => (
-              <span key={i} className="absolute right-2 text-[10.5px] text-slate-400 tabular-nums -translate-y-1/2" style={{ top: i * 60 * PX }}>{i ? hhmm((startH + i) * 60) : ''}</span>
+              <span key={i} className="absolute right-2 text-nota text-slate-400 tabular-nums -translate-y-1/2" style={{ top: i * 60 * PX }}>{i ? hhmm((startH + i) * 60) : ''}</span>
             ))}
           </div>
           {days.map((k) => {
@@ -741,7 +741,7 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
                 {Array.from({ length: endH - startH }, (_, i) => <span key={i} className="absolute inset-x-0 border-t border-slate-100" style={{ top: i * 60 * PX }} />)}
                 {list.filter((b) => b.kind === 'block').map((b) => (
                   <button key={b.id} onClick={() => onOpen(b)} title={`Bloqueado${b.reason ? ` · ${b.reason}` : ''}`}
-                    className="absolute inset-x-0.5 rounded-md bg-slate-100 border border-dashed border-slate-300 text-[10.5px] text-slate-500 px-1 overflow-hidden text-left"
+                    className="absolute inset-x-0.5 rounded-md bg-slate-100 border border-dashed border-slate-300 text-nota text-slate-500 px-1 overflow-hidden text-left"
                     style={{ top: top(b.startMin), height: Math.max(14, (Math.min(b.endMin, endH * 60) - Math.max(b.startMin, startH * 60)) * PX) }}>
                     Bloqueado{b.reason ? ` · ${b.reason}` : ''}
                   </button>
@@ -756,8 +756,8 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
                       className={`ag-item absolute rounded-md px-1.5 py-0.5 text-left overflow-hidden hover:brightness-95 transition ${faded ? 'opacity-60' : ''}`}
                       title={`${hhmm(b.startMin)} ${b.customerName} · ${b.serviceName}`}>
                       <span className="block text-[11px] font-bold text-slate-900 truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
-                      {h > 30 && <span className="block text-[10.5px] text-slate-600 truncate leading-tight">{b.serviceName}</span>}
-                      {b.payment && h > 44 && <span className="block text-[10px] font-semibold text-emerald-700">Cobrado</span>}
+                      {h > 30 && <span className="block text-nota text-slate-600 truncate leading-tight">{b.serviceName}</span>}
+                      {b.payment && h > 44 && <span className="block text-nota font-semibold text-emerald-700">Cobrado</span>}
                     </button>
                   );
                 })}
@@ -891,7 +891,7 @@ function DayPicker({ value, onChange, days = 30 }: { value: string; onChange: (k
     <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
       {Array.from({ length: days }, (_, i) => addDays(today, i)).map((k) => (
         <button key={k} onClick={() => onChange(k)} className={`ag-press transition-colors w-14 h-14 shrink-0 rounded-xl flex flex-col items-center justify-center border ${k === value ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>
-          <span className="text-[10.5px] font-semibold uppercase opacity-80">{i18nShort(k)}</span>
+          <span className="text-nota font-semibold uppercase opacity-80">{i18nShort(k)}</span>
           <span className="text-[16px] font-bold leading-tight">{+k.slice(8)}</span>
         </button>
       ))}
