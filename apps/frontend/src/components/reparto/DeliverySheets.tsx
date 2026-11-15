@@ -222,7 +222,7 @@ export function DeliverySheet({ run, order, onClose, onSaved }: { run: any; orde
                     <button onClick={() => step(it, -1)} className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center cursor-pointer" aria-label="Uno menos"><Minus className="w-4 h-4" /></button>
                     <span className="min-w-10 text-center leading-none">
                       <span className="block text-[15px] font-bold">{qty(size ? left / size : left)}</span>
-                      <span className="block text-[9.5px] font-semibold text-slate-500 uppercase mt-0.5">{size ? 'bultos' : 'u.'}</span>
+                      <span className="block text-nota font-semibold text-slate-500 mt-0.5">{size ? 'bultos' : 'u.'}</span>
                     </span>
                     <button onClick={() => step(it, 1)} className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center cursor-pointer" aria-label="Uno más"><Plus className="w-4 h-4" /></button>
                   </div>

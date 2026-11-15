@@ -566,11 +566,11 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <div className="max-w-3xl mx-auto px-4 py-4 space-y-4 pb-28">
                     <div data-tour="ruta-driver" className="grid grid-cols-2 gap-2">
             <button onClick={() => !isDriver && editField('driverName', 'Nombre del chofer')} className="text-left px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-slate-300">
-              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Chofer</p>
+              <p className="text-nota font-semibold text-slate-500">Chofer</p>
               <p className="text-[14.5px] font-bold text-slate-900 truncate">{run.driverName || <span className="text-slate-400 font-medium">Sin asignar</span>}</p>
             </button>
             <button onClick={() => !isDriver && editField('vehicle', 'Vehículo')} className="text-left px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-slate-300">
-              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Vehículo</p>
+              <p className="text-nota font-semibold text-slate-500">Vehículo</p>
               <p className="text-[14.5px] font-bold text-slate-900 truncate">{run.vehicle || <span className="text-slate-400 font-medium">Sin indicar</span>}</p>
             </button>
           </div>
@@ -578,7 +578,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <div className="grid grid-cols-3 gap-2">
             {[['Paradas', String(orders.length)], ['Bultos', qty(bultos)], ['A cobrar', money(total)]].map(([l, v]) => (
               <div key={l} className="px-3 py-2.5 rounded-xl bg-white border border-slate-200">
-                <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{l}</p>
+                <p className="text-nota font-semibold text-slate-500">{l}</p>
                 <p className="text-[16px] font-bold text-slate-900 truncate">{v}</p>
               </div>
             ))}
@@ -747,10 +747,10 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </>
           ) : (
             <div className="flex-1 grid grid-cols-3 gap-2 text-center">
-              <div><p className="text-[11px] font-semibold text-slate-500 uppercase">Efectivo esperado</p><p className="text-[15px] font-bold text-slate-900">{money(run.expectedCash || 0)}</p></div>
-              <div><p className="text-[11px] font-semibold text-slate-500 uppercase">Entregó</p><p className="text-[15px] font-bold text-slate-900">{run.cashReceived == null ? '—' : money(run.cashReceived)}</p></div>
+              <div><p className="text-nota font-semibold text-slate-500">Efectivo esperado</p><p className="text-[15px] font-bold text-slate-900">{money(run.expectedCash || 0)}</p></div>
+              <div><p className="text-nota font-semibold text-slate-500">Entregó</p><p className="text-[15px] font-bold text-slate-900">{run.cashReceived == null ? '—' : money(run.cashReceived)}</p></div>
               <div>
-                <p className="text-[11px] font-semibold text-slate-500 uppercase">Diferencia</p>
+                <p className="text-nota font-semibold text-slate-500">Diferencia</p>
                 {(() => { const d = run.cashReceived == null ? 0 : Math.round((run.cashReceived - (run.expectedCash || 0)) * 100) / 100; return <p className={`text-[15px] font-bold ${Math.abs(d) < 0.01 ? 'text-emerald-700' : d < 0 ? 'text-rose-700' : 'text-amber-700'}`}>{Math.abs(d) < 0.01 ? 'Justa' : (d < 0 ? '−' : '+') + money(Math.abs(d))}</p>; })()}
               </div>
             </div>
@@ -760,7 +760,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
       {askPay && (
         <div className="fixed inset-0 z-[200] bg-slate-900/50 flex items-end sm:items-center justify-center" onClick={() => setAskPay(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Cómo pagaron" className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Cómo pagaron" className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] space-y-3" onClick={(e) => e.stopPropagation()}>
             <p className="text-[17px] font-bold text-slate-900">¿Cómo pagaron?</p>
             <p className="text-[13px] text-slate-500 -mt-1">Las {plural(picked.size, 'parada', 'paradas')} quedan como "Entregado todo" ({money(pickedTotal)}). Si alguna pagó distinto, corregila después.</p>
             {([['cash', 'Todas en efectivo'], ['transfer', 'Todas por transferencia'], ['debt', 'Ninguna pagó (a cuenta corriente)']] as const).map(([k, l]) => (
@@ -789,7 +789,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
       {adding && (
         <div className="fixed inset-0 z-[200] bg-slate-900/50 flex items-end sm:items-center justify-center" onClick={() => setAdding(null)}>
-          <div className="w-full sm:max-w-2xl bg-slate-50 rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full sm:max-w-2xl bg-slate-50 rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 flex items-center justify-between border-b border-slate-200">
               <p className="text-[16px] font-bold text-slate-900">Agregar pedidos al reparto</p>
               <button onClick={() => setAdding(null)} className="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Cerrar"><X className="w-5 h-5 text-slate-500" /></button>

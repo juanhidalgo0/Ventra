@@ -68,7 +68,7 @@ export default function DistribReportsScreen() {
   };
 
   const card = 'rounded-2xl bg-white border border-slate-200';
-  const th = 'px-3 py-2 text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap';
+  const th = 'px-3 py-2 text-left text-chico font-semibold text-slate-500 whitespace-nowrap';
   const td = 'px-3 py-2.5 text-[14px] text-slate-800 whitespace-nowrap';
   const num = 'text-right tabular-nums';
 
@@ -251,7 +251,7 @@ export default function DistribReportsScreen() {
       <div className={`max-w-5xl mx-auto space-y-4 ${phone ? 'px-4 pt-4 pb-24' : ''}`}>
         {!phone && <div className="flex items-center gap-2">
           <button onClick={() => navigate(-1)} className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" aria-label="Volver"><ArrowLeft className="w-5 h-5 text-slate-700" /></button>
-          <h1 className="flex-1 text-[22px] font-bold text-slate-900">Informes</h1>
+          <h1 className="flex-1 text-titulo font-bold text-slate-900">Informes</h1>
           <button onClick={load} className="w-10 h-10 rounded-xl border border-slate-200 bg-white flex items-center justify-center cursor-pointer" aria-label="Actualizar"><RefreshCw className={`w-4 h-4 text-slate-600 ${loading ? 'animate-spin' : ''}`} /></button>
         </div>}
 
@@ -315,7 +315,7 @@ function PhoneList({ items }: { items: { key: string; title: string; value: stri
 function Stat({ label, value, tone = '' }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-2xl bg-white border border-slate-200 px-4 py-3">
-      <p className="text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="text-chico font-semibold text-slate-500">{label}</p>
       <p className={`text-[19px] font-bold text-slate-900 tabular-nums ${tone}`}>{value}</p>
     </div>
   );

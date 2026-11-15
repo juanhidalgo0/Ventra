@@ -64,7 +64,8 @@ export default function CashRegisterScreen() {
 
   // Calculate session totals
   const salesTotal = session?.sales?.reduce((s: number, v: any) => s + v.total, 0) || 0;
-  const salesCount = session?.sales?.length || 0;
+  // El backend manda una sola "venta" que junta todas (para no bajar cada una): la cantidad real viene en salesCount
+  const salesCount = session?.salesCount ?? session?.sales?.length ?? 0;
 
   // Calculate VIRTUAL1 and VIRTUAL2 sales breakdown
   const virtual1SalesBreakdown = session?.sales?.reduce((acc: Record<string, number>, v: any) => {

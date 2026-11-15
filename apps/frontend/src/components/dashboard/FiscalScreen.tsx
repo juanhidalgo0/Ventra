@@ -306,7 +306,7 @@ export default function FiscalScreen() {
   const modoActual = !delegacion ? 'OWN' : modo ?? (config?.certSource === 'DELEGATED' && config?.enabled ? 'DELEGATED' : 'OWN');
   const inputCls = 'w-full h-9 bg-white dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg px-3 text-sm font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-500 transition-all';
   const dateCls = 'h-9 w-[150px] bg-white dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-lg px-2 text-sm font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-emerald-500';
-  const labelCls = 'block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1';
+  const labelCls = 'block text-chico font-semibold text-slate-600 dark:text-slate-400 mb-1';
   const cardCls = 'card p-5 space-y-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl';
   const titleCls = 'text-[13px] font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800';
 
@@ -488,7 +488,7 @@ export default function FiscalScreen() {
             <li>
               En <em>Representante</em> poné la CUIT de Ventra{' '}
               {ventraCuit ? (
-                <button onClick={() => copiar(ventraCuit)} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 font-mono font-bold text-emerald-800 cursor-pointer" title="Copiar">
+                <button onClick={() => copiar(ventraCuit)} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 font-mono font-bold text-emerald-800 cursor-pointer" title="Copiar">
                   {ventraCuit} <Copy className="w-3 h-3" />
                 </button>
               ) : <span className="text-slate-500">(aparece acá cuando Ventra la tenga habilitada)</span>}{' '}
@@ -616,7 +616,7 @@ export default function FiscalScreen() {
           {tab === 'UNINVOICED' ? (
             <table className="w-full text-[12.5px]">
               <thead className="bg-slate-50 dark:bg-slate-850 text-slate-500">
-                <tr>{['Venta', 'Fecha', 'Cliente', 'Total', ''].map((h) => <th key={h} className="text-left font-bold uppercase tracking-wider text-[10px] px-4 py-2">{h}</th>)}</tr>
+                <tr>{['Venta', 'Fecha', 'Cliente', 'Total', ''].map((h) => <th key={h} className="text-left font-semibold text-chico px-4 py-2">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {uninvoiced.map((s) => (
@@ -641,7 +641,7 @@ export default function FiscalScreen() {
           ) : (
             <table className="w-full text-[12.5px]">
               <thead className="bg-slate-50 dark:bg-slate-850 text-slate-500">
-                <tr>{['Fecha', 'Comprobante', 'Venta', 'Cliente', 'Total', 'Estado', ''].map((h) => <th key={h} className="text-left font-bold uppercase tracking-wider text-[10px] px-4 py-2">{h}</th>)}</tr>
+                <tr>{['Fecha', 'Comprobante', 'Venta', 'Cliente', 'Total', 'Estado', ''].map((h) => <th key={h} className="text-left font-semibold text-chico px-4 py-2">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {docs.map((d) => (
@@ -650,7 +650,7 @@ export default function FiscalScreen() {
                     <td className="px-4 py-2 whitespace-nowrap">
                       <span className={`font-semibold ${d.kind === 'NOTA_CREDITO' ? 'text-red-700 dark:text-red-400' : 'text-slate-800 dark:text-slate-200'}`}>{nombreComprobante(d.type) || (d.kind === 'NOTA_CREDITO' ? 'Nota de crédito' : 'Factura')}</span>
                       {d.number ? <span className="block font-mono text-[11px] text-slate-500">{numeroComprobante(d.pointOfSale, d.number)}</span> : null}
-                      {d.environment !== 'PRODUCCION' && <span className="block text-[9.5px] font-bold text-amber-700">PRUEBA</span>}
+                      {d.environment !== 'PRODUCCION' && <span className="block text-nota font-bold text-amber-700">Prueba</span>}
                     </td>
                     <td className="px-4 py-2 font-bold text-slate-700 dark:text-slate-300">#{d.saleNumber ?? '—'}</td>
                     <td className="px-4 py-2 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={docReceptor(d.receptor)}>{docReceptor(d.receptor)}</td>
@@ -719,9 +719,9 @@ function Estado({ d }: { d: Doc }) {
         <span className={`inline-flex items-center gap-1 font-bold ${anulada ? 'text-slate-500' : 'text-emerald-700 dark:text-emerald-400'}`}>
           <CheckCircle2 className="w-3.5 h-3.5" /> {anulada ? 'Anulada' : 'Autorizada'}
         </span>
-        <span className="block font-mono text-[10.5px] text-slate-500" title={`Vence ${d.caeExpiresAt ? new Date(d.caeExpiresAt).toLocaleDateString('es-AR') : '—'}`}>CAE {d.cae}</span>
-        {d.creditedBy && <span className="block text-[10.5px] text-red-600">NC {d.creditedBy.number ? numeroComprobante(d.creditedBy.pointOfSale, d.creditedBy.number) : (d.creditedBy.status === 'PENDING' ? 'en cola' : d.creditedBy.status.toLowerCase())}</span>}
-        {d.kind === 'NOTA_CREDITO' && d.assoc && <span className="block text-[10.5px] text-slate-500">Anula {nombreComprobante(d.assoc.type)} {numeroComprobante(d.assoc.pointOfSale, d.assoc.number)}</span>}
+        <span className="block font-mono text-nota text-slate-500" title={`Vence ${d.caeExpiresAt ? new Date(d.caeExpiresAt).toLocaleDateString('es-AR') : '—'}`}>CAE {d.cae}</span>
+        {d.creditedBy && <span className="block text-nota text-red-600">NC {d.creditedBy.number ? numeroComprobante(d.creditedBy.pointOfSale, d.creditedBy.number) : (d.creditedBy.status === 'PENDING' ? 'en cola' : d.creditedBy.status.toLowerCase())}</span>}
+        {d.kind === 'NOTA_CREDITO' && d.assoc && <span className="block text-nota text-slate-500">Anula {nombreComprobante(d.assoc.type)} {numeroComprobante(d.assoc.pointOfSale, d.assoc.number)}</span>}
       </div>
     );
   }
@@ -736,7 +736,7 @@ function Estado({ d }: { d: Doc }) {
         <span className={`inline-flex items-center gap-1 font-bold ${d.errorKind === 'CONFIG' ? 'text-red-600' : 'text-amber-700'}`}>
           <Clock className="w-3.5 h-3.5" /> {texto}
         </span>
-        {d.error && <span className="block text-[10.5px] text-slate-500 line-clamp-2" title={d.error}>{d.error}</span>}
+        {d.error && <span className="block text-nota text-slate-500 line-clamp-2" title={d.error}>{d.error}</span>}
       </div>
     );
   }
@@ -744,7 +744,7 @@ function Estado({ d }: { d: Doc }) {
     return (
       <div className="space-y-0.5">
         <span className="inline-flex items-center gap-1 font-bold text-red-600"><XCircle className="w-3.5 h-3.5" /> Rechazada</span>
-        {d.error && <span className="block text-[10.5px] text-red-700 dark:text-red-400 line-clamp-3" title={d.error}>{d.error}</span>}
+        {d.error && <span className="block text-nota text-red-700 dark:text-red-400 line-clamp-3" title={d.error}>{d.error}</span>}
       </div>
     );
   }
