@@ -37,7 +37,7 @@ export function Money({
     >
       <span aria-hidden="true">
         {signo}
-        <span className="text-[0.75em] mr-[0.12em]">{p.simbolo}</span>
+        <span className="text-[0.75em] mr-[0.2em]">{p.simbolo}</span>
         {p.entero}
         {p.decimales && <span className="text-[0.75em]">{p.decimales}</span>}
       </span>

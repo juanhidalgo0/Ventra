@@ -33,7 +33,12 @@ import {
   ResponsiveContainer 
 } from 'recharts';
 import LowStockAlertsModal from './LowStockAlertsModal';
-import { PageHeader, Panel, StatCard, EmptyState, Segmented, ui } from '../ui/Page';
+import { PageHeader, Panel, StatCard, Segmented } from '../ui/Page';
+import { EmptyState } from '../ui/EmptyState';
+import { Button } from '../ui/Button';
+import { Select, fieldClasses } from '../ui/Field';
+import { Money } from '../ui/Money';
+import { SkeletonCards, Skeleton } from '../ui/Skeleton';
 import { escapeHtml } from '../../utils/escapeHtml';
 
 export default function DashboardScreen() {
@@ -293,13 +298,11 @@ export default function DashboardScreen() {
     // Esqueleto con la forma de la pantalla: se nota que carga sin un spinner suelto
     return (
       <div className="h-full overflow-hidden p-2 sm:p-3 space-y-5">
-        <div className="h-12 w-64 rounded-lg bg-slate-200/60 dark:bg-slate-800 animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="h-[132px] rounded-2xl bg-slate-200/50 dark:bg-slate-800 animate-pulse" />)}
-        </div>
+        <Skeleton className="h-12 w-64" />
+        <SkeletonCards />
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-          <div className="lg:col-span-3 h-[360px] rounded-2xl bg-slate-200/50 dark:bg-slate-800 animate-pulse" />
-          <div className="h-[360px] rounded-2xl bg-slate-200/50 dark:bg-slate-800 animate-pulse" />
+          <Skeleton className="lg:col-span-3 h-[360px] rounded-2xl" />
+          <Skeleton className="h-[360px] rounded-2xl" />
         </div>
       </div>
     );
@@ -313,7 +316,7 @@ export default function DashboardScreen() {
   const activityDot: Record<string, string> = {
     SALE: 'bg-rose-500',
     CASH_REGISTER: 'bg-slate-400',
-    PRODUCT: 'bg-sky-500',
+    PRODUCT: 'bg-slate-600',
     PURCHASE: 'bg-amber-500',
   };
 
@@ -332,39 +335,31 @@ export default function DashboardScreen() {
               />
               {filterMode === 'month' && (
                 <>
-                  <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className={ui.field}>
+                  <Select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="w-[150px]" aria-label="Mes">
                     {months.map((m, idx) => <option key={m} value={idx}>{m}</option>)}
-                  </select>
-                  <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className={ui.field}>
+                  </Select>
+                  <Select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="w-[104px]" aria-label="Año">
                     {years.map((y) => <option key={y} value={y}>{y}</option>)}
-                  </select>
+                  </Select>
                 </>
               )}
               {filterMode === 'day' && (
-                <input type="date" value={selectedDay} onChange={(e) => setSelectedDay(e.target.value)} className={ui.field} />
+                <input type="date" value={selectedDay} onChange={(e) => setSelectedDay(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} />
               )}
               {filterMode === 'range' && (
                 <>
-                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={ui.field} aria-label="Desde" />
-                  <span className="text-[13px] text-slate-400">a</span>
-                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={ui.field} aria-label="Hasta" />
+                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} aria-label="Desde" />
+                  <span className="text-cuerpo text-slate-400">a</span>
+                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} aria-label="Hasta" />
                 </>
               )}
               <span className="hidden sm:block w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1" />
-              <button
-                onClick={exportConsolidatedExcel}
-                className={`${ui.btn} ${ui.btnSecondary}`}
-                title="Descargar Excel con todos los datos consolidados del período"
-              >
-                <Download className="w-4 h-4 text-emerald-600" /> Excel
-              </button>
-              <button
-                onClick={exportConsolidatedPDF}
-                className={`${ui.btn} ${ui.btnDark}`}
-                title="Exportar reporte financiero PDF del período"
-              >
-                <FileText className="w-4 h-4" /> PDF consolidado
-              </button>
+              <Button icon={Download} onClick={exportConsolidatedExcel} title="Descargar Excel con todos los datos del período">
+                Excel
+              </Button>
+              <Button icon={FileText} onClick={exportConsolidatedPDF} title="Descargar el resumen del período en PDF">
+                PDF consolidado
+              </Button>
             </>
           }
         />
@@ -373,17 +368,16 @@ export default function DashboardScreen() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             label={filterMode === 'month' ? 'Ventas del mes' : filterMode === 'day' ? 'Ventas del día' : 'Ventas del período'}
-            value={fmt(revenue)}
-            hint={`Ganancia neta ${fmt(netProfit)}`}
+            value={<Money value={revenue} />}
+            hint={<>Ganancia neta <Money value={netProfit} /></>}
             icon={TrendingUp}
             tone="brand"
           />
           <StatCard
             label="Transacciones"
             value={(summary?.totalSales || 0).toLocaleString('es-AR')}
-            hint={summary?.totalSales > 0 ? `Ticket promedio ${fmt(revenue / summary.totalSales)}` : 'Todavía sin ventas'}
+            hint={summary?.totalSales > 0 ? <>Ticket promedio <Money value={revenue / summary.totalSales} /></> : 'Todavía sin ventas'}
             icon={ShoppingCart}
-            tone="info"
           />
           <StatCard
             label="Productos"
@@ -408,9 +402,9 @@ export default function DashboardScreen() {
             className="lg:col-span-3"
             title="Ingresos y ganancia"
             action={
-              <div className="flex items-center gap-4 text-[12.5px] text-slate-500">
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#0E6E52]" /> Ingresos</span>
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#34AC7E]" /> Ganancia neta</span>
+              <div className="flex items-center gap-4 text-chico text-slate-500">
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-600" /> Ingresos</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" /> Ganancia neta</span>
               </div>
             }
           >
@@ -423,11 +417,11 @@ export default function DashboardScreen() {
                       <stop offset="95%" stopColor="#0E6E52" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#34AC7E" stopOpacity={0.12} />
-                      <stop offset="95%" stopColor="#34AC7E" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#93AE25" stopOpacity={0.12} />
+                      <stop offset="95%" stopColor="#93AE25" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid vertical={false} stroke="#eef2f6" />
+                  <CartesianGrid vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} dy={6} />
                   <YAxis
                     stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} width={64}
@@ -435,12 +429,12 @@ export default function DashboardScreen() {
                   />
                   <Tooltip
                     formatter={(value) => fmt(Number(value))}
-                    contentStyle={{ borderRadius: 10, border: '1px solid #e2e8f0', boxShadow: '0 8px 24px -12px rgba(15,23,42,.25)', fontSize: 12.5, padding: '8px 12px' }}
+                    contentStyle={{ borderRadius: 10, border: '1px solid #e2e8f0', boxShadow: '0 8px 24px -12px rgba(15,23,42,.25)', fontSize: 12, padding: '8px 12px' }}
                     labelStyle={{ fontWeight: 600, color: '#0f172a', marginBottom: 4 }}
                     cursor={{ stroke: '#cbd5e1', strokeDasharray: '4 4' }}
                   />
                   <Area type="monotone" name="Ingresos" dataKey="sales" stroke="#0E6E52" strokeWidth={2.25} fill="url(#colorSales)" isAnimationActive={false} />
-                  <Area type="monotone" name="Ganancia neta" dataKey="profit" stroke="#34AC7E" strokeWidth={2.25} fill="url(#colorProfit)" isAnimationActive={false} />
+                  <Area type="monotone" name="Ganancia neta" dataKey="profit" stroke="#93AE25" strokeWidth={2.25} fill="url(#colorProfit)" isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -449,16 +443,16 @@ export default function DashboardScreen() {
           <Panel title="Resumen financiero">
             <dl className="divide-y divide-slate-100 dark:divide-slate-800">
               {[
-                { label: 'Ganancia bruta', val: fmt(summary?.totalRevenue || 0), cls: 'text-slate-900 dark:text-white', icon: ArrowUpRight, iconCls: 'text-emerald-500' },
-                { label: 'Egresos operativos', val: fmt(summary?.expenses || 0), cls: summary?.expenses > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white', icon: ArrowDownRight, iconCls: 'text-red-500' },
-                { label: 'Ganancia neta', val: fmt(netProfit), cls: netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600', icon: DollarSign, iconCls: 'text-emerald-500' },
+                { label: 'Ganancia bruta', val: <Money value={summary?.totalRevenue || 0} />, cls: 'text-slate-900 dark:text-white', icon: ArrowUpRight, iconCls: 'text-emerald-500' },
+                { label: 'Egresos operativos', val: <Money value={-(summary?.expenses || 0)} negativoRojo={false} />, cls: summary?.expenses > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white', icon: ArrowDownRight, iconCls: 'text-red-500' },
+                { label: 'Ganancia neta', val: <Money value={netProfit} />, cls: netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400', icon: DollarSign, iconCls: 'text-emerald-500' },
                 { label: 'Rendimiento neto', val: `${netYield}%`, cls: 'text-slate-900 dark:text-white', icon: PieChart, iconCls: 'text-slate-400' },
               ].map((item) => (
                 <div key={item.label} className="py-3.5 first:pt-1 last:pb-0">
-                  <dt className="flex items-center gap-1.5 text-[12.5px] text-slate-500 dark:text-slate-400">
-                    <item.icon className={`w-3.5 h-3.5 ${item.iconCls}`} /> {item.label}
+                  <dt className="flex items-center gap-1.5 text-chico text-slate-500 dark:text-slate-400">
+                    <item.icon className={`size-4 ${item.iconCls}`} /> {item.label}
                   </dt>
-                  <dd className={`text-[19px] font-bold tracking-[-0.02em] mt-1 ${item.cls}`}>{item.val}</dd>
+                  <dd className={`text-titulo font-bold tracking-[-0.02em] mt-1 ${item.cls}`}>{item.val}</dd>
                 </div>
               ))}
             </dl>
@@ -470,14 +464,14 @@ export default function DashboardScreen() {
           <Panel title="Resumen del mes">
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {[
-                { label: 'Efectivo del mes', icon: Wallet, value: fmt(summary?.monthlyStats?.cash) },
-                { label: 'Facturación', icon: FileText, value: fmt(summary?.monthlyStats?.revenue) },
-                { label: 'Compras del mes', icon: Package, value: fmt(summary?.monthlyStats?.purchases) },
-                { label: 'Pagos a proveedores', icon: Truck, value: fmt(summary?.monthlyStats?.supplierPayments) },
-                { label: 'Ventas por cajas', icon: Calculator, value: fmt(summary?.monthlyStats?.boxSales) },
-                { label: 'Consumo interno', icon: ShoppingCart, value: fmt(summary?.monthlyStats?.internalConsumption) },
+                { label: 'Efectivo del mes', icon: Wallet, value: <Money value={summary?.monthlyStats?.cash || 0} /> },
+                { label: 'Facturación', icon: FileText, value: <Money value={summary?.monthlyStats?.revenue || 0} /> },
+                { label: 'Compras del mes', icon: Package, value: <Money value={summary?.monthlyStats?.purchases || 0} /> },
+                { label: 'Pagos a proveedores', icon: Truck, value: <Money value={summary?.monthlyStats?.supplierPayments || 0} /> },
+                { label: 'Ventas por cajas', icon: Calculator, value: <Money value={summary?.monthlyStats?.boxSales || 0} /> },
+                { label: 'Consumo interno', icon: ShoppingCart, value: <Money value={summary?.monthlyStats?.internalConsumption || 0} /> },
               ].map((item) => (
-                <li key={item.label} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-[13px]">
+                <li key={item.label} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-cuerpo">
                   <span className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300 min-w-0">
                     <item.icon className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={2} />
                     <span className="truncate">{item.label}</span>
@@ -490,19 +484,19 @@ export default function DashboardScreen() {
 
           <Panel title="Mejores clientes" bodyClassName="overflow-y-auto custom-scrollbar max-h-[300px]">
             {(!dashboardData?.topClients || dashboardData.topClients.length === 0) ? (
-              <EmptyState icon={Users} title="Sin ventas a cuenta corriente" description="Cuando vendas a clientes con cuenta corriente, los que más compran aparecen acá." />
+              <EmptyState compacto dibujo="clientes" title="Sin ventas a cuenta corriente" description="Cuando vendas a clientes con cuenta corriente, los que más compran aparecen acá." />
             ) : (
               <ol className="divide-y divide-slate-100 dark:divide-slate-800">
                 {dashboardData.topClients.map((client: any, i: number) => (
                   <li key={client.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-[12px] font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
+                      <span className="size-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-chico font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 truncate">{client.name}</p>
-                        <p className="text-[12px] text-slate-500">{client.salesCount} {client.salesCount === 1 ? 'compra' : 'compras'}</p>
+                        <p className="text-cuerpo font-semibold text-slate-800 dark:text-slate-100 truncate">{client.name}</p>
+                        <p className="text-chico text-slate-500">{client.salesCount} {client.salesCount === 1 ? 'compra' : 'compras'}</p>
                       </div>
                     </div>
-                    <span className="text-[13px] font-semibold text-slate-900 dark:text-white shrink-0">{fmt(client.totalSpent)}</span>
+                    <Money value={client.totalSpent} className="text-cuerpo font-semibold text-slate-900 dark:text-white shrink-0" />
                   </li>
                 ))}
               </ol>
@@ -511,19 +505,19 @@ export default function DashboardScreen() {
 
           <Panel title="Productos más vendidos" bodyClassName="overflow-y-auto custom-scrollbar max-h-[300px]">
             {(!dashboardData?.topProducts || dashboardData.topProducts.length === 0) ? (
-              <EmptyState icon={Package} title="Sin ventas en el período" description="Los productos que más salen van a aparecer acá, con su stock actual." />
+              <EmptyState compacto dibujo="productos" title="Sin ventas en el período" description="Los productos que más salen van a aparecer acá, con su stock actual." />
             ) : (
               <ol className="divide-y divide-slate-100 dark:divide-slate-800">
                 {dashboardData.topProducts.map((p: any, i: number) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-[12px] font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
+                      <span className="size-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-chico font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 truncate" title={p.name}>{p.name}</p>
-                        <p className="text-[12px] text-slate-500">{p.quantity} vendidos · stock {p.stock}</p>
+                        <p className="text-cuerpo font-semibold text-slate-800 dark:text-slate-100 truncate" title={p.name}>{p.name}</p>
+                        <p className="text-chico text-slate-500">{p.quantity} vendidos · stock {p.stock}</p>
                       </div>
                     </div>
-                    <span className="text-[13px] font-semibold text-slate-900 dark:text-white shrink-0">{fmt(p.revenue)}</span>
+                    <Money value={p.revenue} className="text-cuerpo font-semibold text-slate-900 dark:text-white shrink-0" />
                   </li>
                 ))}
               </ol>
@@ -542,7 +536,7 @@ export default function DashboardScreen() {
           />
           <StatCard
             label="Saldo de cuentas corrientes"
-            value={fmt(summary?.totalClientBalance || 0)}
+            value={<Money value={summary?.totalClientBalance || 0} />}
             valueTone={summary?.totalClientBalance > 0 ? 'danger' : 'neutral'}
             hint="Lo que te deben tus clientes"
             icon={Users}
@@ -550,7 +544,7 @@ export default function DashboardScreen() {
           />
           <StatCard
             label="Efectivo en caja"
-            value={fmt(summary?.activeSessionsCash || 0)}
+            value={<Money value={summary?.activeSessionsCash || 0} />}
             hint={summary?.activeSessionsCount > 0
               ? <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />{summary.activeSessionsCount} {summary.activeSessionsCount === 1 ? 'caja abierta' : 'cajas abiertas'}</span>
               : 'Caja cerrada'}
@@ -558,7 +552,7 @@ export default function DashboardScreen() {
           />
           <StatCard
             label="Deuda con proveedores"
-            value={fmt(summary?.totalSupplierDebt || 0)}
+            value={<Money value={summary?.totalSupplierDebt || 0} />}
             valueTone={summary?.totalSupplierDebt > 0 ? 'danger' : 'neutral'}
             hint="Saldos pendientes de compras"
             icon={Truck}
@@ -569,22 +563,24 @@ export default function DashboardScreen() {
         {/* Actividad reciente */}
         <Panel title="Actividad reciente" icon={Clock}>
           {(!summary?.latestMovements || summary.latestMovements.length === 0) ? (
-            <EmptyState title="Sin movimientos hoy" description="Ventas, aperturas de caja y cambios de productos se registran acá a medida que ocurren." />
+            <EmptyState compacto dibujo="lista" title="Sin movimientos hoy" description="Ventas, aperturas de caja y cambios de productos se registran acá a medida que ocurren." />
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {summary.latestMovements.map((log: any) => {
-                const time = new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const date = new Date(log.createdAt).toLocaleDateString([], { day: '2-digit', month: '2-digit' });
+                const time = new Date(log.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+                const date = new Date(log.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
 
                 let desc = `${log.action} ${log.entityType}`;
                 if (log.entityType === 'SALE') {
-                  desc = log.action === 'CREATE' ? 'Nueva venta registrada en el POS' : 'Venta cancelada o devuelta';
+                  desc = log.action === 'CREATE' ? 'Venta en la caja' : 'Venta anulada o devuelta';
                 } else if (log.entityType === 'CASH_REGISTER') {
-                  desc = log.action === 'OPEN' ? 'Apertura de turno de caja' : 'Cierre de turno y arqueo de caja';
+                  desc = log.action === 'OPEN' ? 'Abrió la caja' : 'Cerró la caja';
                 } else if (log.entityType === 'PRODUCT') {
-                  desc = log.action === 'CREATE' ? 'Nuevo producto registrado' : log.action === 'UPDATE' ? 'Producto modificado' : 'Producto eliminado';
+                  desc = log.action === 'CREATE' ? 'Producto nuevo' : log.action === 'UPDATE' ? 'Producto modificado' : 'Producto borrado';
                 } else if (log.entityType === 'PURCHASE') {
-                  desc = 'Nueva compra a proveedor registrada';
+                  desc = 'Compra a un proveedor';
+                } else if (log.entityType === 'AUTH') {
+                  desc = log.action === 'LOGIN' ? 'Entró a Ventra' : log.action === 'LOGOUT' ? 'Salió de Ventra' : 'Cambio de usuario';
                 }
 
                 return (
@@ -592,11 +588,11 @@ export default function DashboardScreen() {
                     <div className="flex items-center gap-3 min-w-0">
                       <span className={`w-2 h-2 rounded-full shrink-0 ${activityDot[log.entityType] || 'bg-slate-300'}`} />
                       <div className="min-w-0">
-                        <p className="text-[13px] font-medium text-slate-800 dark:text-slate-100 truncate">{desc}</p>
-                        <p className="text-[12px] text-slate-500">{log.user?.fullName || log.user?.username || 'Sistema'}</p>
+                        <p className="text-cuerpo font-medium text-slate-800 dark:text-slate-100 truncate">{desc}</p>
+                        <p className="text-chico text-slate-500">{log.user?.fullName || log.user?.username || 'Sistema'}</p>
                       </div>
                     </div>
-                    <span className="text-[12px] text-slate-400 shrink-0">{date} · {time}</span>
+                    <span className="text-chico text-slate-400 shrink-0 tabular-nums">{date} · {time}</span>
                   </li>
                 );
               })}
