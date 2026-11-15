@@ -20,6 +20,10 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import { toast } from 'react-hot-toast';
+import { PageHeader, StatCard } from '../ui/Page';
+import { Money } from '../ui/Money';
+import { EmptyState } from '../ui/EmptyState';
+import { Button } from '../ui/Button';
 
 /** Vencimiento de lo que se le debe (según el plazo de pago del proveedor) */
 function DueNote({ s }: { s: any }) {
@@ -199,6 +203,10 @@ export default function SuppliersScreen() {
 
   const totalDebt = suppliers.reduce((sum, s) => sum + calculateDebt(s.id), 0);
   const upToDateCount = suppliers.filter(s => calculateDebt(s.id) === 0).length;
+  // A favor: proveedores a los que se les pagó de más (deuda negativa)
+  const inFavor = suppliers.map(s => calculateDebt(s.id)).filter(d => d < 0);
+  const inFavorTotal = -inFavor.reduce((a, d) => a + d, 0);
+  const debtors = suppliers.filter(s => calculateDebt(s.id) > 0).length;
 
   const filteredSuppliers = suppliers.filter(s => 
     s.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -207,61 +215,31 @@ export default function SuppliersScreen() {
   );
 
   return (
-    <div className="h-full flex flex-col gap-4 bg-slate-50/30 p-2 md:p-6 overflow-y-auto custom-scrollbar">
-      {/* Title */}
-      <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between px-2">
-        <div>
-          <h2 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2 md:gap-3">
-            <Truck className="w-6 h-6 md:w-8 md:h-8 text-rose-500" /> Proveedores
-          </h2>
-          <p className="text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-[0.2em] mt-1">Gestión integral de abastecimiento</p>
-        </div>
-        <div className="flex items-center gap-2">
-           <button onClick={() => setShowModal(true)} className="flex-1 sm:flex-none justify-center bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg flex items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer">
-              <Plus className="w-4 h-4" /> Nuevo
-           </button>
-           <button 
-             onClick={() => {
-                if (!selectedSupplier) return toast.error('Selecciona un proveedor para pagar');
-                setShowPaymentModal(true);
-             }} 
-             className="flex-1 sm:flex-none justify-center bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg flex items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer"
-           >
-              <Wallet className="w-4 h-4" /> Registrar Pago
-           </button>
-        </div>
-      </div>
+    <div className="h-full flex flex-col gap-4 p-2 md:p-6 overflow-y-auto custom-scrollbar">
+      <PageHeader
+        className="px-2"
+        title="Proveedores"
+        description="Los que te venden mercadería, lo que les compraste y lo que les debés"
+        actions={<>
+          <Button variant="principal" icon={Plus} onClick={() => setShowModal(true)}>Nuevo</Button>
+          <Button
+            variant="secundario"
+            icon={Wallet}
+            onClick={() => {
+              if (!selectedSupplier) return toast.error('Elegí un proveedor para registrar el pago');
+              setShowPaymentModal(true);
+            }}
+          >
+            Registrar pago
+          </Button>
+        </>}
+      />
 
-      {/* Metrics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
-        <div className="bg-gradient-to-br from-orange-500 to-rose-600 p-4 md:p-5 rounded-xl text-white relative overflow-hidden">
-          <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
-          <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-[0.2em] opacity-60 mb-2">Deuda Total</p>
-          <p className="text-xl md:text-3xl font-bold">$ {totalDebt.toLocaleString('es-AR')}</p>
-          <div className="mt-2.5 flex items-center gap-1.5 text-[9px] font-bold bg-white/10 w-fit px-2.5 py-0.5 rounded-full">
-            <AlertCircle className="w-3 h-3" /> <span>{suppliers.length - upToDateCount} deudores</span>
-          </div>
-        </div>
-
-        <div className="bg-emerald-50 p-4 md:p-5 rounded-xl border border-emerald-200 relative overflow-hidden">
-          <p className="text-[9px] md:text-[10px] font-bold text-emerald-600 uppercase tracking-[0.2em] mb-2">A Favor</p>
-          <p className="text-xl md:text-3xl font-bold text-emerald-700">$ 0</p>
-          <p className="text-[9px] md:text-[10px] font-bold text-emerald-500/60 mt-4 uppercase tracking-widest">0 proveedores</p>
-        </div>
-
-        <div className="bg-white p-4 md:p-5 rounded-xl border border-slate-400 relative overflow-hidden">
-          <p className="text-[9px] md:text-[10px] font-bold text-slate-600 uppercase tracking-[0.2em] mb-2">Al Día</p>
-          <p className="text-xl md:text-3xl font-bold text-slate-800">{upToDateCount}</p>
-          <div className="mt-4 flex items-center gap-1.5 text-[9px] font-bold text-emerald-500 uppercase tracking-widest">
-            <CheckCircle2 className="w-3 h-3" /> <span>Sin deudas</span>
-          </div>
-        </div>
-
-        <div className="bg-rose-50 p-4 md:p-5 rounded-xl border border-rose-200 relative overflow-hidden">
-          <p className="text-[9px] md:text-[10px] font-bold text-rose-600 uppercase tracking-[0.2em] mb-2">Total Activos</p>
-          <p className="text-xl md:text-3xl font-bold text-rose-700">{suppliers.length}</p>
-          <p className="text-[9px] md:text-[10px] font-bold text-rose-500/60 mt-4 uppercase tracking-widest">En red</p>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard label="Deuda total" value={<Money value={totalDebt} />} valueTone={totalDebt > 0 ? 'danger' : 'neutral'} hint={`${debtors} ${debtors === 1 ? 'proveedor' : 'proveedores'} con deuda`} icon={AlertCircle} tone="danger" />
+        <StatCard label="A favor" value={<Money value={inFavorTotal} />} hint={`${inFavor.length} ${inFavor.length === 1 ? 'proveedor' : 'proveedores'}`} icon={Wallet} tone="success" />
+        <StatCard label="Al día" value={upToDateCount.toLocaleString('es-AR')} hint="Sin deudas" icon={CheckCircle2} tone="brand" />
+        <StatCard label="Activos" value={suppliers.length.toLocaleString('es-AR')} hint="Proveedores cargados" icon={Truck} />
       </div>
 
       {/* Filters & Content */}
@@ -269,8 +247,8 @@ export default function SuppliersScreen() {
         <div className="p-4 md:p-8 border-b border-slate-50 flex flex-col xl:flex-row gap-4 items-stretch xl:items-center justify-between">
            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto">
               <div className="flex p-1 bg-slate-50 rounded-xl border border-slate-300">
-                <button className="px-4 py-1.5 rounded-lg bg-white shadow-sm text-[10px] font-bold uppercase tracking-widest text-slate-800">Activos ({suppliers.length})</button>
-                <button className="px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-slate-600 transition-colors">Archivados</button>
+                <button className="px-4 py-1.5 rounded-lg bg-white shadow-sm text-cuerpo font-semibold text-slate-800">Activos ({suppliers.length})</button>
+                <button className="px-4 py-1.5 rounded-lg text-cuerpo font-semibold text-slate-500 hover:text-slate-800 transition-colors">Archivados</button>
               </div>
               <div className="relative w-full sm:w-80 flex items-center">
                  <Search className="absolute left-4 w-4 h-4 text-slate-300 pointer-events-none" />
@@ -289,7 +267,7 @@ export default function SuppliersScreen() {
                   <select 
                     value={filterType} 
                     onChange={e => setFilterType(e.target.value as any)}
-                    className="bg-transparent text-[10px] font-bold text-slate-600 uppercase tracking-wider outline-none cursor-pointer pr-1"
+                    className="bg-transparent text-nota font-bold text-slate-600 uppercase tracking-wider outline-none cursor-pointer pr-1"
                   >
                     <option value="day">Hoy</option>
                     <option value="week">Últimos 7 días</option>
@@ -303,19 +281,19 @@ export default function SuppliersScreen() {
                     type="date" 
                     value={startDate} 
                     onChange={e => setStartDate(e.target.value)} 
-                    className="bg-slate-50 border border-slate-400 rounded-xl px-2 py-1 text-[9px] font-bold text-slate-650 outline-none"
+                    className="bg-slate-50 border border-slate-400 rounded-xl px-2 py-1 text-nota font-bold text-slate-650 outline-none"
                   />
                   <span className="text-slate-600 text-xs">-</span>
                   <input 
                     type="date" 
                     value={endDate} 
                     onChange={e => setEndDate(e.target.value)} 
-                    className="bg-slate-50 border border-slate-400 rounded-xl px-2 py-1 text-[9px] font-bold text-slate-650 outline-none"
+                    className="bg-slate-50 border border-slate-400 rounded-xl px-2 py-1 text-nota font-bold text-slate-650 outline-none"
                   />
                 </div>
               )}
               <div className="relative">
-                 <select className="bg-slate-50 border border-slate-300 rounded-xl px-4 py-2 text-[10px] font-bold text-slate-600 uppercase tracking-widest outline-none appearance-none pr-10">
+                 <select className="bg-slate-50 border border-slate-300 rounded-xl px-4 py-2 text-nota font-bold text-slate-600 uppercase tracking-widest outline-none appearance-none pr-10">
                     <option>Mayor deuda primero</option>
                  </select>
                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 pointer-events-none" />
@@ -344,16 +322,16 @@ export default function SuppliersScreen() {
                             {debt > 0 && <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-500 text-[8px] font-bold uppercase">Deuda</span>}
                          </div>
                          <div className="flex items-center gap-3 mb-4">
-                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600">
+                            <div className="flex items-center gap-1.5 text-nota font-bold text-slate-600">
                                <Phone className="w-3 h-3" /> {s.phone || '---'}
                             </div>
                             <div className="w-1 h-1 rounded-full bg-slate-200" />
-                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-600 truncate">
+                            <div className="flex items-center gap-1.5 text-nota font-bold text-slate-600 truncate">
                                <Mail className="w-3 h-3" /> {s.email || '---'}
                             </div>
                           </div>
                           <div className="flex items-center justify-between">
-                             <p className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">Saldo Actual</p>
+                             <p className="text-nota font-bold text-slate-300 uppercase tracking-widest">Saldo Actual</p>
                              <p className={`text-sm font-bold ${debt > 0 ? 'text-rose-500' : 'text-emerald-500'}`}>$ {debt.toLocaleString('es-AR')}</p>
                           </div>
                           <button 
@@ -367,10 +345,7 @@ export default function SuppliersScreen() {
                   })}
                 </div>
               ) : (
-                <div className="h-full flex flex-col items-center justify-center p-10 text-center opacity-30">
-                   <AlertCircle className="w-12 h-12 text-slate-300 mb-4" />
-                   <p className="text-[10px] font-bold uppercase tracking-widest">No se encontraron proveedores activos</p>
-                </div>
+                <EmptyState compacto dibujo="proveedores" title="Todavía no cargaste proveedores" description="Cargalos para anotar compras y ver cuánto les debés." actionLabel="Agregar proveedor" actionIcon={Plus} onAction={() => setShowModal(true)} className="h-full" />
               )}
            </div>
 
@@ -391,7 +366,7 @@ export default function SuppliersScreen() {
                         </div>
                         <div>
                            <h3 className="text-lg md:text-2xl font-bold text-slate-800 uppercase leading-snug">{selectedSupplier.name}</h3>
-                           <p className="text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-widest leading-none mt-0.5">{selectedSupplier.contact || 'Sin contacto'}</p>
+                           <p className="text-nota md:text-xs font-bold text-slate-600 uppercase tracking-widest leading-none mt-0.5">{selectedSupplier.contact || 'Sin contacto'}</p>
                            <SupplierTerms supplier={selectedSupplier} onSaved={loadData} />
                         </div>
                       </div>
@@ -403,12 +378,12 @@ export default function SuppliersScreen() {
 
                     <div className="grid grid-cols-2 gap-6">
                        <div className="bg-white p-8 rounded-2xl border border-slate-300 shadow-sm space-y-2">
-                          <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Saldo Pendiente</p>
+                          <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Saldo Pendiente</p>
                           <p className="text-4xl font-bold text-rose-500">$ {calculateDebt(selectedSupplier.id).toLocaleString('es-AR')}</p>
                           <DueNote s={selectedSupplier} />
                        </div>
                        <div className="bg-white p-8 rounded-2xl border border-slate-300 shadow-sm space-y-2">
-                          <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Última Compra</p>
+                          <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Última Compra</p>
                           <p className="text-xl font-bold text-slate-800">
                             {purchases.filter(p => p.supplierId === selectedSupplier.id).length > 0 
                               ? new Date(Math.max(...purchases.filter(p => p.supplierId === selectedSupplier.id).map(p => new Date(p.createdAt).getTime()))).toLocaleDateString('es-AR')
@@ -424,18 +399,18 @@ export default function SuppliersScreen() {
                        </h4>
                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:grid-cols-3">
                           <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm space-y-1">
-                             <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">Productos Vendidos</p>
+                             <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Productos Vendidos</p>
                              <p className="text-xl md:text-2xl font-black text-rose-600">{(selectedSupplier.stats?.productsSold || 0).toLocaleString('es-AR')} u.</p>
                           </div>
                           <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm space-y-1">
-                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">Total Facturado</p>
+                              <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Total Facturado</p>
                               <p className="text-xl md:text-2xl font-black text-slate-800 whitespace-nowrap">
                                  <span className="text-slate-450 mr-1 font-semibold text-base">$</span>
                                  {(selectedSupplier.stats?.totalSales || 0).toLocaleString('es-AR', { minimumFractionDigits: 0 })}
                               </p>
                            </div>
                            <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm space-y-1">
-                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">Ganancia Neta</p>
+                              <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Ganancia Neta</p>
                               <p className="text-xl md:text-2xl font-black text-emerald-600 whitespace-nowrap">
                                  <span className="text-emerald-500/70 mr-1 font-semibold text-base">$</span>
                                  {(selectedSupplier.stats?.netProfit || 0).toLocaleString('es-AR', { minimumFractionDigits: 0 })}
@@ -452,9 +427,9 @@ export default function SuppliersScreen() {
                          <table className="w-full min-w-[450px] text-left">
                             <thead>
                                <tr className="bg-slate-50/50 border-b border-slate-300">
-                                  <th className="px-6 py-4 text-[9px] font-bold text-slate-600 uppercase tracking-widest">Fecha</th>
-                                  <th className="px-6 py-4 text-[9px] font-bold text-slate-600 uppercase tracking-widest">Concepto</th>
-                                  <th className="px-6 py-4 text-[9px] font-bold text-slate-600 uppercase tracking-widest text-right">Monto</th>
+                                  <th className="px-6 py-4 text-nota font-bold text-slate-600 uppercase tracking-widest">Fecha</th>
+                                  <th className="px-6 py-4 text-nota font-bold text-slate-600 uppercase tracking-widest">Concepto</th>
+                                  <th className="px-6 py-4 text-nota font-bold text-slate-600 uppercase tracking-widest text-right">Monto</th>
                                </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
@@ -468,18 +443,13 @@ export default function SuppliersScreen() {
                             </tbody>
                          </table>
                          {purchases.filter(p => p.supplierId === selectedSupplier.id).length === 0 && (
-                           <div className="p-10 text-center text-[10px] font-bold text-slate-300 uppercase tracking-widest">No hay movimientos registrados</div>
+                           <div className="p-10 text-center text-nota font-bold text-slate-300 uppercase tracking-widest">No hay movimientos registrados</div>
                          )}
                       </div>
                    </div>
                 </div>
               ) : (
-                <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-40">
-                   <div className="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center mx-auto mb-6">
-                      <Wallet className="w-8 h-8 text-slate-200" />
-                   </div>
-                   <p className="text-[11px] font-bold text-slate-600 uppercase tracking-[0.3em]">Selecciona un proveedor para ver su historial.</p>
-                </div>
+                <EmptyState dibujo="lista" title="Elegí un proveedor" description="A la izquierda: acá ves sus compras, sus pagos y lo que le debés." className="h-full" />
               )}
            </div>
         </div>
@@ -500,31 +470,31 @@ export default function SuppliersScreen() {
                </div>
                <form onSubmit={handleCreate} className="p-8 space-y-6">
                   <div className="group">
-                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1 group-focus-within:text-rose-500 transition-colors">Razón Social / Nombre *</span>
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1 group-focus-within:text-rose-500 transition-colors">Razón Social / Nombre *</span>
                     <input type="text" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ej: Distribuidora Coca-Cola S.A." className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Teléfono de Contacto</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Teléfono de Contacto</span>
                         <input type="text" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} placeholder="+54 11 ..." className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
                      </div>
                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Correo Electrónico</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Correo Electrónico</span>
                         <input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="admin@distribuidora.com" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
                      </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">CUIT</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">CUIT</span>
                         <input type="text" value={formData.cuit} onChange={e => setFormData({...formData, cuit: e.target.value})} placeholder="30-12345678-9" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
                      </div>
                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Plazo de pago (días)</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Plazo de pago (días)</span>
                         <input type="number" min={0} value={formData.paymentDays} onChange={e => setFormData({...formData, paymentDays: e.target.value})} placeholder="Ej: 30" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
                      </div>
                   </div>
                   <div className="group">
-                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Persona de Contacto</span>
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Persona de Contacto</span>
                     <input type="text" value={formData.contact} onChange={e => setFormData({...formData, contact: e.target.value})} placeholder="Nombre del vendedor..." className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
                   </div>
                   <div className="flex justify-end gap-4 pt-4">
@@ -547,15 +517,15 @@ export default function SuppliersScreen() {
                   <div className="flex items-center gap-4">
                      <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-white shadow-lg shadow-emerald-100"><Wallet className="w-5 h-5" /></div>
                      <div>
-                        <h3 className="text-lg font-bold text-slate-800 leading-none">Registrar Pago</h3>
-                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mt-1">Proveedor: {selectedSupplier.name}</p>
+                        <h3 className="text-lg font-bold text-slate-800 leading-none">Registrar pago</h3>
+                        <p className="text-nota font-bold text-emerald-600 uppercase tracking-widest mt-1">Proveedor: {selectedSupplier.name}</p>
                      </div>
                   </div>
                   <button onClick={() => setShowPaymentModal(false)} className="p-2 text-slate-600 hover:text-slate-800"><X className="w-5 h-5" /></button>
                </div>
                <form onSubmit={handlePayment} className="p-8 space-y-6">
                   <div className="group">
-                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Monto a Pagar *</span>
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Monto a Pagar *</span>
                     <div className="relative">
                        <span className="absolute left-6 top-1/2 -translate-y-1/2 text-2xl font-bold text-slate-300">$</span>
                        <input 
@@ -571,7 +541,7 @@ export default function SuppliersScreen() {
                   
                   <div className="grid grid-cols-2 gap-4">
                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Método de Pago</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Método de Pago</span>
                         <select 
                           value={paymentData.method} 
                           onChange={e => setPaymentData({...paymentData, method: e.target.value})} 
@@ -584,13 +554,13 @@ export default function SuppliersScreen() {
                         </select>
                      </div>
                      <div>
-                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Referencia / N° Op.</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Referencia / N° Op.</span>
                         <input type="text" value={paymentData.reference} onChange={e => setPaymentData({...paymentData, reference: e.target.value})} placeholder="Ej: 00012345" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500/50 transition-all" />
                      </div>
                   </div>
 
                   <div className="group">
-                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Notas Internas</span>
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Notas Internas</span>
                     <textarea value={paymentData.notes} onChange={e => setPaymentData({...paymentData, notes: e.target.value})} placeholder="Descripción opcional..." className="w-full h-24 bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500/50 transition-all resize-none" />
                   </div>
 

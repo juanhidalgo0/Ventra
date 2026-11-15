@@ -776,7 +776,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   };
 
   const settingsSections: { id: typeof activeTab; label: string; description: string; icon: any; adminOnly?: boolean; danger?: boolean }[] = [
-    { id: 'general', label: 'General y POS', description: 'Rubro, terminal, caja y comportamiento del punto de venta', icon: Laptop },
+    { id: 'general', label: 'General y caja', description: 'Rubro, terminal y cómo funciona la caja', icon: Laptop },
     { id: 'posnets', label: 'Métodos de pago', description: 'Posnets y medios de cobro que aceptás', icon: Sliders },
     { id: 'recargos', label: 'Recargos', description: 'Recargos por medio de pago y categoría', icon: Calculator },
     { id: 'personal', label: 'Personal y cajeros', description: 'Usuarios, roles y contraseñas del equipo', icon: Users, adminOnly: true },
@@ -869,28 +869,28 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   </h3>
                   <div className="space-y-3">
                     <div className="space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Nombre del comercio <span className="text-rose-600">*</span></label>
+                      <label className="block text-chico font-semibold text-slate-600">Nombre del comercio <span className="text-rose-600">*</span></label>
                       <input type="text" value={storeName} onChange={(e) => setStoreName(e.target.value)} maxLength={60}
                         className="w-full min-w-0 bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner" placeholder="Ej: Distribuidora Don Pepe" />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Dirección</label>
+                        <label className="block text-chico font-semibold text-slate-600">Dirección</label>
                         <input type="text" value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} maxLength={120}
                           className="w-full min-w-0 bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner" placeholder="Ej: Calle 9 N° 1234, Magdalena" />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Teléfono</label>
+                        <label className="block text-chico font-semibold text-slate-600">Teléfono</label>
                         <input type="text" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} maxLength={40}
                           className="w-full min-w-0 bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner" placeholder="Ej: 221 555 1234" />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">CUIT</label>
+                        <label className="block text-chico font-semibold text-slate-600">CUIT</label>
                         <input type="text" inputMode="numeric" value={storeCuit} onChange={(e) => setStoreCuit(e.target.value)} maxLength={13}
                           className="w-full min-w-0 bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner" placeholder="Sin guiones" />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Condición frente al IVA</label>
+                        <label className="block text-chico font-semibold text-slate-600">Condición frente al IVA</label>
                         <select value={storeIva} onChange={(e) => setStoreIva(e.target.value)} className="w-full min-w-0 bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner">
                           <option value="">Sin indicar</option>
                           <option value="RESPONSABLE_INSCRIPTO">Responsable inscripto</option>
@@ -902,17 +902,17 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     {/* Logo de las impresiones: se guarda al elegirlo (no necesita Guardar) */}
                     <StoreLogoField />
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-[9px] text-slate-405 leading-relaxed">Salen en los tickets, las notas de venta, los remitos y las facturas. Se guardan para todas las cajas del comercio. Solo el nombre es obligatorio.</p>
+                      <p className="text-nota text-slate-405 leading-relaxed">Salen en los tickets, las notas de venta, los remitos y las facturas. Se guardan para todas las cajas del comercio. Solo el nombre es obligatorio.</p>
                       <button
                         onClick={handleSaveStoreName}
-                        className="btn-primary text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer shrink-0"
+                        className="btn-primary text-cuerpo flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer shrink-0"
                       >
                         <Save className="w-4 h-4" /> Guardar
                       </button>
                     </div>
                   </div>
                   <div className="space-y-1.5 pt-2">
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Qué hacés con Ventra</label>
+                    <label className="block text-chico font-semibold text-slate-600">Qué hacés con Ventra</label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {ALL_INTENTS.map((i) => {
                         const locked = !planFeatures[INTENT_AREA[i]];
@@ -930,7 +930,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         );
                       })}
                     </div>
-                    <p className="text-[9px] text-slate-405 leading-relaxed">Lo que no usás no aparece en el menú. Se guarda para todos los equipos del comercio.</p>
+                    <p className="text-nota text-slate-405 leading-relaxed">Lo que no usás no aparece en el menú. Se guarda para todos los equipos del comercio.</p>
                   </div>
                 </div>
                 <TicketPrinterCard />
@@ -942,12 +942,12 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   </h3>
                   
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-400 text-xs font-semibold text-slate-700 flex flex-col gap-1 shadow-inner">
-                    <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">Identificador Único (PC UUID)</span>
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-wider">Identificador Único (PC UUID)</span>
                     <span className="font-mono text-slate-750 select-all truncate">{terminalUuid}</span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Nombre del Terminal en Red</label>
+                    <label className="block text-chico font-semibold text-slate-600">Nombre del Terminal en Red</label>
                     <div className="flex gap-2">
                       <input 
                         type="text" 
@@ -959,25 +959,25 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <button
                         onClick={handleSaveTerminalName}
                         disabled={isSavingName}
-                        className="btn-primary text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                        className="btn-primary text-cuerpo flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                       >
                         {isSavingName ? '...' : <Save className="w-4 h-4" />} Guardar
                       </button>
                     </div>
-                    <p className="text-[9px] text-slate-405 leading-relaxed">Este nombre identifica la PC actual y previene que múltiples usuarios operen cajas independientes en el mismo equipo físico.</p>
+                    <p className="text-nota text-slate-405 leading-relaxed">Este nombre identifica la PC actual y previene que múltiples usuarios operen cajas independientes en el mismo equipo físico.</p>
                   </div>
                 </div>
 
                 {/* System Parameters */}
                 <div className="card p-6 space-y-4">
                   <h3 className="text-[15px] font-bold text-slate-900 tracking-tight flex items-center gap-2.5 pb-3 border-b border-slate-100">
-                    <Sliders className="w-4.5 h-4.5 text-emerald-500" /> Parámetros del Sistema (POS & Caja)
+                    <Sliders className="w-4.5 h-4.5 text-emerald-500" /> Ajustes de la caja
                   </h3>
 
                   <div className="space-y-4">
                     {/* Rubro del Negocio */}
                     <div className="space-y-2 pb-2">
-                      <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Rubro / Tipo de Comercio</label>
+                      <label className="block text-chico font-semibold text-slate-600">Rubro / Tipo de Comercio</label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {(Object.keys(PROFILE_LABELS) as BusinessProfile[]).map((profile) => {
                           const info = PROFILE_LABELS[profile];
@@ -999,10 +999,10 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                               <span className="text-xs font-bold flex items-center gap-1.5">
                                 {info.emoji} {info.title}
                                 {active && isCustomProfile && (
-                                  <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">A MEDIDA</span>
+                                  <span className="text-nota font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">A MEDIDA</span>
                                 )}
                               </span>
-                              <span className="text-[9.5px] text-slate-500 dark:text-slate-400 leading-tight">
+                              <span className="text-nota text-slate-500 dark:text-slate-400 leading-tight">
                                 {info.description}
                               </span>
                             </button>
@@ -1012,12 +1012,12 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
                       {/* El rubro es un punto de partida: cada comercio prende o apaga lo que usa */}
                       <div className="mt-3 space-y-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-850/40">
-                        <p className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">Funciones activas</p>
+                        <p className="text-nota font-bold text-slate-600 uppercase tracking-wider">Funciones activas</p>
                         {ALL_FEATURES.map((feature) => (
                           <label key={feature} className="flex items-center justify-between cursor-pointer group">
                             <div className="max-w-[80%]">
                               <span className="text-xs font-bold text-slate-700 block">{FEATURE_LABELS[feature].title}</span>
-                              <span className="text-[9.5px] text-slate-600 block font-medium leading-tight">{FEATURE_LABELS[feature].description}</span>
+                              <span className="text-nota text-slate-600 block font-medium leading-tight">{FEATURE_LABELS[feature].description}</span>
                             </div>
                             <input
                               type="checkbox"
@@ -1037,7 +1037,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <label className="flex items-center justify-between cursor-pointer group">
                         <div className="max-w-[80%]">
                           <span className="text-xs font-bold text-slate-700 block">Ventas con Stock Negativo</span>
-                          <span className="text-[9.5px] text-slate-600 block font-medium leading-tight">Permite facturar productos aunque no tengan stock disponible en el sistema.</span>
+                          <span className="text-nota text-slate-600 block font-medium leading-tight">Permite facturar productos aunque no tengan stock disponible en el sistema.</span>
                         </div>
                         <input 
                           type="checkbox" 
@@ -1050,7 +1050,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <label className="flex items-center justify-between cursor-pointer group">
                         <div className="max-w-[80%]">
                           <span className="text-xs font-bold text-slate-700 block">Consumo propio (sin cargo)</span>
-                          <span className="text-[9.5px] text-slate-600 block font-medium leading-tight">Lo que vos o tus empleados consumen del negocio. Se carga como una venta y en el cobro se toca "Consumo propio": descuenta el stock y no toca la caja. Queda a nombre de quien lo registró. <a href="#/employee-consumption" onClick={(e) => e.stopPropagation()} className="text-emerald-700 font-bold underline">Ver consumos</a></span>
+                          <span className="text-nota text-slate-600 block font-medium leading-tight">Lo que vos o tus empleados consumen del negocio. Se carga como una venta y en el cobro se toca "Consumo propio": descuenta el stock y no toca la caja. Queda a nombre de quien lo registró. <a href="#/employee-consumption" onClick={(e) => e.stopPropagation()} className="text-emerald-700 font-bold underline">Ver consumos</a></span>
                         </div>
                         <input
                           type="checkbox"
@@ -1063,7 +1063,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <label className="flex items-center justify-between cursor-pointer group">
                         <div className="max-w-[80%]">
                           <span className="text-xs font-bold text-slate-700 block">Alertas de Bajo Stock</span>
-                          <span className="text-[9.5px] text-slate-600 block font-medium leading-tight">Activa notificaciones flotantes en el POS al facturar productos bajo el mínimo configurado.</span>
+                          <span className="text-nota text-slate-600 block font-medium leading-tight">Activa notificaciones flotantes en la caja al facturar productos bajo el mínimo configurado.</span>
                         </div>
                         <input 
                           type="checkbox" 
@@ -1076,7 +1076,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <label className="flex items-center justify-between cursor-pointer group">
                         <div className="max-w-[80%]">
                           <span className="text-xs font-bold text-slate-700 block">Calculadora de Vuelto en Efectivo</span>
-                          <span className="text-[9.5px] text-slate-600 block font-medium leading-tight">Habilita la opción de introducir el monto recibido del cliente para calcular el vuelto automáticamente.</span>
+                          <span className="text-nota text-slate-600 block font-medium leading-tight">Habilita la opción de introducir el monto recibido del cliente para calcular el vuelto automáticamente.</span>
                         </div>
                         <input 
                           type="checkbox" 
@@ -1089,7 +1089,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <label className="flex items-center justify-between cursor-pointer group pt-2 border-t border-slate-300/50">
                         <div className="max-w-[80%]">
                           <span className="text-xs font-bold text-rose-600 block flex items-center gap-1.5">⚡ Modo Rendimiento (Bajo Consumo)</span>
-                          <span className="text-[9.5px] text-slate-600 block font-medium leading-tight">Desactiva transiciones, desenfoques de modales y efectos visuales pesados. Recomendado para PCs antiguas.</span>
+                          <span className="text-nota text-slate-600 block font-medium leading-tight">Desactiva transiciones, desenfoques de modales y efectos visuales pesados. Recomendado para PCs antiguas.</span>
                         </div>
                         <input 
                           type="checkbox" 
@@ -1103,7 +1103,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     <div className="h-px bg-slate-100" />
 
                     <div className="space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Valor de la Hora Trabajada ($)</label>
+                      <label className="block text-chico font-semibold text-slate-600">Valor de la Hora Trabajada ($)</label>
                       <input 
                         type="number" 
                         value={hourlyRate} 
@@ -1111,11 +1111,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner" 
                         placeholder="1500"
                       />
-                      <p className="text-[9px] text-slate-405">Se usará para calcular el monto a liquidar en los egresos de tipo "Cobrar Sueldo".</p>
+                      <p className="text-nota text-slate-405">Se usará para calcular el monto a liquidar en los egresos de tipo "Cobrar Sueldo".</p>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Fondo inicial de la caja ($)</label>
+                      <label className="block text-chico font-semibold text-slate-600">Fondo inicial de la caja ($)</label>
                       <input 
                         type="text" 
                         inputMode="numeric"
@@ -1124,7 +1124,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner" 
                         placeholder="Ej: 20000"
                       />
-                      <p className="text-[9px] text-slate-405">El cambio que tiene que haber en el cajón al abrir. Lo ven todos los cajeros y queda siempre en el cajón: no se suma a las ventas.</p>
+                      <p className="text-nota text-slate-405">El cambio que tiene que haber en el cajón al abrir. Lo ven todos los cajeros y queda siempre en el cajón: no se suma a las ventas.</p>
                     </div>
                   </div>
 
@@ -1148,11 +1148,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
               >
                 <div className="card p-6 space-y-4">
                   <h3 className="text-[15px] font-bold text-slate-900 tracking-tight flex items-center gap-2.5 pb-3 border-b border-slate-100">
-                    <Sliders className="w-4.5 h-4.5 text-rose-500" /> Posnets (Métodos de Pago POS)
+                    <Sliders className="w-4.5 h-4.5 text-rose-500" /> Posnets
                   </h3>
                   
-                  <p className="text-[10px] text-slate-600">
-                    Administrá los nombres y terminales de Posnet disponibles en la pantalla de cobro del Punto de Venta. Se guardarán para esta sucursal.
+                  <p className="text-nota text-slate-600">
+                    Administrá los nombres y terminales de Posnet disponibles en la pantalla de cobro de la caja. Se guardarán para esta sucursal.
                   </p>
 
                   <div className="space-y-2 max-h-[350px] overflow-y-auto custom-scrollbar pr-1">
@@ -1160,7 +1160,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <div key={p.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-400">
                         <div className="flex flex-col">
                           <span className="text-xs font-bold text-slate-705">{p.name}</span>
-                          <span className="text-[9px] font-mono text-slate-600">ID: {p.id}</span>
+                          <span className="text-nota font-mono text-slate-600">ID: {p.id}</span>
                         </div>
                         <button 
                           onClick={() => handleRemovePosnet(p.id)}
@@ -1176,7 +1176,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   <div className="h-px bg-slate-100 my-2" />
 
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Nuevo Posnet (Nombre)</label>
+                    <label className="block text-chico font-semibold text-slate-600">Nuevo Posnet (Nombre)</label>
                     <div className="flex gap-2">
                       <input 
                         type="text" 
@@ -1187,7 +1187,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       />
                       <button
                         onClick={handleAddPosnet}
-                        className="btn-primary text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer shrink-0"
+                        className="btn-primary text-cuerpo flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer shrink-0"
                       >
                         <Plus className="w-4 h-4" /> Agregar
                       </button>
@@ -1208,7 +1208,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 {/* Form to add surcharge */}
                 <div className="card p-6 space-y-4">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-300">
-                    <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <h3 className="text-medio font-semibold text-slate-800 flex items-center gap-2">
                       <Calculator className="w-4.5 h-4.5 text-rose-500" /> Configuración de Recargos
                     </h3>
                   </div>
@@ -1217,7 +1217,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Categoria */}
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Categoría</label>
+                        <label className="block text-chico font-semibold text-slate-600">Categoría</label>
                         <select
                           value={selectedCategoryId}
                           onChange={(e) => setSelectedCategoryId(e.target.value)}
@@ -1232,7 +1232,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
                       {/* Porcentaje */}
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Porcentaje de Recargo (%)</label>
+                        <label className="block text-chico font-semibold text-slate-600">Porcentaje de Recargo (%)</label>
                         <input
                           type="number"
                           value={surchargePercentage}
@@ -1248,7 +1248,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
                     {/* Metodos de pago */}
                     <div className="space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Métodos de Pago Aplicables</label>
+                      <label className="block text-chico font-semibold text-slate-600">Métodos de Pago Aplicables</label>
                       <div className="flex flex-wrap gap-3">
                         {['CLOVER', 'MERCADOPAGO', 'DEBT'].map((method) => {
                           const isChecked = selectedMethods.includes(method);
@@ -1302,7 +1302,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                           <div key={s.id} className="py-3 flex items-center justify-between">
                             <div>
                               <div className="text-xs font-extrabold text-slate-850 uppercase">{s.category?.name || 'Categoría Desconocida'}</div>
-                              <div className="text-[10px] text-slate-500 font-semibold mt-0.5">
+                              <div className="text-nota text-slate-500 font-semibold mt-0.5">
                                 Recargo: <span className="text-rose-600 font-bold">+{s.percentage}%</span> en {methodsText}
                               </div>
                             </div>
@@ -1324,16 +1324,16 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   <h3 className="text-[15px] font-bold text-slate-900 tracking-tight flex items-center gap-2.5 pb-3 border-b border-slate-100">
                     Configuración de Cargas Virtuales (1 y 2)
                   </h3>
-                  <p className="text-[10px] text-slate-600 leading-relaxed font-semibold">
+                  <p className="text-nota text-slate-600 leading-relaxed font-semibold">
                     Define los códigos de barra personalizados y sus porcentajes de recargo correspondientes. Al escribir estos códigos y presionar Enter en el POS, se solicitará el monto de la carga.
                   </p>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Carga Virtual 1 */}
                     <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                      <h4 className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">Carga Virtual 1</h4>
+                      <h4 className="text-chico font-bold text-slate-700">Carga Virtual 1</h4>
                       <div className="space-y-1.5">
-                        <label className="block text-[9px] font-bold text-slate-500 uppercase">Código de Barra</label>
+                        <label className="block text-nota font-semibold text-slate-500">Código de Barra</label>
                         <input
                           type="text"
                           value={virtual1Code}
@@ -1343,7 +1343,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[9px] font-bold text-slate-500 uppercase">Recargo (%)</label>
+                        <label className="block text-nota font-semibold text-slate-500">Recargo (%)</label>
                         <input
                           type="number"
                           value={virtual1Surcharge}
@@ -1359,9 +1359,9 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
                     {/* Carga Virtual 2 */}
                     <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                      <h4 className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">Carga Virtual 2</h4>
+                      <h4 className="text-chico font-bold text-slate-700">Carga Virtual 2</h4>
                       <div className="space-y-1.5">
-                        <label className="block text-[9px] font-bold text-slate-500 uppercase">Código de Barra</label>
+                        <label className="block text-nota font-semibold text-slate-500">Código de Barra</label>
                         <input
                           type="text"
                           value={virtual2Code}
@@ -1371,7 +1371,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[9px] font-bold text-slate-500 uppercase">Recargo (%)</label>
+                        <label className="block text-nota font-semibold text-slate-500">Recargo (%)</label>
                         <input
                           type="number"
                           value={virtual2Surcharge}
@@ -1409,7 +1409,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 {/* Users List */}
                 <div className="card p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-300">
-                    <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <h3 className="text-medio font-semibold text-slate-800 flex items-center gap-2">
                       <Users className="w-4.5 h-4.5 text-rose-500" /> Gestión de Personal y Cajeros
                     </h3>
                     <button
@@ -1429,7 +1429,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
                       <table className="w-full min-w-[550px] text-left text-xs border-collapse">
                         <thead>
-                          <tr className="bg-slate-50/50 border-b border-slate-300 text-[10px] uppercase text-slate-450 font-bold tracking-wider">
+                          <tr className="bg-slate-50/50 border-b border-slate-300 text-nota uppercase text-slate-450 font-bold tracking-wider">
                             <th className="py-3 px-4">Nombre de Usuario</th>
                             <th className="py-3 px-4">Rol / Permisos</th>
                             <th className="py-3 px-4">Estado</th>
@@ -1441,7 +1441,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                             <tr key={u.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/30 transition-colors font-medium">
                               <td className="py-3 px-4 font-mono font-bold text-rose-600">{u.username}</td>
                               <td className="py-3 px-4">
-                                <span className={`text-[9px] font-extrabold px-2 py-0.5 rounded border uppercase tracking-wider ${
+                                <span className={`text-nota font-extrabold px-2 py-0.5 rounded border uppercase tracking-wider ${
                                   u.role === 'ADMIN' ? 'bg-rose-50 text-rose-600 border-rose-150' :
                                   u.role === 'SUPERVISOR' ? 'bg-amber-50 text-amber-600 border-amber-150' :
                                   'bg-slate-50 text-slate-650 border-slate-150'
@@ -1449,7 +1449,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                                   {u.role === 'ADMIN' ? 'Administrador' : u.role === 'SUPERVISOR' ? 'Supervisor' : 'Cajero'}
                                 </span>
                                 {u.role !== 'ADMIN' && workRoleLabel(u.workRole) && (
-                                  <span className="ml-1.5 text-[9px] font-extrabold px-2 py-0.5 rounded border uppercase tracking-wider bg-sky-50 text-sky-700 border-sky-200">{workRoleLabel(u.workRole)}</span>
+                                  <span className="ml-1.5 text-nota font-extrabold px-2 py-0.5 rounded border uppercase tracking-wider bg-sky-50 text-sky-700 border-sky-200">{workRoleLabel(u.workRole)}</span>
                                 )}
                               </td>
                               <td className="py-3 px-4">
@@ -1550,7 +1550,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Backups Automáticos</span>
                       </div>
                       
-                      <p className="text-[10px] text-slate-700 font-semibold leading-relaxed">
+                      <p className="text-nota text-slate-700 font-semibold leading-relaxed">
                         Programa copias de seguridad automáticas diarias. El sistema realiza la rotación reteniendo los últimos 15 días en tu disco para proteger tu espacio de almacenamiento.
                       </p>
 
@@ -1567,7 +1567,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
                         {autoBackupEnabled && (
                           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-1.5">
-                            <label className="block text-[9px] font-bold text-slate-600 uppercase tracking-wider">Hora del Backup</label>
+                            <label className="block text-nota font-bold text-slate-600 uppercase tracking-wider">Hora del Backup</label>
                             <input 
                               type="time" 
                               value={backupTime} 
@@ -1588,7 +1588,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     </div>
 
                     <div className="2xl:col-span-2 space-y-3">
-                      <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">Últimos Backups Guardados en Disco</span>
+                      <span className="text-nota font-bold text-slate-600 uppercase tracking-wider block">Últimos Backups Guardados en Disco</span>
                       
                       {backups.length === 0 ? (
                         <div className="text-center py-10 bg-slate-50/50 rounded-xl border border-dashed border-slate-400 text-slate-600 text-xs font-bold uppercase tracking-wider">
@@ -1598,7 +1598,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         <div className="overflow-y-auto overflow-x-hidden max-h-[300px] rounded-xl border border-slate-105 bg-white custom-scrollbar">
                           <table className="w-full min-w-0 text-left text-xs border-collapse">
                             <thead>
-                              <tr className="bg-slate-50 border-b border-slate-300 text-[9px] uppercase text-slate-600 font-bold tracking-wider">
+                              <tr className="bg-slate-50 border-b border-slate-300 text-nota uppercase text-slate-600 font-bold tracking-wider">
                                 <th className="py-2.5 px-3">Fecha y Hora</th>
                                 <th className="py-2.5 px-3">Tipo</th>
                                 <th className="py-2.5 px-3">Tamaño</th>
@@ -1675,7 +1675,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   <h3 className="text-[15px] font-bold text-slate-900 tracking-tight flex items-center gap-2.5 pb-3 border-b border-slate-100">
                     <Link2 className="w-4.5 h-4.5 text-rose-500" /> Integraciones Externas
                   </h3>
-                  <p className="text-[10px] text-slate-500 font-semibold -mt-2">
+                  <p className="text-nota text-slate-500 font-semibold -mt-2">
                     Conectá servicios externos opcionales. Esto es independiente de tu Tienda Online propia de Mangano.
                   </p>
 
@@ -1705,9 +1705,9 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                           </div>
                         )}
                         <div>
-                          <p className="text-[9px] font-extrabold text-emerald-600 uppercase tracking-widest leading-none">Sesión Corporativa de Google Activa</p>
+                          <p className="text-nota font-extrabold text-emerald-600 uppercase tracking-widest leading-none">Sesión Corporativa de Google Activa</p>
                           <h4 className="text-sm font-bold text-slate-800 leading-tight mt-1.5">{localGoogleUser.name} <span className="text-xs font-semibold text-slate-600">({localGoogleUser.email})</span></h4>
-                          <p className="text-[10px] text-slate-455 font-semibold mt-1">Esta terminal está vinculada correctamente. Los productos se sincronizarán en tiempo real con GoDelivery.</p>
+                          <p className="text-nota text-slate-455 font-semibold mt-1">Esta terminal está vinculada correctamente. Los productos se sincronizarán en tiempo real con GoDelivery.</p>
                         </div>
                       </div>
                       <button
@@ -1724,9 +1724,9 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                           G
                         </div>
                         <div>
-                          <p className="text-[9px] font-extrabold text-amber-600 uppercase tracking-widest leading-none">Vinculación con GoDelivery Pendiente</p>
+                          <p className="text-nota font-extrabold text-amber-600 uppercase tracking-widest leading-none">Vinculación con GoDelivery Pendiente</p>
                           <h4 className="text-sm font-bold text-slate-800 leading-tight mt-1.5">Conectá tu cuenta de Google</h4>
-                          <p className="text-[10px] text-slate-455 font-semibold mt-1">Vinculá una cuenta de Google para habilitar la sincronización en tiempo real de tus productos con la tienda online GoDelivery (marketplace externo, opcional).</p>
+                          <p className="text-nota text-slate-455 font-semibold mt-1">Vinculá una cuenta de Google para habilitar la sincronización en tiempo real de tus productos con la tienda online GoDelivery (marketplace externo, opcional).</p>
                         </div>
                       </div>
                       <div className="flex flex-col sm:flex-row items-center gap-3 self-start md:self-auto shrink-0">
@@ -1770,13 +1770,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <div className="flex justify-between items-start gap-4">
                         <div className="flex-1">
                           <span className="text-xs font-bold text-slate-800 block">Resetear Stock de Inventario a 0</span>
-                          <span className="text-[10px] text-slate-600 leading-relaxed block font-medium">
+                          <span className="text-nota text-slate-600 leading-relaxed block font-medium">
                             Establece el stock de todos los productos activos a 0. Ideal para realizar un inventario completo desde cero.
                           </span>
                         </div>
                         <button 
                           onClick={() => setShowResetStock(true)}
-                          className="py-2 px-4 rounded-xl border border-amber-250 bg-amber-50/50 hover:bg-amber-100 text-[10px] font-extrabold text-amber-600 uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-sm active:scale-95"
+                          className="py-2 px-4 rounded-xl border border-amber-250 bg-amber-50/50 hover:bg-amber-100 text-nota font-extrabold text-amber-600 uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-sm active:scale-95"
                         >
                           <RotateCcw className="w-3.5 h-3.5" /> Resetear Stock
                         </button>
@@ -1785,7 +1785,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <AnimatePresence>
                         {showResetStock && (
                           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="p-4 rounded-xl bg-slate-50 border border-slate-400 space-y-3 overflow-hidden">
-                            <p className="text-[10px] text-slate-700 font-semibold leading-normal">
+                            <p className="text-nota text-slate-700 font-semibold leading-normal">
                               Para confirmar, escribí la palabra clave <b className="text-amber-600 uppercase">"STOCK"</b> a continuación:
                             </p>
                             <div className="flex gap-2">
@@ -1815,13 +1815,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <div className="flex justify-between items-start gap-4">
                         <div className="flex-1">
                           <span className="text-xs font-bold text-slate-800 block">Limpia y Vaciar Cajas y Ventas (Recomendado)</span>
-                          <span className="text-[10px] text-slate-600 leading-relaxed block font-medium">
-                            Elimina el historial completo de arqueos de caja, ventas POS y cobros. Deja la caja totalmente en limpio.
+                          <span className="text-nota text-slate-600 leading-relaxed block font-medium">
+                            Elimina el historial completo de arqueos de caja, ventas de la caja y cobros. Deja la caja totalmente en limpio.
                           </span>
                         </div>
                         <button 
                           onClick={() => setShowResetCajas(true)}
-                          className="py-2 px-4 rounded-xl border border-rose-250 bg-rose-50/50 hover:bg-rose-100 text-[10px] font-extrabold text-rose-600 uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-sm active:scale-95"
+                          className="py-2 px-4 rounded-xl border border-rose-250 bg-rose-50/50 hover:bg-rose-100 text-nota font-extrabold text-rose-600 uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-sm active:scale-95"
                         >
                           <Trash2 className="w-3.5 h-3.5" /> Limpiar Caja
                         </button>
@@ -1830,7 +1830,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <AnimatePresence>
                         {showResetCajas && (
                           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="p-4 rounded-xl bg-slate-50 border border-slate-400 space-y-3 overflow-hidden">
-                            <p className="text-[10px] text-slate-700 font-semibold leading-normal">
+                            <p className="text-nota text-slate-700 font-semibold leading-normal">
                               Para confirmar, escribí la palabra clave <b className="text-rose-600 uppercase">"CAJAS"</b> a continuación:
                             </p>
                             <div className="flex gap-2">
@@ -1860,13 +1860,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <div className="flex justify-between items-start gap-4">
                         <div className="flex-1">
                           <span className="text-xs font-bold text-slate-800 block">Vaciar Catálogo de Productos</span>
-                          <span className="text-[10px] text-slate-600 leading-relaxed block font-medium">
+                          <span className="text-nota text-slate-600 leading-relaxed block font-medium">
                             Oculta todos los productos de la base de datos (soft delete). Útil si quieres importar un catálogo local limpio.
                           </span>
                         </div>
                         <button 
                           onClick={() => setShowResetCatalog(true)}
-                          className="py-2 px-4 rounded-xl border border-red-250 bg-red-50/50 hover:bg-red-100 text-[10px] font-extrabold text-red-650 uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-sm active:scale-95"
+                          className="py-2 px-4 rounded-xl border border-red-250 bg-red-50/50 hover:bg-red-100 text-nota font-extrabold text-red-650 uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-sm active:scale-95"
                         >
                           <Database className="w-3.5 h-3.5" /> Vaciar Catálogo
                         </button>
@@ -1875,7 +1875,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <AnimatePresence>
                         {showResetCatalog && (
                           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="p-4 rounded-xl bg-slate-50 border border-slate-400 space-y-3 overflow-hidden">
-                            <p className="text-[10px] text-slate-700 font-semibold leading-normal">
+                            <p className="text-nota text-slate-700 font-semibold leading-normal">
                               Para confirmar, escribí la palabra clave <b className="text-red-600 uppercase">"PRODUCTOS"</b> a continuación:
                             </p>
                             <div className="flex gap-2">
@@ -1907,13 +1907,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                           <span className="text-xs font-bold text-rose-700 block flex items-center gap-1.5">
                             <AlertTriangle className="w-4 h-4 text-rose-500 animate-pulse" /> Hard Reset (Limpieza Total de BD)
                           </span>
-                          <span className="text-[10px] text-slate-600 leading-relaxed block font-medium">
+                          <span className="text-nota text-slate-600 leading-relaxed block font-medium">
                             Borra ABSOLUTAMENTE TODO de la base de datos (ventas, cajas, clientes, proveedores, stock, productos, categorías y usuarios) dejando únicamente el usuario admin activo con contraseña "1234". Esta acción es permanente e irreversible.
                           </span>
                         </div>
                         <button 
                           onClick={() => setShowHardReset(true)}
-                          className="py-2 px-4 rounded-xl border border-red-350 bg-red-500 hover:bg-red-600 text-[10px] font-extrabold text-white uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-md active:scale-95"
+                          className="py-2 px-4 rounded-xl border border-red-350 bg-red-500 hover:bg-red-600 text-nota font-extrabold text-white uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-md active:scale-95"
                         >
                           <AlertTriangle className="w-3.5 h-3.5" /> Hard Reset
                         </button>
@@ -1922,7 +1922,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <AnimatePresence>
                         {showHardReset && (
                           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="p-4 rounded-xl bg-red-50/50 border border-red-200 space-y-3 overflow-hidden">
-                            <p className="text-[10px] text-red-700 font-bold leading-normal">
+                            <p className="text-nota text-red-700 font-bold leading-normal">
                               ⚠️ ATENCIÓN: Se eliminará todo el historial, el catálogo y los usuarios. Si esta PC está vinculada a tu cuenta, se borra también en la nube y en TODAS tus cajas vinculadas y la web. Al volver a entrar vas a crear un administrador nuevo. Para confirmar, escribí la palabra clave <b className="text-red-600 uppercase">"BORRAR TODO"</b> a continuación:
                             </p>
                             <div className="flex gap-2">
@@ -1987,12 +1987,12 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
           </div>
 
           <div className="bg-slate-900 text-white rounded-2xl p-5">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-lime-300">Este equipo</p>
+            <p className="text-nota font-bold uppercase tracking-[0.18em] text-lime-300">Este equipo</p>
             <h3 className="text-[15px] font-bold mt-1 truncate">{terminalName}</h3>
             <p className="text-[11.5px] text-slate-400 mt-1 font-mono truncate" title={terminalUuid}>{terminalUuid}</p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="chip-lime">{PROFILE_LABELS[businessProfile].title}</span>
-              {performanceMode && <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-white/10 text-slate-200">Modo rendimiento</span>}
+              {performanceMode && <span className="inline-flex items-center px-2 py-0.5 rounded-full text-nota font-bold uppercase tracking-wide bg-white/10 text-slate-200">Modo rendimiento</span>}
             </div>
           </div>
         </aside>
@@ -2023,7 +2023,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
               <form onSubmit={handleCreateUser} className="space-y-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Nombre de Usuario</label>
+                  <label className="block text-chico font-semibold text-slate-600 mb-1">Nombre de Usuario</label>
                   <input 
                     type="text" 
                     value={newUsername} 
@@ -2035,7 +2035,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Contraseña</label>
+                  <label className="block text-chico font-semibold text-slate-600 mb-1">Contraseña</label>
                   <div className="relative">
                     <input 
                       type="password" 
@@ -2050,13 +2050,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Rol / Permisos</label>
+                  <label className="block text-chico font-semibold text-slate-600 mb-1">Rol / Permisos</label>
                   <select 
                     value={newRole} 
                     onChange={(e) => setNewRole(e.target.value)} 
                     className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-750 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner cursor-pointer"
                   >
-                    <option value="CASHIER">Cajero (Operador POS)</option>
+                    <option value="CASHIER">Cajero</option>
                     <option value="SUPERVISOR">Supervisor</option>
                     <option value="ADMIN">Administrador (Acceso Completo)</option>
                   </select>
@@ -2065,33 +2065,33 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 {/* Imprenta (o cualquier comercio con encargos): quién atiende y quién solo trabaja */}
                 {!hasFeature('preorders') && hasFeature('workorders') && newRole !== 'ADMIN' && (
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">¿Qué hace en los encargos?</label>
+                    <label className="block text-chico font-semibold text-slate-600 mb-1">¿Qué hace en los encargos?</label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {[{ key: '', label: 'De todo', text: 'Atiende y trabaja' }, ...IMPRENTA_ROLES].map((w) => (
                         <button key={w.key || 'todo'} type="button" onClick={() => setNewWorkRole(w.key)}
                           className={`text-left px-3 py-2 rounded-xl border-2 cursor-pointer transition-colors ${newWorkRole === w.key ? 'border-rose-500 bg-rose-50/60' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                           <span className="block text-[12px] font-bold text-slate-800">{w.label}</span>
-                          <span className="block text-[10.5px] text-slate-500 leading-tight">{w.text}</span>
+                          <span className="block text-nota text-slate-500 leading-tight">{w.text}</span>
                         </button>
                       ))}
                     </div>
-                    <p className="text-[10.5px] text-slate-500 mt-1">Taller y Diseño entran directo a los encargos y no ven precios. Cancelar o cambiar el precio de un encargo con seña pide la clave del administrador.</p>
+                    <p className="text-nota text-slate-500 mt-1">Taller y Diseño entran directo a los encargos y no ven precios. Cancelar o cambiar el precio de un encargo con seña pide la clave del administrador.</p>
                   </div>
                 )}
 
                 {hasFeature('preorders') && newRole !== 'ADMIN' && (
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">¿Qué hace en la distribuidora?</label>
+                    <label className="block text-chico font-semibold text-slate-600 mb-1">¿Qué hace en la distribuidora?</label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {[{ key: '', label: 'De todo', text: 'Elige en cada equipo' }, ...WORK_ROLES].map((w) => (
                         <button key={w.key || 'todo'} type="button" onClick={() => setNewWorkRole(w.key)}
                           className={`text-left px-3 py-2 rounded-xl border-2 cursor-pointer transition-colors ${newWorkRole === w.key ? 'border-rose-500 bg-rose-50/60' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                           <span className="block text-[12px] font-bold text-slate-800">{w.label}</span>
-                          <span className="block text-[10.5px] text-slate-500 leading-tight">{w.text}</span>
+                          <span className="block text-nota text-slate-500 leading-tight">{w.text}</span>
                         </button>
                       ))}
                     </div>
-                    <p className="text-[10.5px] text-slate-500 mt-1">Entra directo a lo suyo en cualquier celular o PC, y ve solo eso.</p>
+                    <p className="text-nota text-slate-500 mt-1">Entra directo a lo suyo en cualquier celular o PC, y ve solo eso.</p>
                   </div>
                 )}
 
@@ -2099,11 +2099,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   <button 
                     type="submit" 
                     disabled={isCreatingUser}
-                    className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                    className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3.5 rounded-xl text-cuerpo flex items-center justify-center gap-1.5 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
                   >
                     <UserPlus className="w-4.5 h-4.5" /> {isCreatingUser ? 'Guardando...' : 'Crear Usuario'}
                   </button>
-                  <button type="button" onClick={() => setShowCreateModal(false)} className="px-5 py-3.5 rounded-xl border border-slate-400 text-slate-700 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
+                  <button type="button" onClick={() => setShowCreateModal(false)} className="px-5 py-3.5 rounded-xl border border-slate-400 text-slate-700 hover:bg-slate-50 font-semibold text-cuerpo active:scale-95 transition-all cursor-pointer">
                     Cancelar
                   </button>
                 </div>
@@ -2139,7 +2139,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
               <form onSubmit={handleEditUser} className="space-y-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Nombre de Usuario</label>
+                  <label className="block text-chico font-semibold text-slate-600 mb-1">Nombre de Usuario</label>
                   <input 
                     type="text" 
                     value={editUsername} 
@@ -2151,7 +2151,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Nueva Contraseña (Dejar vacío para no cambiar)</label>
+                  <label className="block text-chico font-semibold text-slate-600 mb-1">Nueva Contraseña (Dejar vacío para no cambiar)</label>
                   <div className="relative">
                     <input 
                       type="password" 
@@ -2165,13 +2165,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Rol / Permisos</label>
+                  <label className="block text-chico font-semibold text-slate-600 mb-1">Rol / Permisos</label>
                   <select 
                     value={editRole} 
                     onChange={(e) => setEditRole(e.target.value)} 
                     className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-750 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner cursor-pointer"
                   >
-                    <option value="CASHIER">Cajero (Operador POS)</option>
+                    <option value="CASHIER">Cajero</option>
                     <option value="SUPERVISOR">Supervisor</option>
                     <option value="ADMIN">Administrador (Acceso Completo)</option>
                   </select>
@@ -2180,38 +2180,38 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 {/* Imprenta (o cualquier comercio con encargos): quién atiende y quién solo trabaja */}
                 {!hasFeature('preorders') && hasFeature('workorders') && editRole !== 'ADMIN' && (
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">¿Qué hace en los encargos?</label>
+                    <label className="block text-chico font-semibold text-slate-600 mb-1">¿Qué hace en los encargos?</label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {[{ key: '', label: 'De todo', text: 'Atiende y trabaja' }, ...IMPRENTA_ROLES].map((w) => (
                         <button key={w.key || 'todo'} type="button" onClick={() => setEditWorkRole(w.key)}
                           className={`text-left px-3 py-2 rounded-xl border-2 cursor-pointer transition-colors ${editWorkRole === w.key ? 'border-rose-500 bg-rose-50/60' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                           <span className="block text-[12px] font-bold text-slate-800">{w.label}</span>
-                          <span className="block text-[10.5px] text-slate-500 leading-tight">{w.text}</span>
+                          <span className="block text-nota text-slate-500 leading-tight">{w.text}</span>
                         </button>
                       ))}
                     </div>
-                    <p className="text-[10.5px] text-slate-500 mt-1">Taller y Diseño entran directo a los encargos y no ven precios. Cancelar o cambiar el precio de un encargo con seña pide la clave del administrador.</p>
+                    <p className="text-nota text-slate-500 mt-1">Taller y Diseño entran directo a los encargos y no ven precios. Cancelar o cambiar el precio de un encargo con seña pide la clave del administrador.</p>
                   </div>
                 )}
 
                 {hasFeature('preorders') && editRole !== 'ADMIN' && (
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">¿Qué hace en la distribuidora?</label>
+                    <label className="block text-chico font-semibold text-slate-600 mb-1">¿Qué hace en la distribuidora?</label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {[{ key: '', label: 'De todo', text: 'Elige en cada equipo' }, ...WORK_ROLES].map((w) => (
                         <button key={w.key || 'todo'} type="button" onClick={() => setEditWorkRole(w.key)}
                           className={`text-left px-3 py-2 rounded-xl border-2 cursor-pointer transition-colors ${editWorkRole === w.key ? 'border-rose-500 bg-rose-50/60' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                           <span className="block text-[12px] font-bold text-slate-800">{w.label}</span>
-                          <span className="block text-[10.5px] text-slate-500 leading-tight">{w.text}</span>
+                          <span className="block text-nota text-slate-500 leading-tight">{w.text}</span>
                         </button>
                       ))}
                     </div>
-                    <p className="text-[10.5px] text-slate-500 mt-1">Entra directo a lo suyo en cualquier celular o PC, y ve solo eso.</p>
+                    <p className="text-nota text-slate-500 mt-1">Entra directo a lo suyo en cualquier celular o PC, y ve solo eso.</p>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-400 rounded-xl shadow-inner">
-                  <span className="text-[10px] font-bold text-slate-700 uppercase">Usuario Activo</span>
+                  <span className="text-nota font-bold text-slate-700 uppercase">Usuario Activo</span>
                   <input 
                     type="checkbox" 
                     checked={editIsActive} 
@@ -2224,11 +2224,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   <button 
                     type="submit" 
                     disabled={isSavingEdit}
-                    className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                    className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3.5 rounded-xl text-cuerpo flex items-center justify-center gap-1.5 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
                   >
                     <Save className="w-4.5 h-4.5" /> {isSavingEdit ? 'Guardando...' : 'Guardar Cambios'}
                   </button>
-                  <button type="button" onClick={() => setShowEditModal(false)} className="px-5 py-3.5 rounded-xl border border-slate-400 text-slate-700 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
+                  <button type="button" onClick={() => setShowEditModal(false)} className="px-5 py-3.5 rounded-xl border border-slate-400 text-slate-700 hover:bg-slate-50 font-semibold text-cuerpo active:scale-95 transition-all cursor-pointer">
                     Cancelar
                   </button>
                 </div>
@@ -2309,7 +2309,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   Archivo a restaurar: <span className="font-mono text-slate-800 break-all">{uploadedFileToRestore ? uploadedFileToRestore.name : selectedBackupToRestore}</span>
                 </p>
 
-                <p className="text-[10px] text-slate-700 font-semibold leading-normal">
+                <p className="text-nota text-slate-700 font-semibold leading-normal">
                   Para confirmar el reemplazo completo de la base de datos, escribí la palabra clave <b className="text-amber-600 uppercase">"RESTAURAR"</b> a continuación:
                 </p>
                 
@@ -2327,7 +2327,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 <button 
                   onClick={handleRestoreBackup}
                   disabled={isRestoring || restoreConfirmWord.toUpperCase() !== 'RESTAURAR'}
-                  className="flex-1 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-extrabold py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all"
+                  className="flex-1 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-extrabold py-3.5 rounded-xl text-cuerpo flex items-center justify-center gap-1.5 active:scale-95 transition-all"
                 >
                   <RotateCcw className="w-4.5 h-4.5" /> {isRestoring ? 'Restaurando...' : 'Reemplazar Base de Datos'}
                 </button>
@@ -2335,7 +2335,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   type="button" 
                   disabled={isRestoring}
                   onClick={() => { setShowRestoreModal(false); setSelectedBackupToRestore(null); setUploadedFileToRestore(null); setRestoreConfirmWord(''); }} 
-                  className="px-5 py-3.5 rounded-xl border border-slate-400 text-slate-700 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer"
+                  className="px-5 py-3.5 rounded-xl border border-slate-400 text-slate-700 hover:bg-slate-50 font-semibold text-cuerpo active:scale-95 transition-all cursor-pointer"
                 >
                   Cancelar
                 </button>
