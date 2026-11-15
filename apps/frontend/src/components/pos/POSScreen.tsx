@@ -3021,34 +3021,7 @@ export default function POSScreen() {
                   <span>Buscando y agregando producto... Carrito bloqueado</span>
                 </div>
               )}
-              {cart.length === 0 && nueva ? (
-                // Estilo nuevo: en vez del logo apagado, los atajos más usados en letra legible
-                <div className="flex flex-col items-center justify-center h-full text-center p-6 select-none my-auto">
-                  {/* data-nv-gorro: en diciembre navidad.js le pone el gorrito aunque el logo esté apagado */}
-                  <div data-nv-gorro className="mb-2"><MangoLogo className="w-12 h-12 opacity-25 grayscale" /></div>
-                  <h4 className="text-medio font-bold text-slate-700 dark:text-slate-200">Ticket vacío</h4>
-                  <p className="mt-1 text-cuerpo text-slate-500 dark:text-slate-400 max-w-[240px]">
-                    Escaneá un código o tocá un producto para sumarlo
-                  </p>
-                  <ul className="mt-4 w-full max-w-[250px] space-y-1.5 text-left">
-                    {[
-                      ['Enter', 'Cobrar'],
-                      ['F1', 'Venta rápida'],
-                      ['F2', 'Pausar ticket'],
-                      ['F4', 'Reimprimir el último'],
-                      ['F6', 'Historial de tickets'],
-                      ['F12', 'Ir al panel'],
-                    ].map(([k, t]) => (
-                      <li key={k} className="flex items-center gap-2.5 text-cuerpo text-slate-600 dark:text-slate-300">
-                        <kbd className="min-w-[46px] text-center font-mono font-bold text-chico bg-white dark:bg-slate-700 px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200">{k}</kbd>
-                        <span>{t}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {/* Solo en diciembre: navidad.js lo llena y le saca el hidden (con [hidden] no se muestra vacío) */}
-                  <p data-nv-cuenta hidden className="mt-3 inline-flex [&[hidden]]:hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-100 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20 text-[11px] font-bold" />
-                </div>
-              ) : cart.length === 0 ? (
+              {cart.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center p-8 select-none my-auto">
                   {/* data-nv-gorro: en diciembre navidad.js le pone el gorrito aunque el logo esté apagado */}
                   <div data-nv-gorro className="mb-3"><MangoLogo className="w-20 h-20 opacity-25 grayscale" /></div>
