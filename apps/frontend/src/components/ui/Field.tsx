@@ -86,7 +86,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     return <input ref={ref} className={fieldClasses(error, `${left} ${right} ${className}`)} {...rest} />;
   }
   return (
-    <div className="relative">
+    <div className="relative w-full">
       {Icon && <Icon className="size-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />}
       {prefix && !Icon && (
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-medio font-semibold text-slate-400 pointer-events-none">{prefix}</span>

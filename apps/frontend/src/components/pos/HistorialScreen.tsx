@@ -24,6 +24,10 @@ import {
 import { useAuthStore } from '../../stores/authStore';
 import { hasFeature } from '../../stores/businessStore';
 import SalesNotePreview from './SalesNotePreview';
+import { PageHeader, StatCard } from '../ui/Page';
+import { Money } from '../ui/Money';
+import { buttonClasses } from '../ui/Button';
+import { fieldClasses } from '../ui/Field';
 import { escapeHtml } from '../../utils/escapeHtml';
 
 const SALES_LIST_LIMIT = 1000;
@@ -416,36 +420,31 @@ export default function HistorialScreen() {
       MIXED: 'Cobro Mixto', 
       DEBT: clientName ? `Adeudado: ${clientName}` : 'Cta. Cte.' 
     };
-    return <span className={`text-[9px] px-2.5 py-1 rounded-xl font-bold uppercase tracking-tight ${styles[m] || 'bg-slate-50 text-slate-700'}`}>{labels[m] || m}</span>;
+    return <span className={`text-nota px-2.5 py-1 rounded-xl font-bold uppercase tracking-tight ${styles[m] || 'bg-slate-50 text-slate-700'}`}>{labels[m] || m}</span>;
   };
 
   return (
     <div className="h-full flex flex-col gap-5 overflow-hidden">
       {/* Header */}
       <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <History className="w-7 h-7 text-rose-500" /> Historial de Caja
-          </h1>
-          <p className="text-[11px] text-slate-600 font-bold uppercase tracking-widest mt-0.5">Ventas y movimientos operativos</p>
-        </div>
+        <PageHeader title="Historial de ventas" description="Ventas, pedidos y devoluciones del período" />
 
         {/* Date Selector & Exports Bar */}
         <div className="flex flex-wrap items-center gap-3 shrink-0 justify-between lg:justify-end">
           {/* Selector de modo */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
             {[
-              { id: 'month', label: 'Por Mes' },
-              { id: 'day', label: 'Por Día' },
+              { id: 'month', label: 'Por mes' },
+              { id: 'day', label: 'Por día' },
               { id: 'range', label: 'Rango' }
             ].map(mode => (
               <button
                 key={mode.id}
                 onClick={() => setFilterMode(mode.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-cuerpo font-semibold transition-colors duration-fast cursor-pointer ${
                   filterMode === mode.id 
-                    ? 'bg-rose-600 text-white shadow-sm' 
-                    : 'text-slate-700 hover:text-slate-800'
+                    ? 'bg-white text-slate-900 shadow-xs' 
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 {mode.label}
@@ -459,7 +458,7 @@ export default function HistorialScreen() {
               <select 
                 value={selectedMonth} 
                 onChange={(e) => setSelectedMonth(Number(e.target.value))} 
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all cursor-pointer capitalize"
+                className={fieldClasses(false, 'px-3 w-auto cursor-pointer capitalize')}
               >
                 {months.map((m, i) => (
                   <option key={m} value={i}>{m}</option>
@@ -468,7 +467,7 @@ export default function HistorialScreen() {
               <select 
                 value={selectedYear} 
                 onChange={(e) => setSelectedYear(Number(e.target.value))} 
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all cursor-pointer"
+                className={fieldClasses(false, 'px-3 w-auto cursor-pointer')}
               >
                 {years.map(y => (
                   <option key={y} value={y}>{y}</option>
@@ -484,7 +483,7 @@ export default function HistorialScreen() {
                 type="date"
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(e.target.value)}
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all"
+                className={fieldClasses(false, 'px-3 w-auto')}
               />
             </div>
           )}
@@ -492,19 +491,19 @@ export default function HistorialScreen() {
           {/* Selector de Rango */}
           {filterMode === 'range' && (
             <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-200">
-              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Desde</span>
+              <span className="text-nota font-bold text-slate-600 uppercase tracking-widest">Desde</span>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all"
+                className={fieldClasses(false, 'px-3 w-auto')}
               />
-              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Hasta</span>
+              <span className="text-nota font-bold text-slate-600 uppercase tracking-widest">Hasta</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all"
+                className={fieldClasses(false, 'px-3 w-auto')}
               />
             </div>
           )}
@@ -515,18 +514,18 @@ export default function HistorialScreen() {
           <div className="flex items-center gap-2">
             <button
               onClick={handleExportExcel}
-              className="px-4 py-2 rounded-2xl border border-slate-400 bg-white text-slate-700 hover:bg-slate-50 transition-all font-bold text-xs shadow-sm flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              className={buttonClasses('secundario')}
               title="Descargar Excel"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-600" />
+              <Download className="size-4" />
               <span>Excel</span>
             </button>
             <button
               onClick={handleExportPDF}
-              className="px-4 py-2 rounded-2xl bg-slate-800 text-white hover:bg-slate-700 transition-all font-bold text-xs shadow-sm flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              className={buttonClasses('secundario')}
               title="Exportar PDF"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="size-4" />
               <span>PDF</span>
             </button>
           </div>
@@ -619,68 +618,25 @@ export default function HistorialScreen() {
               >
                 {/* 4 Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 shrink-0">
-                  {/* TOTAL VENDIDO */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">TOTAL VENDIDO</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{fmt(totalSold)}</span>
-                      <span className="text-[10px] font-bold text-slate-600 block mt-1.5">Ventas facturadas en el mes</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-500">
-                      <DollarSign className="w-6 h-6" />
-                    </div>
-                  </div>
-
-                  {/* GANANCIA BRUTA */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">GANANCIA BRUTA</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{fmt(grossProfit)}</span>
-                      <span className="text-[10px] font-bold text-emerald-500 block mt-1.5 uppercase tracking-tighter">Margen: {grossMargin.toFixed(1)}%</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-500">
-                      <TrendingUp className="w-6 h-6" />
-                    </div>
-                  </div>
-
-                  {/* VENTAS EN EFECTIVO */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">VENTAS EN EFECTIVO</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{cashPercentage.toFixed(0)}%</span>
-                      <span className="text-[10px] font-bold text-slate-600 block mt-1.5">Con Tarjeta/MP: {(100 - cashPercentage).toFixed(0)}%</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-500">
-                      <Wallet className="w-6 h-6" />
-                    </div>
-                  </div>
-
-                  {/* TOTAL DE VENTAS */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">TOTAL DE VENTAS</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{salesCount}</span>
-                      <span className="text-[10px] font-bold text-slate-700 block mt-1.5 uppercase">Ticket prom: {fmt(averageTicket)}</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-500">
-                      <ShoppingBag className="w-6 h-6" />
-                    </div>
-                  </div>
+                  <StatCard label="Total vendido" value={<Money value={totalSold} />} hint="Ventas del período" icon={DollarSign} tone="success" />
+                  <StatCard label="Ganancia bruta" value={<Money value={grossProfit} />} hint={`Margen ${grossMargin.toFixed(1).replace('.', ',')}%`} icon={TrendingUp} tone="brand" />
+                  <StatCard label="Ventas en efectivo" value={`${cashPercentage.toFixed(0)}%`} hint={`Con tarjeta o Mercado Pago: ${(100 - cashPercentage).toFixed(0)}%`} icon={Wallet} tone="warning" />
+                  <StatCard label="Cantidad de ventas" value={salesCount.toLocaleString('es-AR')} hint={<>Ticket promedio <Money value={averageTicket} /></>} icon={ShoppingBag} />
                 </div>
 
                 {/* Payments breakdown */}
                 <div className="card p-6 flex flex-col gap-6 shrink-0">
                   <div>
-                    <h3 className="text-xs font-bold uppercase text-slate-700 tracking-wider">Desglose de Pagos</h3>
-                    <p className="text-[10px] text-slate-600 font-bold mt-0.5 uppercase tracking-wide">Distribución del flujo de ingresos</p>
+                    <h3 className="text-medio font-semibold text-slate-900">Cómo te pagaron</h3>
+                    <p className="text-chico text-slate-500 mt-0.5">Lo cobrado en el período, por medio de pago</p>
                   </div>
 
                   <div className="space-y-4">
                     {/* Efectivo */}
                     <div>
-                      <div className="flex justify-between text-xs font-bold text-slate-600 mb-1.5">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Cobrado en Efectivo</span>
-                        <span>{fmt(cashTotal)} ({cashPercentage.toFixed(1)}%)</span>
+                      <div className="flex justify-between text-cuerpo font-semibold text-slate-700 mb-1.5">
+                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Efectivo</span>
+                        <span><Money value={cashTotal} /> <span className="text-slate-400 font-medium">({cashPercentage.toFixed(1).replace('.', ',')}%)</span></span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                         <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${cashPercentage}%` }} />
@@ -689,9 +645,9 @@ export default function HistorialScreen() {
 
                     {/* Tarjeta */}
                     <div>
-                      <div className="flex justify-between text-xs font-bold text-slate-600 mb-1.5">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Cobrado en Tarjeta (Clover)</span>
-                        <span>{fmt(cardTotal)} ({cardPercentage.toFixed(1)}%)</span>
+                      <div className="flex justify-between text-cuerpo font-semibold text-slate-700 mb-1.5">
+                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Tarjeta (Clover)</span>
+                        <span><Money value={cardTotal} /> <span className="text-slate-400 font-medium">({cardPercentage.toFixed(1).replace('.', ',')}%)</span></span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                         <div className="h-full bg-amber-500 rounded-full" style={{ width: `${cardPercentage}%` }} />
@@ -700,12 +656,12 @@ export default function HistorialScreen() {
 
                     {/* Mercado Pago */}
                     <div>
-                      <div className="flex justify-between text-xs font-bold text-slate-600 mb-1.5">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Cobrado en Mercado Pago</span>
-                        <span>{fmt(mpTotal)} ({mpPercentage.toFixed(1)}%)</span>
+                      <div className="flex justify-between text-cuerpo font-semibold text-slate-700 mb-1.5">
+                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-500" /> Mercado Pago</span>
+                        <span><Money value={mpTotal} /> <span className="text-slate-400 font-medium">({mpPercentage.toFixed(1).replace('.', ',')}%)</span></span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-500 rounded-full" style={{ width: `${mpPercentage}%` }} />
+                        <div className="h-full bg-slate-500 rounded-full" style={{ width: `${mpPercentage}%` }} />
                       </div>
                     </div>
                   </div>
@@ -760,7 +716,7 @@ export default function HistorialScreen() {
                                 <span className="text-xs text-slate-700 font-semibold">{sale.client.name}{sale.client.locality ? <span className="text-slate-500 font-medium"> · {sale.client.locality}</span> : null}</span>
                               )}
                               {sale.status === 'CANCELLED' && (
-                                <span className="text-[9px] px-2.5 py-0.5 rounded-xl bg-rose-50 text-rose-500 font-bold border border-rose-100 uppercase tracking-tight">Cancelada</span>
+                                <span className="text-nota px-2.5 py-0.5 rounded-xl bg-rose-50 text-rose-500 font-bold border border-rose-100 uppercase tracking-tight">Cancelada</span>
                               )}
                             </div>
                             <div className="flex items-center gap-4">
@@ -781,7 +737,7 @@ export default function HistorialScreen() {
                                   {/* Table of items */}
                                   <table className="w-full text-xs">
                                     <thead>
-                                      <tr className="text-[9px] font-bold text-slate-600 uppercase tracking-widest pb-2 border-b border-slate-300"><th className="text-left pb-2">Producto</th><th className="text-right pb-2">Cant.</th><th className="text-right pb-2">P. Unit</th><th className="text-right pb-2">Subtotal</th></tr>
+                                      <tr className="text-nota font-bold text-slate-600 uppercase tracking-widest pb-2 border-b border-slate-300"><th className="text-left pb-2">Producto</th><th className="text-right pb-2">Cant.</th><th className="text-right pb-2">P. Unit</th><th className="text-right pb-2">Subtotal</th></tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100/50">
                                       {sale.items?.map((item: any) => (
@@ -793,7 +749,7 @@ export default function HistorialScreen() {
                                   {/* Payments detail */}
                                   <div className="flex flex-wrap gap-2.5 pt-3 border-t border-slate-300/50">
                                     {sale.payments.map((p: any, i: number) => (
-                                      <span key={i} className="text-[10px] text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-300/70 font-semibold">
+                                      <span key={i} className="text-nota text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-300/70 font-semibold">
                                         {p.method === 'CASH' ? '💵 Efectivo' : p.method === 'CLOVER' ? '💳 Clover' : p.method === 'DEBT' ? '👛 Cta. Cte.' : '📱 MP'}: <b className="text-slate-800 font-bold ml-1">{fmt(p.amount)}</b>
                                       </span>
                                     ))}
@@ -805,14 +761,14 @@ export default function HistorialScreen() {
                                       {usesDelivery && (
                                         <button
                                           onClick={() => setNoteSale(sale)}
-                                          className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-[10px] font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
+                                          className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-nota font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
                                         >
                                           <FileText className="w-3.5 h-3.5" /> Nota y remito
                                         </button>
                                       )}
                                       <button 
                                         onClick={() => handleCancelSale(sale.id)}
-                                        className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-rose-100 text-rose-600 bg-rose-50/20 hover:bg-rose-50 text-[10px] font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
+                                        className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-rose-100 text-rose-600 bg-rose-50/20 hover:bg-rose-50 text-nota font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
                                       >
                                         <Ban className="w-3.5 h-3.5" /> Cancelar / Devolver Venta
                                       </button>
@@ -844,7 +800,7 @@ export default function HistorialScreen() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-700">Integración con Pedidos Web</h3>
-                  <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
+                  <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
                     Los pedidos del Catálogo Online se gestionan en la pestaña <b>"Pedidos Recibidos"</b> de la barra lateral.
                   </p>
                 </div>
@@ -865,7 +821,7 @@ export default function HistorialScreen() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-700">Presupuestos y Cotizaciones</h3>
-                  <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
+                  <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
                     Los presupuestos de clientes se gestionan en la pestaña <b>"Presupuestos"</b> de la barra lateral.
                   </p>
                 </div>
@@ -894,15 +850,15 @@ export default function HistorialScreen() {
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-bold text-slate-800">#{sale.saleNumber}</span>
-                              <span className="text-[9px] px-2 py-0.5 rounded-lg bg-rose-50 text-rose-500 font-bold border border-rose-100 uppercase tracking-tight">Cancelada</span>
+                              <span className="text-nota px-2 py-0.5 rounded-lg bg-rose-50 text-rose-500 font-bold border border-rose-100 uppercase tracking-tight">Cancelada</span>
                             </div>
-                            <p className="text-[10px] text-slate-600 font-medium mt-1">
+                            <p className="text-nota text-slate-600 font-medium mt-1">
                               Fecha: {fmtDate(sale.createdAt)} — Cajero: {sale.user?.username}
                             </p>
                           </div>
                           <div className="text-right">
                             <span className="text-sm font-bold text-rose-600">-{fmt(sale.total)}</span>
-                            <p className="text-[9px] text-slate-600 font-bold uppercase tracking-wider mt-0.5">Efectivo devuelto</p>
+                            <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-0.5">Efectivo devuelto</p>
                           </div>
                         </div>
                       ))}
