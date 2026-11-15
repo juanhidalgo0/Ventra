@@ -52,6 +52,7 @@ import StoreLogoField from '../common/StoreLogoField';
 import { useBusinessStore, ALL_FEATURES, FEATURE_LABELS, PROFILE_LABELS, featuresOfProfile, ALL_INTENTS, INTENT_AREA, INTENT_LABELS, type BusinessProfile, type BusinessIntent } from '../../stores/businessStore';
 import { usePlanStore } from '../../stores/planStore';
 import { effectiveIntents } from '../../utils/gettingStarted';
+import { useCajaNueva, setCajaNueva } from '../../utils/cajaNueva';
 
 const RESTORE_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -115,6 +116,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     const saved = localStorage.getItem('hourly_rate');
     return saved ? Number(saved) : 1500;
   });
+  const cajaNueva = useCajaNueva();
   const [performanceMode, setPerformanceMode] = useState(() => {
     const saved = localStorage.getItem('performance_mode');
     return saved ? saved === 'true' : true;
@@ -1093,8 +1095,22 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         </div>
                         <input 
                           type="checkbox" 
-                          checked={performanceMode} 
-                          onChange={(e) => setPerformanceMode(e.target.checked)} 
+                          checked={performanceMode}
+                          onChange={(e) => setPerformanceMode(e.target.checked)}
+                          className="rounded-md border-slate-400 text-rose-600 focus:ring-rose-500 h-4.5 w-4.5 cursor-pointer"
+                        />
+                      </label>
+
+                      {/* De esta PC y se aplica al instante (no espera a "Guardar") */}
+                      <label className="flex items-center justify-between cursor-pointer group pt-2 border-t border-slate-300/50">
+                        <div className="max-w-[80%]">
+                          <span className="text-xs font-bold text-slate-700 block">Caja con estilo nuevo</span>
+                          <span className="text-nota text-slate-600 block font-medium leading-tight">Precios más grandes, el ticket marca lo que se agrega y los atajos a la vista. Todo queda en el mismo lugar. Solo en esta PC.</span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={cajaNueva}
+                          onChange={(e) => { setCajaNueva(e.target.checked); toast.success(e.target.checked ? 'Caja con estilo nuevo prendida en esta PC' : 'La caja vuelve al estilo de siempre'); }}
                           className="rounded-md border-slate-400 text-rose-600 focus:ring-rose-500 h-4.5 w-4.5 cursor-pointer"
                         />
                       </label>

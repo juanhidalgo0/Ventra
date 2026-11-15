@@ -22,6 +22,7 @@ import PointChargeOverlay from './PointChargeOverlay';
 import { useAuthStore } from '../../stores/authStore';
 import { COMING_SOON } from '../../utils/comingSoon';
 import { applyManualSurcharge, manualSurchargeNote, parseSurchargeValue, serviceItems, servicesTotal, type ManualSurcharge, type ServiceCharge } from '../mobile/checkout';
+import { useCajaNueva } from '../../utils/cajaNueva';
 
 // Native Web Audio API chime for sale completion (Zero external audio file dependencies)
 function playSaleSuccessSound() {
@@ -318,8 +319,17 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
 
   const disableChangeCalc = localStorage.getItem('pos_disable_change_calculator') === 'true';
   const perfMode = localStorage.getItem('performance_mode') === 'true';
+  // Caja con estilo nuevo: el vuelto se ve igual de grande en los dos lugares
+  const nueva = useCajaNueva();
+  const vueltoRef = useRef<HTMLDivElement>(null);
   const MotionDiv = (perfMode ? 'div' : motion.div) as any;
   const [cashReceived, setCashReceived] = useState(0);
+  // Estilo nuevo: apenas hay vuelto, el cobro se corre lo justo para que se vea entero (sin mover nada de lugar)
+  const hayVuelto = cashReceived > 0 && cashReceived >= finalTotal;
+  useEffect(() => {
+    if (!nueva || !hayVuelto) return;
+    requestAnimationFrame(() => vueltoRef.current?.scrollIntoView({ block: 'nearest' }));
+  }, [nueva, hayVuelto]);
 
   useEffect(() => {
     if (disableChangeCalc) {
@@ -910,8 +920,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           {/* Change Display - Only shown if change calculator is enabled AND change > 0 */}
           {paymentType === 'CASH' && !disableChangeCalc && change > 0 && (
             <div className="mb-6 p-5 rounded-3xl bg-emerald-50/50 dark:bg-emerald-900/20 border border-emerald-100/50 dark:border-emerald-800/50 max-w-sm mx-auto shadow-sm">
-              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest block mb-1">Vuelto a entregar</span>
-              <span className="text-4xl font-bold text-emerald-600 dark:text-emerald-500 tracking-tight">{formatPrice(change)}</span>
+              <span className={nueva ? "text-chico font-bold text-emerald-700 dark:text-emerald-400 block mb-1" : "text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest block mb-1"}>Vuelto a entregar</span>
+              <span className={nueva ? "block text-total font-bold text-emerald-600 dark:text-emerald-500 tracking-tight tabular-nums" : "text-4xl font-bold text-emerald-600 dark:text-emerald-500 tracking-tight"}>{formatPrice(change)}</span>
               <div className="flex justify-between items-center mt-3 pt-3 border-t border-emerald-100/50 dark:border-emerald-800/50 text-[10px] text-slate-600 dark:text-slate-400 font-bold uppercase">
                 <span>Cobrado: {formatPrice(cashReceived)}</span>
                 <span>Total: {formatPrice(finalTotal)}</span>
@@ -1392,9 +1402,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
 
                     <p className="text-[9px] text-slate-500 dark:text-slate-400 text-center mt-2 font-semibold uppercase tracking-tight">Presioná <span className="font-black text-slate-800 dark:text-slate-200">[ENTER]</span> para confirmar la venta</p>
                     {cashReceived >= finalTotal && (
-                      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-center py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 mt-2.5">
-                        <p className="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Vuelto a entregar</p>
-                        <p className="text-3xl font-black text-emerald-600 dark:text-emerald-500">{formatPrice(change)}</p>
+                      <motion.div ref={vueltoRef} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-center py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 mt-2.5">
+                        <p className={nueva ? "text-chico font-bold text-emerald-700 dark:text-emerald-400" : "text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest"}>Vuelto a entregar</p>
+                        <p className={nueva ? "text-total font-bold text-emerald-600 dark:text-emerald-500 tracking-tight tabular-nums mt-1" : "text-3xl font-black text-emerald-600 dark:text-emerald-500"}>{formatPrice(change)}</p>
                       </motion.div>
                     )}
                   </>

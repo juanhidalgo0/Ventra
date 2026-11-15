@@ -20,7 +20,7 @@ import CategoryPickerModal from './CategoryPickerModal';
 import UpdateBadge from '../updater/UpdateBadge';
 import NotificationBell from '../notifications/NotificationBell';
 import toast from 'react-hot-toast';
-import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes } from 'lucide-react';
+import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes, MapPin } from 'lucide-react';
 import { GoDeliveryLogo } from '../auth/ConnectionScreen';
 import QRCode from 'qrcode';
 import { wsService } from '../../services/websocket';
@@ -60,6 +60,8 @@ import { OrderTypeBar, foodEmoji, ItemComanda } from './gastro';
 import { canPrintSilently, printSilently, printFailMessage } from '../../utils/ticketPrinter';
 import { isPrinting, onAfterPrint } from '../../utils/printing';
 import { ticketPrintCss } from '../../utils/ticketLook';
+import { useCajaNueva, useMarcaCajaNueva } from '../../utils/cajaNueva';
+import { moneyParts } from '../../utils/money';
 
 interface Product { 
   id: string; 
@@ -166,6 +168,9 @@ export default function POSScreen() {
   const [exchangeSource, setExchangeSource] = useState<any | null>(null);
   const [isPending, startTransition] = useTransition();
   const [perfMode] = useState(() => localStorage.getItem('performance_mode') === 'true');
+  // Caja con estilo nuevo (interruptor por PC, apagado por defecto): con false todo queda como antes
+  const nueva = useCajaNueva();
+  useMarcaCajaNueva(nueva);
   
   const [showAdminPrompt, setShowAdminPrompt] = useState(false);
   const [generateZAfterArqueo, setGenerateZAfterArqueo] = useState(false);
@@ -1898,6 +1903,26 @@ export default function POSScreen() {
     cartEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [cart.length]);
 
+  // Estilo nuevo: la línea que se acaba de agregar (o sumar) se marca un instante y queda a la vista
+  const prevCartQtyRef = useRef<Map<string, number> | null>(null);
+  const [flashCartKey, setFlashCartKey] = useState<string | null>(null);
+  useEffect(() => {
+    const prev = prevCartQtyRef.current;
+    const next = new Map<string, number>(cart.map((i: any) => [i.cartKey, Number(i.quantity) || 0]));
+    prevCartQtyRef.current = next;
+    if (!nueva || !prev) return;
+    let changed: string | null = null;
+    for (const [k, q] of next) { const p = prev.get(k); if (p === undefined || q > p) changed = k; }
+    if (!changed) return;
+    const key = changed;
+    setFlashCartKey(key);
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-cart-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+    const t = setTimeout(() => setFlashCartKey((k) => (k === key ? null : k)), 650);
+    return () => clearTimeout(t);
+  }, [cart, nueva]);
+
   // Calculate suggested promo price
   let suggestedPromoPrice = 0;
   if (suggestedPromo) {
@@ -2445,7 +2470,7 @@ export default function POSScreen() {
                             : `group bg-teal-800 dark:bg-teal-900 border rounded-2xl p-3.5 text-left shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-between gap-4 cursor-pointer ${isComboSelected ? 'border-2 border-rose-400 ring-2 ring-rose-400/30' : 'border-teal-700/70 hover:border-rose-400/80 dark:border-teal-700/70'}`
                           }
                         >
-                          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-rose-500/10 to-transparent rounded-bl-full pointer-events-none" />
+                          {!nueva && <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-rose-500/10 to-transparent rounded-bl-full pointer-events-none" />}
                           
                           {productViewMode === 'grid' ? (
                             <>
@@ -2560,9 +2585,12 @@ export default function POSScreen() {
                             style={{ contain: 'content', contentVisibility: 'auto' }}
                             className={`group p-3 text-left transition-[transform,border-color,background-color] duration-fast ease-out-soft active:scale-[0.98] select-none flex flex-col justify-between h-[258px] rounded-2xl overflow-hidden ${
                               selectedProductIndex === navIndex
-                                ? 'border-2 border-rose-500 dark:border-rose-400 bg-rose-50/40 dark:bg-rose-950/30 shadow-md ring-2 ring-rose-500/20'
+                                ? (nueva
+                                  // Estilo nuevo: el elegido con las flechas se ve de lejos (borde y anillo más marcados)
+                                  ? 'border-2 border-rose-600 dark:border-rose-400 bg-rose-50 dark:bg-rose-950/40 shadow-md ring-4 ring-rose-500/30'
+                                  : 'border-2 border-rose-500 dark:border-rose-400 bg-rose-50/40 dark:bg-rose-950/30 shadow-md ring-2 ring-rose-500/20')
                                 : 'bg-white dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-500 hover:-translate-y-0.5 shadow-xs'
-                            }`}
+                            }${nueva && !gastro && product.stock <= 0 && !product.unlimitedStock ? ' opacity-60 hover:opacity-90' : ''}`}
                           >
                             {/* Foto de borde a borde, entera (sin recortar): los productos tienen formas muy distintas */}
                             <div className={`-mx-3 -mt-3 mb-2 h-[106px] flex-shrink-0 flex items-center justify-center relative overflow-hidden border-b ${gastro && !product.imageUrl ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900/40' : product.imageUrl ? 'bg-white border-slate-100 dark:border-slate-700/60' : 'bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-700/60'}`}>
@@ -2605,7 +2633,7 @@ export default function POSScreen() {
                               </h3>
                               {product.barcode && !gastro && (
                                 <div className="mt-0.5">
-                                  <span className="text-[11px] font-mono font-medium text-slate-400 dark:text-slate-500 inline-block leading-none tracking-tight select-all">
+                                  <span className={`text-[11px] font-mono font-medium inline-block leading-none tracking-tight select-all ${nueva ? 'text-slate-300 dark:text-slate-600' : 'text-slate-400 dark:text-slate-500'}`}>
                                     {product.barcode}
                                   </span>
                                 </div>
@@ -2613,7 +2641,7 @@ export default function POSScreen() {
                               {product.location && (
                                 <div className="mt-1">
                                   <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800/80 inline-flex items-center gap-1 leading-none">
-                                    📍 {product.location}
+                                    {nueva ? <MapPin className="w-3 h-3 shrink-0" aria-hidden /> : '📍'} {product.location}
                                   </span>
                                 </div>
                               )}
@@ -2628,7 +2656,7 @@ export default function POSScreen() {
 
                             {/* Bottom: Price & Add Button */}
                             <div className="mt-auto pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-                              <span className="text-lg font-bold text-slate-900 dark:text-white tracking-[-0.02em]">
+                              <span className={`${nueva ? 'text-[22px] leading-none tabular-nums' : 'text-lg'} font-bold text-slate-900 dark:text-white tracking-[-0.02em]`}>
                                 {formatPrice(product.salePrice)}
                               </span>
 
@@ -2654,7 +2682,7 @@ export default function POSScreen() {
                                     <Shuffle className="w-4 h-4 stroke-[2.5]" />
                                   </span>
                                 )}
-                                <div className="w-8 h-8 bg-teal-700 text-white dark:bg-teal-600 dark:text-white group-hover:bg-rose-600 group-hover:text-white dark:group-hover:bg-rose-600 dark:group-hover:text-white rounded-lg flex items-center justify-center transition-colors active:scale-90 shrink-0 shadow-sm">
+                                <div className={`w-8 h-8 ${nueva ? 'bg-rose-600 text-white group-hover:bg-rose-700 dark:bg-rose-600 dark:group-hover:bg-rose-500' : 'bg-teal-700 text-white dark:bg-teal-600 dark:text-white group-hover:bg-rose-600 group-hover:text-white dark:group-hover:bg-rose-600 dark:group-hover:text-white'} rounded-lg flex items-center justify-center transition-colors active:scale-90 shrink-0 shadow-sm`}>
                                   <Plus className="w-4 h-4 stroke-[2.8]" />
                                 </div>
                               </div>
@@ -2704,7 +2732,7 @@ export default function POSScreen() {
                                   )}
                                   {product.location && (
                                     <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800/80 inline-flex items-center gap-1 leading-none">
-                                      📍 {product.location}
+                                      {nueva ? <MapPin className="w-3 h-3 shrink-0" aria-hidden /> : '📍'} {product.location}
                                     </span>
                                   )}
                                   {product.wholesalePrice && product.wholesaleMinQty && (
@@ -2993,7 +3021,34 @@ export default function POSScreen() {
                   <span>Buscando y agregando producto... Carrito bloqueado</span>
                 </div>
               )}
-              {cart.length === 0 ? (
+              {cart.length === 0 && nueva ? (
+                // Estilo nuevo: en vez del logo apagado, los atajos más usados en letra legible
+                <div className="flex flex-col items-center justify-center h-full text-center p-6 select-none my-auto">
+                  {/* data-nv-gorro: en diciembre navidad.js le pone el gorrito aunque el logo esté apagado */}
+                  <div data-nv-gorro className="mb-2"><MangoLogo className="w-12 h-12 opacity-25 grayscale" /></div>
+                  <h4 className="text-medio font-bold text-slate-700 dark:text-slate-200">Ticket vacío</h4>
+                  <p className="mt-1 text-cuerpo text-slate-500 dark:text-slate-400 max-w-[240px]">
+                    Escaneá un código o tocá un producto para sumarlo
+                  </p>
+                  <ul className="mt-4 w-full max-w-[250px] space-y-1.5 text-left">
+                    {[
+                      ['Enter', 'Cobrar'],
+                      ['F1', 'Venta rápida'],
+                      ['F2', 'Pausar ticket'],
+                      ['F4', 'Reimprimir el último'],
+                      ['F6', 'Historial de tickets'],
+                      ['F12', 'Ir al panel'],
+                    ].map(([k, t]) => (
+                      <li key={k} className="flex items-center gap-2.5 text-cuerpo text-slate-600 dark:text-slate-300">
+                        <kbd className="min-w-[46px] text-center font-mono font-bold text-chico bg-white dark:bg-slate-700 px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200">{k}</kbd>
+                        <span>{t}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {/* Solo en diciembre: navidad.js lo llena y le saca el hidden (con [hidden] no se muestra vacío) */}
+                  <p data-nv-cuenta hidden className="mt-3 inline-flex [&[hidden]]:hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-100 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20 text-[11px] font-bold" />
+                </div>
+              ) : cart.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center p-8 select-none my-auto">
                   {/* data-nv-gorro: en diciembre navidad.js le pone el gorrito aunque el logo esté apagado */}
                   <div data-nv-gorro className="mb-3"><MangoLogo className="w-20 h-20 opacity-25 grayscale" /></div>
@@ -3036,7 +3091,8 @@ export default function POSScreen() {
                           exit: { opacity: 0, height: 0 },
                           transition: { duration: 0.12 }
                         })}
-                        className={`py-3 border-b border-slate-200 dark:border-slate-800 last:border-0 group flex items-center gap-3.5 anim-rise`}
+                        data-cart-key={item.cartKey}
+                        className={`py-3 border-b border-slate-200 dark:border-slate-800 last:border-0 group flex items-center gap-3.5 anim-rise${nueva && flashCartKey === item.cartKey ? ' caja-flash' : ''}`}
                       >
                         {/* Product Image */}
                         {gastro && item.productId !== QUICK_SALE_PRODUCT_ID && !item.imageUrl ? (
@@ -3087,7 +3143,7 @@ export default function POSScreen() {
                             return (
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                                 {item.quantity > 1 && (
-                                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-none inline-block">
+                                  <span className={`text-xs font-medium text-slate-500 dark:text-slate-400 leading-none inline-block${nueva ? ' tabular-nums' : ''}`}>
                                     {formatPrice(item.price)} c/u
                                   </span>
                                 )}
@@ -3131,7 +3187,7 @@ export default function POSScreen() {
                                 {formatPrice(originalTotal)}
                               </span>
                             )}
-                            <p className="text-[15px] font-bold text-slate-900 dark:text-white leading-none tracking-[-0.02em]">{formatPrice(promoTotal)}</p>
+                            <p className={`text-[15px] font-bold text-slate-900 dark:text-white leading-none tracking-[-0.02em]${nueva ? ' tabular-nums' : ''}`}>{formatPrice(promoTotal)}</p>
                           </div>
                           <button onClick={() => { trailRemoveLine(item.cartKey); focusSearch(); }} className="text-slate-400 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-all p-1 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg active:scale-90" title="Eliminar del carrito">
                             <X className="w-4 h-4" />
@@ -3173,7 +3229,18 @@ export default function POSScreen() {
                 )}
                 <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-700/70">
                   <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">Total</span>
-                  <span key={getFinalTotal() + activePaymentSurcharge + activeServices} className="anim-bump text-[34px] sm:text-[40px] leading-none font-extrabold text-slate-950 dark:text-white tracking-[-0.03em]">{formatPrice(getFinalTotal() + activePaymentSurcharge + activeServices)}</span>
+                  <span key={getFinalTotal() + activePaymentSurcharge + activeServices} className="anim-bump text-[34px] sm:text-[40px] leading-none font-extrabold text-slate-950 dark:text-white tracking-[-0.03em]">{nueva ? (() => {
+                    // Estilo nuevo: mismo tamaño, pero el "$" y los centavos más chicos para que resalte el número
+                    const tot = getFinalTotal() + activePaymentSurcharge + activeServices;
+                    const p = moneyParts(tot);
+                    return (
+                      <span aria-label={formatPrice(tot)}>
+                        <span aria-hidden="true">
+                          {p.negativo ? '-' : ''}<span className="text-[0.6em] mr-[0.15em]">{p.simbolo}</span>{p.entero}{p.decimales && <span className="text-[0.6em]">{p.decimales}</span>}
+                        </span>
+                      </span>
+                    );
+                  })() : formatPrice(getFinalTotal() + activePaymentSurcharge + activeServices)}</span>
                 </div>
               </div>
 
@@ -3193,7 +3260,7 @@ export default function POSScreen() {
                     title="Guardar como Presupuesto / Cotización"
                   >
                     <FileText className="w-5 h-5 mb-0.5" />
-                    <span className="text-[8.5px] font-black uppercase tracking-wider">Presup.</span>
+                    <span className={nueva ? "text-nota font-bold" : "text-[8.5px] font-black uppercase tracking-wider"}>Presup.</span>
                   </button>
                 )}
 
@@ -3221,6 +3288,25 @@ export default function POSScreen() {
             </div>
           </div>
         </>
+        ) : nueva ? (
+            // Estilo nuevo: sin desenfoque, sin animación ni sombra grande, en palabras simples
+            <div className="flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8">
+              <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-6">
+                <div className="w-16 h-16 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center mx-auto">
+                  <Lock className="w-8 h-8" />
+                </div>
+                <div>
+                  <h3 className="text-titulo font-bold text-slate-900 dark:text-slate-100">La caja está cerrada</h3>
+                  <p className="text-medio text-slate-600 dark:text-slate-400 mt-2">Abrila para empezar a vender.</p>
+                </div>
+                <button
+                  onClick={() => setShowAbrirCaja(true)}
+                  className="w-full h-14 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-grande flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+                >
+                  <Unlock className="w-5 h-5" /> Abrir caja
+                </button>
+              </div>
+            </div>
         ) : (
             <div className="flex-1 flex items-center justify-center bg-slate-50/50 dark:bg-slate-950/40 backdrop-blur-sm rounded-2xl border border-dashed border-slate-400 dark:border-slate-700 p-8 shadow-sm">
               <MotionDiv 
@@ -3249,11 +3335,12 @@ export default function POSScreen() {
         {activeMobileTab === 'products' && cart.length > 0 && (
           <button
             onClick={() => setActiveMobileTab('cart')}
-            className="fixed bottom-20 right-4 z-40 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-full px-5 py-3 shadow-2xl flex items-center gap-2 animate-pulse cursor-pointer md:hidden"
+            className={`fixed bottom-20 right-4 z-40 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-full px-5 py-3 shadow-2xl flex items-center gap-2 ${nueva ? '' : 'animate-pulse '}cursor-pointer md:hidden`}
           >
             <ShoppingCart className="w-5 h-5" />
-            <span className="text-xs uppercase tracking-wider">Ver Carrito</span>
-            <span className="bg-white text-rose-600 text-[10px] font-black rounded-full h-5 w-5 flex items-center justify-center">
+            <span className={nueva ? 'text-chico font-bold' : 'text-xs uppercase tracking-wider'}>{nueva ? 'Ver carrito' : 'Ver Carrito'}</span>
+            {/* Estilo nuevo: quieto; el número da un saltito (anim-bump) solo cuando cambia */}
+            <span key={nueva ? cart.reduce((sum, item) => sum + item.quantity, 0) : undefined} className={`bg-white text-rose-600 text-[10px] font-black rounded-full h-5 ${nueva ? 'min-w-5 px-1 anim-bump' : 'w-5'} flex items-center justify-center`}>
               {cart.reduce((sum, item) => sum + item.quantity, 0)}
             </span>
           </button>
@@ -3712,7 +3799,7 @@ export default function POSScreen() {
                         }
                       }}
                       className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-305 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-750 dark:text-slate-250 outline-none focus:bg-white focus:border-rose-500 transition-all" 
-                      placeholder="Escanea el código de barra o busca el nombre y presiona Enter..." 
+                      placeholder={nueva ? "Escaneá el código de barras o buscá el nombre y presioná Enter…" : "Escanea el código de barra o busca el nombre y presiona Enter..."} 
                       autoFocus
                     />
                   </div>
@@ -4333,7 +4420,7 @@ export default function POSScreen() {
 
               <div className="flex flex-col items-center text-center space-y-3">
                 <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  Escanea el código QR con la cámara de tu celular para acceder al sistema desde esta terminal.
+                  {nueva ? 'Escaneá el código QR con la cámara de tu celular para entrar desde esta caja.' : 'Escanea el código QR con la cámara de tu celular para acceder al sistema desde esta terminal.'}
                 </p>
                 
                 {cellularQrCodeUrl && (

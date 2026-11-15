@@ -441,3 +441,26 @@ html.dark #pos-search {
 }
 .go-badge { background: #e11d48; color: #fff; animation: go-badge-wave 2s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .go-badge { animation: none; } }
+
+/* ── Caja con estilo nuevo ─────────────────────────────────────────────────
+   Interruptor por PC en Configuración (utils/cajaNueva.ts), APAGADO por
+   defecto. Todo lo de acá cuelga de html[data-caja="nueva"], que la caja pone
+   solo mientras está en pantalla con el interruptor prendido: apagado, la caja
+   se ve exactamente como antes. Alcanza también a sus ventanas (cobro,
+   historial, gastos…), que se dibujan fuera de la raíz de la caja. */
+
+/* Ningún texto por debajo de 11 px */
+html[data-caja="nueva"] :is(.text-\[7px\], .text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]) {
+  font-size: 11px;
+}
+
+/* Sin desenfoques detrás de las ventanas: la capa oscura alcanza y es más liviano */
+html[data-caja="nueva"] :is(.backdrop-blur-xs, .backdrop-blur-sm, .backdrop-blur, .backdrop-blur-md, .backdrop-blur-lg) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* La línea del ticket que se acaba de agregar: verde suave un instante */
+.caja-flash { animation: caja-flash 600ms ease-out; }
+@keyframes caja-flash { 0% { background-color: rgb(16 185 129 / 0.18); } 100% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .caja-flash { animation: none; } }
