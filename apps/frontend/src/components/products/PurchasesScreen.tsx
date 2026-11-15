@@ -36,6 +36,11 @@ export default function PurchasesScreen() {
   const [labelsPurchase, setLabelsPurchase] = useState<any | null>(null);
   // Todas / Por revisar / Pagadas / Con deuda (antes los botones no hacían nada)
   const [filter, setFilter] = useState<'all' | 'review' | 'paid' | 'owed'>('all');
+  // Período (arranca en el mes actual; -1 = todos los meses) y búsquedas
+  const [month, setMonth] = useState<number>(() => new Date().getMonth());
+  const [year, setYear] = useState<number>(() => new Date().getFullYear());
+  const [query, setQuery] = useState('');
+  const [supplierQuery, setSupplierQuery] = useState('');
   // Boletas abiertas en pestañas para revisarlas de a una (vienen de la lectura en segundo plano)
   const [reviewIds, setReviewIds] = useState<string[]>(() => {
     try { const v = JSON.parse(sessionStorage.getItem(REVIEW_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -150,11 +155,29 @@ export default function PurchasesScreen() {
     return <NewPurchaseScreen onBack={() => { handleSetView('list'); setEditingPurchase(null); }} initialPurchase={editingPurchase} />;
   }
 
-  // Lo gastado: solo compras confirmadas (las boletas por revisar todavía no son una compra)
-  const totalSpent = purchases.filter((p) => p.status !== 'PENDING' && p.status !== 'CANCELLED').reduce((sum, p) => sum + p.total, 0);
+  const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const years = Array.from(new Set([new Date().getFullYear(), ...purchases.map((p) => new Date(p.createdAt).getFullYear())])).sort((a, b) => b - a);
+  const norm = (t: any) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const inPeriod = (p: any) => {
+    const d = new Date(p.createdAt);
+    return d.getFullYear() === year && (month === -1 || d.getMonth() === month);
+  };
+  const matches = (p: any) => {
+    const q = norm(query.trim());
+    const sq = norm(supplierQuery.trim());
+    if (sq && !norm(p.supplier?.name).includes(sq)) return false;
+    if (!q) return true;
+    return norm(p.supplier?.name).includes(q)
+      || norm(p.invoiceNumber).includes(q)
+      || (p.items || []).some((it: any) => norm(it.product?.name || it.name || it.productName).includes(q));
+  };
+  // Las boletas por revisar se ven siempre (aunque sean de otro mes), así ninguna queda escondida
+  const inView = purchases.filter((p) => (p.status === 'PENDING' || inPeriod(p)) && matches(p));
+  // Lo gastado: solo compras confirmadas del período (las boletas por revisar todavía no son una compra)
+  const totalSpent = inView.filter((p) => p.status !== 'PENDING' && p.status !== 'CANCELLED').reduce((sum, p) => sum + p.total, 0);
   const pesos = (n: number) => (Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const toReview = purchases.filter((p) => p.status === 'PENDING');
-  const shown = purchases.filter((p) => filter === 'all' ? true
+  const shown = inView.filter((p) => filter === 'all' ? true
     : filter === 'review' ? p.status === 'PENDING'
     : filter === 'paid' ? p.status !== 'PENDING' && p.paymentStatus === 'PAID'
     : p.status !== 'PENDING' && p.paymentStatus !== 'PAID');
@@ -166,7 +189,7 @@ export default function PurchasesScreen() {
          <PageHeader title="Compras" description="Lo que les compraste a tus proveedores" />
          <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-            <input type="text" placeholder="Buscar…" aria-label="Buscar" className={fieldClasses(false, 'pl-9 pr-3 w-40')} />
+            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Proveedor, factura o producto" aria-label="Buscar compras" title="Buscá por proveedor, número de factura o producto" className={fieldClasses(false, 'pl-9 pr-3 w-60')} />
          </div>
       </div>
 
@@ -187,14 +210,15 @@ export default function PurchasesScreen() {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="flex items-center gap-2 bg-slate-50 p-1 rounded-xl border border-slate-300 w-full sm:w-auto justify-between sm:justify-start">
             <div className="relative">
-               <select className="bg-white shadow-xs rounded-lg text-cuerpo font-semibold text-slate-800 pl-3 pr-7 py-1.5 outline-none appearance-none cursor-pointer">
-                  <option>Mayo</option>
+               <select value={month} onChange={(e) => setMonth(Number(e.target.value))} aria-label="Mes" className="bg-white shadow-xs rounded-lg text-cuerpo font-semibold text-slate-800 pl-3 pr-7 py-1.5 outline-none appearance-none cursor-pointer">
+                  <option value={-1}>Todos los meses</option>
+                  {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
                </select>
                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
             </div>
             <div className="relative">
-               <select className="bg-transparent text-cuerpo font-semibold text-slate-500 pl-3 pr-7 py-1.5 outline-none appearance-none cursor-pointer hover:text-slate-800 transition-colors">
-                  <option>2026</option>
+               <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Año" className="bg-transparent text-cuerpo font-semibold text-slate-500 pl-3 pr-7 py-1.5 outline-none appearance-none cursor-pointer hover:text-slate-800 transition-colors">
+                  {years.map((y) => <option key={y} value={y}>{y}</option>)}
                </select>
                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-300 pointer-events-none" />
             </div>
@@ -210,6 +234,8 @@ export default function PurchasesScreen() {
              <Search className="absolute left-3 size-4 text-slate-400 pointer-events-none" />
              <input 
                 type="text" 
+                value={supplierQuery}
+                onChange={(e) => setSupplierQuery(e.target.value)}
                 placeholder="Buscar proveedor…" 
                 aria-label="Buscar proveedor"
                 className={fieldClasses(false, 'pl-9 pr-3')}
