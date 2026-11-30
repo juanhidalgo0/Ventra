@@ -4,6 +4,9 @@
  * (la común, A4). Cada PC elige las suyas. En el navegador no se puede imprimir sin preguntar,
  * así que ahí se sigue usando window.print().
  */
+import { getTicketWidth } from './ticketLook';
+import { markSilentPrint } from './printing';
+
 const invoke = () => {
   const t = (window as any).__TAURI__;
   return (t?.core?.invoke || t?.invoke) as ((cmd: string, args?: any) => Promise<any>) | undefined;
@@ -39,7 +42,61 @@ export async function listPrinters(): Promise<string[]> {
 export async function printSilently(kind: 'ticket' | 'report' = 'ticket'): Promise<void> {
   const inv = invoke();
   if (!inv) throw new Error('Solo en la app de escritorio');
-  await inv('silent_print', { printer: (kind === 'report' ? getReportPrinter() : getTicketPrinter()) || null });
+  const printer = (kind === 'report' ? getReportPrinter() : getTicketPrinter()) || null;
+  if (kind === 'report') {
+    await inv('silent_print', { printer });
+    return;
+  }
+  // Ticket: la hoja es del ancho del rollo y del largo del ticket, sin márgenes. Si no se le
+  // dice, WebView2 usa hoja carta con 1 cm de margen y en la térmica salía achicado o en blanco.
+  const page = await ticketPageSize();
+  const style = document.createElement('style');
+  style.textContent = `@media print { @page { size: ${page.width}mm ${page.height}mm; margin: 0 !important; } }`;
+  document.head.appendChild(style);
+  markSilentPrint(true);
+  try {
+    await inv('silent_print', { printer, pageWidthMm: page.width, pageHeightMm: page.height });
+  } finally {
+    markSilentPrint(false);
+    style.remove();
+  }
+}
+
+/** Lo que puede estar por imprimirse como ticket (ver ticketPrintCss) */
+const TICKET_SELECTORS = ['#printable-receipt', '#printable-receipt-test', '#printable-quote'];
+const PX_TO_MM = 25.4 / 96;
+
+/**
+ * Ancho del rollo y largo del ticket en mm. El ticket está oculto en pantalla, así que se mide
+ * una copia fuera de la vista con la misma letra y márgenes que al imprimir. Si no se puede
+ * medir, va el largo de siempre (297 mm).
+ */
+async function ticketPageSize(): Promise<{ width: number; height: number }> {
+  const width = getTicketWidth();
+  const narrow = width === 58;
+  let tallest = 0;
+  const els = TICKET_SELECTORS.flatMap((s) => Array.from(document.querySelectorAll<HTMLElement>(s)));
+  for (const el of els) {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.removeAttribute('id');
+    copy.style.cssText = `display:block;position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;
+      width:${width}mm;box-sizing:border-box;padding:${narrow ? '2mm 2mm 10mm 2mm' : '4mm 4mm 12mm 4mm'};
+      font-family:'Courier New',Courier,monospace;font-size:${narrow ? '7.5pt' : '8.5pt'};line-height:1.4`;
+    document.body.appendChild(copy);
+    try {
+      // El logo y los QR tienen que estar cargados para medir su alto
+      await Promise.race([
+        Promise.all(Array.from(copy.querySelectorAll('img')).map((img) => img.decode().catch(() => undefined))),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]);
+      tallest = Math.max(tallest, copy.getBoundingClientRect().height * PX_TO_MM);
+    } finally {
+      copy.remove();
+    }
+  }
+  if (!tallest) return { width, height: 297 };
+  // Un margen de seguridad para que nunca se parta en dos hojas
+  return { width, height: Math.ceil(Math.max(60, tallest * 1.05 + 8)) };
 }
 
 /** Aviso cuando el ticket no salió: qué pasó y dónde se arregla */

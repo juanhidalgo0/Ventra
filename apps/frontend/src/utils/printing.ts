@@ -15,7 +15,17 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export const isPrinting = () => printing || (typeof window !== 'undefined' && window.matchMedia('print').matches);
+/**
+ * La impresión directa de la app de escritorio no siempre avisa con beforeprint: mientras dura
+ * se marca a mano, así la caja no se cambia a la vista del celular en plena impresión.
+ */
+let silentPrints = 0;
+export function markSilentPrint(on: boolean) {
+  silentPrints = Math.max(0, silentPrints + (on ? 1 : -1));
+  if (!on && silentPrints === 0) afterPrint.forEach((fn) => { try { fn(); } catch { /* que no corte a los demás */ } });
+}
+
+export const isPrinting = () => printing || silentPrints > 0 || (typeof window !== 'undefined' && window.matchMedia('print').matches);
 
 /** Avisa cuando termina una impresión (para volver a mirar el ancho). Devuelve cómo dejar de escuchar. */
 export function onAfterPrint(fn: () => void): () => void {

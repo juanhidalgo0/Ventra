@@ -228,15 +228,28 @@ fn list_printers() -> Vec<String> {
 
 /// Imprime la página actual (con su CSS de impresión, igual que window.print) directo a la
 /// impresora, sin el cuadro de Windows. Sin nombre usa la impresora predeterminada.
+///
+/// Con `page_width_mm`/`page_height_mm` (los tickets) la hoja es exactamente esa, sin márgenes.
+/// Sin eso WebView2 arma la hoja con su tamaño y márgenes por defecto (carta, 1 cm por lado) y
+/// en la térmica de 80 mm el ticket salía achicado, cortado o en blanco.
 #[tauri::command]
-async fn silent_print(window: tauri::WebviewWindow, printer: Option<String>) -> Result<(), String> {
+async fn silent_print(
+    window: tauri::WebviewWindow,
+    printer: Option<String>,
+    page_width_mm: Option<f64>,
+    page_height_mm: Option<f64>,
+) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
         let tx2 = tx.clone();
+        let page = match (page_width_mm, page_height_mm) {
+            (Some(w), Some(h)) if w > 10.0 && h > 10.0 => Some((w, h)),
+            _ => None,
+        };
         window
             .with_webview(move |wv| {
-                if let Err(e) = unsafe { start_silent_print(wv, printer, tx2.clone()) } {
+                if let Err(e) = unsafe { start_silent_print(wv, printer, page, tx2.clone()) } {
                     let _ = tx2.send(Err(e));
                 }
             })
@@ -250,7 +263,7 @@ async fn silent_print(window: tauri::WebviewWindow, printer: Option<String>) -> 
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (window, printer);
+        let _ = (window, printer, page_width_mm, page_height_mm);
         Err("Impresión directa no disponible".into())
     }
 }
@@ -259,6 +272,7 @@ async fn silent_print(window: tauri::WebviewWindow, printer: Option<String>) -> 
 unsafe fn start_silent_print(
     wv: tauri::webview::PlatformWebview,
     printer: Option<String>,
+    page: Option<(f64, f64)>,
     tx: std::sync::mpsc::Sender<Result<(), String>>,
 ) -> Result<(), String> {
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -271,8 +285,20 @@ unsafe fn start_silent_print(
     let settings = env6.CreatePrintSettings().map_err(e)?;
     settings.SetShouldPrintHeaderAndFooter(false).map_err(e)?;
     settings.SetShouldPrintBackgrounds(true).map_err(e)?;
+    let s2: ICoreWebView2PrintSettings2 = settings.cast().map_err(e)?;
+    if let Some((w_mm, h_mm)) = page {
+        // Hoja del ancho del rollo y del largo del ticket, sin márgenes ni escala
+        s2.SetMediaSize(COREWEBVIEW2_PRINT_MEDIA_SIZE_CUSTOM).map_err(e)?;
+        settings.SetPageWidth(w_mm / 25.4).map_err(e)?;
+        settings.SetPageHeight(h_mm / 25.4).map_err(e)?;
+        settings.SetMarginTop(0.0).map_err(e)?;
+        settings.SetMarginBottom(0.0).map_err(e)?;
+        settings.SetMarginLeft(0.0).map_err(e)?;
+        settings.SetMarginRight(0.0).map_err(e)?;
+        settings.SetScaleFactor(1.0).map_err(e)?;
+        settings.SetOrientation(COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT).map_err(e)?;
+    }
     if let Some(name) = printer.filter(|p| !p.trim().is_empty()) {
-        let s2: ICoreWebView2PrintSettings2 = settings.cast().map_err(e)?;
         s2.SetPrinterName(&HSTRING::from(name)).map_err(e)?;
     }
     let handler = PrintCompletedHandler::create(Box::new(move |res, status| {
