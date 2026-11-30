@@ -34,6 +34,35 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.123',
+    fecha: '2026-11-30',
+    items: [
+      {
+        tipo: 'arreglo',
+        titulo: 'Los tickets de 80 mm salen bien',
+        detalle: 'En algunas impresoras térmicas el ticket salía en blanco, achicado o cortado. Ahora sale del ancho justo del rollo y del largo del ticket, sin papel de más. Si te pasaba, ya está: no tenés que tocar nada.',
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Arrancá con los productos de tu rubro',
+        detalle: 'Si recién empezás, Ventra te ofrece cargar de una los productos que más se venden en tu rubro. No tienen precio: la primera vez que vendés uno, la caja te lo pide y lo guarda.',
+        plan: 'caja',
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'Una caja más cómoda',
+        detalle: 'Arrastrá un producto al ticket para sumarlo, o sacá un renglón arrastrándolo afuera. Con la rueda del mouse sobre un renglón cambiás la cantidad. Además entran más productos en pantalla y el stock aparece solo cuando queda poco.',
+        plan: 'caja',
+      },
+      {
+        tipo: 'arreglo',
+        titulo: 'Escanear con un producto elegido',
+        detalle: 'Si elegías un producto con las flechas y después escaneabas otro, se sumaba el elegido. Ya no pasa, y Esc deja de elegirlo.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.120',
     fecha: '2026-11-27',
     items: [
