@@ -142,7 +142,7 @@
     };
     // Link del dueño (?c=código) o un empleado que ya entró así: arranca en su formulario
     var savedMode = null; try { savedMode = localStorage.getItem('ventra_login_mode'); } catch (e) {}
-    if (qsCode || savedMode === 'staff') show('staff');
+    if (qsCode || savedMode === 'staff' || /[?&]empleado=1/.test(location.search)) show('staff');
   })();
   </script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
