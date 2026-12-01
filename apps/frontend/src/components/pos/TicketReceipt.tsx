@@ -219,13 +219,27 @@ export default function TicketReceipt({ createdSale, storeName, invoice, invoice
           </>
         )}
         {/* Recargo puesto a mano al cobrar: ya está sumado en los importes de arriba */}
-        {String(createdSale.notes || '').split('\n').filter((line: string) => line.startsWith('Recargo +')).map((line: string, i: number) => (
+        {String(createdSale.notes || '').split('\n').filter((line: string) => line.startsWith('Recargo +') || line.startsWith('Redondeo ')).map((line: string, i: number) => (
           <div key={`rec-${i}`} style={{ fontSize: '7.5pt', fontWeight: 'normal' }}>Incluye {line.charAt(0).toLowerCase() + line.slice(1)}</div>
         ))}
         <div style={{ ...row, fontSize: '10pt', fontWeight: 900, borderTop: '1px dashed #000', paddingTop: '4px' }}>
           <span>TOTAL:</span>
           <span>{formatPrice(total)}</span>
         </div>
+
+        {/* Pagó una parte y el resto quedó a cuenta corriente */}
+        {(() => {
+          const pays: any[] = createdSale?.payments || [];
+          const debt = pays.filter((p) => p.method === 'DEBT').reduce((t, p) => t + Number(p.amount || 0), 0);
+          const paid = pays.filter((p) => p.method !== 'DEBT').reduce((t, p) => t + Number(p.amount || 0), 0);
+          if (debt <= 0 || paid <= 0) return null;
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', fontSize: '8.5pt', fontWeight: 'bold' }}>
+              <div style={row}><span>PAGÓ:</span><span>{formatPrice(paid)}</span></div>
+              <div style={row}><span>QUEDA A CUENTA:</span><span>{formatPrice(debt)}</span></div>
+            </div>
+          );
+        })()}
 
         {/* Factura A a un monotributista (RG 5003): el IVA solo le sirve para su régimen */}
         {esA && fiscal?.receptor?.ivaCondition === 'MONOTRIBUTO' && (

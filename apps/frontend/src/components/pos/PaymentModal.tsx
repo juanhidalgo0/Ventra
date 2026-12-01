@@ -22,7 +22,7 @@ import PointChargeOverlay from './PointChargeOverlay';
 import SaleAddressPicker from '../clients/SaleAddressPicker';
 import { useAuthStore } from '../../stores/authStore';
 import { COMING_SOON } from '../../utils/comingSoon';
-import { applyManualSurcharge, manualSurchargeNote, parseSurchargeValue, serviceItems, servicesTotal, type ManualSurcharge, type ServiceCharge } from '../mobile/checkout';
+import { applyManualSurcharge, applyTotalAdjustment, manualSurchargeNote, parseSurchargeValue, roundedTotal, roundingNote, roundingOptions, serviceItems, servicesTotal, type ManualSurcharge, type Rounding, type ServiceCharge } from '../mobile/checkout';
 
 // Native Web Audio API chime for sale completion (Zero external audio file dependencies)
 function playSaleSuccessSound() {
@@ -224,6 +224,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   // Cargos por servicio (barra, armado, envío): renglones con nombre y monto, sin stock ni costo
   const [services, setServices] = useState<ServiceCharge[]>([]);
   const [serviceEditor, setServiceEditor] = useState<{ index: number | null; name: string; amount: string } | null>(null);
+  /** Redondeo del total ($12.380 → $12.300 o $12.400): se recalcula si cambia el ticket o el medio */
+  const [rounding, setRounding] = useState<Rounding | null>(null);
   const surchargeEditorRef = useRef(false);
   surchargeEditorRef.current = !!surchargeEditor || !!serviceEditor;
   const manualSurchargeAllowed = !isDebtPayment && !practice;
@@ -356,11 +358,23 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
     const finalItems = manualSurchargeAllowed ? [...withManual, ...serviceItems(services)] : withManual;
     const serviceTotal = manualSurchargeAllowed ? servicesTotal(services) : 0;
 
-    const finalTotal = Math.round((total + totalSurcharge + manualTotal + serviceTotal) * 100) / 100;
+    const beforeRounding = Math.round((total + totalSurcharge + manualTotal + serviceTotal) * 100) / 100;
+
+    // Redondeo: la diferencia se reparte entre los productos (precio real de cada uno)
+    let roundingTotal = 0;
+    let roundedItems = finalItems;
+    if (rounding && manualSurchargeAllowed && beforeRounding > 0) {
+      const r = applyTotalAdjustment(finalItems, products, Math.round((roundedTotal(beforeRounding, rounding) - beforeRounding) * 100) / 100);
+      roundedItems = r.items;
+      roundingTotal = r.adjusted;
+    }
+    const finalTotal = Math.round((beforeRounding + roundingTotal) * 100) / 100;
 
     return {
-      adjustedItems: finalItems,
+      adjustedItems: roundedItems,
       finalTotal,
+      beforeRounding,
+      roundingTotal,
       totalSurcharge,
       manualTotal,
       serviceTotal,
@@ -368,21 +382,21 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
     };
   };
 
-  const { adjustedItems, finalTotal, totalSurcharge, manualTotal, serviceTotal, surchargedProductsList } = getAdjustedTotalAndItems();
+  const { adjustedItems, finalTotal, beforeRounding, roundingTotal, totalSurcharge, manualTotal, serviceTotal, surchargedProductsList } = getAdjustedTotalAndItems();
 
   useEffect(() => {
-    onSurchargeChange?.(totalSurcharge + manualTotal);
+    onSurchargeChange?.(totalSurcharge + manualTotal + roundingTotal);
     onServicesChange?.(serviceTotal);
     return () => {
       onSurchargeChange?.(0);
       onServicesChange?.(0);
     };
-  }, [totalSurcharge, manualTotal, serviceTotal, onSurchargeChange, onServicesChange]);
+  }, [totalSurcharge, manualTotal, roundingTotal, serviceTotal, onSurchargeChange, onServicesChange]);
 
   /** Notas de la venta: Mesa / Para llevar / Delivery (gastronomía) y el recargo a mano */
   const saleNotes = () => {
     const gastro = useBusinessStore.getState().profiles.includes('GASTRONOMIA') ? saleNote(usePOSStore.getState().order, cart) : '';
-    return [gastro, manualSurchargeNote(manualSurcharge, manualTotal, formatPrice)].filter(Boolean).join('\n') || undefined;
+    return [gastro, manualSurchargeNote(manualSurcharge, manualTotal, formatPrice), roundingNote(roundingTotal, formatPrice)].filter(Boolean).join('\n') || undefined;
   };
 
   const disableChangeCalc = localStorage.getItem('pos_disable_change_calculator') === 'true';
@@ -408,7 +422,13 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [practice]);
   const mixedTotal = mixedAmount1 + mixedAmount2;
-  const mixedValid = Math.abs(mixedTotal - finalTotal) < 0.01 && mixedMethod1 !== mixedMethod2;
+  /** Mixto con una parte a cuenta corriente: paga una parte ahora y el resto queda debiendo */
+  const debtInMixed = paymentType === 'MIXED' && !isDebtPayment && (mixedMethod1 === 'DEBT' || mixedMethod2 === 'DEBT');
+  const mixedDebtAmount = debtInMixed ? (mixedMethod1 === 'DEBT' ? mixedAmount1 : mixedAmount2) : 0;
+  /** A cuánto va a la cuenta del cliente: el total, o solo la parte a cuenta del mixto */
+  const debtAmountNow = paymentType === 'DEBT' ? finalTotal : mixedDebtAmount;
+  const needsDebtClient = (paymentType === 'DEBT' || debtInMixed) && !isDebtPayment;
+  const mixedValid = Math.abs(mixedTotal - finalTotal) < 0.01 && mixedMethod1 !== mixedMethod2 && (!debtInMixed || !!selectedClientId);
 
   const formatPrice = (p: number) => {
     const rounded = Math.round((Number(p) || 0) * 100) / 100;
@@ -458,10 +478,10 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   const input2Ref = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if ((paymentType === 'DEBT' || finalTotal < 0) && !isDebtPayment) {
+    if ((paymentType === 'DEBT' || debtInMixed || finalTotal < 0) && !isDebtPayment) {
       api.get('/clients').then(res => setClients(res.data)).catch(() => {});
     }
-  }, [paymentType, isDebtPayment, finalTotal]);
+  }, [paymentType, debtInMixed, isDebtPayment, finalTotal]);
 
   // Main input keyboard shortcut listener (1-9 for payment types, Enter to confirm)
   useEffect(() => {
@@ -671,6 +691,12 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
    */
   const consumptionEnabled = !isDebtPayment && !practice && localStorage.getItem('employee_consumption') === '1';
   /** Medio de pago con el que queda cobrado un turno de la agenda que iba en el ticket */
+  /** Cómo se cobró, en palabras: "Efectivo + a cuenta" en vez de MIXED */
+  const methodName = (m: string) => (m === 'CASH' ? 'Efectivo' : m === 'DEBT' ? 'A cuenta' : m === 'MIXED' ? 'Mixto' : posnets.find((p) => p.id === m)?.name || m);
+  const saleMethodLabel = (sale: any) => {
+    const pays: any[] = (sale?.payments || []).filter((p: any) => Number(p.amount) > 0);
+    return pays.length > 1 ? pays.map((p) => methodName(p.method)).join(' + ') : methodName(pays[0]?.method || sale?.paymentMethodSummary || '');
+  };
   const turnoMethodLabel = () => (paymentType === 'CASH' ? 'Efectivo' : paymentType === 'MIXED' ? 'Mixto' : paymentType === 'DEBT' ? 'Cuenta corriente'
     : posnets.find((p) => p.id === paymentType)?.name || String(paymentType || 'Caja'));
   const registerConsumption = async () => {
@@ -775,7 +801,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   const handleConfirm = () => {
     if (processingRef.current || pointCharge) return;
     if (practice) { toast('Modo práctica: la venta no se registra', { icon: '🎓' }); return; }
-    if (paymentType === 'DEBT' && !selectedClientId && !isDebtPayment) {
+    if (needsDebtClient && !selectedClientId) {
       toast.error('Seleccioná un cliente para la cuenta corriente');
       return;
     }
@@ -837,8 +863,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           sessionId, 
           items: adjustedItems, 
           payments,
-          clientId: (paymentType === 'DEBT' || isAcopio) ? selectedClientId : saleClientId(),
-          pickedUpBy: (paymentType === 'DEBT' || isAcopio) && pickedUpBy ? pickedUpBy.trim() : undefined,
+          clientId: (needsDebtClient || isAcopio) ? selectedClientId : saleClientId(),
+          pickedUpBy: (needsDebtClient || isAcopio) && pickedUpBy ? pickedUpBy.trim() : undefined,
           // A cuál de las direcciones del cliente va (escuela del ministerio): sale impresa en la factura
           clientAddressId: clientAddressId || undefined,
           isAcopio: isAcopio ? true : undefined,
@@ -880,8 +906,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           sessionId,
           items: adjustedItems,
           payments,
-          clientId: paymentType === 'DEBT' ? selectedClientId : saleClientId(),
-          pickedUpBy: paymentType === 'DEBT' && pickedUpBy ? pickedUpBy.trim() : undefined,
+          clientId: needsDebtClient ? selectedClientId : saleClientId(),
+          pickedUpBy: needsDebtClient && pickedUpBy ? pickedUpBy.trim() : undefined,
           clientAddressId: clientAddressId || undefined,
           appliedPromotions: appliedPromosInfo,
           quoteId: usePOSStore.getState().activeQuote?.id,
@@ -903,6 +929,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           total: finalTotal,
           createdAt: new Date().toISOString(),
           paymentMethodSummary: paymentType,
+          payments,
           notes: saleNotes(),
           items: adjustedItems.map(ai => ({
             productName: (ai as any).productName || products?.find((p: any) => p.id === ai.productId)?.name || 'Producto',
@@ -999,7 +1026,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
             <div className="mb-6 p-5 rounded-3xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 max-w-sm mx-auto text-left space-y-2">
               <div className="flex justify-between items-center text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span>Método de cobro</span>
-                <span className="text-rose-600 dark:text-rose-400 uppercase font-bold tracking-wider">{paymentType === 'CASH' ? 'Efectivo' : paymentType}</span>
+                <span className="text-rose-600 dark:text-rose-400 uppercase font-bold tracking-wider">{saleMethodLabel(createdSale)}</span>
               </div>
               <div className="flex justify-between items-center text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span>Total facturado</span>
@@ -1205,6 +1232,31 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
             <p className="text-[10px] font-semibold text-slate-400 mb-1 uppercase tracking-[0.2em]">Total a Cobrar</p>
             <p className="text-3xl sm:text-4xl font-black text-white tracking-tight font-mono">{formatPrice(finalTotal)}</p>
           </div>
+
+          {/* Redondear el total: un toque y queda en $12.300 o $12.400 */}
+          {manualSurchargeAllowed && (rounding && roundingTotal ? (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl border-2 border-violet-300 dark:border-violet-800/80 bg-violet-50 dark:bg-violet-950/25">
+              <span className="text-sm text-violet-950 dark:text-violet-100 truncate">
+                <b>Redondeo</b> · antes {formatPrice(beforeRounding)}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-mono font-black text-violet-700 dark:text-violet-300">{roundingTotal > 0 ? '+' : '−'}{formatPrice(Math.abs(roundingTotal))}</span>
+                <button type="button" onClick={() => setRounding(null)} title="Quitar el redondeo"
+                  className="p-1 rounded-lg text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/50 cursor-pointer"><X className="w-4 h-4" /></button>
+              </div>
+            </div>
+          ) : roundingOptions(beforeRounding).length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0">Redondear</span>
+              {roundingOptions(beforeRounding).map((o) => (
+                <button key={o.value} type="button" onClick={() => setRounding({ step: o.step, dir: o.dir })}
+                  title={o.dir === 'down' ? `Cobrar ${formatPrice(o.value)} (descuento de ${formatPrice(beforeRounding - o.value)})` : `Cobrar ${formatPrice(o.value)} (recargo de ${formatPrice(o.value - beforeRounding)})`}
+                  className="flex-1 min-w-0 py-1.5 px-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[12px] font-mono font-bold text-slate-700 dark:text-slate-200 hover:border-violet-400 hover:text-violet-700 dark:hover:text-violet-300 cursor-pointer transition-colors truncate">
+                  {o.dir === 'down' ? '↓' : '↑'} {formatPrice(o.value)}
+                </button>
+              ))}
+            </div>
+          ))}
 
           {manualSurchargeAllowed && (surchargeEditor ? (
             <div className="p-3 rounded-2xl border-2 border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/25 space-y-2.5">
@@ -1509,9 +1561,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
               <SaleAddressPicker client={usePOSStore.getState().selectedClient} value={clientAddressId} onChange={setClientAddressId} boxed />
             )}
 
-            {(paymentType === 'DEBT' || isAcopio) && (() => {
+            {(needsDebtClient || isAcopio) && (() => {
               const selectedClient = clients.find(c => c.id === selectedClientId);
-              const isOverLimit = selectedClient && selectedClient.creditLimit && (selectedClient.balance + finalTotal) > selectedClient.creditLimit;
+              const isOverLimit = selectedClient && selectedClient.creditLimit && (selectedClient.balance + debtAmountNow) > selectedClient.creditLimit;
               const authList = selectedClient?.authorizedPickups 
                 ? selectedClient.authorizedPickups.split(',').map((p: string) => p.trim()).filter(Boolean)
                 : [];
@@ -1519,14 +1571,14 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
               return (
                 <div className="animate-in slide-in-from-top-2 duration-200">
                   <div className={`p-5 rounded-2xl border space-y-4 ${
-                    isAcopio && paymentType !== 'DEBT'
+                    isAcopio && !needsDebtClient
                       ? 'bg-rose-50/80 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800/50'
                       : 'bg-teal-50 dark:bg-teal-900/10 border-teal-100 dark:border-teal-800/50'
                   }`}>
                     <span className={`text-[10px] font-bold uppercase tracking-widest block ${
-                      isAcopio && paymentType !== 'DEBT' ? 'text-rose-600 dark:text-rose-400' : 'text-teal-600 dark:text-teal-400'
+                      isAcopio && !needsDebtClient ? 'text-rose-600 dark:text-rose-400' : 'text-teal-600 dark:text-teal-400'
                     }`}>
-                      {isAcopio && paymentType !== 'DEBT' ? 'Asociar Cliente al Acopio de Materiales' : 'Seleccionar Cliente'}
+                      {isAcopio && !needsDebtClient ? 'Asociar Cliente al Acopio de Materiales' : debtInMixed ? `Cliente que queda debiendo ${formatPrice(mixedDebtAmount)}` : 'Seleccionar Cliente'}
                     </span>
                     <input type="text" value={clientSearch} onChange={e => setClientSearch(e.target.value)} className="input-field py-3 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-300 dark:border-slate-600" placeholder="Buscar cliente por nombre o DNI..." autoFocus={paymentType === 'DEBT'} />
                     <div className="max-h-[160px] overflow-y-auto space-y-2 pr-1 custom-scrollbar">
@@ -1555,7 +1607,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
                         )}
                         {isOverLimit && (
                           <div className="p-2.5 bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-bold rounded-xl">
-                            ⚠️ Atención: La compra superará el límite de crédito ({formatPrice(selectedClient.balance + finalTotal)} / {formatPrice(selectedClient.creditLimit)}).
+                            ⚠️ Atención: La compra superará el límite de crédito ({formatPrice(selectedClient.balance + debtAmountNow)} / {formatPrice(selectedClient.creditLimit)}).
                           </div>
                         )}
 
@@ -1614,9 +1666,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 space-y-3">
                     <span className="text-[9px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Primer Pago</span>
                     <div className="flex gap-1">
-                      {['CASH', ...posnets.map(p => p.id)].map((mt) => (
+                      {['CASH', ...posnets.map(p => p.id), ...(isDebtPayment ? [] : ['DEBT'])].map((mt) => (
                         <button key={mt} onClick={() => setMixedMethod1(mt)} className={`flex-1 py-1.5 rounded-xl text-[8px] font-bold uppercase transition-all ${mixedMethod1 === mt ? 'bg-rose-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'}`}>
-                          {mt === 'CASH' ? 'Efect.' : (posnets.find(p => p.id === mt)?.name || mt)}
+                          {mt === 'CASH' ? 'Efect.' : mt === 'DEBT' ? 'A cuenta' : (posnets.find(p => p.id === mt)?.name || mt)}
                         </button>
                       ))}
                     </div>
@@ -1635,9 +1687,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 space-y-3">
                     <span className="text-[9px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Segundo Pago</span>
                     <div className="flex gap-1">
-                      {['CASH', ...posnets.map(p => p.id)].map((mt) => (
+                      {['CASH', ...posnets.map(p => p.id), ...(isDebtPayment ? [] : ['DEBT'])].map((mt) => (
                         <button key={mt} onClick={() => setMixedMethod2(mt)} className={`flex-1 py-1.5 rounded-xl text-[8px] font-bold uppercase transition-all ${mixedMethod2 === mt ? 'bg-rose-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'}`}>
-                          {mt === 'CASH' ? 'Efect.' : (posnets.find(p => p.id === mt)?.name || mt)}
+                          {mt === 'CASH' ? 'Efect.' : mt === 'DEBT' ? 'A cuenta' : (posnets.find(p => p.id === mt)?.name || mt)}
                         </button>
                       ))}
                     </div>
@@ -1659,7 +1711,11 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
                 </div>
 
                 <div className={`text-center py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-widest ${mixedMethod1 === mixedMethod2 ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-500 dark:text-rose-400' : mixedValid ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400' : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400'}`}>
-                  {mixedMethod1 === mixedMethod2 ? '⚠️ Métodos duplicados' : mixedValid ? `✅ Total Completo` : `⚠️ Faltan ${formatPrice(finalTotal - mixedTotal)}`}
+                  {mixedMethod1 === mixedMethod2 ? '⚠️ Métodos duplicados'
+                    : Math.abs(mixedTotal - finalTotal) >= 0.01 ? `⚠️ Faltan ${formatPrice(finalTotal - mixedTotal)}`
+                    : debtInMixed && !selectedClientId ? '⚠️ Elegí el cliente que queda debiendo'
+                    : debtInMixed ? `✅ Paga ${formatPrice(finalTotal - mixedDebtAmount)} · Queda debiendo ${formatPrice(mixedDebtAmount)}`
+                    : '✅ Total Completo'}
                 </div>
               </div>
             )}

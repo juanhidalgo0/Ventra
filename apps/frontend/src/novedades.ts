@@ -34,6 +34,38 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.125',
+    fecha: '2026-12-01',
+    items: [
+      {
+        tipo: 'nuevo',
+        titulo: 'Paga una parte y el resto queda a cuenta corriente',
+        detalle: 'En el cobro elegí Mixto, poné lo que te da (por ejemplo $2.000 en efectivo) y en el segundo pago tocá "A cuenta". Elegís el cliente y listo: la plata entra a la caja y solo el resto se suma a su deuda. El ticket dice cuánto pagó y cuánto queda a cuenta.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Redondeá el total con un toque',
+        detalle: 'Al cobrar, debajo del total aparecen las opciones para redondear para abajo o para arriba (de $8.250 a $8.200 o a $8.300). La diferencia se reparte en los productos, así tu ganancia sale bien, y el ticket lo muestra.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'El recargo a mano queda justo',
+        detalle: 'Un recargo de $380 repartido en varias unidades a veces quedaba en $380,01. Ahora da exacto, también con productos vendidos por bulto.',
+        plan: 'caja',
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'En la caja web ves de qué comercio es la caja',
+        detalle: 'Al entrar desde el navegador dice de quién es la caja y podés salir con un toque si no es la tuya. Los empleados ven que su celular está habilitado.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.124',
     fecha: '2026-12-01',
     items: [

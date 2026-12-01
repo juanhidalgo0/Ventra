@@ -73,14 +73,93 @@ export function applyManualSurcharge<T extends { productId: string; quantity: nu
     const candidates = items.map((it, i) => i).filter((i) => lineBase(baseItems[i]) > 0 && items[i].quantity > 0);
     const idx = candidates.sort((a, b) => items[a].quantity - items[b].quantity)[0];
     if (diff !== 0 && idx !== undefined) {
+      // Con varias unidades el centavo no cierra ($380 en 3 = 126,67 c/u): se pasa apenas para
+      // arriba y lo que sobra va como descuento del renglón, así el recargo queda justo
       const it = items[idx];
-      const fix = Math.round((diff / it.quantity) * 100) / 100;
+      const fix = Math.ceil((diff / it.quantity) * 100 - 1e-9) / 100;
       items[idx] = { ...it, price: Math.round((priceOf(it) + fix) * 100) / 100 };
       manualTotal += fix * it.quantity;
+      const rest = Math.round((surcharge.value - manualTotal) * 100) / 100;
+      if (rest < 0) {
+        items[idx] = { ...items[idx], discount: Math.round(((items[idx].discount || 0) - rest) * 100) / 100 };
+        manualTotal += rest;
+      }
     }
   }
   return { items, manualTotal: Math.round(manualTotal * 100) / 100 };
 }
+
+/** Redondeo del total: a cuánto se redondea (para abajo o para arriba) al múltiplo elegido */
+export type Rounding = { step: number; dir: 'down' | 'up' };
+
+export const roundedTotal = (total: number, r: Rounding) =>
+  (r.dir === 'down' ? Math.floor(total / r.step + 1e-9) : Math.ceil(total / r.step - 1e-9)) * r.step;
+
+/**
+ * Las opciones de redondeo para un total: las dos más cercanas para abajo y las dos para arriba,
+ * a $100, $500 o $1.000. Ej. $12.380 → $12.000, $12.300, $12.400, $12.500.
+ */
+export function roundingOptions(total: number): (Rounding & { value: number })[] {
+  if (!(total > 0)) return [];
+  const all = new Map<number, Rounding & { value: number }>();
+  for (const step of [100, 500, 1000]) {
+    for (const dir of ['down', 'up'] as const) {
+      const value = roundedTotal(total, { step, dir });
+      if (value > 0 && Math.abs(value - total) >= 0.01 && !all.has(value)) all.set(value, { step, dir, value });
+    }
+  }
+  const list = [...all.values()];
+  const below = list.filter((o) => o.value < total).sort((a, b) => b.value - a.value).slice(0, 2).reverse();
+  const above = list.filter((o) => o.value > total).sort((a, b) => a.value - b.value).slice(0, 2);
+  return [...below, ...above];
+}
+
+/**
+ * Suma (o resta) un monto al ticket repartido entre los productos según lo que vale cada renglón,
+ * así cada uno queda vendido al precio real y la ganancia sale bien. Lo usa el redondeo.
+ * Los centavos que se pierden los absorbe el renglón con menos unidades.
+ */
+export function applyTotalAdjustment<T extends { productId: string; quantity: number; discount?: number; price?: number }>(
+  items: T[],
+  products: any[] | undefined,
+  amount: number,
+) {
+  const priceOf = (item: T) => item.price ?? (products?.find((p: any) => p.id === item.productId)?.salePrice || 0);
+  const lineBase = (item: T) => (item.productId === 'SERVICIO' ? 0 : Math.max(0, priceOf(item) * item.quantity - (item.discount || 0)));
+  const baseSum = items.reduce((s, it) => s + lineBase(it), 0);
+  // Nunca más de la mitad del ticket (un redondeo no puede dejar productos regalados)
+  if (!amount || baseSum <= 0 || Math.abs(amount) > baseSum / 2) return { items, adjusted: 0 };
+  let adjusted = 0;
+  const out = items.map((item) => {
+    const base = lineBase(item);
+    if (base <= 0 || !item.quantity) return item;
+    const perUnit = Math.round((amount * base / baseSum / item.quantity) * 100) / 100;
+    adjusted += perUnit * item.quantity;
+    return { ...item, price: Math.round((priceOf(item) + perUnit) * 100) / 100 };
+  });
+  const idx = out.map((_, i) => i).filter((i) => lineBase(items[i]) > 0 && out[i].quantity > 0)
+    .sort((a, b) => out[a].quantity - out[b].quantity)[0];
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  let diff = cents(amount - adjusted);
+  if (diff !== 0 && idx !== undefined) {
+    // Con bultos (40 u.) el centavo por unidad no cierra: se pasa apenas para arriba y lo que
+    // sobra va como descuento del renglón, así el total queda justo en lo redondeado
+    const it = out[idx];
+    const perUnit = Math.ceil((diff / it.quantity) * 100 - 1e-9) / 100;
+    out[idx] = { ...it, price: cents(priceOf(it) + perUnit) };
+    adjusted = cents(adjusted + perUnit * it.quantity);
+    diff = cents(amount - adjusted);
+    if (diff < 0) {
+      out[idx] = { ...out[idx], discount: cents((out[idx].discount || 0) - diff) };
+      adjusted = cents(adjusted + diff);
+    }
+  }
+  return { items: out, adjusted: cents(adjusted) };
+}
+
+/** Lo que queda escrito en la venta: "Redondeo -$80" */
+export const roundingNote = (adjusted: number, money: (n: number) => string) =>
+  adjusted ? `Redondeo ${adjusted > 0 ? '+' : '-'}${money(Math.abs(adjusted))}` : undefined;
 
 /** Lo que queda escrito en la venta y sale en el ticket: "Recargo +$40.000 · Barra evento" */
 export function manualSurchargeNote(surcharge: ManualSurcharge | null, manualTotal: number, money: (n: number) => string) {
