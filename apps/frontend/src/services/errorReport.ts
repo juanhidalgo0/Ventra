@@ -25,6 +25,8 @@ export function reportError(error: unknown, extra?: string) {
   try {
     // En desarrollo y en las vistas previas (vite en cualquier puerto de localhost) no se manda nada:
     // ahí los "X is not defined" son archivos a mitad de edición, no fallas de un comercio
+    // Recargando para tomar una caja web recién publicada (main.tsx): lo que falle en ese instante no cuenta
+    if ((window as any).__ventraReloading) return;
     if ((/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !(window as any).__TAURI_INTERNALS__)) return;
     const e = error instanceof Error ? error : new Error(typeof error === 'string' ? error : JSON.stringify(error)?.slice(0, 300) || 'Error');
     const message = (extra ? `${extra}: ` : '') + String(e.message || e.name || 'Error');

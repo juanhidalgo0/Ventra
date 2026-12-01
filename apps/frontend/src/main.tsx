@@ -35,6 +35,8 @@ window.addEventListener('vite:preloadError', (ev) => {
     if (Date.now() - last < 60_000) return; // ya se recargó hace poco: que siga y se reporte
     sessionStorage.setItem(KEY, String(Date.now()));
     ev.preventDefault();
+    // Mientras recarga, React todavía lee el pedazo que no llegó ("reading 'default'"): no es una falla
+    (window as any).__ventraReloading = true;
     window.location.reload();
   } catch { /* sin sessionStorage: que siga el error normal */ }
 });
