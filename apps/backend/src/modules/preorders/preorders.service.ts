@@ -1,3 +1,4 @@
+import { parseClientDiscounts, clientPctFor, withClientPct } from '../clients/client-discounts';
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { nextDocNumber } from '../sync/numbering';
@@ -93,7 +94,7 @@ export class PreOrdersService {
     }
         if (!items.length) throw new BadRequestException('El pedido no tiene productos');
     // Lista Mayorista: el cliente paga el precio mayorista de la unidad (y del bulto, si le sale más barato así) y el de los combos
-    const orderClient = data?.clientId ? await (this.prisma as any).client.findUnique({ where: { id: String(data.clientId) }, select: { priceList: true, tradeDiscountPercentage: true } }) : null;
+    const orderClient = data?.clientId ? await (this.prisma as any).client.findUnique({ where: { id: String(data.clientId) }, select: { priceList: true, tradeDiscountPercentage: true, discounts: true } }) : null;
     const isTrade = orderClient?.priceList === 'TRADE';
     const existingItems: any[] = await (this.prisma as any).preOrderItem.findMany({ where: { orderId: id }, select: { productId: true, packSize: true, unitPrice: true, promoId: true, regularPrice: true } });
     // Precios del catálogo: el del bulto si va por bulto, si no el de la unidad. Así un pedido
@@ -106,8 +107,13 @@ export class PreOrdersService {
       const ids = [...new Set(items.map((i: any) => i.productId))] as string[];
       const products = await (this.prisma as any).product.findMany({
         where: { id: { in: ids } },
-        select: { id: true, salePrice: true, unitsPerPack: true, packPrice: true, packDiscount: true, wholesalePrice: true, wholesaleMinQty: true, tradePrice: true },
+        select: { id: true, salePrice: true, unitsPerPack: true, packPrice: true, packDiscount: true, wholesalePrice: true, wholesaleMinQty: true, tradePrice: true, categoryId: true, brandId: true },
       });
+      // Descuentos propios del cliente (10% en una categoría, marca o producto): sobre el precio de su lista
+      const clientRules = parseClientDiscounts(orderClient?.discounts);
+      const parentOf = clientRules.some((r) => r.kind === 'CATEGORY')
+        ? new Map(((await (this.prisma as any).category.findMany({ select: { id: true, parentCategoryId: true } })) as any[]).map((c) => [c.id, c.parentCategoryId]))
+        : undefined;
       const tradeOff = Number(orderClient?.tradeDiscountPercentage) || 0;
       const retailUnit = (p: any) => {
         const sale = Number(p.salePrice) || 0;
@@ -139,6 +145,7 @@ export class PreOrdersService {
         if (it.packSize && packOff > 0 && packOff < 100) unit = Math.round(retailUnit(p) * (1 - packOff / 100) * 10000) / 10000;
         // Al mayorista, cada unidad del bulto no le sale más cara que su unidad suelta (packForClient en la caja)
         else if (it.packSize && isTrade && (Number(p.tradePrice) > 0 || tradeOff > 0)) unit = Math.min(unit, retailUnit(p));
+        unit = withClientPct(unit, clientPctFor(p, clientRules, parentOf), it.packSize ? 4 : 2);
         const before = kept.get(`${it.productId}|${it.packSize || ''}`);
         const pr: any = prevById.get(it.productId);
         if (before !== undefined) unit = before;

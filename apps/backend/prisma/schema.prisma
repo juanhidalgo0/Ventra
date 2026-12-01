@@ -501,6 +501,8 @@ model Client {
   authorizedPickups String? @map("authorized_pickups")
   priceList String   @default("RETAIL") @map("price_list") // RETAIL | TRADE | WHOLESALE
   tradeDiscountPercentage Float? @map("trade_discount_percentage")
+  // Descuentos propios: JSON [{ id, kind: CATEGORY|BRAND|PRODUCT, ref, label, pct }] (ver client-discounts.ts)
+  discounts String?
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

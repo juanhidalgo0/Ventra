@@ -897,7 +897,9 @@ function setQty(id,qty,force){
    El bulto conserva su precio salvo que por unidad mayorista salga más barato. Los combos también tienen el suyo. */
 async function applyTradePrices(ref, list){
   var c=S.client, prices={}, combos={}, ratios={}, off=Number(c.tradeDiscount)||0;
-  if(c.priceKey){
+  var trade=c.priceList==='TRADE', own=c.discounts&&typeof c.discounts==='object'?c.discounts:{};
+  if(!trade){ prices={}; off=0; }
+  if(trade&&c.priceKey){
     try{
       var td=await ref.collection('tradePrices').doc(String(c.priceKey)).get();
       if(td.exists){ prices=td.data().prices||{}; combos=td.data().combos||{}; ratios=td.data().ratios||{}; }
@@ -916,7 +918,17 @@ async function applyTradePrices(ref, list){
         else { var tp=Math.round(np*sz*100)/100; if(tp<Number(p.pack.price)-0.005) p.pack={size:sz,price:tp}; }
       }
     }
+    // Descuento propio del cliente (por categoría, marca o producto, ya resuelto por producto): sobre el
+    // precio de su lista, la unidad y el bulto. Misma cuenta en order-check.js y en la caja (clientDiscounts.ts)
+    var pct=Number(own[p.id])||0;
+    if(pct>0&&pct<100){
+      if(!(p.retailPrice>0)) p.retailPrice=Number(p.price);
+      p.price=Math.round(Number(p.price)*(1-pct/100)*100)/100;
+      if(p.pack&&Number(p.pack.size)>1) p.pack=Object.assign({},p.pack,{price:Math.round(Number(p.pack.price)*(1-pct/100)*100)/100});
+      p.clientPct=pct;
+    }
   });
+  if(!trade) return;
   (S.cfg.onlinePromos||[]).concat(S.cfg.onlineCombos||[]).forEach(function(pr){
     var t=Number(combos[pr.id]); if(t>0){ pr.retailPrice=pr.price; pr.price=t; }
     var rt=ratios[pr.id]; if(typeof rt==='number' && rt>=0 && rt<1 && typeof pr.ratio==='number'){ pr.ratio=rt; pr.label=Math.round((1-rt)*100)+'% off'; }
@@ -981,7 +993,8 @@ async function init(){
     }
     // Cliente mayorista (su link dice priceList TRADE): ve y paga los precios mayoristas. No están en el
     // catálogo público: se leen de tradePrices/{priceKey}, que solo se abre sabiendo la clave del link.
-    if(S.client && S.client.priceList==='TRADE') await applyTradePrices(doc.ref, list);
+    // También el cliente con descuentos propios (10% en una categoría, marca o producto), sea de la lista que sea.
+    if(S.client && (S.client.priceList==='TRADE' || (S.client.discounts && Object.keys(S.client.discounts).length))) await applyTradePrices(doc.ref, list);
     // Opción de la tienda: vender todo aunque en el sistema figure sin stock. En gastronomía se cocina a pedido: el stock no cuenta
     if(cfg.alwaysInStock || S.food) list.forEach(function(p){ p.inStock=true; });
     // Pausados a mano ("hoy no hay"): se ven, pero no se pueden pedir

@@ -92,7 +92,7 @@ function useCatalog() {
       writeJson(CATALOG_CACHE, list);
     }).catch(() => {});
     api.get('/clients', { silent: true } as any).then(({ data }) => {
-            const list = (data || []).map((c: any) => ({ id: c.id, name: c.name, locality: c.locality, address: c.address, phone: c.phone, cuit: c.cuit, dni: c.dni, ivaCondition: c.ivaCondition, balance: c.balance, creditLimit: c.creditLimit, priceList: c.priceList, tradeDiscountPercentage: c.tradeDiscountPercentage }));
+            const list = (data || []).map((c: any) => ({ id: c.id, name: c.name, locality: c.locality, address: c.address, phone: c.phone, cuit: c.cuit, dni: c.dni, ivaCondition: c.ivaCondition, balance: c.balance, creditLimit: c.creditLimit, priceList: c.priceList, tradeDiscountPercentage: c.tradeDiscountPercentage, discounts: c.discounts }));
       setClients(list);
             writeJson(CLIENTS_CACHE, list);
     }).catch(() => {});

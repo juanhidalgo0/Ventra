@@ -123,6 +123,23 @@ const t = async (name, fn) => {
     assert.ok(await priceProblem(emp, st, { discount: 2500, items }));
     assert.ok(await priceProblem(emp, Object.assign({ wholesale: { enabled: true } }, st), { discount: 1000, items: [{ productId: "e2", name: "Pollo", price: 10000, qty: 1, packSize: 12 }] }), "el bulto no arma combos");
   });
+  // Descuentos propios del cliente (ya resueltos por producto): 10% en lavandina
+  const own = fakeStore([[{ productId: "lav", price: 800, pack: { size: 12, price: 9000 } }, { productId: "det", price: 1100 }]], {
+    TOKDESC: { clientId: "c3", priceList: "RETAIL", discounts: { lav: 10 }, active: true },
+    TOKMAYDESC: { clientId: "c4", priceList: "TRADE", tradeDiscount: 0, priceKey: "KEY2", discounts: { lav: 10 }, active: true },
+    KEY2: { prices: { lav: 650 } },
+  });
+  await t("descuento propio (minorista): 10% en lavandina no se marca; en el detergente sí", async () => {
+    assert.strictEqual(await priceProblem(own, tStore, { clientToken: "TOKDESC", items: [{ productId: "lav", name: "Lavandina", price: 720, qty: 2 }] }), null);
+    assert.strictEqual(await priceProblem(own, tStore, { clientToken: "TOKDESC", items: [{ productId: "lav", name: "Lavandina", price: 8100, qty: 1, packSize: 12 }] }), null, "el bulto con el 10%");
+    assert.ok(await priceProblem(own, tStore, { clientToken: "TOKDESC", items: [{ productId: "det", name: "Detergente", price: 990, qty: 1 }] }), "el detergente no tiene descuento");
+    assert.ok(await priceProblem(own, tStore, { clientToken: "TOKDESC", items: [{ productId: "lav", name: "Lavandina", price: 600, qty: 1 }] }), "más que el 10% se marca");
+    assert.ok(await priceProblem(own, tStore, { items: [{ productId: "lav", name: "Lavandina", price: 720, qty: 1 }] }), "sin su link no le toca");
+  });
+  await t("descuento propio sobre el precio mayorista: 650 menos 10% = 585", async () => {
+    assert.strictEqual(await priceProblem(own, tStore, { clientToken: "TOKMAYDESC", items: [{ productId: "lav", name: "Lavandina", price: 585, qty: 1 }] }), null);
+    assert.ok(await priceProblem(own, tStore, { clientToken: "TOKMAYDESC", items: [{ productId: "lav", name: "Lavandina", price: 500, qty: 1 }] }));
+  });
   await t("pedido sin renglones válidos: sin problema", async () => {
     assert.strictEqual(await priceProblem(ref, store, { items: [] }), null);
     assert.strictEqual(await priceProblem(ref, store, {}), null);

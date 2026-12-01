@@ -1,3 +1,4 @@
+import { clientPctFor, withClientPct } from '../../services/clientDiscounts';
 import { useState, useEffect, useLayoutEffect, useRef, useTransition, useMemo } from 'react';
 import { startProductDrag } from './dragToCart';
 import { HeaderIcon, IconCaja, IconCuentas, IconHistorial, IconGastos, IconProveedores, IconLista, IconPedidos, IconPresupuesto, IconAcopio } from './HeaderIcons';
@@ -369,8 +370,10 @@ export default function POSScreen() {
    * Precio que muestran las tarjetas: el del cliente elegido. Con lista Mayorista (cliente o
    * "Consumidor final" a precio mayorista) es el mismo que va a cobrar el ticket, no el minorista.
    */
-  const cardPrice = (product: any): number => (tradeUnitOf(product, selectedClient) ?? Number(product.salePrice)) || 0;
+  const cardPrice = (product: any): number => withClientPct((tradeUnitOf(product, selectedClient) ?? Number(product.salePrice)) || 0, clientPctFor(product, selectedClient));
   const cardTitle = (product: any): string | undefined => {
+    const pct = clientPctFor(product, selectedClient);
+    if (pct) return `Con el ${pct}% de descuento de ${selectedClient?.name || 'este cliente'} (sin descuento ${formatPrice(tradeUnitOf(product, selectedClient) ?? product.salePrice)})`;
     const t = tradeUnitOf(product, selectedClient);
     return t != null && t !== Number(product.salePrice) ? `Precio mayorista (minorista ${formatPrice(product.salePrice)})` : undefined;
   };

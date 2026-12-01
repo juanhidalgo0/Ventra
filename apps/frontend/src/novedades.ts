@@ -39,6 +39,13 @@ export const NOVEDADES: VersionNovedades[] = [
     items: [
       {
         tipo: 'nuevo',
+        titulo: 'Descuentos fijos para cada cliente',
+        detalle: 'En la ficha del cliente cargale, por ejemplo, "10% en Lavandinas": por categoría, por marca o en un producto puntual. Se aplica solo cada vez que le cargás una venta o un pedido, en la caja, en Preventa y en la tienda con su link, sobre el precio de su lista.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'nuevo',
         titulo: 'Tus empleados entran desde el celular con su usuario y clave',
         detalle: 'En Configuración → Personal y cajeros → Celulares de empleados tenés el código de tu comercio. Activá a quién querés y mandale el link: entra con su usuario y su clave, sin tu cuenta de Google. Si se le borra el navegador o cambia de teléfono, vuelve a entrar solo. Si alguien prueba claves mal, el usuario se traba y te avisamos.',
         plan: 'caja',

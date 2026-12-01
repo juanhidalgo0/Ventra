@@ -344,6 +344,8 @@ export class ProductsService {
         category: { select: { id: true, name: true, color: true } },
         // La marca: la usa el catálogo en PDF
         brand: { select: { name: true } },
+        // Para los descuentos del cliente por marca (clientDiscounts)
+        brandId: true,
         // imageUrl NO: las fotos guardadas en la base (base64) pesan ~65 MB en total.
         // Se resuelven abajo como enlaces livianos que el navegador pide cuando las muestra.
         allowCustomPrice: true,
@@ -444,6 +446,8 @@ export class ProductsService {
         unitsPerPack: true, packPrice: true, packDiscount: true, wholesalePrice: true, wholesaleMinQty: true, tradePrice: true,
         category: { select: { name: true, parentCategory: { select: { name: true } } } },
         brand: { select: { name: true } },
+        // Para los descuentos del cliente por marca (clientDiscounts)
+        brandId: true,
       },
     });
     return (await withKitStock(this.prisma, rows)).map(({ imageUrl, isKit: _k, ...p }) => ({ ...p, hasImage: !!imageUrl }));

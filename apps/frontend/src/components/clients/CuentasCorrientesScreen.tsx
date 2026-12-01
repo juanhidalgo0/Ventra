@@ -1,3 +1,4 @@
+import ClientDiscountsEditor from './ClientDiscountsEditor';
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { 
@@ -145,6 +146,7 @@ export default function CuentasCorrientesScreen() {
     ivaCondition: 'CONSUMIDOR_FINAL',
     monthlyInvoice: false,
     addresses: [] as any[],
+    discounts: [] as any[],
   });
   const isOwner = useOwnerAccess();
   const [showImport, setShowImport] = useState(false);
@@ -197,6 +199,7 @@ export default function CuentasCorrientesScreen() {
         balance: Number(newClient.balance) || 0,
         priceList: newClient.priceList || 'RETAIL',
         tradeDiscountPercentage: newClient.tradeDiscountPercentage !== '' && !isNaN(Number(newClient.tradeDiscountPercentage)) ? Number(newClient.tradeDiscountPercentage) : null,
+        ...(isOwner && newClient.discounts ? { discounts: newClient.discounts } : {}),
         ...(fiscalFields ? {
           ...(usesDelivery ? { locality: newClient.locality.trim() || null } : {}),
           monthlyInvoice: !!newClient.monthlyInvoice,
@@ -207,7 +210,7 @@ export default function CuentasCorrientesScreen() {
       };
       await api.post('/clients', payload);
       setShowAddModal(false);
-      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, addresses: [] });
+      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, addresses: [], discounts: [] });
       loadClients();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Error al registrar el cliente. Verifique que el DNI no esté duplicado.');
@@ -235,6 +238,7 @@ export default function CuentasCorrientesScreen() {
         balance: Number(editingClient.balance) || 0,
         priceList: editingClient.priceList || 'RETAIL',
         tradeDiscountPercentage: editingClient.tradeDiscountPercentage !== '' && editingClient.tradeDiscountPercentage !== null && !isNaN(Number(editingClient.tradeDiscountPercentage)) ? Number(editingClient.tradeDiscountPercentage) : null,
+        ...(isOwner && editingClient.discounts !== undefined ? { discounts: editingClient.discounts } : {}),
         ...(fiscalFields ? {
           ...(usesDelivery ? { locality: editingClient.locality?.trim() || null } : {}),
           monthlyInvoice: !!editingClient.monthlyInvoice,
@@ -245,7 +249,7 @@ export default function CuentasCorrientesScreen() {
       };
       await api.patch(`/clients/${editingClient.id}`, payload);
       // Si tiene link de la tienda, su lista de precios (mayorista o minorista) lo sigue
-      if (hasTradeList()) import('../../services/onlineStore').then((m) => m.refreshClientPriceList({ ...editingClient, ...payload })).catch(() => {});
+      import('../../services/onlineStore').then((m) => m.refreshClientPriceList({ ...editingClient, ...payload })).catch(() => {});
       setShowEditModal(false);
       setEditingClient(null);
       loadClients();
@@ -673,6 +677,7 @@ export default function CuentasCorrientesScreen() {
                   <p className="text-[9px] text-slate-500 mt-1">Nombres separados por coma. Podrán seleccionarse al cobrar en POS para firma en ticket.</p>
                 </div>
 
+                {isOwner && <ClientDiscountsEditor value={newClient.discounts} onChange={(discounts) => setNewClient({ ...newClient, discounts })} />}
                 {/* Lista de Precios / Gremio (Solo Ferretería) */}
                 {hasTradeList() && (
                   <div className="grid grid-cols-2 gap-3 p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl">
@@ -849,6 +854,7 @@ export default function CuentasCorrientesScreen() {
                   <p className="text-[9px] text-slate-500 mt-1">Nombres separados por coma. Podrán seleccionarse al cobrar en POS para firma en ticket.</p>
                 </div>
 
+                {isOwner && <ClientDiscountsEditor value={editingClient.discounts} onChange={(discounts) => setEditingClient({ ...editingClient, discounts })} />}
                 {/* Lista de Precios / Gremio (Solo Ferretería) */}
                 {hasTradeList() && (
                   <div className="grid grid-cols-2 gap-3 p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl">

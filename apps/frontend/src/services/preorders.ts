@@ -1,3 +1,4 @@
+import { clientPctFor, withClientPct } from './clientDiscounts';
 import api from './api';
 import { usePOSStore, packOf, packForClient } from '../stores/posStore';
 import { hasFeature } from '../stores/businessStore';
@@ -189,6 +190,13 @@ export function withOffers(items: PreOrderItem[], products: any[]): (PreOrderIte
  * El servidor hace la misma cuenta al guardar.
  */
 export function priceFor(product: any, byPack: boolean, client?: any) {
+  const list = listPriceFor(product, byPack, client);
+  // Descuento propio del cliente (por categoría, marca o producto) sobre el precio de su lista
+  const pct = clientPctFor(product, client);
+  return pct ? { unitPrice: withClientPct(list.unitPrice, pct, list.packSize ? 4 : 2), packSize: list.packSize } : list;
+}
+
+function listPriceFor(product: any, byPack: boolean, client?: any): { unitPrice: number; packSize: number | null } {
   const pack = packOf(product, true);
   if (byPack && pack) {
     const forClient = packForClient(pack, product, client);

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { normalizeAddresses } from './client-addresses';
+import { normalizeDiscounts } from './client-discounts';
 
 @Injectable()
 export class ClientsService {
@@ -96,6 +97,11 @@ export class ClientsService {
   private clean(data: any, canSetBalance: boolean) {
     const { id, createdAt, updatedAt, balance, ...rest } = data || {};
     if (rest.addresses !== undefined) rest.addresses = normalizeAddresses(rest.addresses);
+    // Los descuentos del cliente los pone solo el administrador (un vendedor no se arma sus precios)
+    if (rest.discounts !== undefined) {
+      if (canSetBalance) rest.discounts = normalizeDiscounts(rest.discounts);
+      else delete rest.discounts;
+    }
     return canSetBalance && balance !== undefined ? { ...rest, balance } : rest;
   }
 

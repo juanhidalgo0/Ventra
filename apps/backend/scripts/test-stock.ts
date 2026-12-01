@@ -1033,6 +1033,52 @@ async function main() {
     assert.strictEqual(Math.round(tr.items[0].total), 17820, 'mayorista: 20 x 990 - 10%');
   });
 
+  await t('preventa: descuentos propios del cliente por categoría (con subcategorías), marca y producto', async () => {
+    const pre = new PreOrdersService(prisma);
+    const limpieza = await prisma.category.create({ data: { name: 'Limpieza desc' } });
+    const lavandinas = await prisma.category.create({ data: { name: 'Lavandinas desc', parentCategoryId: limpieza.id } as any });
+    const ayudin = await prisma.brand.create({ data: { name: 'Ayudin desc' } });
+    const lav = await nuevo('Lavandina 1L desc', 100, { salePrice: 1000, categoryId: lavandinas.id, brandId: ayudin.id, unitsPerPack: 12, packPrice: 10800 });
+    const det = await nuevo('Detergente desc', 100, { salePrice: 2000, tradePrice: 1500, brandId: ayudin.id });
+    const otro = await nuevo('Galletitas desc', 100, { salePrice: 500 });
+    const reglas = JSON.stringify([
+      { id: 'a', kind: 'CATEGORY', ref: limpieza.id, label: 'Limpieza', pct: 10 },
+      { id: 'b', kind: 'BRAND', ref: ayudin.id, label: 'Ayudín', pct: 5 },
+      { id: 'c', kind: 'PRODUCT', ref: otro.id, label: 'Galletitas', pct: 20 },
+    ]);
+    const min = await prisma.client.create({ data: { name: 'Cliente con descuentos', discounts: reglas } as any });
+    const o: any = await pre.save('po-desc-1', { clientId: min.id, items: [
+      { productId: lav.id, productName: lav.name, quantity: 2, unitPrice: 1 },
+      { productId: lav.id, productName: lav.name, quantity: 12, packSize: 12, unitPrice: 1 },
+      { productId: det.id, productName: det.name, quantity: 1, unitPrice: 1 },
+      { productId: otro.id, productName: otro.name, quantity: 1, unitPrice: 1 },
+    ] }, cajero.id, false);
+    const by = (id: string, pack = false) => o.items.find((i: any) => i.productId === id && !!i.packSize === pack);
+    assert.strictEqual(by(lav.id).unitPrice, 900, 'la subcategoría de Limpieza lleva el 10% (vale el más alto, no el 5% de la marca)');
+    assert.strictEqual(Math.round(by(lav.id, true).total), 9720, 'el bulto también: 10.800 - 10%');
+    assert.strictEqual(by(det.id).unitPrice, 1900, 'detergente: 5% por la marca');
+    assert.strictEqual(by(otro.id).unitPrice, 400, 'producto puntual: 20%');
+    // Mayorista: el descuento va sobre su precio mayorista
+    const may = await prisma.client.create({ data: { name: 'Mayorista con descuentos', priceList: 'TRADE', discounts: reglas } as any });
+    const m: any = await pre.save('po-desc-2', { clientId: may.id, items: [{ productId: det.id, productName: det.name, quantity: 1, unitPrice: 1 }] }, cajero.id, false);
+    assert.strictEqual(m.items[0].unitPrice, 1425, '1.500 mayorista - 5%');
+    // Sin descuentos: el precio de siempre
+    const nada: any = await pre.save('po-desc-3', { items: [{ productId: lav.id, productName: lav.name, quantity: 1, unitPrice: 1 }] }, cajero.id, false);
+    assert.strictEqual(nada.items[0].unitPrice, 1000);
+  });
+
+  await t('clientes: los descuentos propios los guarda solo el administrador', async () => {
+    const { ClientsService } = require('../src/modules/clients/clients.service');
+    const svc = new ClientsService(prisma);
+    const reglas = [{ id: 'x', kind: 'PRODUCT', ref: 'p1', label: 'Algo', pct: 15 }, { id: 'y', kind: 'RARO', ref: 'p2', label: 'Mal', pct: 10 }, { id: 'z', kind: 'BRAND', ref: 'b', label: 'Cero', pct: 0 }];
+    const a: any = await svc.create({ name: 'Con descuento admin', discounts: reglas }, true);
+    assert.deepStrictEqual(JSON.parse(a.discounts).map((r: any) => r.id), ['x'], 'queda solo el válido');
+    const c: any = await svc.create({ name: 'Con descuento cajero', discounts: reglas }, false);
+    assert.strictEqual(c.discounts ?? null, null, 'un cajero no puede ponerlos');
+    const u: any = await svc.update(a.id, { discounts: [] }, true);
+    assert.strictEqual(u.discounts, null, 'sin reglas queda vacío');
+  });
+
   await t('tienda online: el pedido aceptado entra una vez, con precios del catálogo, y el stock sale con el reparto', async () => {
     const pre = new PreOrdersService(prisma);
     const cli = await prisma.client.create({ data: { name: 'Almacén con link', locality: 'Bavio' } });

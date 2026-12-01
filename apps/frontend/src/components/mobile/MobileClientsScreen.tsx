@@ -1,3 +1,5 @@
+import { useOwnerAccess } from '../../utils/managerAccess';
+import ClientDiscountsEditor from '../clients/ClientDiscountsEditor';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search, X, UserPlus, Users, Phone, MessageCircle, ArrowDownRight, ArrowUpRight, HandCoins, Pencil, MapPin, Link2, Receipt, FileText } from 'lucide-react';
@@ -318,7 +320,7 @@ const IVA_OPTIONS: [string, string][] = [
   ['MONOTRIBUTO', 'Monotributo'],
   ['EXENTO', 'Exento'],
 ];
-const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[], priceList: 'RETAIL' };
+const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[], priceList: 'RETAIL', discounts: [] as any[] };
 
 /**
  * Crear o corregir un cliente. En la distribuidora también la localidad (la zona del reparto),
@@ -327,6 +329,7 @@ const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '
 function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: { open: boolean; onClose: () => void; onCreated: () => void; editing?: any | null; localities?: string[] }) {
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
+  const ownerAccess = useOwnerAccess();
   const delivery = hasFeature('delivery');
   const [invoicing, setInvoicing] = useState(false);
   useEffect(() => { if (open) api.get('/fiscal/config').then((r) => setInvoicing(!!r.data?.enabled)).catch(() => {}); }, [open]);
@@ -340,6 +343,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
       monthlyInvoice: !!editing.monthlyInvoice,
       addresses: parseClientAddresses(editing.addresses),
       priceList: editing.priceList || 'RETAIL',
+      discounts: editing.discounts ?? [],
     } : EMPTY);
   }, [open, editing]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
@@ -356,9 +360,14 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
     };
     if (delivery) Object.assign(body, { locality: form.locality.trim() || undefined });
     if (hasTradeList()) body.priceList = form.priceList;
+    if (ownerAccess) body.discounts = form.discounts;
     if (fiscal) Object.assign(body, { cuit: form.cuit.replace(/\D/g, '') || undefined, ivaCondition: form.ivaCondition, ...(invoicing ? { monthlyInvoice: !!form.monthlyInvoice } : {}), addresses: form.addresses });
     try {
-      if (editing) await api.patch(`/clients/${editing.id}`, body);
+      if (editing) {
+        await api.patch(`/clients/${editing.id}`, body);
+        // Si tiene link de la tienda, su lista de precios y sus descuentos lo siguen
+        import('../../services/onlineStore').then((m) => m.refreshClientPriceList({ ...editing, ...body })).catch(() => {});
+      }
       else await api.post('/clients', body);
       toast.success(editing ? 'Cliente actualizado' : 'Cliente creado');
       onCreated();
@@ -421,6 +430,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
             <ClientAddressesEditor mobile value={form.addresses} onChange={(addresses) => setForm({ ...form, addresses })} />
           </>
         )}
+        {ownerAccess && <ClientDiscountsEditor mobile value={form.discounts} onChange={(discounts) => setForm({ ...form, discounts })} />}
         {!delivery && <input className={input} placeholder="DNI (opcional)" inputMode="numeric" value={form.dni} onChange={set('dni')} />}
         <div>
           <label className={label}>Límite de crédito (opcional)</label>

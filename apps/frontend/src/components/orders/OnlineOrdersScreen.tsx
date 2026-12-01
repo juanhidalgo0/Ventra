@@ -1,3 +1,4 @@
+import { clientPctFor, withClientPct } from '../../services/clientDiscounts';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -48,6 +49,8 @@ function catalogPrice(o: StoreOrder, it: StoreOrderItem, p: any, client?: any) {
   const pack = size ? packOf(p, true) : null;
   // El bulto, al mayorista, como en la caja (packForClient)
   let price = size ? (pack && pack.size === size ? packForClient(pack, p, client).price : Number(p.salePrice) * size) : unitPriceFor(p, client);
+  // Descuento propio del cliente (por categoría, marca o producto)
+  price = withClientPct(price, clientPctFor(p, client));
   const offer = Number(p.wholesalePrice) || 0;
   const min = Number(p.wholesaleMinQty) || 0;
   const units = o.items.filter((x) => x.productId === it.productId).reduce((s, x) => s + x.qty * (Number(x.packSize) > 1 ? Number(x.packSize) : 1), 0);

@@ -1,3 +1,4 @@
+import { clientPctFor, withClientPct, rememberCategoryParents } from '../services/clientDiscounts';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { resolveServerUrl } from '../services/api';
@@ -22,6 +23,9 @@ export interface CartItem {
   /** Unidades que ya vienen dentro de un combo de un pedido (con su precio): no entran en otras promos */
   comboOf?: string;
   categoryId?: string;
+  brandId?: string;
+  /** % del descuento propio del cliente que ya lleva el precio (por categoría, marca o producto) */
+  clientPct?: number;
   productsMetadata?: { productId: string; name: string; price: number; quantity: number }[];
   imageUrl?: string;
   /** Gastronomía: aclaración del ítem ("sin cebolla"), va en la comanda y en el ticket */
@@ -400,7 +404,7 @@ export const usePOSStore = create<POSState>()(
           ? { ...p, imageUrl: resolveServerUrl(p.imageUrl) }
           : p)),
       }),
-      setCategories: (categories) => set({ categories }),
+      setCategories: (categories) => { rememberCategoryParents(categories); set({ categories }); },
       setClients: (clients) => set({ clients }),
       selectedClient: null,
       setSelectedClient: (client) => {
@@ -412,6 +416,9 @@ export const usePOSStore = create<POSState>()(
           const promotions = promosForClient(state.rawPromotions?.length ? state.rawPromotions : state.promotions, client);
           const promoById = new Map(promotions.map((p: any) => [p.id, p]));
 
+          // El producto del renglón (categoría y marca) para los descuentos propios del cliente
+          const byId = new Map((state.products || []).map((p: any) => [p.id, p]));
+          const productOf = (item: any) => byId.get(item.productId) || { id: item.productId, categoryId: item.categoryId, brandId: item.brandId };
           const updatedCart = state.cart.map((item) => {
             if (item.isPromo && !item.isReturn && item.promoId && promoById.has(item.promoId)) {
               return { ...item, price: promoLinePrice(item, promoById.get(item.promoId)) };
@@ -420,8 +427,11 @@ export const usePOSStore = create<POSState>()(
             if (item.packSize && !item.isCustomPrice && !item.isPromo && !item.isReturn) {
               const listPack = item.listPackPrice ?? item.packPrice ?? item.price * item.packSize;
               const pack = packForClient({ size: item.packSize, price: listPack }, { salePrice: item.originalSalePrice, tradePrice: item.tradePrice, packDiscount: item.packDiscount }, client);
-              const unit = pack.price / pack.size;
-              return { ...item, price: unit, regularPrice: unit, packPrice: pack.price, listPackPrice: listPack };
+              // Descuento propio del cliente (por categoría, marca o producto) sobre el bulto de su lista
+              const pct = clientPctFor(productOf(item), client);
+              const packPrice = withClientPct(pack.price, pct);
+              const unit = packPrice / pack.size;
+              return { ...item, price: unit, regularPrice: unit, packPrice, listPackPrice: listPack, clientPct: pct || undefined };
             }
             if (item.isCustomPrice || item.isPromo || item.isReturn || item.packSize) return item;
 
@@ -436,15 +446,20 @@ export const usePOSStore = create<POSState>()(
               }
             }
 
+            // Descuento propio del cliente (por categoría, marca o producto) sobre el precio de su lista
+            const pct = clientPctFor(productOf(item), client);
+            effectiveRegularPrice = withClientPct(effectiveRegularPrice, pct);
+
             const effectivePrice = (!item.isCustomPrice && item.wholesalePrice && item.wholesaleMinQty && item.quantity >= item.wholesaleMinQty)
-              ? item.wholesalePrice
+              ? Math.min(item.wholesalePrice, effectiveRegularPrice)
               : effectiveRegularPrice;
 
             return {
               ...item,
               regularPrice: effectiveRegularPrice,
               price: effectivePrice,
-              originalSalePrice: basePrice
+              originalSalePrice: basePrice,
+              clientPct: pct || undefined,
             };
           });
 
@@ -468,8 +483,13 @@ export const usePOSStore = create<POSState>()(
         }
       }
 
+      // Descuento propio del cliente (por categoría, marca o producto) sobre el precio de su lista
+      const clientPct = !isCustom && !isReturn ? clientPctFor(product, state.selectedClient) : 0;
+      if (clientPct) calculatedRegularPrice = withClientPct(calculatedRegularPrice, clientPct);
+
       const regularPrice = exactPrice && isCustom ? calculatedRegularPrice : Math.round(calculatedRegularPrice * 100) / 100;
-      const wholesalePrice = (!isCustom && product.wholesalePrice && Number(product.wholesalePrice) > 0)
+      // La oferta por cantidad solo si le sale más barata que su precio con descuento
+      const wholesalePrice = (!isCustom && product.wholesalePrice && Number(product.wholesalePrice) > 0 && Number(product.wholesalePrice) < regularPrice)
         ? Math.round(Number(product.wholesalePrice) * 100) / 100
         : undefined;
       const wholesaleMinQty = (!isCustom && product.wholesaleMinQty && Number(product.wholesaleMinQty) > 0)
@@ -518,6 +538,8 @@ export const usePOSStore = create<POSState>()(
           barcode: product.barcode, 
           maxStock: product.unlimitedStock ? 999999 : (product.stock ?? 999999), 
           categoryId: product.categoryId,
+          brandId: product.brandId,
+          ...(clientPct ? { clientPct } : {}),
           isReturn,
           imageUrl: product.imageUrl
         }];
@@ -530,7 +552,10 @@ export const usePOSStore = create<POSState>()(
 
   addPackToCart: (product, listPack, packs = 1) => {
     set((state) => {
-      const pack = packForClient(listPack, product, state.selectedClient);
+      const listForClient = packForClient(listPack, product, state.selectedClient);
+      // Descuento propio del cliente (por categoría, marca o producto) sobre el bulto de su lista
+      const clientPct = clientPctFor(product, state.selectedClient);
+      const pack = { size: listForClient.size, price: withClientPct(listForClient.price, clientPct) };
       const cartKey = `${product.id}_pack`;
       const unitPrice = pack.price / pack.size; // sin redondear: el bulto suma justo pack.price
       const addUnits = pack.size * packs;
@@ -548,6 +573,8 @@ export const usePOSStore = create<POSState>()(
             barcode: product.barcode,
             maxStock: product.unlimitedStock ? 999999 : (product.stock ?? 999999),
             categoryId: product.categoryId,
+            brandId: product.brandId,
+            ...(clientPct ? { clientPct } : {}),
             imageUrl: product.imageUrl,
             packSize: pack.size,
             packPrice: pack.price,

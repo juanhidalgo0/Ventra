@@ -626,12 +626,41 @@ export async function publishTradePrices(storeId: string, data: { prices?: Recor
 }
 
 /** Lo que la tienda tiene que saber del precio de un cliente con link */
-function priceListFields(client: any, key: string) {
+function priceListFields(client: any, key: string, own: Record<string, number> | null = null) {
   const trade = client?.priceList === 'TRADE';
   return {
     priceList: (trade ? 'TRADE' : 'RETAIL') as 'TRADE' | 'RETAIL',
     tradeDiscount: trade && Number(client?.tradeDiscountPercentage) > 0 ? Number(client.tradeDiscountPercentage) : null,
     priceKey: trade ? key : null,
+    // Descuentos propios del cliente, resueltos por producto ({ productId: % }): la tienda y
+    // order-check.js no conocen las categorías ni las marcas
+    discounts: own,
+  };
+}
+
+/** Los descuentos propios del cliente (por categoría, marca o producto) como { productId: % }, o null */
+async function ownDiscountsOf(client: any, getProducts: () => Promise<any[]>): Promise<Record<string, number> | null> {
+  const { parseClientDiscounts, clientPctFor } = await import('./clientDiscounts');
+  if (!parseClientDiscounts(client?.discounts).length) return null;
+  const out: Record<string, number> = {};
+  for (const p of await getProducts()) {
+    const pct = clientPctFor(p, client);
+    if (pct > 0) out[String(p.id)] = pct;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** El catálogo de la caja (el que ya cargó), o el del servidor si todavía no hay */
+function catalogLoader(): () => Promise<any[]> {
+  let cache: any[] | null = null;
+  return async () => {
+    if (cache) return cache;
+    const { usePOSStore } = await import('../stores/posStore');
+    const local = usePOSStore.getState().products || [];
+    if (local.length) return (cache = local);
+    const { default: api } = await import('./api');
+    const { data } = await api.get('/products', { silent: true } as any);
+    return (cache = Array.isArray(data) ? data : data?.products || []);
   };
 }
 
@@ -643,13 +672,15 @@ async function syncClientPriceLists(storeId: string, key: string): Promise<void>
   const { data } = await api.get('/clients', { silent: true } as any);
   const byId = new Map(((Array.isArray(data) ? data : data?.clients) || []).map((c: any) => [String(c.id), c]));
   const batch = writeBatch(getDb());
+  const products = catalogLoader();
   let n = 0;
   for (const d of snap.docs) {
     const c = byId.get(String((d.data() as any).clientId));
     if (!c) continue;
-    const want = priceListFields(c, key);
+    const want = priceListFields(c, key, await ownDiscountsOf(c, products));
     const has = d.data() as any;
-    if (has.priceList === want.priceList && (has.tradeDiscount ?? null) === want.tradeDiscount && (has.priceKey ?? null) === want.priceKey) continue;
+    if (has.priceList === want.priceList && (has.tradeDiscount ?? null) === want.tradeDiscount && (has.priceKey ?? null) === want.priceKey
+      && JSON.stringify(has.discounts ?? null) === JSON.stringify(want.discounts)) continue;
     batch.update(d.ref, want);
     n++;
   }
@@ -666,7 +697,7 @@ export async function refreshClientPriceList(client: any): Promise<void> {
   const found = await getDocs(query(collection(getDb(), 'ventra_stores', storeId, 'clients'), where('clientId', '==', String(client.id)), limit(1)));
   if (!found.docs[0]) return;
   const key = client.priceList === 'TRADE' ? await tradeKeyOf(storeId) : '';
-  await updateDoc(found.docs[0].ref, priceListFields(client, key));
+  await updateDoc(found.docs[0].ref, priceListFields(client, key, await ownDiscountsOf(client, catalogLoader())));
 }
 
 /** Los precios mayoristas publicados (null si todavía no hay) */
@@ -1059,6 +1090,8 @@ export interface WholesaleClientDoc {
   priceList?: 'RETAIL' | 'TRADE';
   /** % de descuento mayorista para los productos sin precio mayorista propio */
   tradeDiscount?: number | null;
+  /** Descuentos propios del cliente por producto: { productId: % } */
+  discounts?: Record<string, number> | null;
   /** Clave de tradePrices/{priceKey} (solo para mayoristas) */
   priceKey?: string | null;
 }
@@ -1100,7 +1133,7 @@ export async function clientOrderLink(client: { id: string; name: string; phone?
   const data: WholesaleClientDoc & { updatedAt: any } = {
     clientId: String(client.id), name: client.name, phone: client.phone || null, address: client.address || null,
     locality: client.locality || null, lastItems: await lastItemsOf(String(client.id)), active: true, updatedAt: serverTimestamp(),
-    ...priceListFields(client, trade ? await tradeKeyOf(storeId) : ''),
+    ...priceListFields(client, trade ? await tradeKeyOf(storeId) : '', await ownDiscountsOf(client, catalogLoader())),
   };
   await setDoc(doc(col, token), data, { merge: true });
   const url = publicStoreUrl(cfg.subdomain);

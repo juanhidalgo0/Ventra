@@ -60,7 +60,14 @@ async function tradePricesFor(storeRef, order) {
   const c = await storeRef.collection("clients").doc(token).get();
   if (!c.exists) return null;
   const client = c.data() || {};
-  if (client.priceList !== "TRADE" || client.active === false) return null;
+  // Descuentos propios del cliente, ya resueltos por producto ({ productId: % }): valen en cualquier lista
+  const own = {};
+  if (client.discounts && typeof client.discounts === "object") {
+    for (const [id, v] of Object.entries(client.discounts)) { const n = Number(v); if (n > 0 && n < 100) own[id] = n; }
+  }
+  const isTrade = client.priceList === "TRADE";
+  if (client.active === false || (!isTrade && !Object.keys(own).length)) return null;
+  if (!isTrade) return { prices: {}, combos: {}, ratios: {}, off: 0, own, trade: false };
   let prices = {};
   let combos = {};
   let ratios = {};
@@ -68,11 +75,20 @@ async function tradePricesFor(storeRef, order) {
     const t = await storeRef.collection("tradePrices").doc(client.priceKey).get();
     if (t.exists) { prices = (t.data() || {}).prices || {}; combos = (t.data() || {}).combos || {}; ratios = (t.data() || {}).ratios || {}; }
   }
-  return { prices, combos, ratios, off: Number(client.tradeDiscount) || 0 };
+  return { prices, combos, ratios, off: Number(client.tradeDiscount) || 0, own, trade: true };
+}
+
+/** El producto con el precio del cliente: el de su lista y, encima, su descuento propio (applyTradePrices en la tienda) */
+function withTradePrice(x, id, trade) {
+  const base = trade && trade.trade !== false ? withListPrice(x, id, trade) : x;
+  const pct = trade && trade.own ? Number(trade.own[id]) || 0 : 0;
+  if (!base || !(pct > 0 && pct < 100)) return base;
+  const r = (v) => Math.round(Number(v) * (1 - pct / 100) * 100) / 100;
+  return Object.assign({}, base, { price: r(base.price) }, base.pack && Number(base.pack.size) > 1 ? { pack: Object.assign({}, base.pack, { price: r(base.pack.price) }) } : {});
 }
 
 /** El producto publicado con el precio de la unidad del cliente mayorista (y el bulto, si así sale más barato) */
-function withTradePrice(x, id, trade) {
+function withListPrice(x, id, trade) {
   if (!trade || !x) return x;
   const t = Number(trade.prices[id]);
   const price = t > 0 ? t : trade.off > 0 ? Math.round(Number(x.price) * (1 - trade.off / 100) * 100) / 100 : Number(x.price);
