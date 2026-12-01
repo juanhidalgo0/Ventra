@@ -61,12 +61,12 @@ export default function ClientDiscountsEditor({ value, onChange, mobile = false 
       <div className="flex items-center gap-2.5">
         <BadgePercent className="w-4 h-4 text-slate-500 shrink-0" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-bold text-slate-800">Descuentos de este cliente</span>
-          {!rules.length && !adding && <span className="block text-[12px] text-slate-500 leading-snug">Ej.: 10% en Lavandinas. Se aplica solo en cada venta o pedido.</span>}
+          <span className="block text-[13px] font-bold text-slate-800">Descuentos del cliente</span>
+          {!rules.length && !adding && <span className="block text-[12px] text-slate-500 leading-snug">Ej.: 10% en Lavandinas, se aplica solo.</span>}
         </span>
         {!adding && (
           <button type="button" onClick={() => setAdding(true)} className="shrink-0 text-[12.5px] font-semibold text-emerald-700 flex items-center gap-1 cursor-pointer hover:underline">
-            <Plus className="w-3.5 h-3.5" /> Agregar descuento
+            <Plus className="w-3.5 h-3.5" /> Agregar
           </button>
         )}
       </div>

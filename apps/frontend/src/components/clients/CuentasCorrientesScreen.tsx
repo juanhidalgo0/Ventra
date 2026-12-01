@@ -22,9 +22,11 @@ import {
   MessageCircle,
   Receipt,
   FileSpreadsheet,
+  ChevronDown,
 } from 'lucide-react';
 import MonthlyInvoiceModal from './MonthlyInvoiceModal';
 import ClientAddressesEditor from './ClientAddressesEditor';
+import { parseClientAddresses } from './clientAddresses';
 import { StatementPreview } from './AccountStatement';
 import ZoneNotice from './ZoneNotice';
 import ContactImportModal from './ContactImportModal';
@@ -45,38 +47,148 @@ const IVA_OPTIONS: [string, string][] = [
   ['EXENTO', 'Exento'],
 ];
 
-/** Distribuidora: localidad para el reparto, y CUIT + IVA para la nota de venta y la factura */
-function DeliveryFields({ value, onChange, localities, delivery = true, invoicing = false }: { value: any; onChange: (patch: any) => void; localities: string[]; delivery?: boolean; invoicing?: boolean }) {
-  const cls = 'w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700';
+const FIELD = 'w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700';
+const LABEL = 'text-[10px] text-slate-600 uppercase font-bold tracking-wider block';
+
+/**
+ * Ficha del cliente (nuevo y editar), en dos columnas para que entre en la pantalla: los datos a la
+ * izquierda, precios y cuenta corriente a la derecha. Lo que se usa poco (email, autorizados, factura
+ * del mes, otras direcciones) va plegado en "Más datos".
+ */
+function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, localities, isOwner }: {
+  value: any; onChange: (patch: any) => void; isNew: boolean; fiscal: boolean; delivery: boolean; invoicing: boolean; localities: string[]; isOwner: boolean;
+}) {
+  const addresses = parseClientAddresses(value.addresses).length;
+  const extras = [value.email && 'email', value.authorizedPickups && 'autorizados', invoicing && value.monthlyInvoice && 'factura del mes', addresses && `${addresses} ${addresses === 1 ? 'dirección' : 'direcciones'}`].filter(Boolean) as string[];
+  const [more, setMore] = useState(false);
+  const trade = hasTradeList();
   return (
     <>
-      <div className="grid grid-cols-2 gap-4">
-        {delivery && <div className="space-y-1">
-          <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Localidad</label>
-          <input type="text" list="client-localities" value={value.locality || ''} onChange={(e) => onChange({ locality: e.target.value })} placeholder="Ej. Verónica" className={cls} />
-          <datalist id="client-localities">{localities.map((l) => <option key={l} value={l} />)}</datalist>
-        </div>}
-        <div className="space-y-1">
-          <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">CUIT</label>
-          <input type="text" inputMode="numeric" value={value.cuit || ''} onChange={(e) => onChange({ cuit: e.target.value })} placeholder="Sin guiones" className={cls} />
+      <div className="grid md:grid-cols-2 gap-x-6 gap-y-3">
+        {/* Datos */}
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <label className={LABEL}>Nombre *</label>
+            <input type="text" required autoFocus={isNew} value={value.name || ''} onChange={(e) => onChange({ name: e.target.value })} placeholder={delivery ? 'Nombre del comercio' : 'Ej. Juan Pérez'} className={FIELD} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className={LABEL}>{delivery ? 'DNI' : 'DNI / CUIT'}</label>
+              <input type="text" value={value.dni || ''} onChange={(e) => onChange({ dni: e.target.value })} placeholder="Sin puntos" className={FIELD} />
+            </div>
+            <div className="space-y-1">
+              <label className={LABEL}>Teléfono</label>
+              <input type="text" value={value.phone || ''} onChange={(e) => onChange({ phone: e.target.value })} placeholder="Ej. 11 2345 6789" className={FIELD} />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label className={LABEL}>Dirección</label>
+            <input type="text" value={value.address || ''} onChange={(e) => onChange({ address: e.target.value })} placeholder={delivery ? 'Calle y número' : 'Calle, número, localidad'} className={FIELD} />
+          </div>
+          {fiscal && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                {delivery && <div className="space-y-1">
+                  <label className={LABEL}>Localidad</label>
+                  <input type="text" list="client-localities" value={value.locality || ''} onChange={(e) => onChange({ locality: e.target.value })} placeholder="Ej. Verónica" className={FIELD} />
+                  <datalist id="client-localities">{localities.map((l) => <option key={l} value={l} />)}</datalist>
+                </div>}
+                <div className="space-y-1">
+                  <label className={LABEL}>CUIT</label>
+                  <input type="text" inputMode="numeric" value={value.cuit || ''} onChange={(e) => onChange({ cuit: e.target.value })} placeholder="Sin guiones" className={FIELD} />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className={LABEL}>Condición frente al IVA</label>
+                <select value={value.ivaCondition || 'CONSUMIDOR_FINAL'} onChange={(e) => onChange({ ivaCondition: e.target.value })} className={FIELD}>
+                  {IVA_OPTIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Precios y cuenta corriente */}
+        <div className="space-y-3">
+          {trade && (
+            <div className="grid grid-cols-[1.3fr_1fr] gap-3 p-3 bg-amber-50/70 border border-amber-200 rounded-xl">
+              <div className="space-y-1">
+                <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block">Lista de precios</label>
+                <select value={value.priceList || 'RETAIL'} onChange={(e) => onChange({ priceList: e.target.value })}
+                  className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 outline-none focus:border-amber-500 font-bold text-xs text-slate-700 cursor-pointer">
+                  <option value="RETAIL">{tradeListName() === 'Mayorista' ? 'Minorista' : 'Mostrador (Minorista)'}</option>
+                  <option value="TRADE">{tradeListName() === 'Mayorista' ? '🏪 Mayorista' : '🔧 Gremio / Instalador'}</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block" title={`Para los productos sin precio ${tradeListName().toLowerCase()} propio`}>% {tradeListName()}</label>
+                <div className="relative">
+                  <input type="number" min="0" max="100" value={value.tradeDiscountPercentage || ''} onChange={(e) => onChange({ tradeDiscountPercentage: e.target.value })} placeholder="Ej. 10"
+                    title={`Para los productos sin precio ${tradeListName().toLowerCase()} propio`}
+                    className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 outline-none focus:border-amber-500 font-bold text-xs text-slate-700" />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                </div>
+              </div>
+            </div>
+          )}
+          {isOwner && <ClientDiscountsEditor value={value.discounts} onChange={(discounts) => onChange({ discounts })} />}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className={LABEL}>{isNew ? 'Deuda inicial' : 'Saldo actual'}</label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-slate-600 text-sm">$</span>
+                {isNew
+                  ? <input type="number" value={value.balance} onChange={(e) => onChange({ balance: Number(e.target.value) })} placeholder="0" title="Si el cliente ya te debía de antes" className={`${FIELD} pl-7`} />
+                  : <input type="number" disabled value={value.balance} title="El saldo se mueve solo con cobros y ventas a cuenta" className="w-full bg-slate-100 border border-slate-200 rounded-xl pl-7 pr-3 py-2 outline-none font-bold text-slate-500 cursor-not-allowed" />}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className={LABEL}>Límite de crédito</label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-slate-600 text-sm">$</span>
+                <input type="number" value={value.creditLimit || ''} onChange={(e) => onChange({ creditLimit: e.target.value })} placeholder="Sin límite" title="La caja avisa si el cliente pasa este monto de deuda" className={`${FIELD} pl-7`} />
+              </div>
+            </div>
+          </div>
+          <p className="text-[10.5px] text-slate-500 -mt-1">{isNew ? 'Deuda inicial: si ya te debía de antes.' : 'El saldo se mueve solo con cobros y ventas a cuenta.'} La caja avisa si pasa el límite.</p>
         </div>
       </div>
-      <div className="space-y-1">
-        <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Condición frente al IVA</label>
-        <select value={value.ivaCondition || 'CONSUMIDOR_FINAL'} onChange={(e) => onChange({ ivaCondition: e.target.value })} className={cls}>
-          {IVA_OPTIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </div>
-      {invoicing && (
-        <label className="flex items-start gap-3 px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 cursor-pointer">
-          <input type="checkbox" checked={!!value.monthlyInvoice} onChange={(e) => onChange({ monthlyInvoice: e.target.checked })} className="mt-1 w-4 h-4 accent-rose-600" />
-          <span>
-            <span className="block text-[13px] font-bold text-slate-800">Factura a fin de mes</span>
-            <span className="block text-[12px] text-slate-500">Para escuelas y organismos: sus compras no se facturan una por una, se juntan en una sola factura con "Factura del mes".</span>
+
+      {/* Más datos, plegado */}
+      <div className="rounded-xl border border-slate-200">
+        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more}
+          className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left cursor-pointer hover:bg-slate-50 rounded-xl">
+          <span className="min-w-0">
+            <span className="block text-[12.5px] font-bold text-slate-800">Más datos</span>
+            <span className="block text-[11.5px] text-slate-500 truncate">{extras.length ? extras.join(' · ') : `Email, autorizados a retirar${invoicing ? ', factura del mes' : ''}${fiscal ? ', otras direcciones' : ''}`}</span>
           </span>
-        </label>
-      )}
-      <ClientAddressesEditor value={value.addresses} onChange={(addresses) => onChange({ addresses })} />
+          <ChevronDown className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${more ? 'rotate-180' : ''}`} />
+        </button>
+        {more && (
+          <div className="px-3.5 pb-3.5 space-y-3">
+            <div className="grid md:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className={LABEL}>Email</label>
+                <input type="email" value={value.email || ''} onChange={(e) => onChange({ email: e.target.value })} placeholder="ejemplo@correo.com" className={FIELD} />
+              </div>
+              <div className="space-y-1">
+                <label className={LABEL}>Autorizados a retirar</label>
+                <input type="text" value={value.authorizedPickups || ''} onChange={(e) => onChange({ authorizedPickups: e.target.value })} placeholder="Juan Pérez, Chofer Carlos" title="Separados por coma: se eligen al cobrar, para la firma en el ticket" className={FIELD} />
+              </div>
+            </div>
+            {fiscal && invoicing && (
+              <label className="flex items-start gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 cursor-pointer">
+                <input type="checkbox" checked={!!value.monthlyInvoice} onChange={(e) => onChange({ monthlyInvoice: e.target.checked })} className="mt-0.5 w-4 h-4 accent-rose-600" />
+                <span>
+                  <span className="block text-[13px] font-bold text-slate-800">Factura a fin de mes</span>
+                  <span className="block text-[12px] text-slate-500">Escuelas y organismos: sus compras se juntan en una sola factura con "Factura del mes".</span>
+                </span>
+              </label>
+            )}
+            {fiscal && <ClientAddressesEditor value={value.addresses} onChange={(addresses) => onChange({ addresses })} />}
+          </div>
+        )}
+      </div>
     </>
   );
 }
@@ -565,7 +677,7 @@ export default function CuentasCorrientesScreen() {
               initial={{ scale: 0.95, opacity: 0 }} 
               animate={{ scale: 1, opacity: 1 }} 
               exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl border border-slate-300 p-6 space-y-5"
+              className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-xl border border-slate-300 px-6 pt-5 space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-300 pb-3">
@@ -576,141 +688,10 @@ export default function CuentasCorrientesScreen() {
                 <button onClick={() => setShowAddModal(false)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
               </div>
 
-              <form onSubmit={handleCreateClient} className="space-y-4 text-xs font-semibold text-slate-600">
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Nombre Completo *</label>
-                  <input 
-                    type="text"
-                    required
-                    value={newClient.name}
-                    onChange={(e) => setNewClient({...newClient, name: e.target.value})}
-                    placeholder="Ej. Juan Pérez"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                </div>
+              <form onSubmit={handleCreateClient} className="space-y-3 text-xs font-semibold text-slate-600">
+                <ClientFormBody value={newClient} onChange={(patch) => setNewClient({ ...newClient, ...patch })} isNew fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} />
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">{usesDelivery ? 'DNI' : 'DNI / CUIT'}</label>
-                    <input 
-                      type="text"
-                      value={newClient.dni}
-                      onChange={(e) => setNewClient({...newClient, dni: e.target.value})}
-                      placeholder="Sin puntos"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Teléfono</label>
-                    <input 
-                      type="text"
-                      value={newClient.phone}
-                      onChange={(e) => setNewClient({...newClient, phone: e.target.value})}
-                      placeholder="Ej. 11 2345 6789"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Dirección</label>
-                  <input 
-                    type="text"
-                    value={newClient.address}
-                    onChange={(e) => setNewClient({...newClient, address: e.target.value})}
-                    placeholder={usesDelivery ? 'Calle y número' : 'Calle, número, localidad'}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                </div>
-                {fiscalFields && <DeliveryFields value={newClient} onChange={(patch) => setNewClient({ ...newClient, ...patch })} localities={localities} delivery={usesDelivery} invoicing={invoicing} />}
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Email</label>
-                  <input 
-                    type="email"
-                    value={newClient.email}
-                    onChange={(e) => setNewClient({...newClient, email: e.target.value})}
-                    placeholder="ejemplo@correo.com"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Saldo Inicial (Deuda)</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-600 text-sm">$</span>
-                    <input 
-                      type="number"
-                      value={newClient.balance}
-                      onChange={(e) => setNewClient({...newClient, balance: Number(e.target.value)})}
-                      placeholder="0"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                    />
-                  </div>
-                  <p className="text-[9px] text-slate-600 mt-1 italic">Ingrese un valor si el cliente arrastra una deuda previa.</p>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Límite de Crédito / Saldo Máximo (opcional)</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-600 text-sm">$</span>
-                    <input 
-                      type="number"
-                      value={newClient.creditLimit}
-                      onChange={(e) => setNewClient({...newClient, creditLimit: e.target.value})}
-                      placeholder="Ej. 500000"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                    />
-                  </div>
-                  <p className="text-[9px] text-slate-500 mt-1">Alerta en el POS si el cliente supera este monto adeudado.</p>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Personas Autorizadas a Retirar Materiales</label>
-                  <input 
-                    type="text"
-                    value={newClient.authorizedPickups}
-                    onChange={(e) => setNewClient({...newClient, authorizedPickups: e.target.value})}
-                    placeholder="Ej. Juan Pérez, Albañil Mario, Chofer Carlos"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                  <p className="text-[9px] text-slate-500 mt-1">Nombres separados por coma. Podrán seleccionarse al cobrar en POS para firma en ticket.</p>
-                </div>
-
-                {isOwner && <ClientDiscountsEditor value={newClient.discounts} onChange={(discounts) => setNewClient({ ...newClient, discounts })} />}
-                {/* Lista de Precios / Gremio (Solo Ferretería) */}
-                {hasTradeList() && (
-                  <div className="grid grid-cols-2 gap-3 p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl">
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block">Lista de Precios</label>
-                      <select
-                        value={newClient.priceList || 'RETAIL'}
-                        onChange={(e) => setNewClient({...newClient, priceList: e.target.value})}
-                        className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 outline-none focus:border-amber-500 font-bold text-xs text-slate-700 cursor-pointer"
-                      >
-                        <option value="RETAIL">{tradeListName() === 'Mayorista' ? 'Minorista (consumidor final)' : 'Mostrador (Minorista)'}</option>
-                        <option value="TRADE">{tradeListName() === 'Mayorista' ? '🏪 Mayorista (comercios)' : '🔧 Gremio / Instalador'}</option>
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block">% Descuento {tradeListName()} <span className="normal-case font-medium text-amber-800/70">(si el producto no tiene precio {tradeListName().toLowerCase()})</span></label>
-                      <div className="relative">
-                        <input 
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={newClient.tradeDiscountPercentage || ''}
-                          onChange={(e) => setNewClient({...newClient, tradeDiscountPercentage: e.target.value})}
-                          placeholder="Ej. 10"
-                          className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 outline-none focus:border-amber-500 font-bold text-xs text-slate-700"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="pt-3 border-t border-slate-300 flex gap-3">
+                <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white border-t border-slate-300 flex gap-3">
                   <button 
                     type="button"
                     onClick={() => setShowAddModal(false)}
@@ -746,7 +727,7 @@ export default function CuentasCorrientesScreen() {
               initial={{ scale: 0.95, opacity: 0 }} 
               animate={{ scale: 1, opacity: 1 }} 
               exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl border border-slate-300 p-6 space-y-5"
+              className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-xl border border-slate-300 px-6 pt-5 space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-300 pb-3">
@@ -757,137 +738,10 @@ export default function CuentasCorrientesScreen() {
                 <button onClick={() => { setShowEditModal(false); setEditingClient(null); }} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
               </div>
 
-              <form onSubmit={handleUpdateClient} className="space-y-4 text-xs font-semibold text-slate-600">
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Nombre Completo *</label>
-                  <input 
-                    type="text"
-                    required
-                    value={editingClient.name}
-                    onChange={(e) => setEditingClient({...editingClient, name: e.target.value})}
-                    placeholder="Ej. Juan Pérez"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                </div>
+              <form onSubmit={handleUpdateClient} className="space-y-3 text-xs font-semibold text-slate-600">
+                <ClientFormBody value={editingClient} onChange={(patch) => setEditingClient({ ...editingClient, ...patch })} isNew={false} fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} />
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">{usesDelivery ? 'DNI' : 'DNI / CUIT'}</label>
-                    <input 
-                      type="text"
-                      value={editingClient.dni || ''}
-                      onChange={(e) => setEditingClient({...editingClient, dni: e.target.value})}
-                      placeholder="Sin puntos"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Teléfono</label>
-                    <input 
-                      type="text"
-                      value={editingClient.phone || ''}
-                      onChange={(e) => setEditingClient({...editingClient, phone: e.target.value})}
-                      placeholder="Ej. 11 2345 6789"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Dirección</label>
-                  <input 
-                    type="text"
-                    value={editingClient.address || ''}
-                    onChange={(e) => setEditingClient({...editingClient, address: e.target.value})}
-                    placeholder={usesDelivery ? 'Calle y número' : 'Calle, número, localidad'}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                </div>
-                {fiscalFields && <DeliveryFields value={editingClient} onChange={(patch) => setEditingClient({ ...editingClient, ...patch })} localities={localities} delivery={usesDelivery} invoicing={invoicing} />}
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Email</label>
-                  <input 
-                    type="email"
-                    value={editingClient.email || ''}
-                    onChange={(e) => setEditingClient({...editingClient, email: e.target.value})}
-                    placeholder="ejemplo@correo.com"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Saldo Actual (Edición directa deshabilitada)</label>
-                  <input 
-                    type="number"
-                    disabled
-                    value={editingClient.balance}
-                    className="w-full bg-slate-100 border border-slate-200 rounded-xl px-4 py-2.5 outline-none font-bold text-slate-500 cursor-not-allowed"
-                  />
-                  <p className="text-[9px] text-slate-450 mt-1 font-medium">⚠️ El saldo se ajusta automáticamente mediante cobros o compras a crédito.</p>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Límite de Crédito / Saldo Máximo (opcional)</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-600 text-sm">$</span>
-                    <input 
-                      type="number"
-                      value={editingClient.creditLimit || ''}
-                      onChange={(e) => setEditingClient({...editingClient, creditLimit: e.target.value})}
-                      placeholder="Ej. 500000"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                    />
-                  </div>
-                  <p className="text-[9px] text-slate-500 mt-1">Alerta en el POS si el cliente supera este monto adeudado.</p>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] text-slate-600 uppercase font-bold tracking-wider block">Personas Autorizadas a Retirar Materiales</label>
-                  <input 
-                    type="text"
-                    value={editingClient.authorizedPickups || ''}
-                    onChange={(e) => setEditingClient({...editingClient, authorizedPickups: e.target.value})}
-                    placeholder="Ej. Juan Pérez, Albañil Mario, Chofer Carlos"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700"
-                  />
-                  <p className="text-[9px] text-slate-500 mt-1">Nombres separados por coma. Podrán seleccionarse al cobrar en POS para firma en ticket.</p>
-                </div>
-
-                {isOwner && <ClientDiscountsEditor value={editingClient.discounts} onChange={(discounts) => setEditingClient({ ...editingClient, discounts })} />}
-                {/* Lista de Precios / Gremio (Solo Ferretería) */}
-                {hasTradeList() && (
-                  <div className="grid grid-cols-2 gap-3 p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl">
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block">Lista de Precios</label>
-                      <select
-                        value={editingClient.priceList || 'RETAIL'}
-                        onChange={(e) => setEditingClient({...editingClient, priceList: e.target.value})}
-                        className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 outline-none focus:border-amber-500 font-bold text-xs text-slate-700 cursor-pointer"
-                      >
-                        <option value="RETAIL">{tradeListName() === 'Mayorista' ? 'Minorista (consumidor final)' : 'Mostrador (Minorista)'}</option>
-                        <option value="TRADE">{tradeListName() === 'Mayorista' ? '🏪 Mayorista (comercios)' : '🔧 Gremio / Instalador'}</option>
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block">% Descuento {tradeListName()} <span className="normal-case font-medium text-amber-800/70">(si el producto no tiene precio {tradeListName().toLowerCase()})</span></label>
-                      <div className="relative">
-                        <input 
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={editingClient.tradeDiscountPercentage || ''}
-                          onChange={(e) => setEditingClient({...editingClient, tradeDiscountPercentage: e.target.value})}
-                          placeholder="Ej. 10"
-                          className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 outline-none focus:border-amber-500 font-bold text-xs text-slate-700"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-3 pt-3 border-t border-slate-300">
+                <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white flex items-center gap-3 border-t border-slate-300">
                   <button 
                     type="button"
                     onClick={() => handleDeleteClient(editingClient.id, editingClient.name)}
