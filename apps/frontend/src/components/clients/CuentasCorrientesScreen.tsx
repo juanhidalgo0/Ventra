@@ -111,7 +111,7 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
         {/* Precios y cuenta corriente */}
         <div className="space-y-3">
           {trade && (
-            <div className="grid grid-cols-[1.3fr_1fr] gap-3 p-3 bg-amber-50/70 border border-amber-200 rounded-xl">
+            <div className={`grid ${value.priceList === 'TRADE' ? 'grid-cols-[1.3fr_1fr]' : 'grid-cols-1'} gap-3 p-3 bg-amber-50/70 border border-amber-200 rounded-xl`}>
               <div className="space-y-1">
                 <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block">Lista de precios</label>
                 <select value={value.priceList || 'RETAIL'} onChange={(e) => onChange({ priceList: e.target.value })}
@@ -120,15 +120,16 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
                   <option value="TRADE">{tradeListName() === 'Mayorista' ? '🏪 Mayorista' : '🔧 Gremio / Instalador'}</option>
                 </select>
               </div>
-              <div className="space-y-1">
-                <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block" title={`Para los productos sin precio ${tradeListName().toLowerCase()} propio`}>% {tradeListName()}</label>
+              {/* Solo para la lista Mayorista: el % que se le descuenta al precio común en los productos que no tienen precio mayorista propio */}
+              {value.priceList === 'TRADE' && <div className="space-y-1">
+                <label className="text-[10px] text-amber-900 uppercase font-bold tracking-wider block" title={`Para los productos sin precio ${tradeListName().toLowerCase()} propio`}>% si no tiene precio {tradeListName().toLowerCase()}</label>
                 <div className="relative">
                   <input type="number" min="0" max="100" value={value.tradeDiscountPercentage || ''} onChange={(e) => onChange({ tradeDiscountPercentage: e.target.value })} placeholder="Ej. 10"
                     title={`Para los productos sin precio ${tradeListName().toLowerCase()} propio`}
                     className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 outline-none focus:border-amber-500 font-bold text-xs text-slate-700" />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
                 </div>
-              </div>
+              </div>}
             </div>
           )}
           {isOwner && <ClientDiscountsEditor value={value.discounts} onChange={(discounts) => onChange({ discounts })} />}
