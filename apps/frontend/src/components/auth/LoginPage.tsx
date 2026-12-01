@@ -33,6 +33,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   // Sesión de soporte abierta desde ventra.store/admin en esta pestaña
   const [supportAvailable, setSupportAvailable] = useState(false);
+  // Caja web: de qué comercio es esta caja (la sesión del navegador dura 400 días aunque Google ya no esté)
+  const [webWho, setWebWho] = useState<{ email: string | null; staff: boolean } | null>(null);
 
   const enterAsSupport = () => {
     const rawHost = window.location.hostname;
@@ -77,6 +79,7 @@ export default function LoginPage() {
         .then((r) => (r.ok && (r.headers.get('content-type') || '').includes('application/json') ? r.json() : null))
         .catch(() => null)
         .then((who) => {
+          if (who && !who.support) setWebWho({ email: who.email || null, staff: !!who.staff });
           if (!who?.support) return;
           setSupportAvailable(true);
           try {
@@ -321,6 +324,12 @@ export default function LoginPage() {
                 {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Ingresando…</> : 'Iniciar turno'}
               </button>
             </form>
+            {webWho && (
+              <p className="mt-5 text-center text-[12.5px] text-slate-500 leading-snug">
+                {webWho.staff ? 'Este celular está habilitado para la caja del comercio.' : <>Caja de <b className="text-slate-700">{webWho.email || 'tu comercio'}</b>.</>}{' '}
+                <a href="/_ventra/logout" className="font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-900">{webWho.staff ? 'Salir' : '¿No es la tuya? Salir'}</a>
+              </p>
+            )}
             {(!isDemo || supportAvailable) && (
               <div className="mt-5 flex flex-col items-center gap-2 text-[13px]">
                 {!isDemo && (
