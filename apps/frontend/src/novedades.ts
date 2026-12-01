@@ -34,6 +34,33 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.124',
+    fecha: '2026-12-01',
+    items: [
+      {
+        tipo: 'mejora',
+        titulo: 'Clientes mayoristas desde el celular',
+        detalle: 'Cuando tus vendedores cargan un cliente nuevo desde el celular, en Clientes o en medio de un pedido, ya pueden elegir si compra a precio minorista o mayorista. El pedido sale de una con el precio que corresponde, sin tener que corregirlo después en la PC.',
+        plan: 'caja',
+        pedido: true,
+        rubros: ['DISTRIBUIDORA', 'FERRETERIA'],
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Un cliente con varias direcciones',
+        detalle: 'Si un mismo cliente recibe en distintos lugares (por ejemplo, un ministerio con varias escuelas o un comercio con sucursales), cargale las direcciones en su ficha. Al cobrar elegís a cuál va, y la factura y el ticket la imprimen. En la factura del mes podés hacer una factura por dirección.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Facturar solo transferencias y tarjetas',
+        detalle: 'En la facturación automática ahora podés elegir que se facturen solas únicamente las ventas cobradas por transferencia, tarjeta o QR. El efectivo queda como siempre.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.123',
     fecha: '2026-11-30',
     items: [
