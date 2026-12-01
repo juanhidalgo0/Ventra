@@ -436,20 +436,25 @@ exports.ventraSubscriptionReconcile = require("firebase-functions/v2/scheduler")
   async () => {
     const accessToken = String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim();
     const snap = await db.collection("ventra_accounts").where("mpPreapprovalId", "!=", null).get();
+    // Cuentas para revisar igual aunque no estén por vencer (a mano, en ventra_config/subscriptionReconcile.uids)
+    const cfgRef = db.collection("ventra_config").doc("subscriptionReconcile");
+    const extra = new Set(((await cfgRef.get()).data() || {}).uids || []);
     let checked = 0; const credited = [];
     for (const doc of snap.docs) {
       const acc = doc.data();
-      if (!subscriptionPayments.needsReconcile(acc)) continue;
+      if (!subscriptionPayments.needsReconcile(acc) && !extra.has(doc.id)) continue;
       checked++;
       try {
         const before = await doc.ref.collection("payments").get();
-        const ids = await subscriptionPayments.creditApprovedForPreapproval(acc.mpPreapprovalId, accessToken, (apId) => creditAuthorizedPayment(apId, accessToken));
+        const ids = await subscriptionPayments.creditApprovedForPreapproval(acc.mpPreapprovalId, accessToken, (apId) => creditAuthorizedPayment(apId, accessToken),
+          { log: (s) => logger.info(`Ventra: cobros de ${doc.id} en MP: ${s}`) });
         const fresh = ids.filter((id) => !before.docs.some((d) => d.id === id));
         if (fresh.length) credited.push(`${doc.id} (${acc.email || ""}): ${fresh.join(", ")}`);
       } catch (err) {
         logger.warn(`Ventra: no se pudieron revisar los cobros de ${doc.id}`, err.message);
       }
     }
+    if (extra.size) await cfgRef.set({ uids: [], lastManualRunAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
     if (credited.length) logger.warn(`Ventra: cobros de suscripción acreditados sin aviso de MP: ${credited.join(" | ")}`);
     logger.info(`Ventra: control de cobros de suscripciones, ${checked} cuentas revisadas, ${credited.length} con cobros nuevos`);
   });
