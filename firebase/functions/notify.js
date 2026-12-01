@@ -29,6 +29,7 @@ const DEFAULT_PREFS = {
   purchaseToApprove: true, // un empleado escaneó una boleta y espera que el dueño la apruebe (boletas, tanda 6.3)
   purchaseAlert: true, // un proveedor subió fuerte un precio, o la cuenta de su factura no da (boletas, tanda 8)
   nutri: true,         // consultorio de nutrición: ficha previa recibida y controles para recordar
+  staffLogin: true,    // claves mal repetidas al entrar como empleado desde un celular (usuario trabado)
   dailySummary: false, // resumen del día
   summaryHour: 21,
   quietFrom: 23,       // horario de silencio (salvo pedidos)

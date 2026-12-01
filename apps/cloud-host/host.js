@@ -285,6 +285,122 @@ async function staffStillOk(id) {
   return ok;
 }
 
+// ── Empleado que entra con el código del comercio + usuario y clave ──
+// Sin Google ni QR: si se le borra el navegador o cambia de celular, vuelve a entrar solo.
+// El dueño elige quién puede (Configuración → Personal y cajeros); el administrador nunca.
+const STAFF_MIN_DIGITS = 6;          // desde afuera, una clave de 4 números se adivina fácil
+const STAFF_MAX_FAILS = 5;           // claves mal seguidas para un mismo usuario…
+const STAFF_LOCK_MS = 15 * 60 * 1000; // …y cuánto queda trabado
+const STAFF_IP_MAX = 30;             // intentos por conexión en esa misma ventana (cualquier usuario)
+const staffFails = new Map(); // `${code}:${usuario}` -> { n, until }
+const staffIpTries = new Map(); // ip -> { n, since }
+
+const clientIp = (req) => String(req.headers['fly-client-ip'] || req.socket.remoteAddress || '');
+function staffIpAllowed(ip) {
+  const now = Date.now();
+  const e = staffIpTries.get(ip);
+  if (!e || now - e.since > STAFF_LOCK_MS) { staffIpTries.set(ip, { n: 1, since: now }); return true; }
+  e.n += 1;
+  return e.n <= STAFF_IP_MAX;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of staffFails) if (v.until < now && now - (v.at || 0) > STAFF_LOCK_MS) staffFails.delete(k);
+  for (const [k, v] of staffIpTries) if (now - v.since > STAFF_LOCK_MS) staffIpTries.delete(k);
+}, 5 * 60 * 1000).unref();
+
+async function staffAccessCall(body) {
+  const r = await fetch(`${CFG.functionsUrl}/ventraCloudAccess`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cloud-secret': CFG.hostSecret },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || 'No se pudo validar la entrada'), { status: r.status === 500 ? 503 : r.status });
+  return data;
+}
+
+/** Prueba usuario y clave contra la caja del comercio (la misma entrada de la app). */
+function tenantLogin(port, username, password, ip) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({ username, password });
+    const req = http.request({
+      host: '127.0.0.1', port, method: 'POST', path: '/api/auth/login', timeout: 20000,
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'fly-client-ip': ip },
+    }, (r) => {
+      const chunks = [];
+      r.on('data', (c) => chunks.push(c));
+      r.on('end', () => {
+        let data = {};
+        try { data = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { /* respuesta rara */ }
+        resolve({ status: r.statusCode || 500, data });
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('La caja no respondió')));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+/**
+ * Devuelve { session, auth }: la sesión del celular (como la del QR) y la entrada a la app ya hecha,
+ * así el empleado no tiene que volver a poner usuario y clave adentro.
+ */
+async function staffPasswordLogin({ code, username, password }, req) {
+  const ip = clientIp(req);
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  username = String(username || '').trim().toUpperCase().slice(0, 60);
+  password = String(password || '');
+  if (!/^[A-Z2-9]{6}$/.test(code)) throw Object.assign(new Error('El código del comercio tiene 6 letras y números. Pedíselo al dueño.'), { status: 400 });
+  if (!username || !password) throw Object.assign(new Error('Poné tu usuario y tu clave'), { status: 400 });
+  if (!staffIpAllowed(ip)) throw Object.assign(new Error('Demasiados intentos desde esta conexión. Esperá 15 minutos.'), { status: 429 });
+  const key = `${code}:${username}`;
+  const fail = staffFails.get(key);
+  if (fail && fail.until > Date.now()) {
+    const min = Math.ceil((fail.until - Date.now()) / 60000);
+    throw Object.assign(new Error(`Ese usuario quedó trabado por claves incorrectas. Probá de nuevo en ${min} minuto${min === 1 ? '' : 's'}.`), { status: 429 });
+  }
+
+  const { uid } = await staffAccessCall({ staffLogin: { code, username } });
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(String(uid))) throw Object.assign(new Error('Comercio inválido'), { status: 400 });
+  if (!fs.existsSync(credsFile(uid))) throw Object.assign(new Error('La caja web de este comercio todavía no está preparada: el dueño tiene que entrar una vez a web.ventra.store con su cuenta.'), { status: 409 });
+  if (!isBootstrapped(uid)) {
+    ensureTenant(uid).catch(() => {});
+    throw Object.assign(new Error('La caja de tu comercio se está preparando. Probá de nuevo en unos minutos.'), { status: 503 });
+  }
+  const port = await ensureTenant(uid);
+  const r = await tenantLogin(port, username, password, ip);
+  if (r.status === 401 || r.status === 400) {
+    const f = staffFails.get(key);
+    // Una traba que ya venció arranca la cuenta de cero
+    const n = (f && !f.until ? f.n : 0) + 1;
+    const locked = n >= STAFF_MAX_FAILS;
+    staffFails.set(key, { n, at: Date.now(), until: locked ? Date.now() + STAFF_LOCK_MS : 0 });
+    if (locked) {
+      log(`Empleado ${username} trabado 15 min (claves mal) en la caja de ${uid}`);
+      staffAccessCall({ staffLogin: { code, username, locked: true } }).catch(() => {});
+      throw Object.assign(new Error('Clave incorrecta 5 veces: el usuario quedó trabado 15 minutos y le avisamos al dueño.'), { status: 429 });
+    }
+    const left = STAFF_MAX_FAILS - n;
+    throw Object.assign(new Error(`Usuario o clave incorrectos. Te quedan ${left} intento${left === 1 ? '' : 's'}.`), { status: 401 });
+  }
+  if (r.status < 200 || r.status >= 300 || !r.data || !r.data.accessToken) {
+    throw Object.assign(new Error(r.data && r.data.message ? String(r.data.message) : 'La caja no respondió. Probá de nuevo.'), { status: 503 });
+  }
+  staffFails.delete(key);
+  if (r.data.user && r.data.user.role === 'ADMIN') throw Object.assign(new Error('El administrador entra con la cuenta de Google del comercio.'), { status: 403 });
+  if (!/^\d+$/.test(password) || password.length < STAFF_MIN_DIGITS) {
+    throw Object.assign(new Error(`Para entrar desde el celular tu clave tiene que tener ${STAFF_MIN_DIGITS} números o más. Pedile al dueño que te la cambie.`), { status: 403 });
+  }
+  const reg = await staffAccessCall({ staffLogin: { code, username, register: true }, staffLabel: String(req.headers['user-agent'] || '').slice(0, 160) });
+  if (!reg.staffDevice || reg.uid !== uid) throw Object.assign(new Error('No se pudo habilitar este celular'), { status: 503 });
+  staffChecks.set(reg.staffDevice, { ok: true, at: Date.now() });
+  log(`Empleado ${username} entró con usuario y clave a la caja de ${uid}`);
+  return {
+    session: { uid, email: null, staff: reg.staffDevice, exp: Date.now() + STAFF_DAYS * 864e5 },
+    auth: { accessToken: r.data.accessToken, refreshToken: r.data.refreshToken, user: r.data.user },
+  };
+}
+
 // ── Proxy ──────────────────────────────────────────────
 /** Encabezados hacia la caja: la llave de soporte solo la pone el anfitrión, nunca el navegador. */
 function upstreamHeaders(req, port, supportKey) {
@@ -457,12 +573,26 @@ const server = http.createServer(async (req, res) => {
     if (url.startsWith('/_ventra/staff?')) {
       const ticket = new URL(url, 'http://x').searchParams.get('t') || '';
       try {
-        if (!/^[a-f0-9]{48}$/.test(ticket)) throw Object.assign(new Error('El link no es válido. Pedile al dueño uno nuevo.'), { status: 400 });
+        if (!/^[a-f0-9]{48}$/.test(ticket) && !/^[A-Z2-9]{8}$/.test(ticket)) throw Object.assign(new Error('El link no es válido. Pedile al dueño uno nuevo.'), { status: 400 });
         const session = await createSession({ staffTicket: ticket, staffLabel: String(req.headers['user-agent'] || '').slice(0, 160) });
         setCookie(res, signSession(session), STAFF_DAYS * 86400);
         res.writeHead(302, { Location: '/#/login', 'Cache-Control': 'no-store' }); return res.end();
       } catch (err) {
         return sendStaffError(res, err.status || 500, err.message || 'No se pudo habilitar este celular.');
+      }
+    }
+    // Empleado con el código del comercio + su usuario y clave (pantalla de entrada → "Soy empleado")
+    if (url === '/_ventra/staff-login' && req.method === 'POST') {
+      try {
+        let body = {};
+        try { body = JSON.parse((await readBody(req, 4096)) || '{}'); } catch { throw Object.assign(new Error('Pedido inválido'), { status: 400 }); }
+        const { session, auth } = await staffPasswordLogin(body, req);
+        setCookie(res, signSession(session), STAFF_DAYS * 86400);
+        res.setHeader('Cache-Control', 'no-store');
+        return sendJson(res, 200, { ok: true, auth });
+      } catch (err) {
+        if ((err.status || 500) >= 500) log('Entrada de empleado:', err.message);
+        return sendJson(res, err.status || 500, { message: err.message || 'No se pudo entrar' });
       }
     }
     // El bot de WhatsApp del dueño (solo la función de Ventra, con el secreto compartido)

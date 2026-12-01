@@ -38,6 +38,13 @@ export const NOVEDADES: VersionNovedades[] = [
     fecha: '2026-12-01',
     items: [
       {
+        tipo: 'nuevo',
+        titulo: 'Tus empleados entran desde el celular con su usuario y clave',
+        detalle: 'En Configuración → Personal y cajeros → Celulares de empleados tenés el código de tu comercio. Activá a quién querés y mandale el link: entra con su usuario y su clave, sin tu cuenta de Google. Si se le borra el navegador o cambia de teléfono, vuelve a entrar solo. Si alguien prueba claves mal, el usuario se traba y te avisamos.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
         tipo: 'mejora',
         titulo: 'Clientes mayoristas desde el celular',
         detalle: 'Cuando tus vendedores cargan un cliente nuevo desde el celular, en Clientes o en medio de un pedido, ya pueden elegir si compra a precio minorista o mayorista. El pedido sale de una con el precio que corresponde, sin tener que corregirlo después en la PC.',

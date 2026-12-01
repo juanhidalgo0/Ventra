@@ -18,6 +18,7 @@ const zlib = require("zlib");
 // El SDK de Mercado Pago pesa: se carga recién en las funciones de suscripción, no al arrancar todas
 const mpPreApproval = (accessToken) => { const { MercadoPagoConfig, PreApproval } = require("mercadopago"); return new PreApproval(new MercadoPagoConfig({ accessToken })); };
 const { GRACE_DAYS, nextPaidUntil, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, trialEligible, trialDates, trialEnd, trialKey } = require("./subscription-rules");
+const subscriptionPayments = require("./subscription-payments");
 const referrals = require("./referrals");
 const cloudSync = require("./sync");
 const syncArchive = require("./archive");
@@ -338,6 +339,14 @@ exports.cancelVentraSubscription = onRequest({ cors: VENTRA_ORIGINS, secrets: [V
 exports.ventraMercadopagoWebhook = onRequest({ secrets: [VENTRA_MP_ACCESS_TOKEN, VENTRA_MP_CLIENT_ID, VENTRA_MP_CLIENT_SECRET, VENTRA_MP_WEBHOOK_SECRET, META_CAPI_TOKEN] }, async (req, res) => {
   const { query, body } = req;
   const type = query.type || query.topic || (body && (body.type || body.topic));
+  // El cobro mensual de una suscripción de Ventra también llega como "payment" (y a veces es el
+  // único aviso con el cobro ya aprobado): se acredita acá y no pasa al control del Point.
+  if (type === "payment") {
+    const paymentId = String(query["data.id"] || query.id || (body && body.data && body.data.id) || "").replace(/[^0-9]/g, "");
+    if (paymentId && await creditSubscriptionPayment(paymentId, String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim())) {
+      return res.status(200).send("OK");
+    }
+  }
   if (type === "order" || type === "payment") {
     try {
       return await mercadopago.webhook(req, res, { ...mpCreds(), webhookSecret: String(VENTRA_MP_WEBHOOK_SECRET.value() || "").trim(), onPayment: mpChecks.enqueue });
@@ -400,6 +409,50 @@ exports.ventraMercadopagoWebhook = onRequest({ secrets: [VENTRA_MP_ACCESS_TOKEN,
 
   res.status(200).send("OK");
 });
+
+// Aviso "payment": si el pago es de una suscripción de Ventra (cobrado con la cuenta de Ventra),
+// acredita los cobros aprobados de esa suscripción y devuelve true. Un pago de un comercio no se
+// ve con el token de Ventra (404) y devuelve false.
+async function creditSubscriptionPayment(paymentId, accessToken) {
+  try {
+    const resp = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!resp.ok) return false;
+    const p = await resp.json();
+    const preapprovalId = subscriptionPayments.subscriptionIdOfPayment(p);
+    if (!preapprovalId) return false;
+    const ids = await subscriptionPayments.creditApprovedForPreapproval(preapprovalId, accessToken, (apId) => creditAuthorizedPayment(apId, accessToken));
+    logger.info(`Ventra: pago ${paymentId} (${p.status}) de la suscripción ${preapprovalId}, cobros aprobados: ${ids.join(", ") || "ninguno todavía"}`);
+    return true;
+  } catch (err) {
+    logger.error(`Ventra: no se pudo revisar el pago ${paymentId} como cobro de suscripción`, err);
+    return false;
+  }
+}
+
+// Cada hora: cobros aprobados de las suscripciones por vencer o vencidas, aunque Mercado Pago no
+// haya avisado (ver subscription-payments.js). Acreditar es idempotente por cobro.
+exports.ventraSubscriptionReconcile = require("firebase-functions/v2/scheduler").onSchedule(
+  { schedule: "15 * * * *", timeZone: "America/Argentina/Buenos_Aires", secrets: [VENTRA_MP_ACCESS_TOKEN, META_CAPI_TOKEN], timeoutSeconds: 300 },
+  async () => {
+    const accessToken = String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim();
+    const snap = await db.collection("ventra_accounts").where("mpPreapprovalId", "!=", null).get();
+    let checked = 0; const credited = [];
+    for (const doc of snap.docs) {
+      const acc = doc.data();
+      if (!subscriptionPayments.needsReconcile(acc)) continue;
+      checked++;
+      try {
+        const before = await doc.ref.collection("payments").get();
+        const ids = await subscriptionPayments.creditApprovedForPreapproval(acc.mpPreapprovalId, accessToken, (apId) => creditAuthorizedPayment(apId, accessToken));
+        const fresh = ids.filter((id) => !before.docs.some((d) => d.id === id));
+        if (fresh.length) credited.push(`${doc.id} (${acc.email || ""}): ${fresh.join(", ")}`);
+      } catch (err) {
+        logger.warn(`Ventra: no se pudieron revisar los cobros de ${doc.id}`, err.message);
+      }
+    }
+    if (credited.length) logger.warn(`Ventra: cobros de suscripción acreditados sin aviso de MP: ${credited.join(" | ")}`);
+    logger.info(`Ventra: control de cobros de suscripciones, ${checked} cuentas revisadas, ${credited.length} con cobros nuevos`);
+  });
 
 // Un cobro mensual aprobado extiende `paidUntil` según las reglas de gracia.
 // Es idempotente: cada cobro se acredita una sola vez aunque MP avise varias.
@@ -1012,11 +1065,46 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
     return res.status(401).json({ error: "Anfitrión no autorizado" });
   }
 
-  const { idToken, supportTicket, needCredentials, botUid, staffTicket, staffDevice, staffLabel } = req.body || {};
+  const { idToken, supportTicket, needCredentials, botUid, staffTicket, staffDevice, staffLabel, staffLogin } = req.body || {};
   let user;
   let supportAdmin = null; let supportReadOnly = false;
   let staffDeviceId = null;
-  if (staffTicket || staffDevice) {
+  if (staffLogin && typeof staffLogin === "object") {
+    // Empleado que entra con el código del comercio + su usuario y clave (sin Google ni QR).
+    // El anfitrión pregunta primero (check), prueba la clave contra la caja del comercio y, si
+    // está bien, pide el alta del celular (register). Si se trabó por claves mal, avisa (locked).
+    try {
+      const code = normStaffStoreCode(staffLogin.code);
+      const username = String(staffLogin.username || "").trim().toUpperCase().slice(0, 60);
+      if (!code || !username) return res.status(400).json({ error: "Faltan el código del comercio o el usuario" });
+      const link = await db.collection("ventra_store_codes").doc(code).get();
+      if (!link.exists) return res.status(404).json({ error: "No existe un comercio con ese código. Revisalo con el dueño." });
+      const uid = link.data().uid;
+      const access = await db.collection("ventra_staff_access").doc(uid).get();
+      const allowed = access.exists && access.data().code === code && Array.isArray(access.data().users) && access.data().users.includes(username);
+      if (staffLogin.locked) {
+        await notify.sendToAccount(db, uid, "staffLogin", {
+          title: "Claves incorrectas desde un celular",
+          body: `Probaron 5 veces entrar como ${username} desde afuera con la clave mal. Ese usuario quedó trabado 15 minutos.`,
+          url: "/#/settings", tag: "staff-login-" + username,
+        }).catch(() => {});
+        return res.status(200).json({ ok: true });
+      }
+      if (!allowed) return res.status(403).json({ error: `${username} no tiene permiso para entrar desde el celular. Pedile al dueño que lo active en Configuración → Personal y cajeros.` });
+      if (staffLogin.register) {
+        const dev = db.collection("ventra_staff_devices").doc();
+        await dev.set({
+          uid, label: String(staffLabel || "").slice(0, 160), name: username, via: "login",
+          createdAt: admin.firestore.FieldValue.serverTimestamp(), lastSeenAt: admin.firestore.FieldValue.serverTimestamp(), revoked: false,
+        });
+        staffDeviceId = dev.id;
+      }
+      user = { uid, email: null };
+    } catch (err) {
+      logger.error("Ventra: no se pudo validar la entrada del empleado", err);
+      return res.status(500).json({ error: "No se pudo validar la entrada" });
+    }
+  } else if (staffTicket || staffDevice) {
     // Celular de un empleado (sin la cuenta de Google del dueño): canjea el código que generó
     // el dueño en Configuración → Personal, o vuelve a mostrar el celular ya habilitado
     try {
@@ -1027,7 +1115,12 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
           const snap = await tx.get(ref);
           const t = snap.exists ? snap.data() : null;
           if (!t || t.usedAt || t.expiresAt.toMillis() < Date.now()) return null;
+          // El QR y el código corto son el mismo pase: usado uno, el otro tampoco sirve
+          const twin = t.twin ? db.collection("ventra_staff_codes").doc(t.twin) : null;
+          const twinSnap = twin ? await tx.get(twin) : null;
+          if (twinSnap && twinSnap.exists && twinSnap.data().usedAt) return null;
           tx.update(ref, { usedAt: admin.firestore.FieldValue.serverTimestamp(), deviceId: dev.id });
+          if (twinSnap && twinSnap.exists) tx.update(twin, { usedAt: admin.firestore.FieldValue.serverTimestamp(), deviceId: dev.id });
           tx.set(dev, {
             uid: t.uid, label: String(staffLabel || "").slice(0, 160), name: t.name || null,
             createdAt: admin.firestore.FieldValue.serverTimestamp(), lastSeenAt: admin.firestore.FieldValue.serverTimestamp(), revoked: false,
@@ -1115,20 +1208,74 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
 // Lo pide la caja del comercio (PC o caja en la nube, con sus credenciales de equipo), solo
 // para el administrador: código de un solo uso y 15 minutos, la lista y la baja.
 const STAFF_CODE_MS = 15 * 60 * 1000;
+// Letras y números que no se confunden al dictarlos o escribirlos (sin 0/O, 1/I/L)
+const STAFF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const randomStaffCode = (len) => Array.from(crypto.randomBytes(len), (b) => STAFF_ALPHABET[b % STAFF_ALPHABET.length]).join("");
+/** Código del comercio para entrar con usuario y clave: 6 caracteres, sin guiones ni espacios */
+function normStaffStoreCode(v) {
+  const c = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return /^[A-Z2-9]{6}$/.test(c) ? c : null;
+}
+/** Le da (o le cambia) al comercio su código para que los empleados entren con usuario y clave */
+async function newStaffStoreCode(uid, old) {
+  for (let i = 0; i < 8; i++) {
+    const code = randomStaffCode(6);
+    const ref = db.collection("ventra_store_codes").doc(code);
+    const ok = await db.runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) return false;
+      tx.set(ref, { uid, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.set(db.collection("ventra_staff_access").doc(uid), { code, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      if (old) tx.delete(db.collection("ventra_store_codes").doc(old));
+      return true;
+    });
+    if (ok) return code;
+  }
+  throw new Error("No se pudo generar el código del comercio");
+}
 exports.ventraStaffDevices = onRequest({ cors: false }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
-  const { deviceId, deviceSecret, action, id, name } = req.body || {};
+  const { deviceId, deviceSecret, action, id, name, username, allowed } = req.body || {};
   const uid = await deviceTenant(deviceId, deviceSecret);
   if (!uid) return res.status(401).json({ error: "Equipo no vinculado" });
   try {
     if (action === "pair") {
       const code = crypto.randomBytes(24).toString("hex");
-      await db.collection("ventra_staff_codes").doc(sha256(code)).set({
+      // Código corto (8 letras) para escribir a mano: sirve para el acceso directo del iPhone,
+      // que no comparte la sesión con Safari y no puede abrir el QR
+      const short = randomStaffCode(8);
+      const base = {
         uid, name: name ? String(name).slice(0, 60) : null,
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + STAFF_CODE_MS),
-      });
-      return res.status(200).json({ ok: true, code, expiresInSeconds: STAFF_CODE_MS / 1000 });
+      };
+      const batch = db.batch();
+      batch.set(db.collection("ventra_staff_codes").doc(sha256(code)), { ...base, twin: sha256(short) });
+      batch.set(db.collection("ventra_staff_codes").doc(sha256(short)), { ...base, twin: sha256(code) });
+      await batch.commit();
+      return res.status(200).json({ ok: true, code, short, expiresInSeconds: STAFF_CODE_MS / 1000 });
+    }
+    if (action === "access" || action === "newCode") {
+      const ref = db.collection("ventra_staff_access").doc(uid);
+      const snap = await ref.get();
+      const cur = snap.exists ? snap.data() : {};
+      const code = action === "newCode" || !cur.code ? await newStaffStoreCode(uid, cur.code || null) : cur.code;
+      return res.status(200).json({ ok: true, code, users: Array.isArray(cur.users) ? cur.users : [] });
+    }
+    if (action === "setUser") {
+      const u = String(username || "").trim().toUpperCase().slice(0, 60);
+      if (!u) return res.status(400).json({ error: "Falta el usuario" });
+      const ref = db.collection("ventra_staff_access").doc(uid);
+      await ref.set({ users: allowed ? admin.firestore.FieldValue.arrayUnion(u) : admin.firestore.FieldValue.arrayRemove(u), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      if (!allowed) {
+        // Sacarle el permiso también lo saca de los celulares donde entró con usuario y clave
+        const devs = await db.collection("ventra_staff_devices").where("uid", "==", uid).get();
+        await Promise.all(devs.docs.filter((d) => d.data().via === "login" && d.data().name === u && !d.data().revoked)
+          .map((d) => d.ref.update({ revoked: true, revokedAt: admin.firestore.FieldValue.serverTimestamp() })));
+      }
+      const snap = await ref.get();
+      let code = snap.data().code;
+      if (!code) code = await newStaffStoreCode(uid, null);
+      return res.status(200).json({ ok: true, code, users: Array.isArray(snap.data().users) ? snap.data().users : [] });
     }
     if (action === "list") {
       const snap = await db.collection("ventra_staff_devices").where("uid", "==", uid).get();

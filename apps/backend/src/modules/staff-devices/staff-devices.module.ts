@@ -19,7 +19,7 @@ const WEB_URL = process.env.VENTRA_WEB_URL || 'https://web.ventra.store';
 export class StaffDevicesService {
   constructor(private subscription: SubscriptionService) {}
 
-  private async call(action: 'pair' | 'list' | 'revoke', body: Record<string, unknown> = {}) {
+  private async call(action: 'pair' | 'list' | 'revoke' | 'access' | 'newCode' | 'setUser', body: Record<string, unknown> = {}) {
     const creds = this.subscription.getDeviceCredentials();
     if (!creds) throw new BadRequestException('Para habilitar celulares, esta caja tiene que estar vinculada a tu cuenta de Ventra (Configuración → Plan y nube).');
     try {
@@ -35,7 +35,24 @@ export class StaffDevicesService {
 
   async pair(name?: string) {
     const data = await this.call('pair', name ? { name: String(name).slice(0, 60) } : {});
-    return { link: `${WEB_URL}/_ventra/staff?t=${data.code}`, expiresInSeconds: data.expiresInSeconds };
+    return { link: `${WEB_URL}/_ventra/staff?t=${data.code}`, short: data.short || null, expiresInSeconds: data.expiresInSeconds };
+  }
+
+  /**
+   * Entrada con usuario y clave: el código del comercio y qué empleados pueden usarla.
+   * El link ya trae el código, así el empleado solo pone usuario y clave.
+   */
+  private accessView(data: any) {
+    return { code: data.code, users: Array.isArray(data.users) ? data.users : [], link: `${WEB_URL}/_ventra/login?c=${data.code}` };
+  }
+
+  async access() { return this.accessView(await this.call('access')); }
+
+  async newCode() { return this.accessView(await this.call('newCode')); }
+
+  async setUser(username: string, allowed: boolean) {
+    if (!username) throw new BadRequestException('Falta el usuario');
+    return this.accessView(await this.call('setUser', { username: String(username).slice(0, 60), allowed: !!allowed }));
   }
 
   async list() {
@@ -55,6 +72,18 @@ export class StaffDevicesController {
   @Get()
   @Roles('ADMIN')
   list() { return this.service.list(); }
+
+  @Get('access')
+  @Roles('ADMIN')
+  access() { return this.service.access(); }
+
+  @Post('access/new-code')
+  @Roles('ADMIN')
+  newCode() { return this.service.newCode(); }
+
+  @Post('access/user')
+  @Roles('ADMIN')
+  setUser(@Body('username') username: string, @Body('allowed') allowed: boolean) { return this.service.setUser(username, allowed); }
 
   @Post('pair')
   @Roles('ADMIN')
