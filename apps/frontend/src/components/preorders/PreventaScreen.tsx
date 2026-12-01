@@ -24,6 +24,7 @@ import OnlineInbox from './OnlineInbox';
 import WhatsAppOrder from './WhatsAppOrder';
 import { useOnlineOrders } from '../../services/onlineStoreOrders';
 import { updateOrderStage, refreshWholesaleStock } from '../../services/onlineStore';
+import { hasTradeList, tradeListName } from '../../stores/businessStore';
 
 /**
  * Preventa (distribuidora). En el celular del vendedor: tomar pedidos, con o sin señal.
@@ -549,7 +550,7 @@ const IVA_OPTIONS: [string, string][] = [
 
 /** Alta de un cliente en la calle, sin salir del pedido: lo mínimo para entregarle y facturarle. */
 function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }: { zones: string[]; defaultZone: string; defaultName: string; onCancel: () => void; onCreated: (c: any) => void }) {
-  const [f, setF] = useState({ name: defaultName, address: '', locality: defaultZone, phone: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL' });
+  const [f, setF] = useState({ name: defaultName, address: '', locality: defaultZone, phone: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', priceList: 'RETAIL' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const input = 'w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white';
@@ -561,6 +562,7 @@ function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }:
       const { data } = await api.post('/clients', {
         name: f.name.trim(), address: f.address.trim() || undefined, locality: f.locality.trim(), phone: f.phone.trim() || undefined,
         cuit: f.cuit.replace(/\D/g, '') || undefined, ivaCondition: f.ivaCondition,
+        ...(hasTradeList() ? { priceList: f.priceList } : {}),
       });
       toast.success(`${data.name} dado de alta`);
       onCreated(data);
@@ -586,6 +588,16 @@ function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }:
           {IVA_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
+      {hasTradeList() && (
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Lista de precios">
+          {([['RETAIL', 'Minorista'], ['TRADE', tradeListName()]] as const).map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={f.priceList === k} onClick={() => setF({ ...f, priceList: k })}
+              className={`h-11 rounded-xl border text-[14px] font-semibold cursor-pointer ${f.priceList === k ? (k === 'TRADE' ? 'bg-amber-50 border-amber-400 text-amber-800' : 'bg-slate-100 border-slate-400 text-slate-800') : 'bg-white border-slate-200 text-slate-500'}`}>
+              Precio {l.toLowerCase()}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex gap-2 pt-1">
         <button onClick={onCancel} className="h-11 px-4 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 cursor-pointer">Cancelar</button>
         <button onClick={save} disabled={busy} className="flex-1 h-11 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[14.5px] font-bold cursor-pointer flex items-center justify-center gap-2">

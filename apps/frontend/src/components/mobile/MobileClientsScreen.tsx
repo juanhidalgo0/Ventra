@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search, X, UserPlus, Users, Phone, MessageCircle, ArrowDownRight, ArrowUpRight, HandCoins, Pencil, MapPin, Link2, Receipt, FileText } from 'lucide-react';
 import { sendClientOrderLink } from '../distribuidora/clientLink';
-import { hasFeature } from '../../stores/businessStore';
+import { hasFeature, hasTradeList, tradeListName } from '../../stores/businessStore';
 import api from '../../services/api';
 import ZoneNotice from '../clients/ZoneNotice';
 import { ScreenHeader, headerInput, Chips, Sheet, PrimaryButton, MoneyInput, EmptyState, ListSkeleton, money, parseAmount } from './ui';
@@ -318,7 +318,7 @@ const IVA_OPTIONS: [string, string][] = [
   ['MONOTRIBUTO', 'Monotributo'],
   ['EXENTO', 'Exento'],
 ];
-const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[] };
+const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[], priceList: 'RETAIL' };
 
 /**
  * Crear o corregir un cliente. En la distribuidora también la localidad (la zona del reparto),
@@ -339,6 +339,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
       creditLimit: editing.creditLimit ? String(editing.creditLimit) : '',
       monthlyInvoice: !!editing.monthlyInvoice,
       addresses: parseClientAddresses(editing.addresses),
+      priceList: editing.priceList || 'RETAIL',
     } : EMPTY);
   }, [open, editing]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
@@ -354,6 +355,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
       creditLimit: form.creditLimit ? parseAmount(form.creditLimit) : undefined,
     };
     if (delivery) Object.assign(body, { locality: form.locality.trim() || undefined });
+    if (hasTradeList()) body.priceList = form.priceList;
     if (fiscal) Object.assign(body, { cuit: form.cuit.replace(/\D/g, '') || undefined, ivaCondition: form.ivaCondition, ...(invoicing ? { monthlyInvoice: !!form.monthlyInvoice } : {}), addresses: form.addresses });
     try {
       if (editing) await api.patch(`/clients/${editing.id}`, body);
@@ -375,6 +377,19 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
         <input className={input} placeholder={delivery ? 'Nombre del comercio' : 'Nombre y apellido'} value={form.name} onChange={set('name')} autoFocus={!editing} />
         <input className={input} placeholder="Teléfono (para WhatsApp)" inputMode="tel" value={form.phone} onChange={set('phone')} />
         <input className={input} placeholder="Dirección (opcional)" value={form.address} onChange={set('address')} />
+        {hasTradeList() && (
+          <div>
+            <label className={label}>Lista de precios</label>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Lista de precios">
+              {([['RETAIL', 'Minorista'], ['TRADE', tradeListName()]] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={form.priceList === k} onClick={() => setForm({ ...form, priceList: k })}
+                  className={`h-12 rounded-xl border text-[15px] font-semibold ${form.priceList === k ? (k === 'TRADE' ? 'bg-amber-50 border-amber-400 text-amber-800' : 'bg-slate-100 border-slate-400 text-slate-800') : 'bg-white border-slate-200 text-slate-500'}`}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {fiscal && (
           <>
             {delivery && <div>
