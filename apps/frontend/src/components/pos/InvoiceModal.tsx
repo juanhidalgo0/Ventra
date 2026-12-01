@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { X, FileText, Loader2, CheckCircle2, AlertCircle, User, Clock } from 'lucide-react';
 import QRCode from 'qrcode';
 import api from '../../services/api';
+import { describeClientAddress, parseClientAddresses } from '../clients/clientAddresses';
 
 interface InvoiceModalProps {
   saleId: string;
   saleNumber?: number;
   total: number;
   /** Datos que ya se conocen del cliente de la venta */
-  cliente?: { name?: string; cuit?: string | null; dni?: string | null; ivaCondition?: string | null } | null;
+  cliente?: { name?: string; cuit?: string | null; dni?: string | null; ivaCondition?: string | null; address?: string | null; locality?: string | null; addresses?: any } | null;
+  /** A cuál de las direcciones del cliente fue la venta (sales.client_address, JSON) */
+  saleAddress?: string | null;
   onClose: () => void;
   /** Avisa el comprobante emitido y su QR ya dibujado, para imprimirlo */
   onEmitted?: (comprobante: any, qrDataUrl: string | null) => void;
@@ -34,7 +37,13 @@ export const qrImagen = (url?: string | null) =>
  * datos si el cliente los da. La venta ya está cerrada, así que nada de acá puede
  * hacerla fallar: si ARCA no responde, el comprobante queda en cola y sale solo.
  */
-export default function InvoiceModal({ saleId, saleNumber, total, cliente, onClose, onEmitted, onQueued }: InvoiceModalProps) {
+export default function InvoiceModal({ saleId, saleNumber, total, cliente, saleAddress, onClose, onEmitted, onQueued }: InvoiceModalProps) {
+  // Escuelas (sucursales) del cliente: la factura sale con la dirección elegida
+  const direcciones = parseClientAddresses(cliente?.addresses);
+  const [direccionId, setDireccionId] = useState<string>(() => {
+    try { const a = saleAddress ? JSON.parse(saleAddress) : null; return a?.id && direcciones.some((d) => d.id === a.id) ? a.id : ''; } catch { return ''; }
+  });
+  const fichaDir = [cliente?.address, cliente?.locality].filter(Boolean).join(', ');
   const [tipoDoc, setTipoDoc] = useState<TipoDoc>(cliente?.cuit ? 'CUIT' : cliente?.dni ? 'DNI' : 'CF');
   const [documento, setDocumento] = useState(cliente?.cuit || cliente?.dni || '');
   const [nombre, setNombre] = useState(cliente?.name || '');
@@ -78,6 +87,8 @@ export default function InvoiceModal({ saleId, saleNumber, total, cliente, onClo
       if (tipoDoc === 'DNI') body.dni = docLimpio;
       if (nombre.trim()) body.name = nombre.trim();
       body.ivaCondition = tipoDoc === 'CF' ? 'CONSUMIDOR_FINAL' : ivaCondition;
+      // Domicilio impreso: la escuela elegida, o vacío = el de la ficha del cliente
+      if (direcciones.length) body.address = describeClientAddress(direcciones.find((d) => d.id === direccionId)) || null;
 
       const { data } = await api.post(`/fiscal/sales/${saleId}/invoice`, body);
       if (data.status === 'AUTHORIZED') {
@@ -271,6 +282,17 @@ export default function InvoiceModal({ saleId, saleNumber, total, cliente, onClo
                     </p>
                   </div>
                 </>
+              )}
+
+              {direcciones.length > 0 && (
+                <div>
+                  <label className={labelCls}>Dirección en la factura</label>
+                  <select value={direccionId} onChange={(e) => setDireccionId(e.target.value)} className={inputCls}>
+                    <option value="">{fichaDir ? `La de la ficha (${fichaDir})` : 'La de la ficha del cliente'}</option>
+                    {direcciones.map((d) => <option key={d.id} value={d.id}>{describeClientAddress(d)}</option>)}
+                  </select>
+                  <p className="text-[11px] text-slate-500 mt-1 leading-snug">Mismo cliente y misma CUIT; solo cambia la dirección impresa (por ejemplo, la escuela).</p>
+                </div>
               )}
 
               {tipoDoc === 'CF' && (

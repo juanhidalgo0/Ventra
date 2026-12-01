@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { normalizeAddresses } from './client-addresses';
 
 @Injectable()
 export class ClientsService {
@@ -94,6 +95,7 @@ export class ClientsService {
    */
   private clean(data: any, canSetBalance: boolean) {
     const { id, createdAt, updatedAt, balance, ...rest } = data || {};
+    if (rest.addresses !== undefined) rest.addresses = normalizeAddresses(rest.addresses);
     return canSetBalance && balance !== undefined ? { ...rest, balance } : rest;
   }
 

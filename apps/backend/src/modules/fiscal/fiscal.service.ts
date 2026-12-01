@@ -32,6 +32,7 @@ import {
   round2,
   tipoDesdeCodigo,
 } from './comprobante';
+import { describeAddress, parseAddresses, saleAddress } from '../clients/client-addresses';
 
 type DocKind = 'FACTURA' | 'NOTA_CREDITO';
 
@@ -51,6 +52,13 @@ const delegationEnabled = () => process.env.VENTRA_ARCA_DELEGATION === 'true';
 /** La alícuota con la que se declara un producto: la suya, o la general del comercio. */
 const lineRate = (propia: any, general: any) => (ALICUOTAS.includes(Number(propia)) ? Number(propia) : ALICUOTAS.includes(Number(general)) ? Number(general) : 21);
 const SALE_ITEMS = { items: { include: { product: { select: { taxRate: true } } } } } as const;
+/** Formas de pago que la factura automática "solo transferencia, tarjeta y QR" deja afuera. */
+const NO_AUTO_METHODS = ['CASH', 'DEBT', 'CONSUMO'];
+/** ¿Algo de la venta se cobró por transferencia, tarjeta o QR? */
+const paidElectronically = (payments?: { method: string; amount: number }[] | null) =>
+  (payments || []).some((p) => !NO_AUTO_METHODS.includes(String(p.method)) && Number(p.amount) > 0);
+/** Domicilio impreso, limpio. Vacío = el de la ficha del cliente. */
+const cleanAddress = (v: any) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 240) || null;
 
 interface Plan {
   tipo: ComprobanteTipo;
@@ -213,6 +221,10 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       update.autoInvoice = Boolean(data.autoInvoice);
       // Prenderla no factura las ventas de antes: rige desde ahora
       if (update.autoInvoice && !current.autoInvoice) update.autoInvoiceSince = new Date();
+    }
+    if (data.autoInvoiceScope !== undefined) {
+      if (!['ALL', 'NO_CASH'].includes(data.autoInvoiceScope)) throw new BadRequestException('Opción de factura automática inválida');
+      update.autoInvoiceScope = data.autoInvoiceScope;
     }
     if (data.certSource !== undefined) {
       if (!['DELEGATED', 'OWN'].includes(data.certSource)) throw new BadRequestException('Origen del certificado inválido');
@@ -537,23 +549,25 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
         throw err;
       }
 
+      // El domicilio no va a ARCA: se puede cambiar aunque el pedido esté en camino
+      const domicilio = this.addressFor(sale, receptorInput);
       // En cola en esta caja: si el pedido anterior quedó sin respuesta, se resuelve ese primero
       if (activa) {
-        if (activa.reservedNumber == null) await this.prisma.fiscalDocument.update({ where: { id: activa.id }, data: { ...this.receptorData(receptor), nextAttemptAt: null } });
-        else await this.prisma.fiscalDocument.update({ where: { id: activa.id }, data: { nextAttemptAt: null } });
+        if (activa.reservedNumber == null) await this.prisma.fiscalDocument.update({ where: { id: activa.id }, data: { ...this.receptorData(receptor), receptorAddress: domicilio, nextAttemptAt: null } });
+        else await this.prisma.fiscalDocument.update({ where: { id: activa.id }, data: { receptorAddress: domicilio, nextAttemptAt: null } });
         return activa.id;
       }
       const rechazada = docs.find((d) => d.status === 'REJECTED');
       if (rechazada) {
         await this.prisma.fiscalDocument.update({
           where: { id: rechazada.id },
-          data: { ...this.receptorData(receptor), status: 'PENDING', ownerNode: node, error: null, errorKind: null, nextAttemptAt: null },
+          data: { ...this.receptorData(receptor), receptorAddress: domicilio, status: 'PENDING', ownerNode: node, error: null, errorKind: null, nextAttemptAt: null },
         });
         return rechazada.id;
       }
       const id = `${saleId}:F${docs.length + 1}`;
       await this.prisma.fiscalDocument.create({
-        data: { id, saleId, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor), createdById: userId || null },
+        data: { id, saleId, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor), receptorAddress: domicilio, createdById: userId || null },
       });
       return id;
     });
@@ -634,6 +648,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       if (doc.kind === 'FACTURA' && hasReceptor && doc.reservedNumber == null) {
         Object.assign(data, this.receptorData(resolveReceptor(receptorInput)));
       }
+      if (doc.kind === 'FACTURA' && receptorInput?.address !== undefined) data.receptorAddress = cleanAddress(receptorInput.address);
       await this.prisma.fiscalDocument.update({ where: { id }, data });
     });
     return this.emitInteractive(id);
@@ -773,6 +788,8 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
         fiscalDocuments: { none: {} },
         items: { some: { productId: { notIn: ['PAGO_CTA_CTE', 'VIRTUAL_LOAD_1', 'VIRTUAL_LOAD_2'] } } },
         NOT: { client: { monthlyInvoice: true } },
+        // Solo transferencia, tarjeta y QR: lo cobrado en efectivo o a cuenta se factura si lo piden
+        ...(config.autoInvoiceScope === 'NO_CASH' ? { payments: { some: { method: { notIn: NO_AUTO_METHODS }, amount: { gt: 0 } } } } : {}),
       },
       select: { id: true },
       take: 20,
@@ -804,6 +821,8 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
     if (!sale || sale.status !== 'COMPLETED') return;
     if (config.startDate && sale.createdAt < new Date(config.startDate)) return;
     if ((sale.client as any)?.monthlyInvoice) return; // va en la factura del mes
+    // Solo transferencia, tarjeta y QR: si no hubo nada de eso, la venta no se toca (se puede facturar a mano)
+    if (config.autoInvoiceScope === 'NO_CASH' && !paidElectronically((sale as any).payments)) return;
     const facturables = sale.items.filter((i) => esFacturable(i.productId));
     const node = await nodeIndex(this.prisma);
     if (!facturables.length || facturables.reduce((a, i) => a + i.total, 0) <= 0) {
@@ -818,7 +837,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
     }
 
     const receptor = resolveReceptor({ cuit: sale.client?.cuit, dni: sale.client?.dni, name: sale.client?.name, ivaCondition: sale.client?.ivaCondition });
-    const data: any = { id: `${saleId}:F1`, saleId, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor) };
+    const data: any = { id: `${saleId}:F1`, saleId, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor), receptorAddress: this.addressFor(sale) };
     // Un dato que impide emitir (factura A sin CUIT, alícuota en negativo) queda a la vista para corregirlo
     try {
       this.planFactura(sale, receptor, config);
@@ -1078,10 +1097,19 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
   private async saleForInvoice(saleId: string) {
     const sale = await this.prisma.sale.findUnique({
       where: { id: saleId },
-      include: { items: { include: { product: { select: { taxRate: true } } } }, client: true },
+      include: { items: { include: { product: { select: { taxRate: true } } } }, client: true, payments: { select: { method: true, amount: true } } },
     });
     if (!sale) throw new NotFoundException('Venta no encontrada');
     return sale;
+  }
+
+  /**
+   * Domicilio que va impreso: el que eligió el cajero al facturar, o la escuela (sucursal) del
+   * cliente a la que fue la venta. null = el domicilio de la ficha del cliente.
+   */
+  private addressFor(sale: any, input?: ReceptorInput): string | null {
+    if (input && input.address !== undefined) return cleanAddress(input.address);
+    return describeAddress(saleAddress(sale?.clientAddress));
   }
 
   private planFactura(sale: any, receptor: Receptor, config: any): Plan {
@@ -1246,6 +1274,8 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
         docNro: doc.receptorDocNro,
         name: doc.receptorName,
         ivaCondition: doc.receptorIvaCondition,
+        // La escuela (sucursal) a la que fue; sin esto se imprime el domicilio de la ficha
+        address: doc.receptorAddress || null,
       },
       assoc: assoc ? { id: assoc.id, type: assoc.invoiceType, pointOfSale: assoc.pointOfSale, number: assoc.number, issueDate: fechaArcaIso(assoc.issueDate) } : null,
       creditedBy: nota ? { id: nota.id, status: nota.status, number: nota.number, pointOfSale: nota.pointOfSale, type: nota.invoiceType } : null,
@@ -1452,8 +1482,11 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       .filter((s) => !this.hasFiscal(s.fiscalDocuments))
       .map((s) => {
         const fact = s.items.filter((i) => esFacturable(i.productId));
+        const dir = saleAddress((s as any).clientAddress);
         return {
           id: s.id, saleNumber: s.saleNumber, createdAt: s.createdAt, total: s.total,
+          // A qué escuela (sucursal) del cliente fue: la factura del mes se puede hacer por cada una
+          addressId: dir?.id || null, addressLabel: describeAddress(dir),
           amount: round2(fact.reduce((t, i) => t + i.total, 0) - (s.total > 0 ? s.discountAmount || 0 : 0)),
           lines: fact.length, isReturn: s.total < 0,
           summary: fact.slice(0, 3).map((i) => `${Math.abs(i.quantity)} ${i.productName}`).join(', ') + (fact.length > 3 ? '…' : ''),
@@ -1462,7 +1495,10 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       .filter((s) => s.lines > 0);
     return {
       enabled: Boolean(config.enabled && cuitValida(config.cuit)),
-      client: { id: client.id, name: client.name, cuit: client.cuit, dni: client.dni, ivaCondition: client.ivaCondition, monthlyInvoice: (client as any).monthlyInvoice },
+      client: {
+        id: client.id, name: client.name, cuit: client.cuit, dni: client.dni, ivaCondition: client.ivaCondition, monthlyInvoice: (client as any).monthlyInvoice,
+        address: client.address, locality: client.locality, addresses: parseAddresses(client.addresses),
+      },
       sales: list,
       total: round2(list.reduce((t, s) => t + s.amount, 0)),
     };
@@ -1511,9 +1547,12 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       const node = await nodeIndex(this.prisma);
       const count = async (saleId: string) => this.prisma.fiscalDocument.count({ where: { saleId, kind: 'FACTURA' } });
       const id = `${anchor.id}:F${(await count(anchor.id)) + 1}`;
+      // Domicilio impreso: el elegido, o la escuela si todas las ventas fueron a la misma
+      const dirs = new Set(sales.map((s) => describeAddress(saleAddress((s as any).clientAddress))));
+      const domicilio = receptorInput?.address !== undefined ? cleanAddress(receptorInput.address) : dirs.size === 1 ? [...dirs][0] : null;
       await this.prisma.$transaction(async (tx) => {
         await tx.fiscalDocument.create({
-          data: { id, saleId: anchor.id, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor), groupSaleIds: group.groupSaleIds, createdById: userId || null,
+          data: { id, saleId: anchor.id, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor), receptorAddress: domicilio, groupSaleIds: group.groupSaleIds, createdById: userId || null,
             observations: `Factura del mes: ${sales.length} ${sales.length === 1 ? 'venta' : 'ventas'} (N° ${sales.map((s) => s.saleNumber).join(', ')})` },
         });
         for (const s of sales.filter((x) => x.id !== anchor.id)) {

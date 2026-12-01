@@ -50,6 +50,8 @@ interface FiscalConfig {
   environment: 'HOMOLOGACION' | 'PRODUCCION';
   certSource: 'DELEGATED' | 'OWN';
   autoInvoice: boolean;
+  /** ALL = todas las ventas · NO_CASH = solo transferencia, tarjeta y QR */
+  autoInvoiceScope?: 'ALL' | 'NO_CASH';
   transport: 'gateway' | 'direct' | 'own';
   ventraCuit: string | null;
   ventraAvailable: boolean | null;
@@ -211,6 +213,7 @@ export default function FiscalScreen() {
         pointOfSale: form.pointOfSale,
         environment: form.environment,
         autoInvoice: form.autoInvoice,
+        autoInvoiceScope: form.autoInvoiceScope || 'ALL',
       });
       setConfig(data);
       setForm({ ...data, inicioActividades: data.inicioActividades ? String(data.inicioActividades).slice(0, 10) : '' });
@@ -551,6 +554,26 @@ export default function FiscalScreen() {
                 className="mt-1 rounded-md border-slate-400 text-emerald-600 focus:ring-emerald-500 h-5 w-5 cursor-pointer shrink-0" />
             </label>
           ))}
+          {form.autoInvoice && (
+            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+              <span className="block text-[13px] font-bold text-slate-900 dark:text-slate-100">¿Qué ventas se facturan solas?</span>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {([
+                  ['ALL', 'Todas', 'Efectivo, tarjeta, transferencia y QR.'],
+                  ['NO_CASH', 'Solo transferencia, tarjeta y QR', 'Lo cobrado en efectivo o a cuenta corriente se factura con el botón Facturar (F) si el cliente la pide.'],
+                ] as const).map(([k, t, d]) => {
+                  const on = (form.autoInvoiceScope || 'ALL') === k;
+                  return (
+                    <button key={k} type="button" disabled={!isAdmin} onClick={() => setForm({ ...form, autoInvoiceScope: k })}
+                      className={`text-left p-3 rounded-xl border-2 transition-all cursor-pointer ${on ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
+                      <span className="block text-[13.5px] font-bold text-slate-900 dark:text-slate-100">{t}</span>
+                      <span className="block text-[12px] text-slate-500 dark:text-slate-400 leading-snug">{d}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
         {saveBtn('Guardar')}
       </section>

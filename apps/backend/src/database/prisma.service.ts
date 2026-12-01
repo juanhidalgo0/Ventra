@@ -628,6 +628,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
               ['receptor_iva_condition', 'TEXT DEFAULT NULL'],
               ['invoice_neto', 'REAL DEFAULT NULL'],
               ['invoice_iva', 'REAL DEFAULT NULL'],
+              // A cuál de las direcciones del cliente fue la venta (escuelas del ministerio), JSON
+              ['client_address', 'TEXT DEFAULT NULL'],
             ];
             for (const [col, tipo] of fiscalSaleColumns) {
               if (!saleColumns.some(c => c.name === col)) {
@@ -687,6 +689,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             ['pending_key_pem', 'TEXT DEFAULT NULL'],
             ['pending_csr', 'TEXT DEFAULT NULL'],
             ['pending_at', 'DATETIME DEFAULT NULL'],
+            // Factura automática: ALL = todas las ventas · NO_CASH = solo transferencia, tarjeta y QR
+            ['auto_invoice_scope', "TEXT NOT NULL DEFAULT 'ALL'"],
           ];
           for (const [col, tipo] of fiscalConfigNew) {
             if (!fiscalConfigColumns.some(c => c.name === col)) {
@@ -737,6 +741,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           // Factura del mes: las ventas que junta
           const fiscalCols: any[] = await this.$queryRawUnsafe(`PRAGMA table_info(fiscal_documents);`);
           if (!fiscalCols.some((c) => c.name === 'group_sale_ids')) await this.$executeRawUnsafe(`ALTER TABLE fiscal_documents ADD COLUMN group_sale_ids TEXT DEFAULT NULL;`);
+          // Domicilio impreso del receptor (la escuela a la que fue): ARCA no lo pide, va en el papel
+          if (!fiscalCols.some((c) => c.name === 'receptor_address')) await this.$executeRawUnsafe(`ALTER TABLE fiscal_documents ADD COLUMN receptor_address TEXT DEFAULT NULL;`);
         } catch (err) {
           console.error('[PrismaService] Failed to create fiscal tables:', err);
         }
@@ -797,6 +803,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             // Distribuidora: localidad del cliente, para el reparto y la nota de venta
             // Factura a fin de mes (escuelas, organismos)
             if (!clientColumns.some(c => c.name === 'monthly_invoice')) await this.$executeRawUnsafe(`ALTER TABLE clients ADD COLUMN monthly_invoice BOOLEAN NOT NULL DEFAULT false;`);
+            // Otras direcciones del mismo cliente (cada escuela del ministerio), JSON [{ id, name, address, locality }]
+            if (!clientColumns.some(c => c.name === 'addresses')) await this.$executeRawUnsafe(`ALTER TABLE clients ADD COLUMN addresses TEXT DEFAULT NULL;`);
             if (!clientColumns.some(c => c.name === 'locality')) {
               await this.$executeRawUnsafe(`ALTER TABLE clients ADD COLUMN locality TEXT DEFAULT NULL;`);
             }

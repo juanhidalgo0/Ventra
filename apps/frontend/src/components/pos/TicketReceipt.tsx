@@ -159,6 +159,19 @@ export default function TicketReceipt({ createdSale, storeName, invoice, invoice
             <span>Cond. IVA:</span>
             <span>{IVA_LABEL[fiscal.receptor.ivaCondition] || 'Consumidor Final'}</span>
           </div>
+          {(() => {
+            // La escuela (sucursal) a la que fue; si no se eligió, la de la ficha del cliente con CUIT o DNI
+            const ficha = fiscal.receptor.docNro && fiscal.receptor.docNro !== '0'
+              ? [createdSale?.client?.address, createdSale?.client?.locality].filter(Boolean).join(', ')
+              : '';
+            const dom = fiscal.receptor.address || ficha;
+            return dom ? (
+              <div style={row}>
+                <span>Domicilio:</span>
+                <span style={{ textAlign: 'right' }}>{dom}</span>
+              </div>
+            ) : null;
+          })()}
         </div>
       )}
 

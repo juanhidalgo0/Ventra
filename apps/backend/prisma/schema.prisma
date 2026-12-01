@@ -107,6 +107,8 @@ model Sale {
   pickedUpBy           String?  @map("picked_up_by")
   isAcopio             Boolean  @default(false) @map("is_acopio")
   acopioStatus         String   @default("NONE") @map("acopio_status") // NONE | PENDING | PARTIAL | COMPLETED
+  // A cuál de las direcciones del cliente fue (copia JSON { id, name, address, locality })
+  clientAddress        String?  @map("client_address")
   createdAt            DateTime @default(now()) @map("created_at")
 
   // ---- Facturación electrónica (ARCA): columnas de la 1.0.21 a la 1.0.42 ----
@@ -494,6 +496,8 @@ model Client {
   creditLimit Float? @map("credit_limit")
   // Se le factura todo junto a fin de mes (escuelas, organismos): sus ventas no se facturan una por una
   monthlyInvoice Boolean @default(false) @map("monthly_invoice")
+  // Otras direcciones del mismo cliente (cada escuela del ministerio): JSON [{ id, name, address, locality }]
+  addresses String?
   authorizedPickups String? @map("authorized_pickups")
   priceList String   @default("RETAIL") @map("price_list") // RETAIL | TRADE | WHOLESALE
   tradeDiscountPercentage Float? @map("trade_discount_percentage")
@@ -560,6 +564,8 @@ model FiscalConfig {
   autoInvoice   Boolean  @default(false) @map("auto_invoice")
   // Desde cuándo rige la factura automática: prenderla no factura las ventas de antes
   autoInvoiceSince DateTime? @map("auto_invoice_since")
+  // Qué ventas factura sola: ALL = todas · NO_CASH = las cobradas por transferencia, tarjeta o QR
+  autoInvoiceScope String   @default("ALL") @map("auto_invoice_scope")
   startDate     DateTime? @map("start_date") // Desde cuándo factura: no se emite por ventas anteriores
   // Datos que el comprobante impreso tiene que llevar (RG 1415)
   domicilio         String    @default("")
@@ -607,6 +613,8 @@ model FiscalDocument {
   receptorDocNro       String    @default("0") @map("receptor_doc_nro")
   receptorName         String?   @map("receptor_name")
   receptorIvaCondition String    @default("CONSUMIDOR_FINAL") @map("receptor_iva_condition")
+  // Domicilio impreso (la escuela a la que fue): ARCA no lo pide, va en el papel
+  receptorAddress      String?   @map("receptor_address")
   assocDocumentId      String?   @map("assoc_document_id") // NC: la factura que anula · GROUPED: la factura del mes que la incluye
   // Factura del mes: las ventas que junta (JSON [saleId]). saleId es la primera de ellas.
   // Cada una de las otras lleva una fila GROUPED que apunta acá, así no se factura de nuevo.

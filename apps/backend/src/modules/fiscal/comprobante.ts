@@ -76,6 +76,8 @@ export interface ReceptorInput {
   dni?: string | null;
   name?: string | null;
   ivaCondition?: string | null;
+  /** Domicilio impreso (la escuela a la que fue). No va a ARCA. undefined = el de la venta */
+  address?: string | null;
 }
 
 export interface Receptor {

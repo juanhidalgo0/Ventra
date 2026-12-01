@@ -9,6 +9,7 @@ import { PRODUCT_WITHOUT_IMAGE } from '../../database/product-select';
 import { FiscalService } from '../fiscal/fiscal.service';
 import { consumeLotsFefo, restoreLots } from '../products/lots.util';
 import { GoService } from '../go/go.service';
+import { parseAddresses } from '../clients/client-addresses';
 
 interface CreateSaleDto {
   sessionId: string;
@@ -17,6 +18,8 @@ interface CreateSaleDto {
   notes?: string;
   clientId?: string;
   pickedUpBy?: string;
+  /** A cuál de las direcciones del cliente va (cada escuela del ministerio) */
+  clientAddressId?: string;
   appliedPromotions?: { promotionId: string; quantitySold: number }[];
   isAcopio?: boolean;
   /** Consumo propio del empleado logueado: ver createEmployeeConsumption */
@@ -289,13 +292,21 @@ export class SalesService {
         saleNumber = await nextDocNumber(tx);
       }
 
+      // La escuela (o sucursal) del cliente a la que fue: se copia, así la factura la imprime aunque después cambie
+      let clientAddress: string | null = null;
+      if (dto.clientId && dto.clientAddressId) {
+        const c = await tx.client.findUnique({ where: { id: dto.clientId }, select: { addresses: true } });
+        const a = parseAddresses(c?.addresses).find((x) => x.id === String(dto.clientAddressId));
+        if (a) clientAddress = JSON.stringify(a);
+      }
+
       const newSale = await tx.sale.create({
         data: {
           ...(clientSaleId ? { id: clientSaleId } : {}),
           saleNumber, userId, sessionId: dto.sessionId, subtotal, total: subtotal, paymentMethodSummary,
           notes: consumption ? 'Consumo de empleado (sin cargo)' : ([dto.notes, goNote].filter(Boolean).join(' · ') || undefined),
           ...(consumption ? { status: 'INTERNAL' } : {}),
-          clientId: dto.clientId, pickedUpBy: dto.pickedUpBy || null,
+          clientId: dto.clientId, pickedUpBy: dto.pickedUpBy || null, clientAddress,
           isAcopio: dto.isAcopio ? true : false,
           acopioStatus: dto.isAcopio ? 'PENDING' : 'NONE',
           items: { create: saleItems },

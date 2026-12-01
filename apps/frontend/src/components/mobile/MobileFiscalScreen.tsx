@@ -255,6 +255,7 @@ function FiscalConfigSheet({ open, config, onClose, onSaved }: { open: boolean; 
         pointOfSale: form.pointOfSale,
         environment: form.environment,
         autoInvoice: form.autoInvoice,
+        autoInvoiceScope: form.autoInvoiceScope || 'ALL',
       });
       toast.success('Configuración guardada');
       onSaved(data);
@@ -312,6 +313,15 @@ function FiscalConfigSheet({ open, config, onClose, onSaved }: { open: boolean; 
         </Field>
 
         <Toggle title="Facturar cada venta sola" text="Apagado, se factura solo cuando el cliente la pide." on={!!form.autoInvoice} onChange={(v) => set({ autoInvoice: v })} />
+        {form.autoInvoice && (
+          <Field label="¿Qué ventas se facturan solas?">
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => set({ autoInvoiceScope: 'ALL' })} className={seg((form.autoInvoiceScope || 'ALL') === 'ALL')}>Todas</button>
+              <button onClick={() => set({ autoInvoiceScope: 'NO_CASH' })} className={seg(form.autoInvoiceScope === 'NO_CASH')}>Transferencia, tarjeta y QR</button>
+            </div>
+            {form.autoInvoiceScope === 'NO_CASH' && <p className="text-[12px] text-slate-500 mt-1.5">Lo cobrado en efectivo o a cuenta se factura a mano, si lo piden.</p>}
+          </Field>
+        )}
 
         <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
           {comingSoon('arcaDelegation') ? (

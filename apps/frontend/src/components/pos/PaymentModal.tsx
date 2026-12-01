@@ -19,6 +19,7 @@ import { lockShortcuts, isFunctionKey } from '../../utils/shortcutLock';
 import { hasFeature, tradeListName } from '../../stores/businessStore';
 import { getPointTerminals, isMercadoPagoMethod } from '../../utils/mpPoint';
 import PointChargeOverlay from './PointChargeOverlay';
+import SaleAddressPicker from '../clients/SaleAddressPicker';
 import { useAuthStore } from '../../stores/authStore';
 import { COMING_SOON } from '../../utils/comingSoon';
 import { applyManualSurcharge, manualSurchargeNote, parseSurchargeValue, serviceItems, servicesTotal, type ManualSurcharge, type ServiceCharge } from '../mobile/checkout';
@@ -191,6 +192,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   const saleClientId = () => (hasFeature('delivery') ? usePOSStore.getState().selectedClient?.id || undefined : undefined);
   const [clientSearch, setClientSearch] = useState('');
   const [pickedUpBy, setPickedUpBy] = useState('');
+  /** Escuela (sucursal) del cliente a la que va la venta; '' = la dirección de la ficha */
+  const [clientAddressId, setClientAddressId] = useState('');
   const [isAcopio, setIsAcopio] = useState(false);
 
    const [showSuccess, setShowSuccess] = useState(false);
@@ -718,6 +721,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
     const NO_FACTURABLES = ['PAGO_CTA_CTE', 'VIRTUAL_LOAD_1', 'VIRTUAL_LOAD_2'];
     const facturable = createdSale.total > 0 && (createdSale.items || []).some((i: any) => !NO_FACTURABLES.includes(i.productId));
     if (!facturable) return;
+    // "Solo transferencia, tarjeta y QR": lo cobrado en efectivo o a cuenta no sale solo (queda el botón Facturar)
+    if (fiscalConfig?.autoInvoiceScope === 'NO_CASH'
+      && !(createdSale.payments || []).some((p: any) => !['CASH', 'DEBT', 'CONSUMO'].includes(p.method) && Number(p.amount) > 0)) return;
 
     let vivo = true;
     const inicio = Date.now();
@@ -833,6 +839,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           payments,
           clientId: (paymentType === 'DEBT' || isAcopio) ? selectedClientId : saleClientId(),
           pickedUpBy: (paymentType === 'DEBT' || isAcopio) && pickedUpBy ? pickedUpBy.trim() : undefined,
+          // A cuál de las direcciones del cliente va (escuela del ministerio): sale impresa en la factura
+          clientAddressId: clientAddressId || undefined,
           isAcopio: isAcopio ? true : undefined,
           appliedPromotions: appliedPromosInfo,
           // Ticket armado desde un presupuesto: el servidor lo marca aceptado
@@ -874,6 +882,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           payments,
           clientId: paymentType === 'DEBT' ? selectedClientId : saleClientId(),
           pickedUpBy: paymentType === 'DEBT' && pickedUpBy ? pickedUpBy.trim() : undefined,
+          clientAddressId: clientAddressId || undefined,
           appliedPromotions: appliedPromosInfo,
           quoteId: usePOSStore.getState().activeQuote?.id,
           orderId: usePOSStore.getState().activeOrder?.id,
@@ -1116,6 +1125,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
             saleNumber={createdSale.saleNumber}
             total={finalTotal}
             cliente={createdSale.client}
+            saleAddress={createdSale.clientAddress}
             onClose={() => setShowInvoice(false)}
             onEmitted={(comprobante, qrDataUrl) => {
               setInvoice(comprobante);
@@ -1494,6 +1504,11 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
               </div>
             )}
 
+            {/* Distribuidora sin cuenta corriente: el cliente viene de la caja; si tiene escuelas, a cuál va */}
+            {paymentType !== 'DEBT' && !isAcopio && !isDebtPayment && saleClientId() && (
+              <SaleAddressPicker client={usePOSStore.getState().selectedClient} value={clientAddressId} onChange={setClientAddressId} boxed />
+            )}
+
             {(paymentType === 'DEBT' || isAcopio) && (() => {
               const selectedClient = clients.find(c => c.id === selectedClientId);
               const isOverLimit = selectedClient && selectedClient.creditLimit && (selectedClient.balance + finalTotal) > selectedClient.creditLimit;
@@ -1516,7 +1531,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
                     <input type="text" value={clientSearch} onChange={e => setClientSearch(e.target.value)} className="input-field py-3 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-300 dark:border-slate-600" placeholder="Buscar cliente por nombre o DNI..." autoFocus={paymentType === 'DEBT'} />
                     <div className="max-h-[160px] overflow-y-auto space-y-2 pr-1 custom-scrollbar">
                       {filteredClients.map(client => (
-                        <button key={client.id} onClick={() => { setSelectedClientId(client.id); setPickedUpBy(client.name); }} className={`w-full text-left p-3 rounded-xl text-sm transition-all shadow-sm ${selectedClientId === client.id ? 'bg-teal-600 text-white font-bold' : 'bg-white dark:bg-slate-800 text-slate-650 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:border-teal-300 dark:hover:border-teal-700'}`}>
+                        <button key={client.id} onClick={() => { setSelectedClientId(client.id); setPickedUpBy(client.name); setClientAddressId(''); }} className={`w-full text-left p-3 rounded-xl text-sm transition-all shadow-sm ${selectedClientId === client.id ? 'bg-teal-600 text-white font-bold' : 'bg-white dark:bg-slate-800 text-slate-650 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:border-teal-300 dark:hover:border-teal-700'}`}>
                           <div className="flex justify-between items-center">
                             <span className="font-bold">{client.name}</span>
                             <span className="text-[10px] opacity-80">Deuda: {formatPrice(client.balance)}</span>
@@ -1583,6 +1598,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
                             className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-teal-600"
                           />
                         </div>
+                        <SaleAddressPicker client={selectedClient} value={clientAddressId} onChange={setClientAddressId} />
                       </div>
                     )}
                   </div>

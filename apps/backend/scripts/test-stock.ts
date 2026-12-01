@@ -797,6 +797,81 @@ async function main() {
     await prisma.fiscalConfig.update({ where: { id: 'fiscal_config' }, data: { enabled: false, autoInvoice: false } as any });
   });
 
+  await t('ministerio con varias escuelas: la venta y la factura llevan la dirección elegida; factura automática solo transferencia y tarjeta', async () => {
+    const { FiscalService } = require('../src/modules/fiscal/fiscal.service');
+    const { WsaaService } = require('../src/modules/fiscal/wsaa.service');
+    const { ClientsService } = require('../src/modules/clients/clients.service');
+    let ultimo = 0;
+    const wsfe: any = {
+      ultimoAutorizado: async () => ultimo,
+      solicitarCae: async (_ctx: any, req: any) => { ultimo = req.numero; return { cae: `CAE${req.numero}`, caeVencimiento: '20991231', numero: req.numero, fecha: req.fecha, observaciones: [], replayed: false }; },
+      consultar: async () => null,
+    };
+    const fiscal = new FiscalService(prisma, new WsaaService(prisma), wsfe, mute(), mute());
+    (fiscal as any).transportFor = async () => ({ kind: 'direct' });
+    await prisma.fiscalConfig.update({ where: { id: 'fiscal_config' }, data: { enabled: true, cuit: '20000000001', ivaCondition: 'RESPONSABLE_INSCRIPTO', pointOfSale: 3, autoInvoice: true, autoInvoiceScope: 'NO_CASH', autoInvoiceSince: new Date(Date.now() - 60_000) } as any });
+    await assert.rejects(() => fiscal.updateConfig({ autoInvoiceScope: 'OTRA' }), /inválida/);
+
+    // El cliente se guarda con sus escuelas: las vacías se descartan, cada una con su id
+    const clients = new ClientsService(prisma);
+    const mini = await clients.create({
+      name: 'Ministerio de Educación', cuit: '30000000007', ivaCondition: 'EXENTO', address: 'Sede 1', locality: 'Santa Fe',
+      addresses: [{ name: 'Escuela N° 12', address: 'Belgrano 450', locality: 'San Jorge' }, { name: '', address: '' }, { id: 'esc-40', name: 'Escuela N° 40', address: 'Mitre 10', locality: 'Sastre' }],
+    });
+    const dirs = JSON.parse(mini.addresses);
+    assert.strictEqual(dirs.length, 2, 'la fila vacía no se guarda');
+    assert.ok(dirs[0].id && dirs[1].id === 'esc-40');
+
+    const goma = await nuevo('Goma escuela', 100, { salePrice: 500, taxRate: 21 });
+    const vender = (method: string, clientAddressId?: string, clientId = mini.id) =>
+      crear({ sessionId: session.id, clientId, clientAddressId, items: [{ productId: goma.id, quantity: 2, price: 500 }], payments: [{ method, amount: 1000 }] }, cajero.id);
+
+    // Transferencia a la Escuela N° 40: se factura sola y con la dirección de la escuela
+    const v40 = await vender('TRANSFERENCIA', 'esc-40');
+    assert.strictEqual(JSON.parse((await prisma.sale.findUnique({ where: { id: v40.id } }))!.clientAddress!).name, 'Escuela N° 40', 'la venta guarda la escuela');
+    await fiscal.onSaleCreated(v40.id);
+    const d40 = await prisma.fiscalDocument.findFirst({ where: { saleId: v40.id, kind: 'FACTURA' } });
+    assert.ok(d40, 'transferencia: factura automática');
+    assert.strictEqual(d40!.receptorAddress, 'Escuela N° 40 — Mitre 10, Sastre');
+    const vista = await (fiscal as any).emitInteractive(d40!.id);
+    assert.strictEqual(vista.status, 'AUTHORIZED', vista.error || '');
+    assert.strictEqual(vista.receptor.address, 'Escuela N° 40 — Mitre 10, Sastre', 'la factura impresa lleva la escuela');
+
+    // Efectivo: no sale sola (ni en la red de seguridad), se factura a mano con el botón
+    const vEfe = await vender('CASH');
+    await fiscal.onSaleCreated(vEfe.id);
+    await (fiscal as any).sweepAuto(await prisma.fiscalConfig.findUnique({ where: { id: 'fiscal_config' } }), 0);
+    assert.strictEqual(await prisma.fiscalDocument.count({ where: { saleId: vEfe.id } }), 0, 'efectivo: sin factura automática');
+    // A mano, eligiendo otra escuela al facturar
+    const aMano = await fiscal.invoiceSale(vEfe.id, { address: 'Escuela N° 12 — Belgrano 450, San Jorge' }, admin.id);
+    assert.strictEqual(aMano.receptor.address, 'Escuela N° 12 — Belgrano 450, San Jorge');
+
+    // Dirección que no es del cliente: no se guarda nada raro
+    const otro = await prisma.client.create({ data: { name: 'Otro cliente' } });
+    const vOtro = await vender('CASH', 'esc-40', otro.id);
+    assert.strictEqual((await prisma.sale.findUnique({ where: { id: vOtro.id } }))!.clientAddress, null);
+
+    // Mixto con tarjeta: entra (algo se cobró con tarjeta)
+    const vMix = await crear({ sessionId: session.id, items: [{ productId: goma.id, quantity: 2, price: 500 }], payments: [{ method: 'CASH', amount: 400 }, { method: 'posnet_visa', amount: 600 }] }, cajero.id);
+    await fiscal.onSaleCreated(vMix.id);
+    assert.strictEqual(await prisma.fiscalDocument.count({ where: { saleId: vMix.id, kind: 'FACTURA' } }), 1, 'mixto con tarjeta: factura sola');
+
+    // Factura del mes por escuela: solo las ventas de la Escuela N° 12, con su dirección
+    await prisma.client.update({ where: { id: mini.id }, data: { monthlyInvoice: true } });
+    const a = await vender('DEBT', dirs[0].id);
+    const b = await vender('DEBT', dirs[0].id);
+    const c = await vender('DEBT', 'esc-40');
+    const cand = await fiscal.monthlyCandidates(mini.id, {});
+    assert.strictEqual(cand.client.addresses.length, 2);
+    assert.deepStrictEqual(cand.sales.filter((s: any) => s.addressId === dirs[0].id).map((s: any) => s.id), [a.id, b.id]);
+    const mes12 = await fiscal.invoiceGroup(mini.id, [a.id, b.id], undefined, admin.id);
+    assert.strictEqual(mes12.receptor.address, 'Escuela N° 12 — Belgrano 450, San Jorge', 'todas de la misma escuela: lleva su dirección');
+    assert.strictEqual(mes12.total, 2000);
+    assert.deepStrictEqual((await fiscal.monthlyCandidates(mini.id, {})).sales.map((s: any) => s.id), [c.id], 'queda la de la otra escuela');
+
+    await prisma.fiscalConfig.update({ where: { id: 'fiscal_config' }, data: { enabled: false, autoInvoice: false, autoInvoiceScope: 'ALL' } as any });
+  });
+
   await t('pagar una compra o a un proveedor: la plata sale de la caja elegida', async () => {
     const { PurchasesController } = require('../src/modules/purchases/purchases.controller');
     const { SuppliersController } = require('../src/modules/suppliers/suppliers.controller');

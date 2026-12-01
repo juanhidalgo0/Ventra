@@ -23,6 +23,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import MonthlyInvoiceModal from './MonthlyInvoiceModal';
+import ClientAddressesEditor from './ClientAddressesEditor';
 import { StatementPreview } from './AccountStatement';
 import ZoneNotice from './ZoneNotice';
 import ContactImportModal from './ContactImportModal';
@@ -74,6 +75,7 @@ function DeliveryFields({ value, onChange, localities, delivery = true, invoicin
           </span>
         </label>
       )}
+      <ClientAddressesEditor value={value.addresses} onChange={(addresses) => onChange({ addresses })} />
     </>
   );
 }
@@ -142,6 +144,7 @@ export default function CuentasCorrientesScreen() {
     cuit: '',
     ivaCondition: 'CONSUMIDOR_FINAL',
     monthlyInvoice: false,
+    addresses: [] as any[],
   });
   const isOwner = useOwnerAccess();
   const [showImport, setShowImport] = useState(false);
@@ -199,11 +202,12 @@ export default function CuentasCorrientesScreen() {
           monthlyInvoice: !!newClient.monthlyInvoice,
           cuit: newClient.cuit.replace(/\D/g, '') || null,
           ivaCondition: newClient.ivaCondition || 'CONSUMIDOR_FINAL',
+          addresses: newClient.addresses,
         } : {}),
       };
       await api.post('/clients', payload);
       setShowAddModal(false);
-      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false });
+      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, addresses: [] });
       loadClients();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Error al registrar el cliente. Verifique que el DNI no esté duplicado.');
@@ -236,6 +240,7 @@ export default function CuentasCorrientesScreen() {
           monthlyInvoice: !!editingClient.monthlyInvoice,
           cuit: String(editingClient.cuit || '').replace(/\D/g, '') || null,
           ivaCondition: editingClient.ivaCondition || 'CONSUMIDOR_FINAL',
+          ...(editingClient.addresses !== undefined ? { addresses: editingClient.addresses } : {}),
         } : {}),
       };
       await api.patch(`/clients/${editingClient.id}`, payload);

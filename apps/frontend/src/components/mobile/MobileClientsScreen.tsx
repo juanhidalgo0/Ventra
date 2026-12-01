@@ -12,6 +12,8 @@ import { useCashSession } from './useCashSession';
 import { getPaymentMethods } from './checkout';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
+import ClientAddressesEditor from '../clients/ClientAddressesEditor';
+import { parseClientAddresses } from '../clients/clientAddresses';
 
 type Filter = 'DEBT' | 'ALL';
 
@@ -316,7 +318,7 @@ const IVA_OPTIONS: [string, string][] = [
   ['MONOTRIBUTO', 'Monotributo'],
   ['EXENTO', 'Exento'],
 ];
-const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false };
+const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[] };
 
 /**
  * Crear o corregir un cliente. En la distribuidora también la localidad (la zona del reparto),
@@ -336,6 +338,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
       locality: editing.locality || '', cuit: editing.cuit || '', ivaCondition: editing.ivaCondition || 'CONSUMIDOR_FINAL',
       creditLimit: editing.creditLimit ? String(editing.creditLimit) : '',
       monthlyInvoice: !!editing.monthlyInvoice,
+      addresses: parseClientAddresses(editing.addresses),
     } : EMPTY);
   }, [open, editing]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
@@ -351,7 +354,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
       creditLimit: form.creditLimit ? parseAmount(form.creditLimit) : undefined,
     };
     if (delivery) Object.assign(body, { locality: form.locality.trim() || undefined });
-    if (fiscal) Object.assign(body, { cuit: form.cuit.replace(/\D/g, '') || undefined, ivaCondition: form.ivaCondition, ...(invoicing ? { monthlyInvoice: !!form.monthlyInvoice } : {}) });
+    if (fiscal) Object.assign(body, { cuit: form.cuit.replace(/\D/g, '') || undefined, ivaCondition: form.ivaCondition, ...(invoicing ? { monthlyInvoice: !!form.monthlyInvoice } : {}), addresses: form.addresses });
     try {
       if (editing) await api.patch(`/clients/${editing.id}`, body);
       else await api.post('/clients', body);
@@ -400,6 +403,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
                 </span>
               </label>
             )}
+            <ClientAddressesEditor mobile value={form.addresses} onChange={(addresses) => setForm({ ...form, addresses })} />
           </>
         )}
         {!delivery && <input className={input} placeholder="DNI (opcional)" inputMode="numeric" value={form.dni} onChange={set('dni')} />}

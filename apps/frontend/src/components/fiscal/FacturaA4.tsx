@@ -55,7 +55,8 @@ export function FacturaA4({ doc, client, storeName, storePhone, qr, copy, condic
   const esB = letra === 'B';
   const neto = (l: any) => (l.rate ? l.total / (1 + l.rate / 100) : l.total);
   const razonAparte = !!(emisor.razonSocial && emisor.razonSocial.trim().toUpperCase() !== storeName.trim().toUpperCase());
-  const domicilio = [client?.address, client?.locality].filter(Boolean).join(', ');
+  // La escuela (sucursal) a la que fue, si se eligió; si no, el de la ficha del cliente
+  const domicilio = doc.receptor?.address || [client?.address, client?.locality].filter(Boolean).join(', ');
   const receptorDoc = doc.receptor?.docNro && doc.receptor.docNro !== '0'
     ? `${DOC_LABEL[doc.receptor.docTipo] || 'Doc.'} ${doc.receptor.docTipo === 80 ? cuitAr(doc.receptor.docNro) : doc.receptor.docNro}`
     : '';
