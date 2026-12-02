@@ -10,7 +10,6 @@ import {
   Clock, 
   RefreshCw,
   FileText,
-  ChevronRight,
   Filter,
   DollarSign,
   UserCheck,
@@ -23,6 +22,7 @@ import {
   Receipt,
   FileSpreadsheet,
   ChevronDown,
+  Pencil,
 } from 'lucide-react';
 import MonthlyInvoiceModal from './MonthlyInvoiceModal';
 import ClientAddressesEditor from './ClientAddressesEditor';
@@ -629,7 +629,7 @@ export default function CuentasCorrientesScreen() {
                       {hasFeature('bulk') && (
                         <IconButton icon={Link2} label="Mandarle su link de pedidos (tienda online)" onClick={() => sendClientOrderLink(client)} />
                       )}
-                      <IconButton icon={ChevronRight} label="Editar o eliminar cliente" onClick={() => { setEditingClient(client); setShowEditModal(true); }} />
+                      <Button icon={Pencil} onClick={() => { setEditingClient(client); setShowEditModal(true); }} title="Editar los datos del cliente (vendedor, lista, límite…) o eliminarlo">Editar</Button>
                     </div>
                   </Td>
                 </Tr>
@@ -1017,10 +1017,10 @@ export default function CuentasCorrientesScreen() {
                                  )}
                                  <button 
                                   onClick={() => { setEditingClient(client); setShowEditModal(true); }}
-                                  className="p-2 rounded-lg bg-slate-50 text-slate-450 hover:bg-emerald-50 hover:text-emerald-600 transition-all"
-                                  title="Editar / Eliminar Cliente"
+                                  className="px-2.5 py-2 rounded-lg bg-slate-50 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition-all flex items-center gap-1 text-xs font-semibold"
+                                  title="Editar los datos del cliente o eliminarlo"
                                 >
-                                  <ChevronRight className="w-3.5 h-3.5" />
+                                  <Pencil className="w-3.5 h-3.5" /> Editar
                                 </button>
                               </div>
                             </td>
