@@ -1669,12 +1669,14 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
               <div className="animate-in slide-in-from-top-2 duration-200 space-y-3">
                 <p className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest text-center">Dividí el pago en dos partes</p>
                 
-                <div className="grid grid-cols-2 gap-3">
+                {/* En pantallas angostas (caja web en el celular) los dos pagos van uno abajo del otro */}
+                <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-3">
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 space-y-3">
                     <span className="text-[9px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Primer Pago</span>
-                    <div className="flex gap-1">
+                    {/* De a dos por fila: en una sola fila los nombres quedaban en 8 px y cortados */}
+                    <div className="grid grid-cols-2 gap-1.5">
                       {['CASH', ...posnets.map(p => p.id), ...(isDebtPayment ? [] : ['DEBT'])].map((mt) => (
-                        <button key={mt} onClick={() => setMixedMethod1(mt)} className={`flex-1 py-1.5 rounded-xl text-[8px] font-bold uppercase transition-all ${mixedMethod1 === mt ? 'bg-rose-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'}`}>
+                        <button key={mt} onClick={() => setMixedMethod1(mt)} title={mt === 'CASH' ? 'Efectivo' : mt === 'DEBT' ? 'A cuenta' : (posnets.find(p => p.id === mt)?.name || mt)} className={`min-w-0 px-2 py-2 leading-tight [overflow-wrap:anywhere] rounded-xl odd:last:col-span-2 text-[11px] font-bold uppercase transition-all ${mixedMethod1 === mt ? 'bg-rose-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'}`}>
                           {mt === 'CASH' ? 'Efect.' : mt === 'DEBT' ? 'A cuenta' : (posnets.find(p => p.id === mt)?.name || mt)}
                         </button>
                       ))}
@@ -1693,9 +1695,10 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
 
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 space-y-3">
                     <span className="text-[9px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">Segundo Pago</span>
-                    <div className="flex gap-1">
+                    {/* De a dos por fila: en una sola fila los nombres quedaban en 8 px y cortados */}
+                    <div className="grid grid-cols-2 gap-1.5">
                       {['CASH', ...posnets.map(p => p.id), ...(isDebtPayment ? [] : ['DEBT'])].map((mt) => (
-                        <button key={mt} onClick={() => setMixedMethod2(mt)} className={`flex-1 py-1.5 rounded-xl text-[8px] font-bold uppercase transition-all ${mixedMethod2 === mt ? 'bg-rose-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'}`}>
+                        <button key={mt} onClick={() => setMixedMethod2(mt)} title={mt === 'CASH' ? 'Efectivo' : mt === 'DEBT' ? 'A cuenta' : (posnets.find(p => p.id === mt)?.name || mt)} className={`min-w-0 px-2 py-2 leading-tight [overflow-wrap:anywhere] rounded-xl odd:last:col-span-2 text-[11px] font-bold uppercase transition-all ${mixedMethod2 === mt ? 'bg-rose-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'}`}>
                           {mt === 'CASH' ? 'Efect.' : mt === 'DEBT' ? 'A cuenta' : (posnets.find(p => p.id === mt)?.name || mt)}
                         </button>
                       ))}

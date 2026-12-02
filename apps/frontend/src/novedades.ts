@@ -34,6 +34,18 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.129',
+    fecha: '2026-12-02',
+    items: [
+      {
+        tipo: 'mejora',
+        titulo: 'El pago mixto, más cómodo',
+        detalle: 'Al dividir el cobro en dos partes, los medios de pago (efectivo, posnets y a cuenta) ahora van de a dos por fila y con letra más grande. Se leen bien y se tocan fácil, aunque tengas varios posnets o nombres largos.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.128',
     fecha: '2026-12-02',
     items: [
