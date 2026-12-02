@@ -50,7 +50,7 @@ Opciones:
 2. **Quedarse solo con lo de diciembre** y rehacer las piezas comunes desde cero. Se pierde trabajo ya hecho y aprobado.
 3. **Rescatar a mano solo algunas piezas** (por ejemplo el Modal y el Skeleton) sin mezclar la rama.
 
-> A decidir por el dueño antes de empezar la etapa 1.
+> **Resuelto el 2026-12-02:** se eligió la opción 1. Merge `1560ac0` en `rediseno-ui` (punto de vuelta: tag `antes-de-juntar-noviembre`). La "Letra grande" de noviembre se descartó porque ya existe "Tamaño de la letra" en Configuración.
 
 ---
 
