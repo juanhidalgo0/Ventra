@@ -552,6 +552,7 @@
   .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translate(-50%,-12px);background:var(--ink);color:#fff;padding:11px 16px;border-radius:14px;font-size:14px;font-weight:600;z-index:80;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
   .toast.show{opacity:1;transform:translate(-50%,0)}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.card-stock{font-size:12px;font-weight:600;color:#047857;margin-top:2px}.card-stock.low{color:#b45309}
 </style>
 </head>
 <body>
@@ -1416,11 +1417,19 @@ function productCard(p){
     +   (S.food?tag:'')
     +   (p.brand&&!S.food?'<span class="card-brand">'+esc(p.brand)+'</span>':'')
     +   '<h3 class="card-name" data-act="product" data-id="'+esc(p.id)+'">'+esc(p.name)+'</h3>'
+    +   stockHtml(p,out)
     +   (S.food&&p.description?'<div class="card-desc">'+esc(p.description)+'</div>':'')
     +   '<div class="card-foot">'+priceHtml(p)+(S.food&&!noImg?'':buyControl(p.id,qty,out))+'</div>'
     + '</div>'
     + (S.food&&!noImg?'<div class="fc-media"><div class="card-img" data-act="product" data-id="'+esc(p.id)+'">'+imgOrPh(p.imageUrl,p.name)+'</div><div class="fc-btn">'+buyControl(p.id,qty,out)+'</div></div>':'')
     + '</article>';
+}
+/* Venta a comercios (distribuidora): cuánto queda para pedir (stock menos lo ya pedido). En bultos si se vende por bulto */
+function stockHtml(p,out){
+  if(out||p.isGroup||typeof p.avail!=='number') return '';
+  var pk=packOf(p), n=p.avail;
+  var txt=pk&&pk.size>1?(Math.floor(n/pk.size)+' '+(Math.floor(n/pk.size)===1?'bulto':'bultos')+' ('+Math.floor(n)+' u.)'):(Math.round(n*100)/100)+' '+(p.unit&&p.unit!=='UNIT'?unitLabel(p.unit).replace(/^\s*\/\s*/,''):'u.');
+  return '<div class="card-stock'+(n<=5?' low':'')+'">Stock: '+txt+'</div>';
 }
 /* "Llevá 3, pagá 2" o "15% off" del producto (las promos sin precio fijo) */
 function promoTagOf(p){
