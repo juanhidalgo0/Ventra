@@ -45,6 +45,7 @@ import { menuAllows, isConsultorio } from '../../stores/businessStore';
 import { ComingSoonBadge } from '../common/ComingSoon';
 import { COMING_SOON } from '../../utils/comingSoon';
 import { isProductionRole } from '../../services/workRole';
+import SidebarPlanCard from './SidebarPlanCard';
 
 /** El logo real de GO (redondo, negro) en el tamaño de los íconos del menú */
 const GoIcon = ({ className = '' }: { className?: string }) => (
@@ -273,15 +274,18 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
   const isActive = (path: string) => location.pathname === path;
 
   return (
-    <aside className={`h-full bg-white border-r border-slate-200 flex flex-col shrink-0 transition-all duration-300 shadow-[1px_0_0_rgba(15,23,42,0.02)] ${isCollapsed ? 'w-20' : 'w-64'}`}>
+    <aside
+      // Lateral en verde oscuro de Ventra (prueba 2026-12-02): mismo menú, mismo orden, solo cambia el color
+      style={{ background: 'linear-gradient(180deg, #0B4F3B 0%, #083B2D 55%, #062E23 100%)' }}
+      className={`sidebar-verde h-full border-r border-black/20 flex flex-col shrink-0 transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-64'}`}>
       {/* Header Profile Box */}
-      <div className="p-4 pb-3.5 shrink-0 flex items-center justify-between gap-2 border-b border-slate-100">
+      <div className="p-4 pb-3.5 shrink-0 flex items-center justify-between gap-2 border-b border-white/10">
         <div className="flex items-center gap-3 py-1 flex-1 overflow-hidden">
-          <BrandLogo className="w-10 h-10 shrink-0 shadow-sm" />
+          <BrandLogo className="w-10 h-10 shrink-0 ring-1 ring-white/25 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.45)]" />
           {!isCollapsed && (
             <div className="min-w-0 leading-none">
-              <span className="block font-bold text-[16px] text-slate-900 tracking-tight truncate">Ventra</span>
-              <span className="block text-[11.5px] font-medium text-slate-400 mt-1">{home.subtitle}</span>
+              <span className="block font-bold text-[16px] text-white tracking-tight truncate">Ventra</span>
+              <span className="block text-[11.5px] font-medium text-[#86CBAE] mt-1">{home.subtitle}</span>
             </div>
           )}
         </div>
@@ -291,7 +295,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
               e.stopPropagation();
               onCloseMobile();
             }}
-            className="md:hidden p-2 text-slate-700 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-400 shrink-0 cursor-pointer relative z-[100]"
+            className="md:hidden p-2 text-white hover:bg-white/10 rounded-xl border border-white/25 shrink-0 cursor-pointer relative z-[100]"
             title="Cerrar menú"
           >
             <X className="w-5 h-5" />
@@ -304,7 +308,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         <div className="space-y-1.5">
           <button
             onClick={() => { navigate(home.path); onCloseMobile?.(); }}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-[13.5px] transition-all active:scale-[0.98] bg-rose-600 text-white hover:bg-rose-700 shadow-[0_6px_16px_-6px_rgba(14,110,82,0.55)] cursor-pointer"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-[13.5px] transition-all active:scale-[0.98] bg-white text-[#0E6E52] hover:bg-[#EAF7F1] shadow-[0_6px_16px_-8px_rgba(0,0,0,0.5)] cursor-pointer"
           >
             <home.icon className="w-[18px] h-[18px] shrink-0" />
             {!isCollapsed && <span>{home.label}</span>}
@@ -312,9 +316,9 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
 
           {planFeatures.caja && !consultorio && !production && <button
             onClick={() => handleSidebarClick('/dashboard')}
-            className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg font-medium text-[13.5px] transition-colors cursor-pointer ${isActive('/dashboard') ? 'bg-rose-50 text-rose-700 font-semibold' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'}`}
+            className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg font-medium text-[13.5px] transition-colors cursor-pointer ${isActive('/dashboard') ? 'bg-white/[0.12] text-white font-semibold' : 'text-[#C3E3D5] hover:bg-white/[0.08] hover:text-white'}`}
           >
-            {isActive('/dashboard') && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-rose-600 rounded-r-full" />}
+            {isActive('/dashboard') && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#67C7A0] rounded-r-full" />}
             <LayoutDashboard className="w-[18px] h-[18px] shrink-0" />
             {!isCollapsed && <span>Dashboard</span>}
           </button>}
@@ -325,7 +329,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
           <div key={group.title} className="space-y-0.5">
             {!isCollapsed && (
               <div className="flex items-center gap-2.5 px-3 mb-1.5 mt-4">
-                <span className="text-[11.5px] font-semibold text-slate-400">{group.title}</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5FA98A]">{group.title}</span>
               </div>
             )}
             {group.items.map((item) => {
@@ -335,31 +339,31 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
                 <div key={item.label} className="space-y-0.5">
                   <button
                     onClick={() => (item as any).action ? (item as any).action() : item.collapsible ? toggleGroup(item.label) : (item.path && handleSidebarClick(item.path))}
-                    className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg transition-colors group cursor-pointer ${itemActive ? 'text-rose-700 bg-rose-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'}`}
+                    className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg transition-colors group cursor-pointer ${itemActive ? 'text-white bg-white/[0.12]' : 'text-[#C3E3D5] hover:text-white hover:bg-white/[0.08]'}`}
                   >
-                    {itemActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-rose-600 rounded-r-full" />}
-                    <item.icon className={`w-[17px] h-[17px] shrink-0 ${itemActive ? 'text-rose-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
+                    {itemActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#67C7A0] rounded-r-full" />}
+                    <item.icon className={`w-[17px] h-[17px] shrink-0 ${itemActive ? 'text-[#9EDDC3]' : 'text-[#7FC4A6] group-hover:text-[#CDEEE0]'}`} />
                     {!isCollapsed && (
                       <div className="flex-1 flex items-center justify-between overflow-hidden">
                         <span className={`text-[13px] truncate ${itemActive ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
                         {(item as any).soon && <ComingSoonBadge className="ml-auto" />}
-                        {(item as any).badgeText && <span className="ml-auto px-1.5 h-[18px] rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold flex items-center">{(item as any).badgeText}</span>}
-                        {(item as any).isNew && <span className="ml-auto px-1.5 h-[18px] rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold flex items-center">Nuevo</span>}
-                        {!!(item as any).badge && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[10.5px] font-bold flex items-center justify-center">{(item as any).badge}</span>}
+                        {(item as any).badgeText && <span className="ml-auto px-1.5 h-[18px] rounded-full bg-white/15 text-white text-[10px] font-bold flex items-center">{(item as any).badgeText}</span>}
+                        {(item as any).isNew && <span className="ml-auto px-1.5 h-[18px] rounded-full bg-[#67C7A0]/25 text-[#CDEEE0] text-[10px] font-bold flex items-center">Nuevo</span>}
+                        {!!(item as any).badge && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-[#F6D34E] text-[#5A4212] text-[10.5px] font-bold flex items-center justify-center">{(item as any).badge}</span>}
                         {item.collapsible && (
-                          <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform shrink-0 ${isGroupExpanded ? 'rotate-180' : ''}`} />
+                          <ChevronDown className={`w-3.5 h-3.5 text-[#5FA98A] transition-transform shrink-0 ${isGroupExpanded ? 'rotate-180' : ''}`} />
                         )}
                       </div>
                     )}
                   </button>
 
                   {!isCollapsed && item.collapsible && isGroupExpanded && item.subItems && (
-                    <div className="ml-[23px] border-l border-slate-200 space-y-0.5 my-1 pl-3">
+                    <div className="ml-[23px] border-l border-white/15 space-y-0.5 my-1 pl-3">
                       {item.subItems.map((sub) => (
                         <button
                           key={sub.label}
                           onClick={() => { navigate(sub.path); onCloseMobile?.(); }}
-                          className={`w-full text-left px-3 h-8 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer ${isActive(sub.path) ? 'text-rose-700 font-semibold bg-rose-50' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/70'}`}
+                          className={`w-full text-left px-3 h-8 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer ${isActive(sub.path) ? 'text-white font-semibold bg-white/[0.12]' : 'text-[#A9D6C3] hover:text-white hover:bg-white/[0.08]'}`}
                         >
                           {sub.label}
                         </button>
@@ -374,12 +378,14 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       </div>
 
       {/* Bottom Section */}
-      <div className="p-3.5 pt-3 shrink-0 border-t border-slate-100">
+      <div className="p-3.5 pt-3 shrink-0 border-t border-white/10">
+        {/* El plan del comercio, solo para el dueño */}
+        {isOwner && <SidebarPlanCard collapsed={isCollapsed} />}
         <button
           onClick={() => handleSidebarClick('/settings')}
-          className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg transition-colors cursor-pointer ${isActive('/settings') ? 'text-slate-900 font-semibold bg-slate-100' : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-slate-100/70'}`}
+          className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg transition-colors cursor-pointer ${isActive('/settings') ? 'text-white font-semibold bg-white/[0.12]' : 'text-[#C3E3D5] font-medium hover:text-white hover:bg-white/[0.08]'}`}
         >
-          <Settings className="w-[17px] h-[17px]" />
+          <Settings className="w-[17px] h-[17px] text-[#7FC4A6]" />
           {!isCollapsed && <span className="text-[13px]">Configuración</span>}
         </button>
       </div>

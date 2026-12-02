@@ -629,3 +629,7 @@ html:not(.pos-sabe-rueda):not(.pos-dragging) [data-qty-row]:hover [data-qty-whee
 .pos-plus:hover { transform: scale(1.16); box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.22), 0 6px 14px -6px rgba(225, 29, 72, 0.6); }
 .pos-plus:hover svg { transform: rotate(90deg) scale(1.1); }
 .pos-plus:active { transform: scale(0.92); }
+
+/* Lateral verde del panel: la barra de desplazamiento clara sobre el fondo oscuro */
+.sidebar-verde .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); }
+.sidebar-verde .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); }
