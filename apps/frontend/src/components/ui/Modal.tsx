@@ -84,6 +84,8 @@ export function Modal({
     });
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== id) return;
+      // Una vista previa de hojas abierta encima (DocumentPreview) atiende sus propias teclas
+      if (document.querySelector('[data-above-modals]')) return;
       const h = handlers.current;
       if (e.key === 'Escape') {
         e.preventDefault();

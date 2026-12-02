@@ -39,12 +39,13 @@ export async function listPrinters(): Promise<string[]> {
  * Imprime la pantalla actual (con su CSS de impresión) sin preguntar: los tickets por la impresora
  * de tickets y los reportes por la de reportes. Tira error si no salió.
  */
-export async function printSilently(kind: 'ticket' | 'report' = 'ticket'): Promise<void> {
+export async function printSilently(kind: 'ticket' | 'report' = 'ticket', reportPage?: { width: number; height: number }): Promise<void> {
   const inv = invoke();
   if (!inv) throw new Error('Solo en la app de escritorio');
   const printer = (kind === 'report' ? getReportPrinter() : getTicketPrinter()) || null;
   if (kind === 'report') {
-    await inv('silent_print', { printer });
+    // Hoja A5: se le dice el tamaño (sin esto WebView2 usa su hoja de siempre)
+    await inv('silent_print', reportPage ? { printer, pageWidthMm: reportPage.width, pageHeightMm: reportPage.height } : { printer });
     return;
   }
   // Ticket: la hoja es del ancho del rollo y del largo del ticket, sin márgenes. Si no se le
@@ -107,12 +108,12 @@ export const printFailMessage = (err: any) =>
  * Cierres, arqueos y reportes: directo a la impresora de reportes si esta PC tiene una elegida;
  * si no (o si falla), el cuadro de impresión de siempre para elegir dónde.
  */
-export async function printReport(): Promise<void> {
+export async function printReport(reportPage?: { width: number; height: number }): Promise<void> {
   if (canPrintSilently() && getReportPrinter()) {
     const { default: toast } = await import('react-hot-toast');
     const aviso = toast.loading('Imprimiendo...');
     try {
-      await printSilently('report');
+      await printSilently('report', reportPage);
       toast.success(`Impreso en ${getReportPrinter()}`, { id: aviso, duration: 3000 });
       return;
     } catch (err: any) {

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { X, Printer, FileDown, Loader2, MessageCircle } from 'lucide-react';
 import { printableToCanvas, sheetsToPdfBlob } from '../../utils/printToPdf';
 import { printA4 } from '../../utils/printA4';
+import { usePaperSize } from '../../utils/paperSize';
 import { openExternal } from '../../utils/externalLinks';
 import { waPhone } from '../../services/agendaCore';
 
@@ -65,6 +66,8 @@ export default function DocumentPreview({
   printable?: boolean;
 }) {
   const [busy, setBusy] = useState<'print' | 'pdf' | 'wa' | null>(null);
+  // A4 o A5: se elige acá y queda guardado en esta PC (también para las notas que salen sin vista previa)
+  const [paper, setPaper] = usePaperSize();
   const [zoom, setZoom] = useState(1);
   const bodyRef = useRef<HTMLDivElement>(null);
   const sheetsRef = useRef<HTMLDivElement>(null);
@@ -85,7 +88,7 @@ export default function DocumentPreview({
   const print = async () => {
     if (loading || busy || !printable) return;
     setBusy('print');
-    try { await printA4(render(false)); }
+    try { await printA4(render(false), paper); }
     catch { toast.error('No se pudo imprimir'); }
     finally { setBusy(null); }
   };
@@ -94,7 +97,7 @@ export default function DocumentPreview({
     if (loading || busy || !printable) return;
     setBusy('pdf');
     try {
-      saveBlob(await sheetsToPdfBlob(sheets()), `${fileName}.pdf`);
+      saveBlob(await sheetsToPdfBlob(sheets(), paper), `${fileName}.pdf`);
       toast.success('PDF guardado en Descargas');
     } catch { toast.error('No se pudo armar el PDF'); }
     finally { setBusy(null); }
@@ -107,7 +110,7 @@ export default function DocumentPreview({
     try {
       // Celular: el PDF va directo por el menú de compartir
       if (isTouch() && navigator.canShare) {
-        const file = new File([await sheetsToPdfBlob(sheets())], `${fileName}.pdf`, { type: 'application/pdf' });
+        const file = new File([await sheetsToPdfBlob(sheets(), paper)], `${fileName}.pdf`, { type: 'application/pdf' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], text: whatsapp.text }).catch(() => {});
           return;
@@ -159,7 +162,7 @@ export default function DocumentPreview({
   const btn = 'flex items-center justify-center gap-2 h-11 px-4 rounded-xl text-[13.5px] font-bold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-default';
 
   return (
-    <div className="fixed inset-0 z-[300] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4" onClick={onClose}>
+    <div data-above-modals className="fixed inset-0 z-[9100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title}
         className="bg-white rounded-2xl shadow-2xl w-full max-w-[920px] h-[96vh] sm:h-[94vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 flex-wrap">
@@ -204,6 +207,17 @@ export default function DocumentPreview({
             {busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />} <span className="hidden sm:inline">Guardar</span> PDF
           </button>
           <span className="flex-1" />
+          <div className="flex items-center gap-2 shrink-0" title="Tamaño de la hoja: queda guardado en esta PC">
+            <span className="hidden md:inline text-[12px] font-semibold text-slate-500">Hoja</span>
+            <div className="flex p-1 rounded-xl bg-slate-100 border border-slate-200">
+              {(['A4', 'A5'] as const).map((s) => (
+                <button key={s} onClick={() => setPaper(s)} aria-pressed={paper === s}
+                  className={`px-3 h-8 rounded-lg text-[12.5px] font-bold cursor-pointer transition-colors ${paper === s ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
           <button onClick={print} disabled={loading || !!busy || !printable} className={`${btn} bg-slate-900 hover:bg-slate-800 text-white sm:min-w-[150px]`}>
             {busy === 'print' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} Imprimir
             <kbd className="hidden sm:inline ml-1 text-[10.5px] font-mono bg-white/15 px-1.5 py-0.5 rounded">Enter</kbd>

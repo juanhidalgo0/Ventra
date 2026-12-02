@@ -42,9 +42,13 @@ export async function printableToCanvas(source: HTMLElement, opts: { remove?: st
  * PDF A4 con una o más hojas: cada una empieza en una página nueva (si es más larga que una
  * página, sigue en la próxima).
  */
-export async function sheetsToPdfBlob(sheets: HTMLElement[]): Promise<Blob> {
+export async function sheetsToPdfBlob(sheets: HTMLElement[], size: 'A4' | 'A5' = 'A4'): Promise<Blob> {
   const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const pdf = new jsPDF({ unit: 'mm', format: size === 'A5' ? 'a5' : 'a4', orientation: 'portrait' });
+  // A5: la misma hoja achicada (mismo margen proporcional)
+  const PAGE_W_MM = size === 'A5' ? 148 : 210;
+  const PAGE_H_MM = size === 'A5' ? 210 : 297;
+  const MARGIN_MM = size === 'A5' ? 3 : 4;
   let first = true;
   for (const sheet of sheets) {
     const canvas = await printableToCanvas(sheet);
