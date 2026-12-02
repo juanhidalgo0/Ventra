@@ -6,6 +6,7 @@ import {
   Search, 
   Plus, 
   ChevronDown, 
+  ChevronLeft,
   Phone,
   Mail,
   AlertCircle,
@@ -28,18 +29,22 @@ import { toast } from 'react-hot-toast';
 import { undoable } from '../../utils/undo';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
-import { PageHeader, StatCard } from '../ui/Page';
+import { PageHeader, StatCard, Panel } from '../ui/Page';
+import { Input, Select, fieldClasses } from '../ui/Field';
+import { Table, Th, Tr, Td } from '../ui/Table';
+import { Chip } from '../ui/StatusChip';
+import { SkeletonList } from '../ui/Skeleton';
 import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
-import { Button } from '../ui/Button';
+import { Button, IconButton, buttonClasses } from '../ui/Button';
 
 /** Vencimiento de lo que se le debe (según el plazo de pago del proveedor) */
 function DueNote({ s }: { s: any }) {
   const money = (n: number) => `$ ${Math.round(n).toLocaleString('es-AR')}`;
-  if (s?.overdue > 0) return <p className="text-[11px] font-bold text-rose-600">Vencido: {money(s.overdue)}</p>;
-  if (s?.dueSoon > 0) return <p className="text-[11px] font-bold text-amber-600">Vence en estos días: {money(s.dueSoon)}</p>;
-  if (s?.nextDueAt) return <p className="text-[11px] font-semibold text-slate-500">Próximo vencimiento: {new Date(s.nextDueAt).toLocaleDateString('es-AR')}</p>;
-  if (s?.debt > 0 && (s?.paymentDays === null || s?.paymentDays === undefined)) return <p className="text-[11px] font-semibold text-slate-400">Cargá el plazo de pago para ver cuándo vence</p>;
+  if (s?.overdue > 0) return <p className="text-chico font-semibold text-rose-600">Vencido: {money(s.overdue)}</p>;
+  if (s?.dueSoon > 0) return <p className="text-chico font-semibold text-amber-600">Vence en estos días: {money(s.dueSoon)}</p>;
+  if (s?.nextDueAt) return <p className="text-chico text-slate-500">Próximo vencimiento: {new Date(s.nextDueAt).toLocaleDateString('es-AR')}</p>;
+  if (s?.debt > 0 && (s?.paymentDays === null || s?.paymentDays === undefined)) return <p className="text-chico text-slate-400">Cargá el plazo de pago para ver cuándo vence</p>;
   return null;
 }
 
@@ -291,212 +296,151 @@ export default function SuppliersScreen() {
         <StatCard label="Activos" value={suppliers.length.toLocaleString('es-AR')} hint="Proveedores cargados" icon={Truck} />
       </div>
 
-      {/* Filters & Content */}
-      <div className="bg-white rounded-xl border border-slate-400 flex-1 flex flex-col overflow-hidden min-h-[500px]">
-        <div className="p-4 md:p-8 border-b border-slate-50 flex flex-col xl:flex-row gap-4 items-stretch xl:items-center justify-between">
-           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto">
-              <div className="flex p-1 bg-slate-50 rounded-xl border border-slate-300">
-                <button className="px-4 py-1.5 rounded-lg bg-white shadow-sm text-cuerpo font-semibold text-slate-800">Activos ({suppliers.length})</button>
-                <button className="px-4 py-1.5 rounded-lg text-cuerpo font-semibold text-slate-500 hover:text-slate-800 transition-colors">Archivados</button>
+      {/* Lista y detalle (etapa 2 del rediseño: piezas comunes) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex-1 flex flex-col overflow-hidden min-h-[500px]">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col xl:flex-row gap-3 items-stretch xl:items-center justify-between">
+          <div className="w-full sm:w-80">
+            <Input icon={Search} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre, email o teléfono…" aria-label="Buscar proveedor" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 justify-between xl:justify-end">
+            <span className="text-chico text-slate-500 mr-1">Ordenados por mayor deuda</span>
+            <div className="w-[200px] shrink-0"><Select value={filterType} onChange={(e) => setFilterType(e.target.value as any)} aria-label="Período" className="!h-9">
+              <option value="day">Hoy</option>
+              <option value="week">Últimos 7 días</option>
+              <option value="month">Últimos 30 días</option>
+              <option value="custom">Período personalizado</option>
+            </Select></div>
+            {filterType === 'custom' && (
+              <div className="flex items-center gap-1.5">
+                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClasses(false, '!h-9 !w-auto px-2')} aria-label="Desde" />
+                <span className="text-slate-400 text-chico">a</span>
+                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClasses(false, '!h-9 !w-auto px-2')} aria-label="Hasta" />
               </div>
-              <div className="relative w-full sm:w-80 flex items-center">
-                 <Search className="absolute left-4 w-4 h-4 text-slate-300 pointer-events-none" />
-                 <input 
-                   type="text" 
-                   value={search}
-                   onChange={e => setSearch(e.target.value)}
-                   placeholder="Buscar por nombre..." 
-                   className="w-full bg-slate-50 border-2 border-transparent rounded-2xl pl-12 pr-4 py-2.5 text-xs font-bold text-slate-800 focus:bg-white focus:border-rose-500/50 outline-none transition-all"
-                 />
-              </div>
-           </div>
-           <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto justify-between xl:justify-end">
-              <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-400">
-                  <Calendar className="w-4 h-4 text-rose-500" />
-                  <select 
-                    value={filterType} 
-                    onChange={e => setFilterType(e.target.value as any)}
-                    className="bg-transparent text-nota font-bold text-slate-600 uppercase tracking-wider outline-none cursor-pointer pr-1"
-                  >
-                    <option value="day">Hoy</option>
-                    <option value="week">Últimos 7 días</option>
-                    <option value="month">Últimos 30 días</option>
-                    <option value="custom">Período Personalizado</option>
-                  </select>
-              </div>
-              {filterType === 'custom' && (
-                <div className="flex items-center gap-1.5">
-                  <input 
-                    type="date" 
-                    value={startDate} 
-                    onChange={e => setStartDate(e.target.value)} 
-                    className="bg-slate-50 border border-slate-400 rounded-xl px-2 py-1 text-nota font-bold text-slate-650 outline-none"
-                  />
-                  <span className="text-slate-600 text-xs">-</span>
-                  <input 
-                    type="date" 
-                    value={endDate} 
-                    onChange={e => setEndDate(e.target.value)} 
-                    className="bg-slate-50 border border-slate-400 rounded-xl px-2 py-1 text-nota font-bold text-slate-650 outline-none"
-                  />
-                </div>
-              )}
-              <div className="relative">
-                 <select className="bg-slate-50 border border-slate-300 rounded-xl px-4 py-2 text-nota font-bold text-slate-600 uppercase tracking-widest outline-none appearance-none pr-10">
-                    <option>Mayor deuda primero</option>
-                 </select>
-                 <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 pointer-events-none" />
-              </div>
-           </div>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 flex overflow-hidden">
-           {/* Left: List */}
-           <div className={`${selectedSupplier ? 'hidden lg:block' : 'w-full'} lg:w-1/3 border-r border-slate-50 overflow-y-auto custom-scrollbar`}>
+           {/* Izquierda: la lista */}
+           <div className={`${selectedSupplier ? 'hidden lg:block' : 'w-full'} lg:w-1/3 border-r border-slate-100 dark:border-slate-800 overflow-y-auto custom-scrollbar`}>
               {isLoading ? (
-                <div className="p-10 text-center"><RefreshCw className="w-8 h-8 text-rose-500 animate-spin mx-auto" /></div>
+                <SkeletonList rows={6} foto={false} className="p-4" />
               ) : filteredSuppliers.length > 0 ? (
-                <div className="divide-y divide-slate-50">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredSuppliers.map(s => {
                     const debt = calculateDebt(s.id);
                     const isSelected = selectedSupplier?.id === s.id;
                     return (
-                      <div 
-                        key={s.id} 
+                      <div
+                        key={s.id}
                         onClick={() => setSelectedSupplier(s)}
-                        className={`p-6 hover:bg-slate-50 cursor-pointer transition-colors group relative ${isSelected ? 'bg-rose-50/50 border-r-4 border-rose-500' : ''}`}
+                        className={`pl-4 pr-12 py-3.5 cursor-pointer transition-colors duration-fast group relative ${isSelected ? 'bg-rose-50 dark:bg-rose-500/10 shadow-[inset_3px_0_0_theme(colors.rose.600)]' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                       >
-                         <div className="flex items-center justify-between mb-2">
-                            <h4 className="text-sm font-bold text-slate-800 group-hover:text-rose-600 transition-colors uppercase truncate pr-4">{s.name}</h4>
-                            {debt > 0 && <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-500 text-[8px] font-bold uppercase">Deuda</span>}
-                         </div>
-                         <div className="flex items-center gap-3 mb-4">
-                            <div className="flex items-center gap-1.5 text-nota font-bold text-slate-600">
-                               <Phone className="w-3 h-3" /> {s.phone || '---'}
-                            </div>
-                            <div className="w-1 h-1 rounded-full bg-slate-200" />
-                            <div className="flex items-center gap-1.5 text-nota font-bold text-slate-600 truncate">
-                               <Mail className="w-3 h-3" /> {s.email || '---'}
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between">
-                             <p className="text-nota font-bold text-slate-300 uppercase tracking-widest">Saldo Actual</p>
-                             <p className={`text-sm font-bold ${debt > 0 ? 'text-rose-500' : 'text-emerald-500'}`}>$ {debt.toLocaleString('es-AR')}</p>
-                          </div>
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); handleDelete(s.id); }} 
-                            className="absolute right-4 top-1/2 -translate-y-1/2 p-2 text-slate-200 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="font-semibold text-slate-900 dark:text-white truncate">{s.name}</p>
+                          {debt > 0 ? <Chip tono="rojo">Con deuda</Chip> : debt < 0 ? <Chip tono="esmeralda">A favor</Chip> : <Chip tono="gris">Al día</Chip>}
+                        </div>
+                        <div className="flex items-center justify-between gap-3 mt-1">
+                          <p className="text-chico text-slate-500 truncate flex items-center gap-1.5">
+                            <Phone className="size-3 shrink-0" /> {s.phone || 'Sin teléfono'}
+                            {s.email && <><span className="size-1 rounded-full bg-slate-300 shrink-0" /><Mail className="size-3 shrink-0" /> <span className="truncate">{s.email}</span></>}
+                          </p>
+                          <Money value={debt} negativoRojo={false} className={`font-semibold ${debt > 0 ? 'text-slate-900 dark:text-white' : 'text-slate-400'}`} />
+                        </div>
+                        <IconButton
+                          icon={Trash2}
+                          label="Borrar proveedor"
+                          onClick={(e) => { e.stopPropagation(); handleDelete(s.id); }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        />
                       </div>
                     );
                   })}
                 </div>
+              ) : suppliers.length > 0 ? (
+                <EmptyState compacto dibujo="busqueda" title="Ningún proveedor con esa búsqueda" description="Probá con otro nombre, email o teléfono." actionLabel="Ver todos" onAction={() => setSearch('')} className="h-full" />
               ) : (
                 <EmptyState compacto dibujo="proveedores" title="Todavía no cargaste proveedores" description="Cargalos para anotar compras y ver cuánto les debés." actionLabel="Agregar proveedor" actionIcon={Plus} onAction={() => setShowModal(true)} className="h-full" />
               )}
            </div>
 
-           {/* Right: History/Details */}
-           <div className={`${!selectedSupplier ? 'hidden lg:block' : 'flex-1'} bg-slate-50/10 overflow-y-auto custom-scrollbar p-4 md:p-10`}>
+           {/* Derecha: el proveedor elegido */}
+           <div className={`${!selectedSupplier ? 'hidden lg:block' : 'flex-1'} overflow-y-auto custom-scrollbar p-4 md:p-6`}>
               {selectedSupplier ? (
-                <div className="space-y-6 md:space-y-8">
+                <div className="space-y-5">
                    <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <button 
-                          onClick={() => setSelectedSupplier(null)} 
-                          className="lg:hidden p-2 rounded-xl bg-white border border-slate-400 text-slate-700 hover:bg-slate-50 transition-all shadow-sm shrink-0 cursor-pointer"
-                        >
-                           <ChevronDown className="w-4 h-4 rotate-90" />
-                        </button>
-                        <div className="w-12 h-12 md:w-16 md:h-16 rounded-xl md:rounded-2xl bg-rose-600 flex items-center justify-center text-white text-lg md:text-2xl font-bold shrink-0 shadow-md">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <IconButton icon={ChevronLeft} label="Volver a la lista" variant="secundario" onClick={() => setSelectedSupplier(null)} className="lg:hidden" />
+                        <div className="size-12 rounded-2xl bg-rose-600 flex items-center justify-center text-white text-xl font-bold shrink-0">
                            {selectedSupplier.name[0].toUpperCase()}
                         </div>
-                        <div>
-                           <h3 className="text-lg md:text-2xl font-bold text-slate-800 uppercase leading-snug">{selectedSupplier.name}</h3>
-                           <p className="text-nota md:text-xs font-bold text-slate-600 uppercase tracking-widest leading-none mt-0.5">{selectedSupplier.contact || 'Sin contacto'}</p>
+                        <div className="min-w-0">
+                           <h3 className="text-titulo font-bold text-slate-900 dark:text-white leading-tight truncate">{selectedSupplier.name}</h3>
+                           <p className="text-chico text-slate-500">{selectedSupplier.contact || 'Sin contacto'}</p>
                            <SupplierTerms supplier={selectedSupplier} onSaved={loadData} />
                         </div>
                       </div>
                       <div className="flex gap-2">
-                         <a href={`tel:${selectedSupplier.phone}`} className="p-2.5 bg-white border border-slate-300 rounded-xl text-slate-600 hover:text-rose-650 transition-all shadow-sm"><Phone className="w-4.5 h-4.5" /></a>
-                         <a href={`mailto:${selectedSupplier.email}`} className="p-2.5 bg-white border border-slate-300 rounded-xl text-slate-600 hover:text-rose-655 transition-all shadow-sm"><Mail className="w-4.5 h-4.5" /></a>
+                         {selectedSupplier.phone && <a href={`tel:${selectedSupplier.phone}`} className={buttonClasses('secundario', 'normal', '!px-0 size-9')} aria-label="Llamar" title="Llamar"><Phone className="size-4" /></a>}
+                         {selectedSupplier.email && <a href={`mailto:${selectedSupplier.email}`} className={buttonClasses('secundario', 'normal', '!px-0 size-9')} aria-label="Mandar un email" title="Mandar un email"><Mail className="size-4" /></a>}
                       </div>
                    </div>
 
-                    <div className="grid grid-cols-2 gap-6">
-                       <div className="bg-white p-8 rounded-2xl border border-slate-300 shadow-sm space-y-2">
-                          <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Saldo Pendiente</p>
-                          <p className="text-4xl font-bold text-rose-500">$ {calculateDebt(selectedSupplier.id).toLocaleString('es-AR')}</p>
-                          <DueNote s={selectedSupplier} />
-                       </div>
-                       <div className="bg-white p-8 rounded-2xl border border-slate-300 shadow-sm space-y-2">
-                          <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Última Compra</p>
-                          <p className="text-xl font-bold text-slate-800">
-                            {purchases.filter(p => p.supplierId === selectedSupplier.id).length > 0 
-                              ? new Date(Math.max(...purchases.filter(p => p.supplierId === selectedSupplier.id).map(p => new Date(p.createdAt).getTime()))).toLocaleDateString('es-AR')
-                              : 'Sin registros'}
-                          </p>
-                       </div>
-                    </div>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <StatCard
+                        label="Saldo pendiente"
+                        value={<Money value={calculateDebt(selectedSupplier.id)} negativoRojo={false} />}
+                        valueTone={calculateDebt(selectedSupplier.id) > 0 ? 'danger' : 'neutral'}
+                        hint={<DueNote s={selectedSupplier} />}
+                        icon={Wallet}
+                        tone="danger"
+                      />
+                      <StatCard
+                        label="Última compra"
+                        value={purchases.filter(p => p.supplierId === selectedSupplier.id).length > 0
+                          ? new Date(Math.max(...purchases.filter(p => p.supplierId === selectedSupplier.id).map(p => new Date(p.createdAt).getTime()))).toLocaleDateString('es-AR')
+                          : 'Sin compras'}
+                        icon={Calendar}
+                      />
+                   </div>
 
-                    {/* Estadísticas de Ventas */}
-                    <div className="space-y-4">
-                       <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                          <DollarSign className="w-5 h-5 text-emerald-500" /> Rendimiento y Ventas
-                       </h4>
-                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:grid-cols-3">
-                          <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm space-y-1">
-                             <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Productos Vendidos</p>
-                             <p className="text-xl md:text-2xl font-black text-rose-600">{(selectedSupplier.stats?.productsSold || 0).toLocaleString('es-AR')} u.</p>
-                          </div>
-                          <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm space-y-1">
-                              <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Total Facturado</p>
-                              <p className="text-xl md:text-2xl font-black text-slate-800 whitespace-nowrap">
-                                 <span className="text-slate-450 mr-1 font-semibold text-base">$</span>
-                                 {(selectedSupplier.stats?.totalSales || 0).toLocaleString('es-AR', { minimumFractionDigits: 0 })}
-                              </p>
-                           </div>
-                           <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-sm space-y-1">
-                              <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Ganancia Neta</p>
-                              <p className="text-xl md:text-2xl font-black text-emerald-600 whitespace-nowrap">
-                                 <span className="text-emerald-500/70 mr-1 font-semibold text-base">$</span>
-                                 {(selectedSupplier.stats?.netProfit || 0).toLocaleString('es-AR', { minimumFractionDigits: 0 })}
-                              </p>
-                           </div>
-                       </div>
-                    </div>
-
-                   <div className="space-y-4">
-                      <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                         <FileText className="w-5 h-5 text-rose-500" /> Movimientos de Cuenta
-                      </h4>
-                      <div className="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-x-auto">
-                         <table className="w-full min-w-[450px] text-left">
-                            <thead>
-                               <tr className="bg-slate-50/50 border-b border-slate-300">
-                                  <th className="px-6 py-4 text-nota font-bold text-slate-600 uppercase tracking-widest">Fecha</th>
-                                  <th className="px-6 py-4 text-nota font-bold text-slate-600 uppercase tracking-widest">Concepto</th>
-                                  <th className="px-6 py-4 text-nota font-bold text-slate-600 uppercase tracking-widest text-right">Monto</th>
-                               </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                               {purchases.filter(p => p.supplierId === selectedSupplier.id).map(p => (
-                                 <tr key={p.id}>
-                                    <td className="px-6 py-4 text-[11px] font-bold text-slate-600">{new Date(p.createdAt).toLocaleDateString('es-AR')}</td>
-                                    <td className="px-6 py-4 text-[11px] font-bold text-slate-700">
-                                       <span className="inline-flex items-center gap-1.5">Compra #{p.invoiceNumber || p.id.slice(0,8)}<FiscalBadge fiscal={p.fiscal} /></span>
-                                    </td>
-                                    <td className="px-6 py-4 text-right text-[11px] font-bold text-rose-500">$ {p.total.toLocaleString('es-AR')}</td>
-                                 </tr>
-                               ))}
-                            </tbody>
-                         </table>
-                         {purchases.filter(p => p.supplierId === selectedSupplier.id).length === 0 && (
-                           <div className="p-10 text-center text-nota font-bold text-slate-300 uppercase tracking-widest">No hay movimientos registrados</div>
-                         )}
+                   <Panel title="Rendimiento de sus productos" icon={DollarSign}>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                         <div>
+                            <p className="text-chico text-slate-500">Unidades vendidas</p>
+                            <p className="text-titulo font-bold text-slate-900 dark:text-white tabular-nums">{(selectedSupplier.stats?.productsSold || 0).toLocaleString('es-AR')}</p>
+                         </div>
+                         <div>
+                            <p className="text-chico text-slate-500">Total facturado</p>
+                            <p className="text-titulo font-bold"><Money value={selectedSupplier.stats?.totalSales || 0} /></p>
+                         </div>
+                         <div>
+                            <p className="text-chico text-slate-500">Ganancia neta</p>
+                            <p className="text-titulo font-bold text-emerald-700 dark:text-emerald-400"><Money value={selectedSupplier.stats?.netProfit || 0} /></p>
+                         </div>
                       </div>
+                   </Panel>
+
+                   <div>
+                      <h4 className="text-medio font-semibold text-slate-900 dark:text-white mb-2">Movimientos de cuenta</h4>
+                      {purchases.filter(p => p.supplierId === selectedSupplier.id).length === 0 ? (
+                        <div className="rounded-2xl border border-slate-200 dark:border-slate-800">
+                          <EmptyState compacto dibujo="lista" title="Sin compras a este proveedor" description="Las compras y los pagos que registres aparecen acá." />
+                        </div>
+                      ) : (
+                        <Table>
+                          <thead><tr><Th>Fecha</Th><Th>Concepto</Th><Th align="right">Monto</Th></tr></thead>
+                          <tbody>
+                            {purchases.filter(p => p.supplierId === selectedSupplier.id).map(p => (
+                              <Tr key={p.id}>
+                                <Td className="text-slate-500">{new Date(p.createdAt).toLocaleDateString('es-AR')}</Td>
+                                <Td><span className="inline-flex items-center gap-1.5">Compra {p.invoiceNumber ? `N.º ${p.invoiceNumber}` : `#${p.id.slice(0, 8)}`}<FiscalBadge fiscal={p.fiscal} /></span></Td>
+                                <Td align="right"><Money value={p.total} className="font-semibold" /></Td>
+                              </Tr>
+                            ))}
+                          </tbody>
+                        </Table>
+                      )}
                    </div>
                 </div>
               ) : (

@@ -14,12 +14,14 @@ import { useManagerAccess } from '../../utils/managerAccess';
 import { toast } from 'react-hot-toast';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
-import { PageHeader } from '../ui/Page';
+import { PageHeader, Segmented } from '../ui/Page';
 import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
 import { StatusChip } from '../ui/StatusChip';
-import { buttonClasses } from '../ui/Button';
-import { fieldClasses } from '../ui/Field';
+import { Button, IconButton, buttonClasses } from '../ui/Button';
+import { Table, Th, Tr, Td } from '../ui/Table';
+import { SkeletonTable } from '../ui/Skeleton';
+import { Input, Select, fieldClasses } from '../ui/Field';
 
 export default function PurchasesScreen() {
   // Siempre abre en la lista de compras. Solo entra directo a cargar cuando se tocó "Cargar boleta"
@@ -243,191 +245,133 @@ export default function PurchasesScreen() {
 
   return (
     <div className="h-full flex flex-col gap-4 p-2 overflow-y-auto custom-scrollbar">
-      {/* Title & Subtitle */}
-      <div className="flex items-center justify-between px-2">
-         <PageHeader title="Compras" description="Lo que les compraste a tus proveedores" />
-         <div className="flex items-center gap-2">
-         <ExportButtons build={buildReport} disabled={isLoading} />
-         <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Proveedor, factura o producto" aria-label="Buscar compras" title="Buscá por proveedor, número de factura o producto" className={fieldClasses(false, 'pl-9 pr-3 w-60')} />
-         </div>
-         </div>
-      </div>
+      {/* Encabezado, filtros y lista (etapa 2 del rediseño: piezas comunes) */}
+      <PageHeader
+        className="px-1"
+        title="Compras"
+        description="Lo que les compraste a tus proveedores"
+        actions={<>
+          <div className="w-64">
+            <Input icon={Search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Proveedor, factura o producto" aria-label="Buscar compras" title="Buscá por proveedor, número de factura o producto" />
+          </div>
+          <ExportButtons build={buildReport} disabled={isLoading} />
+        </>}
+      />
 
       {/* Cargar la boleta: por WhatsApp (lo más fácil) o desde la PC */}
       <InvoiceScanCard onUploadPc={() => { requestInvoiceScan(); handleSetView('new'); }} />
 
-      {/* Scanner Alert Bar */}
-      <div className="bg-emerald-50 border border-emerald-100 px-5 py-3 rounded-2xl flex items-center gap-3">
-         <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-         <Scan className="w-4 h-4 text-emerald-500" />
-         <p className="text-cuerpo font-semibold text-emerald-800">
+      {/* El lector está listo (sin titileo: nada que corra todo el tiempo) */}
+      <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-4 py-2.5 rounded-2xl flex items-center gap-3">
+         <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
+         <Scan className="size-4 text-emerald-600 shrink-0" />
+         <p className="text-cuerpo font-semibold text-emerald-800 dark:text-emerald-300">
            Escáner listo: escaneá un producto para empezar una compra rápida
          </p>
       </div>
 
-      {/* Filters and Action Bar */}
-      <div className="card p-4 flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 p-1 rounded-xl border border-slate-300 w-full sm:w-auto justify-between sm:justify-start">
-            <div className="relative">
-               <select value={month} onChange={(e) => setMonth(Number(e.target.value))} aria-label="Mes" className="bg-white shadow-xs rounded-lg text-cuerpo font-semibold text-slate-800 pl-3 pr-7 py-1.5 outline-none appearance-none cursor-pointer">
-                  <option value={-1}>Todos los meses</option>
-                  {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
-               </select>
-               <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
-            </div>
-            <div className="relative">
-               <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Año" className="bg-transparent text-cuerpo font-semibold text-slate-500 pl-3 pr-7 py-1.5 outline-none appearance-none cursor-pointer hover:text-slate-800 transition-colors">
-                  {years.map((y) => <option key={y} value={y}>{y}</option>)}
-               </select>
-               <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-300 pointer-events-none" />
-            </div>
+      {/* Período, lo gastado y acciones */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+          <div className="sm:w-[170px] shrink-0">
+            <Select value={month} onChange={(e) => setMonth(Number(e.target.value))} aria-label="Mes">
+              <option value={-1}>Todos los meses</option>
+              {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
+            </Select>
           </div>
-          <div className="h-10 px-4 bg-white border border-slate-200 rounded-xl flex items-center justify-between sm:justify-start gap-2">
+          <div className="sm:w-[104px] shrink-0">
+            <Select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Año">
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </Select>
+          </div>
+          <div className="h-campo px-4 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-between sm:justify-start gap-2">
              <span className="text-chico font-semibold text-slate-500">Gastado</span>
-             <Money value={totalSpent} className="text-grande font-bold text-slate-900" />
+             <Money value={totalSpent} className="text-grande font-bold text-slate-900 dark:text-white" />
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-           <div className="relative w-full sm:w-64 flex items-center">
-             <Search className="absolute left-3 size-4 text-slate-400 pointer-events-none" />
-             <input 
-                type="text" 
-                value={supplierQuery}
-                onChange={(e) => setSupplierQuery(e.target.value)}
-                placeholder="Buscar proveedor…" 
-                aria-label="Buscar proveedor"
-                className={fieldClasses(false, 'pl-9 pr-3')}
-             />
-           </div>
-             <button 
-               onClick={() => setShowSuggestedReplenishment(true)}
-               className={buttonClasses('secundario')}
-               title="Calcular faltantes de stock mínimo y armar pedidos a proveedores"
-             >
-                <Sparkles className="size-4" /> Pedido sugerido
-             </button>
-            <button 
-              onClick={() => handleSetView('new')}
-              className={buttonClasses('principal')}
-            >
-               <Plus className="w-4 h-4" /> {hasDraft ? 'Seguir compra a medio cargar' : 'Nueva compra'}
-            </button>
-            {purchases.length > 0 && (
-              <button 
-                onClick={handleDeleteAllPurchases}
-                className={buttonClasses('discreto', 'normal', '!text-red-600 hover:!bg-red-50')}
-              >
-                 <X className="size-4" /> Borrar todas
-              </button>
-            )}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center sm:flex-wrap gap-2 min-w-0 lg:justify-end">
+          <div className="w-full sm:w-60">
+            <Input icon={Search} value={supplierQuery} onChange={(e) => setSupplierQuery(e.target.value)} placeholder="Buscar proveedor…" aria-label="Buscar proveedor" />
+          </div>
+          <Button icon={Sparkles} onClick={() => setShowSuggestedReplenishment(true)} title="Calcular faltantes de stock mínimo y armar pedidos a proveedores">Pedido sugerido</Button>
+          <Button variant="principal" icon={Plus} onClick={() => handleSetView('new')}>{hasDraft ? 'Seguir compra a medio cargar' : 'Nueva compra'}</Button>
+          {purchases.length > 0 && (
+            <Button variant="discreto" icon={X} onClick={handleDeleteAllPurchases} className="!text-red-600 hover:!bg-red-50">Borrar todas</Button>
+          )}
         </div>
       </div>
 
-      {/* History Area */}
-      <div className="flex-1 card flex flex-col p-4 md:p-8 relative">
-        {isLoading && (
-          <div className="absolute inset-0 bg-white/60 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
-             <RefreshCw className="w-8 h-8 text-rose-500 animate-spin" />
+      {/* Historial de compras */}
+      <div className="flex-1 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            options={[
+              { id: 'all', label: 'Todas' },
+              { id: 'review', label: toReview.length ? `Por revisar (${toReview.length})` : 'Por revisar' },
+              { id: 'paid', label: 'Pagadas' },
+              { id: 'owed', label: 'Con deuda' },
+            ]}
+            value={filter}
+            onChange={(v) => setFilter(v as typeof filter)}
+          />
+          {toReview.length > 0 && (
+            <Button icon={Edit} onClick={() => setReviewIds([...toReview].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt)).map((p) => p.id))} className="!h-9 !bg-amber-500 hover:!bg-amber-600 !text-white !border-transparent">
+              Revisar {toReview.length === 1 ? 'la boleta' : `las ${toReview.length} boletas`}
+            </Button>
+          )}
+        </div>
+
+        {isLoading && purchases.length === 0 ? (
+          <SkeletonTable rows={6} cols={6} />
+        ) : shown.length > 0 ? (
+          <Table className="shrink-0">
+            <thead>
+              <tr>
+                <Th>Fecha</Th>
+                <Th>Proveedor</Th>
+                <Th>Factura</Th>
+                <Th align="center">Estado</Th>
+                <Th align="right">Total</Th>
+                <Th align="right"><span className="sr-only">Acciones</span></Th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p) => (
+                <Tr key={p.id} onClick={() => setSelectedPurchase(p)}>
+                  <Td className="text-slate-500">{new Date(p.createdAt).toLocaleDateString('es-AR')}</Td>
+                  <Td className="font-semibold text-slate-900 dark:text-white">{p.supplier.name}</Td>
+                  <Td>
+                    <span className="inline-flex items-center gap-1.5">{p.invoiceNumber || <span className="text-slate-300">—</span>}<FiscalBadge fiscal={p.fiscal} /></span>
+                  </Td>
+                  <Td align="center">
+                    {/* Por revisar todavía no es una compra: no está pagada ni se debe */}
+                    {p.status === 'PENDING' ? <StatusChip estado="porRevisar" />
+                      : p.status === 'CANCELLED' ? <StatusChip estado="anulado" texto="Anulada" />
+                      : p.paymentStatus === 'PAID' ? <StatusChip estado="pagado" texto="Pagada" />
+                      : <StatusChip estado="conDeuda" texto="A deber" />}
+                  </Td>
+                  <Td align="right"><Money value={p.total} className="font-bold text-slate-900 dark:text-white" /></Td>
+                  <Td align="right" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-end gap-1">
+                      {p.status === 'PENDING' && (
+                        <Button variant="principal" icon={Edit} onClick={() => setReviewIds([p.id])} title="Revisar y confirmar la boleta" className="!h-8 !px-3">Revisar</Button>
+                      )}
+                      {p.status !== 'PENDING' && p.items?.length > 0 && (
+                        <IconButton icon={Barcode} label="Imprimir etiquetas con código de barras de esta compra" onClick={() => setLabelsPurchase(p)} />
+                      )}
+                      <IconButton icon={X} label="Borrar compra" onClick={() => handleDeletePurchase(p.id)} className="hover:!text-red-600 hover:!bg-red-50" />
+                    </div>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+            <EmptyState dibujo="lista" title={filter === 'review' ? 'No hay boletas para revisar' : 'No hay compras para mostrar'} description={filter === 'review' ? 'Las boletas que mandás por WhatsApp o subís desde la PC aparecen acá para revisarlas.' : 'Cargá una compra con la boleta o a mano para sumar el stock y anotar lo que debés.'} />
           </div>
         )}
-
-        <div className="flex items-center gap-4 mb-4 md:mb-6">
-          <div className="p-1 bg-slate-50 rounded-xl flex items-center gap-1">
-             {([
-               { id: 'all', label: 'Todas' },
-               { id: 'review', label: 'Por revisar', count: toReview.length },
-               { id: 'paid', label: 'Pagadas' },
-               { id: 'owed', label: 'Con deuda' }
-             ] as { id: typeof filter; label: string; count?: number }[]).map((f) => (
-               <button key={f.id} onClick={() => setFilter(f.id)} className={`h-8 px-3 rounded-lg text-cuerpo font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${filter === f.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}>
-                 {f.label}
-                 {!!f.count && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-nota font-extrabold leading-[18px] text-center">{f.count}</span>}
-               </button>
-             ))}
-          </div>
-          {toReview.length > 0 && (
-            <button onClick={() => setReviewIds([...toReview].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt)).map((p) => p.id))} className="h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-bold cursor-pointer inline-flex items-center gap-1.5">
-              <Edit className="w-3.5 h-3.5" /> Revisar {toReview.length === 1 ? 'la boleta' : `las ${toReview.length} boletas`}
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between mb-4 md:mb-6">
-           <h3 className="text-sm font-bold text-gray-800 tracking-tight flex items-center gap-3">
-              <History className="size-5 text-slate-400" /> Historial de compras
-           </h3>
-        </div>
-
-        <div className="flex-1 overflow-auto">
-          {shown.length > 0 ? (
-            <table className="w-full min-w-[600px] text-left">
-              <thead>
-                <tr className="border-b border-slate-50">
-                   <th className="pb-3 text-chico font-semibold text-slate-500">Fecha</th>
-                   <th className="pb-3 text-chico font-semibold text-slate-500">Proveedor</th>
-                   <th className="pb-3 text-chico font-semibold text-slate-500">Factura</th>
-                   <th className="pb-3 text-chico font-semibold text-slate-500 text-center">Estado</th>
-                   <th className="pb-3 text-chico font-semibold text-slate-500 text-right">Total</th>
-                   <th className="pb-3 text-chico font-semibold text-slate-500 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {shown.map((p) => (
-                  <tr key={p.id} onClick={() => setSelectedPurchase(p)} className="hover:bg-slate-50/50 transition-colors cursor-pointer group">
-                     <td className="py-4 text-cuerpo text-slate-600 tabular-nums">{new Date(p.createdAt).toLocaleDateString('es-AR')}</td>
-                     <td className="py-4 text-cuerpo font-semibold text-slate-800">{p.supplier.name}</td>
-                     <td className="py-4 text-cuerpo text-slate-600">
-                        <span className="inline-flex items-center gap-1.5">{p.invoiceNumber || <span className="text-slate-300">—</span>}<FiscalBadge fiscal={p.fiscal} /></span>
-                     </td>
-                     <td className="py-4 text-center">
-                        {/* Por revisar todavía no es una compra: no está pagada ni se debe */}
-                        {p.status === 'PENDING' ? <StatusChip estado="porRevisar" />
-                          : p.status === 'CANCELLED' ? <StatusChip estado="anulado" texto="Anulada" />
-                          : p.paymentStatus === 'PAID' ? <StatusChip estado="pagado" texto="Pagada" />
-                          : <StatusChip estado="conDeuda" texto="A deber" />}
-                     </td>
-                     <td className="py-4 text-right"><Money value={p.total} className="text-cuerpo font-bold text-slate-900" /></td>
-                     <td className="py-4 text-center" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-center gap-1.5">
-                          {p.status === 'PENDING' ? (
-                            <button 
-                              onClick={() => setReviewIds([p.id])}
-                              className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-nota font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1"
-                              title="Revisar y confirmar la boleta"
-                            >
-                               <Edit className="w-3 h-3" /> Revisar
-                            </button>
-                          ) : null}
-                          {p.status !== 'PENDING' && p.items?.length > 0 && (
-                            <button 
-                              onClick={() => setLabelsPurchase(p)}
-                              className="p-1.5 hover:bg-slate-100 text-slate-700 rounded-lg border border-transparent hover:border-slate-300 transition-all cursor-pointer"
-                              title="Imprimir etiquetas con código de barras de esta compra"
-                            >
-                               <Barcode className="w-4 h-4" />
-                            </button>
-                          )}
-                          <button 
-                            onClick={() => handleDeletePurchase(p.id)}
-                            className="p-1.5 hover:bg-rose-50 text-rose-600 rounded-lg border border-transparent hover:border-rose-200 transition-all cursor-pointer"
-                            title="Borrar compra"
-                          >
-                             <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                     </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <EmptyState dibujo="lista" title={filter === 'review' ? 'No hay boletas para revisar' : 'No hay compras para mostrar'} description={filter === 'review' ? 'Las boletas que mandás por WhatsApp o subís desde la PC aparecen acá para revisarlas.' : 'Cargá una compra con la boleta o a mano para sumar el stock y anotar lo que debés.'} />
-          )}
-        </div>
       </div>
 
       {/* Purchases Detail Modal */}
