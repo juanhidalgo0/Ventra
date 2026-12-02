@@ -236,3 +236,7 @@ header.top .help{ color:var(--ink-2); }
 header.top .help:hover{ color:var(--green-dk); }
 header.top .auth-btn{ height:40px; border-radius:10px; border:1px solid var(--line); color:var(--green-dk); }
 header.top .auth-btn:hover{ background:var(--green-50); }
+
+/* Celular: la barra "Empezá con Ventra", Ventri y el botón de WhatsApp flotan abajo y tapaban
+   los últimos links del pie (Condiciones, Botón de arrepentimiento, Instagram) */
+@media (max-width:760px){ footer{ padding-bottom:180px; } }

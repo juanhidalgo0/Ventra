@@ -107,7 +107,7 @@
       "name": "¿Ventra emite factura electrónica (ARCA/AFIP)?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Todavía no. Hoy Ventra registra cada venta con su ticket, separa los montos por medio de pago y te arma el resumen fiscal del período, que es lo que tu contador necesita para liquidar. La emisión de comprobantes ante ARCA está en desarrollo y no está disponible para operar. Si facturar desde el sistema es indispensable para vos, escribinos por WhatsApp y te avisamos apenas esté lista."
+        "text": "Sí. Ventra emite factura electrónica A, B o C ante ARCA desde la caja, con tu propio certificado digital. En Facturación te guía paso a paso para sacarlo con tu clave fiscal y activarlo, y podés probar primero en modo prueba. Si anulás una venta facturada, la nota de crédito sale sola. Si preferís, lo configuramos juntos por WhatsApp."
       }
     },
     {
@@ -155,7 +155,7 @@
       "name": "¿Qué pasa con lo que cargo en la demo?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "La demo tiene productos y ventas de ejemplo para que pruebes todo libremente — se reinicia sola cada pocas horas, así que no la uses para datos reales. Cuando contratás un plan, arrancás con tu catálogo propio, vacío y privado."
+        "text": "La demo trae productos de ejemplo de tu rubro para que vendas, cobres y pruebes todo libremente — se reinicia sola cada pocas horas, así que no la uses para datos reales. Cuando contratás un plan, arrancás con tu catálogo propio, vacío y privado."
       }
     }
   ]
@@ -968,7 +968,7 @@
   }
 </style>
 <link rel="stylesheet" href="/comercios.css?v=4">
-<link rel="stylesheet" href="/estilo.css?v=6">
+<link rel="stylesheet" href="/estilo.css?v=7">
 <script>try{if(localStorage.getItem('ventra_cliente'))document.documentElement.classList.add('es-cliente')}catch(e){}</script>
 <script src="/medicion.js?v=3"></script>
 </head>
@@ -1067,7 +1067,7 @@
       </div>
 
       <div class="hero-trust fade-up" style="--d:660ms">
-        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Sin tarjeta</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Sin permanencia</span>
         <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Sin instalar nada</span>
         <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Migramos tu catálogo</span>
         <span class="for-line">Hecho para
@@ -1385,7 +1385,7 @@
       <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Auditoría de stock</span>
       <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Actualización masiva de precios</span>
       <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Roles y permisos</span>
-      <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-5"/></svg>Resumen fiscal</span>
+      <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-5"/></svg>Factura electrónica ARCA</span>
     </div>
   </div>
 </section>
@@ -1518,6 +1518,7 @@
           <li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></span>Tienda online</li>
           <li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></span>Catálogo con fotos y categorías</li>
           <li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></span>Recepción de pedidos en el momento</li>
+          <li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></span>Agenda de turnos incluida</li>
           <li class="off"><span class="ck"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M18 6 6 18M6 6l12 12"/></svg></span>Caja registradora / arqueo</li>
           <li class="off"><span class="ck"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M18 6 6 18M6 6l12 12"/></svg></span>Control de stock avanzado</li>
         </ul>
@@ -1568,7 +1569,7 @@
       </div>
       <div class="qa">
         <button type="button" aria-expanded="false">¿Ventra emite factura electrónica (ARCA/AFIP)?<span class="pm"></span></button>
-        <div class="ans"><div><p>Todavía no. Hoy Ventra registra cada venta con su ticket, separa los montos por medio de pago y te arma el resumen fiscal del período, que es lo que tu contador necesita para liquidar. La emisión de comprobantes ante ARCA está en desarrollo y no está disponible para operar.</p><p>Si facturar desde el sistema es indispensable para vos, <a href="https://wa.me/5492212048533?text=Hola%2C%20quiero%20que%20me%20avisen%20cuando%20Ventra%20emita%20factura%20electr%C3%B3nica" target="_blank" rel="noopener">escribinos por WhatsApp</a> y te avisamos apenas esté lista.</p></div></div>
+        <div class="ans"><div><p>Sí. Ventra emite factura electrónica A, B o C ante ARCA desde la caja, con tu propio certificado digital. En Facturación te guía paso a paso para sacarlo con tu clave fiscal y activarlo, y podés probar primero en modo prueba. Si anulás una venta facturada, la nota de crédito sale sola.</p><p>Si preferís, <a href="https://wa.me/5492212048533?text=Hola%2C%20quiero%20que%20me%20ayuden%20a%20activar%20la%20factura%20electr%C3%B3nica%20en%20Ventra" target="_blank" rel="noopener">lo configuramos juntos por WhatsApp</a>.</p></div></div>
       </div>
       <div class="qa">
         <button type="button" aria-expanded="false">¿Sirve con mi impresora de tickets y mi lector?<span class="pm"></span></button>
@@ -1592,7 +1593,7 @@
       </div>
       <div class="qa">
         <button type="button" aria-expanded="false">¿Qué pasa con lo que cargo en la demo?<span class="pm"></span></button>
-        <div class="ans"><div><p>La demo tiene productos y ventas de ejemplo para que pruebes todo libremente — se reinicia sola cada pocas horas, así que no la uses para datos reales. Cuando contratás un plan, arrancás con tu catálogo propio, vacío y privado.</p></div></div>
+        <div class="ans"><div><p>La demo trae productos de ejemplo de tu rubro para que vendas, cobres y pruebes todo libremente — se reinicia sola cada pocas horas, así que no la uses para datos reales. Cuando contratás un plan, arrancás con tu catálogo propio, vacío y privado.</p></div></div>
       </div>
     </div>
   </div>
@@ -1604,7 +1605,7 @@
   <div class="shell" style="position:relative; z-index:1">
     <img class="bigv reveal" src="/ventra-logo.png" alt="">
     <h2 class="reveal">Tu negocio merece <em class="s">un sistema a su altura.</em></h2>
-    <p class="lead reveal">Elegí tu plan y en 2 minutos estás vendiendo. Te ayudamos a pasar tus productos y armar tu tienda online en el día.</p>
+    <p class="lead reveal">Creás tu cuenta en 2 minutos y en menos de 24 horas te pasamos tus productos. Mientras, ya podés cobrar desde el navegador.</p>
     <div data-ventri="guino" data-gesto="festejo" data-pos="final" data-dice="Sacale una foto a la boleta y **la cargo yo**. Probalo 7 días gratis."></div>
 <div class="hero-ctas reveal">
       <a href="/empezar?plan=full" data-start data-track="start_final" class="btn btn-cream magnet">Probalo 7 días gratis <span class="arr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
@@ -1620,7 +1621,7 @@
   <div class="shell foot">
     <a href="/" class="brand"><img src="/ventra-logo.png" alt="" width="28" height="28">Ventra</a>
     <nav aria-label="Pie de página">
-      <a href="/empezar?plan=full">Empezar</a><a href="#producto">Producto</a><a href="#tienda">Tienda online</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a><a href="/tienda-online">Tienda online</a><a href="/turnos">Agenda de turnos</a><a href="/peluquerias">Turnos para peluquerías</a><a href="/privacidad.html">Privacidad</a><a href="/terminos.html">Condiciones</a>
+      <a href="/cuenta.html">Mi cuenta</a><a href="https://www.instagram.com/ventra.ok/" target="_blank" rel="noopener">Instagram</a><a href="/terminos.html">Condiciones</a><a href="/privacidad.html">Privacidad</a><a href="/arrepentimiento.html">Botón de arrepentimiento</a>
     </nav>
     <small>© <span id="year">2026</span> Ventra · El sistema de ventas para comercios argentinos</small>
   </div>

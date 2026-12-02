@@ -101,7 +101,7 @@ const VENTRA_ORIGINS = [/^https:\/\/([a-z0-9-]+\.)*ventra\.store$/, /^https:\/\/
 // la caja. Se guarda en la cuenta y viaja en la licencia para que la app arranque con ese rubro.
 const SIGNUP_RUBROS = new Set([
   "peluqueria", "barberia", "unas", "estetica", "salud", "clases", "profesionales", "mascotas", "taller", "deportes",
-  "kiosco", "ferreteria", "ropa", "gastronomia", "multirubro", "nutricion",
+  "kiosco", "ferreteria", "ropa", "gastronomia", "multirubro", "nutricion", "distribuidora", "imprenta",
 ]);
 const cleanUtm = (utm) => {
   if (!utm || typeof utm !== "object") return null;
