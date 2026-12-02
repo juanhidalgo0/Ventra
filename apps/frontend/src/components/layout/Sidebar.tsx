@@ -293,7 +293,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       className={`sidebar-verde h-full border-r border-black/20 flex flex-col shrink-0 transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-64'}`}>
       {/* Header Profile Box */}
       <div className="p-4 pb-3.5 shrink-0 flex items-center justify-between gap-2 border-b border-white/10">
-        <div className="flex items-center gap-3 py-1 flex-1 overflow-hidden">
+        {/* Sin overflow-hidden: en diciembre el gorrito del logo sobresale por arriba y quedaba cortado */}
+        <div className="flex items-center gap-3 py-1 flex-1 min-w-0">
           <BrandLogo className="w-10 h-10 shrink-0 ring-1 ring-white/25 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.45)]" />
           {!isCollapsed && (
             <div className="min-w-0 leading-none">
