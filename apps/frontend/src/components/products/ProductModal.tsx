@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import Kbd from '../ui/Kbd';
 import { 
   X, 
   Package, 
@@ -500,6 +501,24 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
       setSuggestedImageUrl(null);
     }
   }, [formData.barcode]);
+
+  // Esc: la ventana de más arriba primero. Las ventanas comunes que se abren adentro (Buscar foto…)
+  // atienden Esc antes y lo frenan; acá llega solo si no hay ninguna encima.
+  const escRef = useRef({ activeLargeImage, showMergeModal, onClose });
+  escRef.current = { activeLargeImage, showMergeModal, onClose };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('[data-above-modals]')) return;
+      const st = escRef.current;
+      e.preventDefault();
+      if (st.activeLargeImage) setActiveLargeImage(null);
+      else if (st.showMergeModal) setShowMergeModal(false);
+      else st.onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'Enter') return;
@@ -1186,12 +1205,14 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
         className="keep-style relative w-full max-w-[1280px] max-h-[calc(100dvh-24px)] md:max-h-[calc(100dvh-32px)] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 shadow-[0_24px_70px_-20px_rgba(15,23,42,0.45)] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900 tracking-tight">{isEditing ? 'Editar producto' : 'Agregar producto'}</h2>
+        <div className="px-6 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="size-9 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 flex items-center justify-center shrink-0"><Package className="size-5" /></span>
+            <h2 className="text-grande font-bold text-slate-900 dark:text-white tracking-[-0.01em] truncate">{isEditing ? 'Editar producto' : 'Agregar producto'}</h2>
           </div>
-          <button onClick={onClose} type="button" className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors" aria-label="Cerrar">
-            <X className="w-5 h-5" />
+          <button onClick={onClose} type="button" title="Cerrar (Esc)" className="shrink-0 inline-flex items-center gap-1.5 h-9 pl-2 pr-1.5 -mr-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label="Cerrar">
+            <Kbd>Esc</Kbd>
+            <X className="size-5" />
           </button>
         </div>
 
