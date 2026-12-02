@@ -18,6 +18,7 @@ export default function LoginPage() {
   const [checkLoading, setCheckLoading] = useState(true);
   const [registering, setRegistering] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
+  const [demoUserOpen, setDemoUserOpen] = useState(false);
   const [demoLoading, setDemoLoading] = useState<PlanId | null>(null);
   // Las landings por rubro mandan a la demo con ?plan= (ej. /peluquerias → agenda): ese plan va marcado
   const [demoSuggested] = useState<PlanId>(() => {
@@ -80,7 +81,6 @@ export default function LoginPage() {
         .catch(() => null)
         .then((who) => {
           if (who && !who.support) setWebWho({ email: who.email || null, staff: !!who.staff });
-          if (!who?.support) return;
           // Recién llegado de otro comercio del grupo: el anfitrión deja entrar como administrador una vez
           if (who && !who.support && who.groupLogin) {
             return groupLogin()
@@ -93,6 +93,7 @@ export default function LoginPage() {
               })
               .catch(() => { /* ya se usó o venció: queda la entrada normal */ });
           }
+          if (!who?.support) return;
           setSupportAvailable(true);
           try {
             if (sessionStorage.getItem('ventra_support_entered')) return;
@@ -298,6 +299,14 @@ export default function LoginPage() {
         </div>
       )}
 
+      {/* En la demo lo principal son los planes: entrar con usuario queda en un botón, así en el
+          celular la pantalla no termina con una tarjeta cortada abajo */}
+      {isDemo && isInitialized && !demoUserOpen ? (
+        <button type="button" onClick={() => setDemoUserOpen(true)}
+          className="w-full py-3 text-center text-[13.5px] font-semibold text-slate-600 hover:text-slate-900 underline underline-offset-4 decoration-slate-300 cursor-pointer">
+          ¿Ya tenés usuario? Entrar con usuario y contraseña
+        </button>
+      ) : (
       <div className={authCard}>
         {!isInitialized ? (
           <>
@@ -326,7 +335,7 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div>
                 <label htmlFor="login-username" className={authLabel}>Usuario</label>
-                <input id="login-username" type="text" value={username} onChange={(e) => setUsername(e.target.value.toUpperCase())} className={authInput} autoComplete="username" autoFocus={!isDemo} required />
+                <input id="login-username" type="text" value={username} onChange={(e) => setUsername(e.target.value.toUpperCase())} className={authInput} autoComplete="username" autoFocus={!isDemo || demoUserOpen} required />
               </div>
               <div>
                 <label htmlFor="login-password" className={authLabel}>Contraseña</label>
@@ -359,6 +368,7 @@ export default function LoginPage() {
           </>
         )}
       </div>
+      )}
       {recovering && <AdminRecovery onClose={() => setRecovering(false)} />}
     </AuthLayout>
   );

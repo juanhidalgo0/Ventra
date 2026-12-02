@@ -23,6 +23,10 @@ const CAJA_RUBROS: Record<string, BusinessProfile> = {
 export const profileForRubro = (rubro: string | null | undefined): BusinessProfile | null =>
   (rubro && CAJA_RUBROS[rubro]) || null;
 
+/** Al revés: el rubro de la web para un perfil de la caja (la demo lo manda al alta). */
+export const rubroForProfile = (profile: BusinessProfile | null | undefined): string | null =>
+  (profile && Object.keys(CAJA_RUBROS).find((k) => CAJA_RUBROS[k] === profile)) || null;
+
 /** Plantilla de la agenda que corresponde al rubro, si es un rubro de turnos. */
 export const agendaTemplateForRubro = (rubro: string | null | undefined): string | null =>
   rubro && AGENDA_TEMPLATES.some((t) => t.id === rubro) ? rubro : null;

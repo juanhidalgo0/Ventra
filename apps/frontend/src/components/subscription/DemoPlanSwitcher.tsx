@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ChevronUp, Sparkles, Smartphone, X } from 'lucide-react';
+import { Check, ChevronDown, Smartphone, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { usePlanStore, planHome, PLANS, SOLD_PLANS, type PlanId } from '../../stores/planStore';
+import { useBusinessStore, type BusinessProfile } from '../../stores/businessStore';
+import { rubroForProfile } from '../../services/signupRubro';
 
-const PLANS_URL = 'https://ventra.store/#planes';
+// Directo al alta con el plan que está probando y el rubro que eligió en la demo (la cuenta nueva
+// arranca con ese rubro y su catálogo inicial). Las UTM dicen en el admin qué altas vienen de acá.
+// "caja" ya no se vende: pasa a Full.
+const signupUrl = (plan: PlanId, profile: BusinessProfile) => {
+  const q = new URLSearchParams({ plan: plan === 'caja' ? 'full' : plan, desde: 'demo', utm_source: 'demo', utm_medium: 'franja' });
+  const rubro = rubroForProfile(profile);
+  if (rubro) q.set('rubro', rubro);
+  return `https://ventra.store/empezar?${q}`;
+};
 
 /**
  * La demo vista como en un celular, desde la PC: la misma app dentro de un iframe de ancho
@@ -47,6 +57,7 @@ function PhonePreview({ onClose }: { onClose: () => void }) {
 export default function DemoPlanSwitcher({ mobile }: { mobile: boolean }) {
   const navigate = useNavigate();
   const { isDemo, plan, setDemoPlan } = usePlanStore();
+  const profile = useBusinessStore((st) => st.profile);
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -71,12 +82,36 @@ export default function DemoPlanSwitcher({ mobile }: { mobile: boolean }) {
     navigate(planHome(PLANS[id].features, mobile), { replace: true });
   };
 
+  // Franja arriba, dentro del flujo de la página (como el aviso de pedido GO): corre el
+  // contenido hacia abajo en vez de flotar encima. La burbuja de antes tapaba el total y el
+  // "Cobrar" del carrito en el celular.
   return (
     <>
-    <div ref={ref} className="fixed left-1/2 -translate-x-1/2 z-[85]"
-      style={{ bottom: mobile ? 'calc(env(safe-area-inset-bottom) + 78px)' : '16px' }}>
+    <div ref={ref} className="relative z-[85] shrink-0 bg-slate-900 text-white">
+      <div className={`flex items-center gap-2 ${mobile ? 'h-11 px-2' : 'h-10 px-3'}`}>
+        <button onClick={() => setOpen((v) => !v)} aria-expanded={open}
+          className="h-8 pl-2 pr-2 rounded-lg flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap min-w-0 hover:bg-white/10 active:bg-white/15">
+          <span className="shrink-0 rounded-[5px] bg-amber-300 text-slate-900 text-[10.5px] font-extrabold tracking-wider px-1.5 py-[3px] leading-none">DEMO</span>
+          <span className="truncate">{PLANS[current].name}</span>
+          <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {!mobile && (
+          <span className="hidden lg:inline text-[12.5px] text-white/55 truncate">Datos de ejemplo: tocá, cobrá y probá todo libremente.</span>
+        )}
+        <span className="flex-1" />
+        {!mobile && (
+          <button onClick={() => { setOpen(false); setPhone(true); }} title="Ver cómo se ve en el celular"
+            className="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap hover:bg-white/10">
+            <Smartphone className="w-4 h-4" /> Ver en celular
+          </button>
+        )}
+        <a href={signupUrl(current, profile)} target="_blank" rel="noopener"
+          className="h-8 px-3 rounded-lg bg-orange-200 text-orange-900 text-[13px] font-bold flex items-center whitespace-nowrap shrink-0">
+          {mobile ? 'Usar en mi negocio' : 'Usar Ventra en mi negocio · 7 días gratis'}
+        </a>
+      </div>
       {open && (
-        <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-[300px] bg-white rounded-2xl border border-slate-200 shadow-2xl p-2">
+        <div className={`absolute top-full mt-1 w-[300px] max-w-[calc(100vw-16px)] bg-white text-left rounded-2xl border border-slate-200 shadow-2xl p-2 ${mobile ? 'left-2' : 'left-3'}`}>
           <p className="px-2.5 pt-1.5 pb-2 text-[12px] font-semibold text-slate-500">Probá la demo como…</p>
           {SOLD_PLANS.map((id) => (
             <button key={id} onClick={() => pick(id)}
@@ -88,28 +123,14 @@ export default function DemoPlanSwitcher({ mobile }: { mobile: boolean }) {
               {id === current && <Check className="w-4 h-4 text-rose-600 shrink-0" />}
             </button>
           ))}
-          <a href={PLANS_URL} target="_blank" rel="noopener"
-            className="mt-1.5 flex items-center justify-center h-10 rounded-xl bg-rose-600 text-white text-[13.5px] font-bold">
-            Contratar {PLANS[current].name}
+          <a href={signupUrl(current, profile)} target="_blank" rel="noopener"
+            className="mt-1.5 flex flex-col items-center justify-center h-12 rounded-xl bg-rose-600 text-white leading-tight">
+            <span className="text-[13.5px] font-bold">Usar {PLANS[current].name} en mi negocio</span>
+            <span className="text-[11px] text-white/80">7 días gratis · sin permanencia</span>
           </a>
         </div>
       )}
-      <div className="flex items-center rounded-full bg-slate-900 text-white shadow-xl">
-        <button onClick={() => setOpen((v) => !v)} aria-expanded={open}
-          className="h-10 pl-3 pr-3 rounded-full flex items-center gap-2 text-[13px] font-semibold whitespace-nowrap">
-          <Sparkles className="w-4 h-4 text-amber-300" />
-          <span className="text-white/70">Demo ·</span> {PLANS[current].name}
-          <ChevronUp className={`w-4 h-4 transition-transform ${open ? '' : 'rotate-180'}`} />
-        </button>
-        {!mobile && (
-          <button onClick={() => { setOpen(false); setPhone(true); }} title="Ver cómo se ve en el celular"
-            className="h-10 pl-3 pr-3.5 border-l border-white/15 flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap hover:bg-white/10 rounded-r-full">
-            <Smartphone className="w-4 h-4" /> Ver en celular
-          </button>
-        )}
-      </div>
     </div>
-    {/* Fuera de la barra: su transform haría que el "fixed" del marco se ubique respecto de ella */}
     {phone && <PhonePreview onClose={closePhone} />}
     </>
   );

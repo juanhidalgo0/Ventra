@@ -361,7 +361,7 @@ export default function MainLayout({ children }: Props) {
   }
 
   if (ownerMobile.active) {
-    return <MobileShell><GoOrderAlert /><PlanGate mobile>{children}</PlanGate><WelcomeSetup mobile /><StoreNameRequired mobile /><DemoPlanSwitcher mobile /><GuidedTour /><ClientPreview /><ProductReviewWatcher /></MobileShell>;
+    return <MobileShell><GoOrderAlert /><PlanGate mobile>{children}</PlanGate><WelcomeSetup mobile /><StoreNameRequired mobile /><GuidedTour /><ClientPreview /><ProductReviewWatcher /></MobileShell>;
   }
 
   return (
@@ -400,6 +400,8 @@ export default function MainLayout({ children }: Props) {
       <div className="flex-1 min-w-0 flex flex-col h-full relative overflow-hidden">
         {/* Aviso de pedido GO: franja arriba, corre el contenido hacia abajo (no tapa nada) */}
         <GoOrderAlert />
+        {/* Demo pública: qué plan se prueba y el botón para empezar, en franja (no tapa nada) */}
+        <DemoPlanSwitcher mobile={false} />
         {/* TopBar */}
         {!isPOS && (
           <header className="h-14 bg-white/95 border-b border-slate-200 px-4 md:px-5 flex items-center justify-between shrink-0 sticky top-0 z-40">
@@ -428,10 +430,10 @@ export default function MainLayout({ children }: Props) {
           </div>
 
           <div className="flex items-center gap-2 xl:gap-3 shrink-0">
-            <AskBusinessButton />
-            <GettingStartedPill />
             {/* Grupos de comercios: el administrador cambia de comercio (sin grupo no aparece) */}
             <StoreSwitcher />
+            <AskBusinessButton />
+            <GettingStartedPill />
             {pwa.mode === 'prompt' && (
               <button
                 onClick={() => pwa.install()}
@@ -505,7 +507,6 @@ export default function MainLayout({ children }: Props) {
       <StoreNameRequired mobile={false} />
 
       {/* Demo pública: qué plan se está probando y cómo cambiarlo */}
-      <DemoPlanSwitcher mobile={false} />
     </div>
   );
 }

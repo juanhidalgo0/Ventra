@@ -8,6 +8,7 @@ import { useWorkRole } from '../../services/workRole';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
 import SubscriptionBanner from '../subscription/SubscriptionBanner';
 import OfflineStartBanner from '../common/OfflineStartBanner';
+import DemoPlanSwitcher from '../subscription/DemoPlanSwitcher';
 import { resumeScanJob } from '../../utils/scanInvoiceJob';
 
 const TABS = [
@@ -194,6 +195,7 @@ export default function MobileShell({ children, tabs: staffTabs }: { children: R
           </span>
         </div>
       )}
+      <DemoPlanSwitcher mobile />
       <OfflineStartBanner inline />
       {!inTab && (
         <div className="shrink-0 bg-rose-600 text-white pt-[env(safe-area-inset-top)] rounded-b-[20px] shadow-[0_6px_20px_-12px_rgba(14,110,82,0.8)] relative z-10">
