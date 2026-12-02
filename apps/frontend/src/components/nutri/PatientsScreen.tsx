@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../ui/Page';
+import { Button } from '../ui/Button';
 import { useNavigate } from 'react-router-dom';
 import { Search, UserPlus, Stethoscope, CalendarClock, AlertTriangle, ChevronRight, WifiOff, BellRing, MessageCircle, FileSpreadsheet } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -79,23 +81,23 @@ export default function PatientsScreen() {
   const body = error ? (
     <div className="p-10 text-center">
       <WifiOff className="w-9 h-9 text-slate-300 mx-auto" />
-      <p className="mt-2 text-[14px] text-slate-600">{error}</p>
-      <p className="text-[12.5px] text-slate-400">Los pacientes se guardan en la nube: hace falta internet para verlos.</p>
-      <button onClick={retry} className="mt-4 h-10 px-4 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold">Reintentar</button>
+      <p className="mt-2 text-medio text-slate-600">{error}</p>
+      <p className="text-chico text-slate-400">Los pacientes se guardan en la nube: hace falta internet para verlos.</p>
+      <button onClick={retry} className="mt-4 h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold">Reintentar</button>
     </div>
   ) : (
     <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 max-w-5xl w-full mx-auto'} space-y-3`}>
       {toRemind.length > 0 && filter !== 'ARCHIVED' && (
         <div className="rounded-2xl bg-white border border-emerald-200 p-3.5">
-          <p className="flex items-center gap-1.5 text-[13px] font-bold text-slate-900"><BellRing className="w-4 h-4 text-emerald-600" /> Para recordarles el control</p>
+          <p className="flex items-center gap-1.5 text-cuerpo font-bold text-slate-900"><BellRing className="w-4 h-4 text-emerald-600" /> Para recordarles el control</p>
           <div className="mt-1.5 divide-y divide-slate-100">
             {toRemind.map((p) => (
               <div key={p.id} className="flex items-center gap-2 py-2">
                 <button onClick={() => open(p.id)} className="flex-1 min-w-0 text-left">
-                  <span className="block text-[13.5px] font-semibold text-slate-800 truncate">{p.name}</span>
-                  <span className="block text-[12px] text-slate-500">Control {whenLabel(p.nextControl!, today)}</span>
+                  <span className="block text-cuerpo font-semibold text-slate-800 truncate">{p.name}</span>
+                  <span className="block text-chico text-slate-500">Control {whenLabel(p.nextControl!, today)}</span>
                 </button>
-                <button onClick={() => remind(p)} className="h-9 px-3 rounded-full bg-[#1FAF55] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shrink-0"><MessageCircle className="w-3.5 h-3.5" /> Recordar</button>
+                <button onClick={() => remind(p)} className="h-9 px-3 rounded-full bg-[#1FAF55] text-white text-chico font-semibold inline-flex items-center gap-1.5 shrink-0"><MessageCircle className="w-3.5 h-3.5" /> Recordar</button>
               </div>
             ))}
           </div>
@@ -104,15 +106,15 @@ export default function PatientsScreen() {
 
       {noFile.length > 0 && filter !== 'ARCHIVED' && (
         <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5">
-          <p className="flex items-center gap-1.5 text-[13px] font-bold text-slate-900"><CalendarClock className="w-4 h-4 text-rose-600" /> Tienen turno y todavía no tienen ficha</p>
+          <p className="flex items-center gap-1.5 text-cuerpo font-bold text-slate-900"><CalendarClock className="w-4 h-4 text-rose-600" /> Tienen turno y todavía no tienen ficha</p>
           <div className="mt-2.5 flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
             {noFile.map((c) => {
               const next = nextOf(c, today);
               return (
                 <button key={c.key} onClick={() => setCreating({ name: c.name, phone: c.phone })}
                   className="shrink-0 text-left rounded-xl border border-dashed border-slate-300 hover:border-rose-400 hover:bg-rose-50/40 px-3 py-2 max-w-[220px]">
-                  <span className="block text-[13.5px] font-semibold text-slate-800 truncate">{c.name}</span>
-                  <span className="block text-[12px] text-slate-500 truncate">{next ? `Turno ${next.dateKey === today ? 'hoy' : shortDate(next.dateKey)}` : `${c.visits} turno${c.visits === 1 ? '' : 's'}`} · <span className="text-rose-700 font-semibold">Crear ficha</span></span>
+                  <span className="block text-cuerpo font-semibold text-slate-800 truncate">{c.name}</span>
+                  <span className="block text-chico text-slate-500 truncate">{next ? `Turno ${next.dateKey === today ? 'hoy' : shortDate(next.dateKey)}` : `${c.visits} turno${c.visits === 1 ? '' : 's'}`} · <span className="text-rose-700 font-semibold">Crear ficha</span></span>
                 </button>
               );
             })}
@@ -122,7 +124,7 @@ export default function PatientsScreen() {
 
       <div className="flex items-center gap-2 h-12 px-3.5 rounded-2xl bg-white border border-slate-200 focus-within:border-rose-500">
         <Search className="w-4.5 h-4.5 text-slate-400 shrink-0" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, teléfono o DNI" className="flex-1 min-w-0 bg-transparent text-[14.5px] outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, teléfono o DNI" className="flex-1 min-w-0 bg-transparent text-medio outline-none" />
       </div>
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
         <Pill active={filter === 'ACTIVE'} onClick={() => setFilter('ACTIVE')}>Activos</Pill>
@@ -132,15 +134,15 @@ export default function PatientsScreen() {
 
       <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
         {patients === null ? (
-          <p className="px-4 py-10 text-center text-[13.5px] text-slate-400">Cargando…</p>
+          <p className="px-4 py-10 text-center text-cuerpo text-slate-400">Cargando…</p>
         ) : shown.length === 0 ? (
           <div className="px-4 py-10 text-center">
             <Stethoscope className="w-9 h-9 text-slate-300 mx-auto" />
-            <p className="mt-2 text-[13.5px] text-slate-500">
+            <p className="mt-2 text-cuerpo text-slate-500">
               {all.length === 0 ? 'Todavía no cargaste pacientes.' : filter === 'OVERDUE' ? 'Todos tus pacientes tienen el control al día.' : filter === 'ARCHIVED' ? 'No hay pacientes archivados.' : 'Ningún paciente coincide con la búsqueda.'}
             </p>
             {all.length === 0 && (
-              <button onClick={() => setCreating({})} className="mt-4 h-10 px-4 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5"><UserPlus className="w-4 h-4" /> Cargar el primero</button>
+              <button onClick={() => setCreating({})} className="mt-4 h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold inline-flex items-center gap-1.5"><UserPlus className="w-4 h-4" /> Cargar el primero</button>
             )}
           </div>
         ) : shown.map((p) => {
@@ -148,13 +150,13 @@ export default function PatientsScreen() {
           const late = overdue(p, today);
           return (
             <button key={p.id} onClick={() => open(p.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-50">
-              <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center text-[14px] font-bold shrink-0">{initials(p.name)}</span>
+              <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center text-medio font-bold shrink-0">{initials(p.name)}</span>
               <span className="flex-1 min-w-0">
-                <span className="block text-[14.5px] font-semibold text-slate-900 truncate">{p.name}</span>
-                <span className="block text-[12.5px] text-slate-500 truncate">
+                <span className="block text-medio font-semibold text-slate-900 truncate">{p.name}</span>
+                <span className="block text-chico text-slate-500 truncate">
                   {[age != null ? `${age} años` : null, p.sex ? SEX_LABEL[p.sex] : null, p.obraSocial].filter(Boolean).join(' · ') || 'Sin datos personales'}
                 </span>
-                <span className="block text-[12.5px] truncate">
+                <span className="block text-chico truncate">
                   {late ? (
                     <span className="text-amber-700 font-medium inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> Sin control desde {shortDate(p.lastVisit)}</span>
                   ) : p.nextControl && p.nextControl >= today ? (
@@ -166,8 +168,8 @@ export default function PatientsScreen() {
               </span>
               {p.lastWeight != null && (
                 <span className="text-right shrink-0">
-                  <span className="block text-[14px] font-bold text-slate-800 tabular-nums">{fmt(p.lastWeight)} kg</span>
-                  <WeightDelta from={p.firstWeight} to={p.lastWeight} goalWeight={p.goalWeight} className="text-[12px]" />
+                  <span className="block text-medio font-bold text-slate-800 tabular-nums">{fmt(p.lastWeight)} kg</span>
+                  <WeightDelta from={p.firstWeight} to={p.lastWeight} goalWeight={p.goalWeight} className="text-chico" />
                 </span>
               )}
               {!mobile && <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />}
@@ -190,17 +192,16 @@ export default function PatientsScreen() {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
       <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-[12px] font-semibold tracking-[0.14em] text-rose-600">CONSULTORIO</p>
-          <h1 className="text-[26px] font-bold text-slate-900 tracking-tight">Pacientes</h1>
-          <p className="text-[13px] text-slate-500">{subtitle}</p>
-        </div>
-        {storeId && (
-          <div className="flex gap-2 shrink-0">
-            <button onClick={() => navigate('/pacientes/obras-sociales')} className="h-11 px-4 rounded-xl bg-white border border-slate-200 text-slate-700 text-[14px] font-semibold inline-flex items-center gap-2"><FileSpreadsheet className="w-4.5 h-4.5" /> Obras sociales</button>
-            <button onClick={() => setCreating({})} className="h-11 px-4 rounded-xl bg-rose-600 text-white text-[14px] font-semibold inline-flex items-center gap-2"><UserPlus className="w-4.5 h-4.5" /> Nuevo paciente</button>
-          </div>
-        )}
+        <PageHeader
+          className="w-full"
+          eyebrow="Consultorio"
+          title="Pacientes"
+          description={subtitle}
+          actions={storeId ? <>
+            <Button icon={FileSpreadsheet} onClick={() => navigate('/pacientes/obras-sociales')}>Obras sociales</Button>
+            <Button variant="principal" icon={UserPlus} onClick={() => setCreating({})}>Nuevo paciente</Button>
+          </> : undefined}
+        />
       </div>
       {body}
     </div>

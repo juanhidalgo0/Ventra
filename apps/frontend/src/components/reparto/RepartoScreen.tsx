@@ -89,7 +89,7 @@ export default function RepartoScreen() {
   return <RunList onNew={() => setView({ kind: 'new' })} onOpen={(id) => setView({ kind: 'run', id })} />;
 }
 
-const chip = (on: boolean) => `shrink-0 px-3.5 h-9 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`;
+const chip = (on: boolean) => `shrink-0 px-3.5 h-9 rounded-full text-cuerpo font-semibold border transition-colors cursor-pointer ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`;
 
 // ─── Lista de repartos ────────────────────────────────────────────
 
@@ -132,17 +132,17 @@ function RunList({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
       )}
       <div className={`max-w-3xl mx-auto space-y-4 pb-24 ${inShell ? 'px-4 pt-4' : 'px-4 py-6'}`}>
         {inShell && useAuthStore.getState().user?.role !== 'ADMIN' && !myWorkRole() && (
-          <button onClick={() => navigate('/empezar')} className="text-[12px] font-semibold text-slate-400 cursor-pointer">Cambiar lo que hago en este equipo</button>
+          <button onClick={() => navigate('/empezar')} className="text-chico font-semibold text-slate-400 cursor-pointer">Cambiar lo que hago en este equipo</button>
         )}
         {!inShell && <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {<h1 className="text-[24px] font-bold text-slate-900 tracking-tight leading-tight">Reparto</h1>}
-            <p className="text-[13.5px] text-slate-500 leading-snug">{isDriver ? 'Tus repartos: tocá uno para ver las paradas y anotar cada entrega.' : 'Juntá los pedidos que salen en cada camión y sacá la hoja de carga, la de ruta y los remitos.'}</p>
+            {<h1 className="text-titulo font-bold text-slate-900 tracking-tight leading-tight">Reparto</h1>}
+            <p className="text-cuerpo text-slate-500 leading-snug">{isDriver ? 'Tus repartos: tocá uno para ver las paradas y anotar cada entrega.' : 'Juntá los pedidos que salen en cada camión y sacá la hoja de carga, la de ruta y los remitos.'}</p>
             {useAuthStore.getState().user?.role !== 'ADMIN' && !myWorkRole() && (
-              <button onClick={() => navigate('/empezar')} className="mt-1 text-[12px] font-semibold text-slate-400 hover:text-slate-600 cursor-pointer">Cambiar lo que hago en este equipo</button>
+              <button onClick={() => navigate('/empezar')} className="mt-1 text-chico font-semibold text-slate-400 hover:text-slate-600 cursor-pointer">Cambiar lo que hago en este equipo</button>
             )}
           </div>
-                    {!isDriver && <button data-tour="reparto-new" onClick={onNew} className="shrink-0 flex items-center gap-1.5 h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[14px] font-bold cursor-pointer active:scale-[0.98] shadow-sm">
+                    {!isDriver && <button data-tour="reparto-new" onClick={onNew} className="shrink-0 flex items-center gap-1.5 h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-medio font-bold cursor-pointer active:scale-[0.98] shadow-sm">
                         <Plus className="w-4 h-4" /> Armar reparto
           </button>}
         </div>}
@@ -150,8 +150,8 @@ function RunList({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
                 {!isDriver && pending !== null && pending > 0 && (
           <button onClick={onNew} className="w-full text-left flex items-center gap-3 px-4 py-3 rounded-2xl bg-white border-2 border-rose-200 cursor-pointer hover:border-rose-300">
             <Package className="w-5 h-5 text-rose-600 shrink-0" />
-            <span className="flex-1 text-[14px] text-slate-800"><strong>{plural(pending, 'pedido pendiente', 'pedidos pendientes')}</strong> todavía sin reparto.</span>
-            <span className="text-[13px] font-bold text-rose-700">Armar</span>
+            <span className="flex-1 text-medio text-slate-800"><strong>{plural(pending, 'pedido pendiente', 'pedidos pendientes')}</strong> todavía sin reparto.</span>
+            <span className="text-cuerpo font-bold text-rose-700">Armar</span>
           </button>
         )}
 
@@ -167,8 +167,8 @@ function RunList({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
         ) : runs.length === 0 ? (
           <div className="py-14 text-center">
             <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 mx-auto mb-3 flex items-center justify-center"><Truck className="w-7 h-7 text-slate-300" /></div>
-            <p className="text-[15px] font-bold text-slate-700">No hay repartos acá</p>
-            <p className="text-[13px] text-slate-500 mt-1">{isDriver ? 'Cuando el encargado te arme un reparto, aparece acá.' : 'Tocá "Armar reparto" para juntar los pedidos de una o varias zonas.'}</p>
+            <p className="text-medio font-bold text-slate-700">No hay repartos acá</p>
+            <p className="text-cuerpo text-slate-500 mt-1">{isDriver ? 'Cuando el encargado te arme un reparto, aparece acá.' : 'Tocá "Armar reparto" para juntar los pedidos de una o varias zonas.'}</p>
           </div>
         ) : (
                     <div data-tour="reparto-list" className="space-y-2.5">
@@ -179,14 +179,14 @@ function RunList({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
                   <div className="flex items-center gap-3">
                     <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center shrink-0"><Truck className="w-[18px] h-[18px]" /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold text-slate-900 truncate">{dayLabel(r.date)}</p>
-                      <p className="text-[12.5px] text-slate-500 truncate">N° {r.runNumber}{r.driverName ? ` · ${r.driverName}` : ''} · {plural(r.stops, 'parada', 'paradas')} · {plural(r.bultos, 'bulto', 'bultos')}</p>
+                      <p className="text-medio font-semibold text-slate-900 truncate">{dayLabel(r.date)}</p>
+                      <p className="text-chico text-slate-500 truncate">N° {r.runNumber}{r.driverName ? ` · ${r.driverName}` : ''} · {plural(r.stops, 'parada', 'paradas')} · {plural(r.bultos, 'bulto', 'bultos')}</p>
                     </div>
-                    <span className="text-[15px] font-bold text-slate-900 tabular-nums shrink-0">{money(r.total)}</span>
+                    <span className="text-medio font-bold text-slate-900 tabular-nums shrink-0">{money(r.total)}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-2 pl-[52px]">
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
-                    {(r.zones || []).map((z: string) => <span key={z} className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{z}</span>)}
+                    <span className={`text-nota font-bold px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
+                    {(r.zones || []).map((z: string) => <span key={z} className="text-chico font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{z}</span>)}
                   </div>
                 </button>
               );
@@ -224,8 +224,8 @@ function OrderPicker({ orders, selected, setSelected }: { orders: any[]; selecte
   if (!orders.length) {
     return (
       <div className="py-10 text-center rounded-2xl bg-white border border-slate-200">
-        <p className="text-[14px] font-semibold text-slate-700">No hay pedidos pendientes sin reparto</p>
-        <p className="text-[12.5px] text-slate-500 mt-1">Los pedidos se toman en Preventa.</p>
+        <p className="text-medio font-semibold text-slate-700">No hay pedidos pendientes sin reparto</p>
+        <p className="text-chico text-slate-500 mt-1">Los pedidos se toman en Preventa.</p>
       </div>
     );
   }
@@ -240,22 +240,22 @@ function OrderPicker({ orders, selected, setSelected }: { orders: any[]; selecte
             <button onClick={() => toggle(ids, n < ids.length)} className="w-full px-4 py-3 flex items-center gap-3 bg-slate-50 border-b border-slate-100 cursor-pointer">
               <Box on={n === ids.length} partial={n > 0} />
               <span className="flex-1 text-left">
-                <span className="block text-[15px] font-bold text-slate-900">{zone}</span>
-                <span className="block text-[12px] text-slate-500">{plural(list.length, 'pedido', 'pedidos')} · {plural(bultos, 'bulto', 'bultos')}</span>
+                <span className="block text-medio font-bold text-slate-900">{zone}</span>
+                <span className="block text-chico text-slate-500">{plural(list.length, 'pedido', 'pedidos')} · {plural(bultos, 'bulto', 'bultos')}</span>
               </span>
-              <span className="text-[13.5px] font-bold text-slate-800">{money(list.reduce((s, o) => s + (o.total || 0), 0))}</span>
+              <span className="text-cuerpo font-bold text-slate-800">{money(list.reduce((s, o) => s + (o.total || 0), 0))}</span>
             </button>
             <div className="divide-y divide-slate-100">
               {list.map((o) => (
                 <button key={o.id} onClick={() => toggle([o.id], !selected.has(o.id))} className="w-full px-4 py-2.5 flex items-center gap-3 text-left cursor-pointer hover:bg-slate-50">
                   <Box on={selected.has(o.id)} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-semibold text-slate-900 truncate">{o.client?.name || 'Sin cliente'}</span>
-                    <span className="block text-[12px] text-slate-500 truncate">Pedido N° {o.orderNumber}{o.client?.address ? ` · ${o.client.address}` : ''}</span>
+                    <span className="block text-medio font-semibold text-slate-900 truncate">{o.client?.name || 'Sin cliente'}</span>
+                    <span className="block text-chico text-slate-500 truncate">Pedido N° {o.orderNumber}{o.client?.address ? ` · ${o.client.address}` : ''}</span>
                   </span>
                   <span className="text-right shrink-0">
-                    <span className="block text-[13.5px] font-bold text-slate-800">{money(o.total)}</span>
-                    <span className="block text-[11.5px] text-slate-500">{[bultosOf(o) ? plural(bultosOf(o), 'bulto', 'bultos') : '', looseOf(o) ? `${qty(looseOf(o))} u.` : ''].filter(Boolean).join(' + ')}</span>
+                    <span className="block text-cuerpo font-bold text-slate-800">{money(o.total)}</span>
+                    <span className="block text-chico text-slate-500">{[bultosOf(o) ? plural(bultosOf(o), 'bulto', 'bultos') : '', looseOf(o) ? `${qty(looseOf(o))} u.` : ''].filter(Boolean).join(' + ')}</span>
                   </span>
                 </button>
               ))}
@@ -338,30 +338,30 @@ function RunBuilder({ initialZone, onCancel, onCreated }: { initialZone?: string
     }
   };
 
-  const input = 'w-full h-11 px-3.5 rounded-xl bg-white border border-slate-300 text-[14.5px] outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15';
+  const input = 'w-full h-11 px-3.5 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15';
 
   return (
     <div className="h-full flex flex-col bg-slate-50">
       <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 px-3 py-2.5 flex items-center gap-2">
         <button onClick={onCancel} className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Volver"><ArrowLeft className="w-5 h-5 text-slate-700" /></button>
-        <p className="text-[16px] font-bold text-slate-900">Armar reparto</p>
+        <p className="text-grande font-bold text-slate-900">Armar reparto</p>
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 py-4 space-y-5 pb-36">
                     <section data-tour="armar-when" className="space-y-3">
-            <h2 className="text-[15px] font-bold text-slate-900">¿Cuándo sale y quién lo lleva?</h2>
+            <h2 className="text-medio font-bold text-slate-900">¿Cuándo sale y quién lo lleva?</h2>
             <div className="flex gap-2 flex-wrap">
               {[[0, 'Hoy'], [1, 'Mañana']].map(([off, l]) => (
                 <button key={l as string} onClick={() => setDate(isoDay(off as number))} className={chip(date === isoDay(off as number))}>{l}</button>
               ))}
               <label className={`${chip(date !== isoDay(0) && date !== isoDay(1))} flex items-center gap-1.5`}>
                 <CalendarDays className="w-3.5 h-3.5" />
-                <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="bg-transparent outline-none text-[13px]" aria-label="Fecha del reparto" />
+                <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="bg-transparent outline-none text-cuerpo" aria-label="Fecha del reparto" />
               </label>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[12.5px] font-bold text-slate-600 mb-1">Chofer</label>
+                <label className="block text-chico font-bold text-slate-600 mb-1">Chofer</label>
                                 {users.length > 1 && (
                   <div className="flex gap-1.5 flex-wrap mb-1.5">
                     {users.slice(0, 6).map((u) => (
@@ -375,7 +375,7 @@ function RunBuilder({ initialZone, onCancel, onCreated }: { initialZone?: string
                 <datalist id="run-drivers">{Array.from(new Set([...users.map((u) => u.name), ...drivers])).map((d) => <option key={d} value={d} />)}</datalist>
               </div>
               <div>
-                <label className="block text-[12.5px] font-bold text-slate-600 mb-1">Vehículo <span className="font-normal text-slate-400">(opcional)</span></label>
+                <label className="block text-chico font-bold text-slate-600 mb-1">Vehículo <span className="font-normal text-slate-400">(opcional)</span></label>
                 <input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="Ej.: Camioneta blanca" className={input} />
               </div>
             </div>
@@ -383,14 +383,14 @@ function RunBuilder({ initialZone, onCancel, onCreated }: { initialZone?: string
 
                     <section data-tour="armar-orders" className="space-y-3">
             <div className="flex items-end justify-between gap-3">
-              <h2 className="text-[15px] font-bold text-slate-900">¿Qué pedidos salen?</h2>
+              <h2 className="text-medio font-bold text-slate-900">¿Qué pedidos salen?</h2>
               {orders && orders.length > 0 && (
-                <button onClick={() => setSelected(selected.size === orders.length ? new Set() : new Set(orders.map((o) => o.id)))} className="text-[13px] font-bold text-rose-700 cursor-pointer">
+                <button onClick={() => setSelected(selected.size === orders.length ? new Set() : new Set(orders.map((o) => o.id)))} className="text-cuerpo font-bold text-rose-700 cursor-pointer">
                   {selected.size === orders.length ? 'Quitar todos' : 'Elegir todos'}
                 </button>
               )}
             </div>
-            <p className="text-[12.5px] text-slate-500 -mt-2">Tocá una localidad para elegir todos sus pedidos, o elegilos de a uno.</p>
+            <p className="text-chico text-slate-500 -mt-2">Tocá una localidad para elegir todos sus pedidos, o elegilos de a uno.</p>
             {orders === null ? <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 text-slate-400 animate-spin" /></div>
               : <OrderPicker orders={orders} selected={selected} setSelected={setSelected} />}
           </section>
@@ -399,10 +399,10 @@ function RunBuilder({ initialZone, onCancel, onCreated }: { initialZone?: string
       <div className="sticky bottom-0 bg-white border-t border-slate-200 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-[0_-8px_24px_-16px_rgba(15,23,42,0.35)]">
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[12px] text-slate-500 truncate">{chosen.length ? `${plural(chosen.length, 'parada', 'paradas')} · ${plural(sumBultos, 'bulto', 'bultos')}` : 'Elegí los pedidos'}</p>
+            <p className="text-chico text-slate-500 truncate">{chosen.length ? `${plural(chosen.length, 'parada', 'paradas')} · ${plural(sumBultos, 'bulto', 'bultos')}` : 'Elegí los pedidos'}</p>
             <p className="text-[21px] font-bold text-slate-900 leading-tight">{money(sumTotal)}</p>
           </div>
-                    <button data-tour="armar-create" onClick={create} disabled={saving || !chosen.length} className="h-12 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-[15px] font-bold cursor-pointer flex items-center gap-2">
+                    <button data-tour="armar-create" onClick={create} disabled={saving || !chosen.length} className="h-12 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-medio font-bold cursor-pointer flex items-center gap-2">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />} Armar reparto
           </button>
         </div>
@@ -548,7 +548,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
     const stops = liveOrders(r).filter((o: any) => o.status === 'BILLED' && o.saleId);
     if (stops.length && stops.every((o: any) => o.deliveryStatus)) setSettling(true);
   };
-  const actionBtn = 'flex-1 min-w-[110px] h-12 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-[13.5px] font-bold text-slate-800 flex items-center justify-center gap-2 cursor-pointer';
+  const actionBtn = 'flex-1 min-w-[110px] h-12 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-cuerpo font-bold text-slate-800 flex items-center justify-center gap-2 cursor-pointer';
   const baseName = `Reparto_${run.runNumber}_${new Date(run.date).toISOString().slice(0, 10)}`;
 
   return (
@@ -556,10 +556,10 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 px-3 py-2.5 flex items-center gap-2">
         <button onClick={onBack} className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Volver"><ArrowLeft className="w-5 h-5 text-slate-700" /></button>
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-bold text-slate-900 leading-tight truncate">{dayLabel(run.date)}</p>
-          <p className="text-[12px] text-slate-500 truncate">Reparto N° {run.runNumber}</p>
+          <p className="text-grande font-bold text-slate-900 leading-tight truncate">{dayLabel(run.date)}</p>
+          <p className="text-chico text-slate-500 truncate">Reparto N° {run.runNumber}</p>
         </div>
-        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${st.cls}`}>{st.label}</span>
+        <span className={`text-nota font-bold px-2.5 py-1 rounded-full border ${st.cls}`}>{st.label}</span>
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -567,11 +567,11 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     <div data-tour="ruta-driver" className="grid grid-cols-2 gap-2">
             <button onClick={() => !isDriver && editField('driverName', 'Nombre del chofer')} className="text-left px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-slate-300">
               <p className="text-nota font-semibold text-slate-500">Chofer</p>
-              <p className="text-[14.5px] font-bold text-slate-900 truncate">{run.driverName || <span className="text-slate-400 font-medium">Sin asignar</span>}</p>
+              <p className="text-medio font-bold text-slate-900 truncate">{run.driverName || <span className="text-slate-400 font-medium">Sin asignar</span>}</p>
             </button>
             <button onClick={() => !isDriver && editField('vehicle', 'Vehículo')} className="text-left px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-slate-300">
               <p className="text-nota font-semibold text-slate-500">Vehículo</p>
-              <p className="text-[14.5px] font-bold text-slate-900 truncate">{run.vehicle || <span className="text-slate-400 font-medium">Sin indicar</span>}</p>
+              <p className="text-medio font-bold text-slate-900 truncate">{run.vehicle || <span className="text-slate-400 font-medium">Sin indicar</span>}</p>
             </button>
           </div>
 
@@ -579,14 +579,14 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
             {[['Paradas', String(orders.length)], ['Bultos', qty(bultos)], ['A cobrar', money(total)]].map(([l, v]) => (
               <div key={l} className="px-3 py-2.5 rounded-xl bg-white border border-slate-200">
                 <p className="text-nota font-semibold text-slate-500">{l}</p>
-                <p className="text-[16px] font-bold text-slate-900 truncate">{v}</p>
+                <p className="text-grande font-bold text-slate-900 truncate">{v}</p>
               </div>
             ))}
           </div>
 
                                         {run.status === 'ARMANDO' && <ShortagesBanner shortages={run.shortages} />}
           {run.status === 'CERRADO' && run.expensesTotal > 0 && (
-            <div className="px-4 py-3 rounded-2xl bg-white border border-slate-200 text-[13px] text-slate-700">
+            <div className="px-4 py-3 rounded-2xl bg-white border border-slate-200 text-cuerpo text-slate-700">
               <span className="font-bold text-slate-900">Gastos del reparto: {money(run.expensesTotal)}</span>
               {(() => { try { return ` · ${JSON.parse(run.expenses || '[]').map((e: any) => `${e.concept} ${money(e.amount)}`).join(' · ')}`; } catch { return ''; } })()}
             </div>
@@ -606,7 +606,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
                     <div data-tour="ruta-tabs" className="flex p-1 rounded-xl bg-slate-200/60">
             {([['ruta', 'Paradas'], ['carga', 'Qué se carga']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`flex-1 h-9 rounded-lg text-[13.5px] font-bold cursor-pointer ${tab === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>{l}</button>
+              <button key={k} onClick={() => setTab(k)} className={`flex-1 h-9 rounded-lg text-cuerpo font-bold cursor-pointer ${tab === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>{l}</button>
             ))}
           </div>
 
@@ -616,13 +616,13 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <div className="flex items-center justify-between gap-2 px-1">
                   {picking ? (
                     <>
-                      <button onClick={() => setPicked(new Set(routeStops.filter((o: any) => !o.deliveryStatus).map((o: any) => o.id)))} className="text-[13px] font-bold text-rose-700 cursor-pointer">Elegir las sin registrar</button>
-                      <button onClick={() => { setPicking(false); setPicked(new Set()); }} className="text-[13px] font-bold text-slate-500 cursor-pointer">Cancelar</button>
+                      <button onClick={() => setPicked(new Set(routeStops.filter((o: any) => !o.deliveryStatus).map((o: any) => o.id)))} className="text-cuerpo font-bold text-rose-700 cursor-pointer">Elegir las sin registrar</button>
+                      <button onClick={() => { setPicking(false); setPicked(new Set()); }} className="text-cuerpo font-bold text-slate-500 cursor-pointer">Cancelar</button>
                     </>
                   ) : (
                     <>
-                      <span className="text-[12.5px] text-slate-500">¿Se entregaron varias sin problemas?</span>
-                                            <button data-tour="ruta-many" onClick={() => setPicking(true)} className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white text-[13px] font-bold text-slate-800 cursor-pointer hover:bg-slate-50 flex items-center gap-1.5">
+                      <span className="text-chico text-slate-500">¿Se entregaron varias sin problemas?</span>
+                                            <button data-tour="ruta-many" onClick={() => setPicking(true)} className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white text-cuerpo font-bold text-slate-800 cursor-pointer hover:bg-slate-50 flex items-center gap-1.5">
                         <Check className="w-4 h-4" /> Marcar varias
                       </button>
                     </>
@@ -635,48 +635,48 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
                   className={`rounded-2xl bg-white border px-3 py-3 flex items-start gap-3 ${picking && o.status === 'BILLED' ? 'cursor-pointer' : ''} ${picked.has(o.id) ? 'border-rose-500 ring-2 ring-rose-200' : 'border-slate-200'}`}>
                   {picking && o.status === 'BILLED' ? (
                     <span className={`w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 ${picked.has(o.id) ? 'bg-rose-600 border-rose-600' : 'border-slate-300 bg-white'}`}>
-                      {picked.has(o.id) ? <Check className="w-4 h-4 text-white" /> : <span className="text-[12px] font-bold text-slate-400">{i + 1}</span>}
+                      {picked.has(o.id) ? <Check className="w-4 h-4 text-white" /> : <span className="text-chico font-bold text-slate-400">{i + 1}</span>}
                     </span>
                   ) : (
-                    <span className="w-8 h-8 rounded-full bg-slate-900 text-white text-[13px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                    <span className="w-8 h-8 rounded-full bg-slate-900 text-white text-cuerpo font-bold flex items-center justify-center shrink-0">{i + 1}</span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-bold text-slate-900 leading-tight">{o.client?.name || 'Sin cliente'}</p>
-                    <p className="text-[12.5px] text-slate-500 mt-0.5">{[o.client?.address, o.client?.locality].filter(Boolean).join(', ') || 'Sin dirección'}</p>
-                    <p className="text-[12.5px] text-slate-700 mt-1">
+                    <p className="text-medio font-bold text-slate-900 leading-tight">{o.client?.name || 'Sin cliente'}</p>
+                    <p className="text-chico text-slate-500 mt-0.5">{[o.client?.address, o.client?.locality].filter(Boolean).join(', ') || 'Sin dirección'}</p>
+                    <p className="text-chico text-slate-700 mt-1">
                       <strong>{money(o.total)}</strong> · {bultosOf(o) ? plural(bultosOf(o), 'bulto', 'bultos') : ''}{bultosOf(o) && looseOf(o) ? ' + ' : ''}{looseOf(o) ? `${qty(looseOf(o))} u.` : ''} · N° {o.orderNumber}
                     </p>
-                                        {o.notes && <p className="text-[12px] text-slate-500 italic mt-0.5">{o.notes}</p>}
+                                        {o.notes && <p className="text-chico text-slate-500 italic mt-0.5">{o.notes}</p>}
                     {run.status !== 'CERRADO' && o.prevDebt > 0.009 && (
-                      <p className="text-[12px] font-semibold text-rose-700 mt-0.5">Debe {money(o.prevDebt)} de antes{o.prevCash || o.prevTransfer ? ` · pagó ${money((o.prevCash || 0) + (o.prevTransfer || 0))}` : ''}</p>
+                      <p className="text-chico font-semibold text-rose-700 mt-0.5">Debe {money(o.prevDebt)} de antes{o.prevCash || o.prevTransfer ? ` · pagó ${money((o.prevCash || 0) + (o.prevTransfer || 0))}` : ''}</p>
                     )}
                     {run.status !== 'ARMANDO' && (
                       <div className="mt-2 flex items-center gap-2 flex-wrap">
                         {o.deliveryStatus ? (
                           <>
-                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${DELIVERY_LABEL[o.deliveryStatus].cls}`}>{DELIVERY_LABEL[o.deliveryStatus].label}</span>
-                            <span className="text-[12px] text-slate-600">{o.deliveryStatus === 'NOT_DELIVERED' ? o.deliveryReason : paymentSummary(o)}</span>
+                            <span className={`text-nota font-bold px-2 py-0.5 rounded-full border ${DELIVERY_LABEL[o.deliveryStatus].cls}`}>{DELIVERY_LABEL[o.deliveryStatus].label}</span>
+                            <span className="text-chico text-slate-600">{o.deliveryStatus === 'NOT_DELIVERED' ? o.deliveryReason : paymentSummary(o)}</span>
                           </>
                         ) : (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border bg-white text-slate-500 border-slate-200">Sin registrar</span>
+                          <span className="text-nota font-bold px-2 py-0.5 rounded-full border bg-white text-slate-500 border-slate-200">Sin registrar</span>
                         )}
                       </div>
                     )}
                     <div className="flex flex-wrap gap-2 mt-2">
                       {(o.client?.address || o.client?.locality) && (
-                                                <a data-tour="ruta-contact" href={mapsUrl(o.client)} target="_blank" rel="noreferrer" className="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 text-[12px] font-bold flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> Mapa</a>
+                                                <a data-tour="ruta-contact" href={mapsUrl(o.client)} target="_blank" rel="noreferrer" className="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 text-chico font-bold flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> Mapa</a>
                       )}
                       {o.client?.phone && (
-                        <a href={`tel:${o.client.phone.replace(/[^\d+]/g, '')}`} className="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 text-[12px] font-bold flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> Llamar</a>
+                        <a href={`tel:${o.client.phone.replace(/[^\d+]/g, '')}`} className="h-8 px-2.5 rounded-lg bg-slate-100 text-slate-700 text-chico font-bold flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> Llamar</a>
                       )}
                       {run.status !== 'ARMANDO' && o.saleId && !picking && (
                         <button onClick={() => openRemito(o)} disabled={loadingNote === o.id} title={o.client?.phone ? `Mandar el remito por WhatsApp al ${o.client.phone}` : 'Ver, imprimir o mandar el remito'}
-                          className="h-8 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-[12px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                          className="h-8 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-chico font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50">
                           {loadingNote === o.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />} Remito
                         </button>
                       )}
                       {run.status === 'EN_REPARTO' && o.status === 'BILLED' && !picking && (
-                                                <button data-tour="ruta-deliver" onClick={() => setDelivering(o)} className={`h-8 px-3 rounded-lg text-[12px] font-bold flex items-center gap-1 cursor-pointer ${o.deliveryStatus ? 'bg-slate-100 text-slate-700' : 'bg-rose-600 text-white'}`}>
+                                                <button data-tour="ruta-deliver" onClick={() => setDelivering(o)} className={`h-8 px-3 rounded-lg text-chico font-bold flex items-center gap-1 cursor-pointer ${o.deliveryStatus ? 'bg-slate-100 text-slate-700' : 'bg-rose-600 text-white'}`}>
                           <Check className="w-3.5 h-3.5" /> {o.deliveryStatus ? 'Corregir' : 'Registrar entrega'}
                         </button>
                       )}
@@ -692,7 +692,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 </div>
               ))}
               {arms && (
-                <button onClick={openAdd} className="w-full h-12 rounded-2xl border-2 border-dashed border-slate-300 text-slate-600 text-[14px] font-bold hover:border-slate-400 cursor-pointer flex items-center justify-center gap-2">
+                <button onClick={openAdd} className="w-full h-12 rounded-2xl border-2 border-dashed border-slate-300 text-slate-600 text-medio font-bold hover:border-slate-400 cursor-pointer flex items-center justify-center gap-2">
                   <Plus className="w-4 h-4" /> Agregar pedidos
                 </button>
               )}
@@ -701,12 +701,12 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100">
               {rows.map((r) => (
                 <div key={r.name + r.code} className="px-4 py-2.5 flex items-center gap-3">
-                  <span className="min-w-0 flex-1 text-[14px] font-semibold text-slate-900">{r.name}</span>
+                  <span className="min-w-0 flex-1 text-medio font-semibold text-slate-900">{r.name}</span>
                   <span className="text-right shrink-0">
-                    <span className="block text-[14.5px] font-bold text-slate-900">
+                    <span className="block text-medio font-bold text-slate-900">
                       {r.packs.size ? Array.from(r.packs.entries()).map(([size, n]) => `${qty(n)} ${n === 1 ? 'bulto' : 'bultos'}${r.packs.size > 1 ? ` x${size}` : ''}`).join(' + ') : `${qty(r.loose)} u.`}
                     </span>
-                    {r.packs.size > 0 && r.loose > 0 && <span className="block text-[12px] text-slate-500">+ {qty(r.loose)} sueltas</span>}
+                    {r.packs.size > 0 && r.loose > 0 && <span className="block text-chico text-slate-500">+ {qty(r.loose)} sueltas</span>}
                   </span>
                 </div>
               ))}
@@ -719,42 +719,42 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <div className="max-w-3xl mx-auto flex items-center gap-2">
           {editable ? (
             <>
-              {arms && <button onClick={undo} className="h-12 px-4 rounded-xl text-slate-600 text-[13.5px] font-bold hover:bg-slate-100 cursor-pointer flex items-center gap-1.5"><Undo2 className="w-4 h-4" /> Deshacer</button>}
+              {arms && <button onClick={undo} className="h-12 px-4 rounded-xl text-slate-600 text-cuerpo font-bold hover:bg-slate-100 cursor-pointer flex items-center gap-1.5"><Undo2 className="w-4 h-4" /> Deshacer</button>}
               <span className="flex-1" />
-                            <button data-tour="ruta-dispatch" onClick={() => setDispatching(true)} disabled={busy || !orders.length} className="h-12 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-[15px] font-bold cursor-pointer flex items-center gap-2">
+                            <button data-tour="ruta-dispatch" onClick={() => setDispatching(true)} disabled={busy || !orders.length} className="h-12 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-medio font-bold cursor-pointer flex items-center gap-2">
                 <Truck className="w-4 h-4" /> Salió a reparto
               </button>
             </>
           ) : run.status === 'EN_REPARTO' && picking ? (
             <>
               <div className="flex-1 min-w-0">
-                <p className="text-[12px] text-slate-500">{picked.size ? plural(picked.size, 'parada elegida', 'paradas elegidas') : 'Tocá las paradas entregadas'}</p>
-                <p className="text-[18px] font-bold text-slate-900 leading-tight">{money(pickedTotal)}</p>
+                <p className="text-chico text-slate-500">{picked.size ? plural(picked.size, 'parada elegida', 'paradas elegidas') : 'Tocá las paradas entregadas'}</p>
+                <p className="text-grande font-bold text-slate-900 leading-tight">{money(pickedTotal)}</p>
               </div>
-              <button onClick={() => setAskPay(true)} disabled={busy || !picked.size} className="h-12 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-[15px] font-bold cursor-pointer flex items-center gap-2 shrink-0">
+              <button onClick={() => setAskPay(true)} disabled={busy || !picked.size} className="h-12 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-medio font-bold cursor-pointer flex items-center gap-2 shrink-0">
                 <Check className="w-4 h-4" /> Marcar entregadas
               </button>
             </>
           ) : run.status === 'EN_REPARTO' ? (
             <>
-              <div className="flex-1 min-w-0 text-[12.5px] text-slate-500 px-1 truncate">
+              <div className="flex-1 min-w-0 text-chico text-slate-500 px-1 truncate">
                 {routeStops.filter((o: any) => o.deliveryStatus).length} de {routeStops.length} paradas registradas
               </div>
                                           {isDriver ? (
-                <p className="text-[12px] text-slate-500 text-right leading-snug max-w-[200px]">Al volver, el encargado cuenta la plata y cierra el reparto.</p>
+                <p className="text-chico text-slate-500 text-right leading-snug max-w-[200px]">Al volver, el encargado cuenta la plata y cierra el reparto.</p>
               ) : (
-                <button data-tour="ruta-settle" onClick={() => setSettling(true)} disabled={busy} className="h-12 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[15px] font-bold cursor-pointer flex items-center gap-2 shrink-0">
+                <button data-tour="ruta-settle" onClick={() => setSettling(true)} disabled={busy} className="h-12 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-medio font-bold cursor-pointer flex items-center gap-2 shrink-0">
                   <Flag className="w-4 h-4" /> {solo ? 'Terminé el reparto' : 'Volvió: rendir'}
                 </button>
               )}
             </>
           ) : (
             <div className="flex-1 grid grid-cols-3 gap-2 text-center">
-              <div><p className="text-nota font-semibold text-slate-500">Efectivo esperado</p><p className="text-[15px] font-bold text-slate-900">{money(run.expectedCash || 0)}</p></div>
-              <div><p className="text-nota font-semibold text-slate-500">Entregó</p><p className="text-[15px] font-bold text-slate-900">{run.cashReceived == null ? '—' : money(run.cashReceived)}</p></div>
+              <div><p className="text-nota font-semibold text-slate-500">Efectivo esperado</p><p className="text-medio font-bold text-slate-900">{money(run.expectedCash || 0)}</p></div>
+              <div><p className="text-nota font-semibold text-slate-500">Entregó</p><p className="text-medio font-bold text-slate-900">{run.cashReceived == null ? '—' : money(run.cashReceived)}</p></div>
               <div>
                 <p className="text-nota font-semibold text-slate-500">Diferencia</p>
-                {(() => { const d = run.cashReceived == null ? 0 : Math.round((run.cashReceived - (run.expectedCash || 0)) * 100) / 100; return <p className={`text-[15px] font-bold ${Math.abs(d) < 0.01 ? 'text-emerald-700' : d < 0 ? 'text-rose-700' : 'text-amber-700'}`}>{Math.abs(d) < 0.01 ? 'Justa' : (d < 0 ? '−' : '+') + money(Math.abs(d))}</p>; })()}
+                {(() => { const d = run.cashReceived == null ? 0 : Math.round((run.cashReceived - (run.expectedCash || 0)) * 100) / 100; return <p className={`text-medio font-bold ${Math.abs(d) < 0.01 ? 'text-emerald-700' : d < 0 ? 'text-rose-700' : 'text-amber-700'}`}>{Math.abs(d) < 0.01 ? 'Justa' : (d < 0 ? '−' : '+') + money(Math.abs(d))}</p>; })()}
               </div>
             </div>
           )}
@@ -764,12 +764,12 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
       {askPay && (
         <div className="fixed inset-0 z-[200] bg-slate-900/50 flex items-end sm:items-center justify-center" onClick={() => setAskPay(false)}>
           <div role="dialog" aria-modal="true" aria-label="Cómo pagaron" className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-5 pb-[calc(env(safe-area-inset-bottom)+20px)] space-y-3" onClick={(e) => e.stopPropagation()}>
-            <p className="text-[17px] font-bold text-slate-900">¿Cómo pagaron?</p>
-            <p className="text-[13px] text-slate-500 -mt-1">Las {plural(picked.size, 'parada', 'paradas')} quedan como "Entregado todo" ({money(pickedTotal)}). Si alguna pagó distinto, corregila después.</p>
+            <p className="text-grande font-bold text-slate-900">¿Cómo pagaron?</p>
+            <p className="text-cuerpo text-slate-500 -mt-1">Las {plural(picked.size, 'parada', 'paradas')} quedan como "Entregado todo" ({money(pickedTotal)}). Si alguna pagó distinto, corregila después.</p>
             {([['cash', 'Todas en efectivo'], ['transfer', 'Todas por transferencia'], ['debt', 'Ninguna pagó (a cuenta corriente)']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => markMany(k)} disabled={busy} className="w-full h-12 rounded-xl border-2 border-slate-200 hover:border-slate-900 text-[14.5px] font-bold text-slate-800 cursor-pointer disabled:opacity-50">{l}</button>
+              <button key={k} onClick={() => markMany(k)} disabled={busy} className="w-full h-12 rounded-xl border-2 border-slate-200 hover:border-slate-900 text-medio font-bold text-slate-800 cursor-pointer disabled:opacity-50">{l}</button>
             ))}
-            <button onClick={() => setAskPay(false)} className="w-full h-10 text-[13.5px] font-semibold text-slate-500 cursor-pointer">Cancelar</button>
+            <button onClick={() => setAskPay(false)} className="w-full h-10 text-cuerpo font-semibold text-slate-500 cursor-pointer">Cancelar</button>
           </div>
         </div>
       )}
@@ -794,12 +794,12 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <div className="fixed inset-0 z-[200] bg-slate-900/50 flex items-end sm:items-center justify-center" onClick={() => setAdding(null)}>
           <div className="w-full sm:max-w-2xl bg-slate-50 rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 flex items-center justify-between border-b border-slate-200">
-              <p className="text-[16px] font-bold text-slate-900">Agregar pedidos al reparto</p>
+              <p className="text-grande font-bold text-slate-900">Agregar pedidos al reparto</p>
               <button onClick={() => setAdding(null)} className="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Cerrar"><X className="w-5 h-5 text-slate-500" /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-4"><OrderPicker orders={adding} selected={addSel} setSelected={setAddSel} /></div>
             <div className="px-5 py-3.5 border-t border-slate-200 flex justify-end">
-              <button onClick={confirmAdd} disabled={!addSel.size || busy} className="h-11 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-[14px] font-bold cursor-pointer">
+              <button onClick={confirmAdd} disabled={!addSel.size || busy} className="h-11 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-medio font-bold cursor-pointer">
                 Agregar {addSel.size ? plural(addSel.size, 'pedido', 'pedidos') : ''}
               </button>
             </div>

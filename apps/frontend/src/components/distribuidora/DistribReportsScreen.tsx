@@ -152,7 +152,7 @@ export default function DistribReportsScreen() {
 
   const card = 'rounded-2xl bg-white border border-slate-200';
   const th = 'px-3 py-2 text-left text-chico font-semibold text-slate-500 whitespace-nowrap';
-  const td = 'px-3 py-2.5 text-[14px] text-slate-800 whitespace-nowrap';
+  const td = 'px-3 py-2.5 text-medio text-slate-800 whitespace-nowrap';
   const num = 'text-right tabular-nums';
 
   const body = useMemo(() => {
@@ -161,11 +161,11 @@ export default function DistribReportsScreen() {
       return (
         <div className="space-y-3">
           <div className={`${card} p-4 flex flex-wrap items-center gap-3`}>
-            <label htmlFor="comision" className="text-[14px] font-semibold text-slate-800">Comisión de los vendedores</label>
+            <label htmlFor="comision" className="text-medio font-semibold text-slate-800">Comisión de los vendedores</label>
             <div className="flex items-center gap-1.5">
               <input id="comision" inputMode="decimal" value={commission} onChange={(e) => saveCommission(e.target.value)} placeholder="0"
-                className="w-20 h-10 px-3 rounded-xl border border-slate-300 text-[15px] text-right outline-none focus:border-rose-500" />
-              <span className="text-[14px] text-slate-600">% de lo entregado</span>
+                className="w-20 h-10 px-3 rounded-xl border border-slate-300 text-medio text-right outline-none focus:border-rose-500" />
+              <span className="text-medio text-slate-600">% de lo entregado</span>
             </div>
           </div>
           {phone ? (
@@ -182,13 +182,13 @@ export default function DistribReportsScreen() {
                 <td className={`${td} ${num}`}>{s.clients}</td>
                 <td className={`${td} ${num}`}>{money(s.ordered)}</td>
                 <td className={`${td} ${num} font-semibold`}>{money(s.delivered)}</td>
-                <td className={`${td} ${num} ${s.rejected > 0 ? 'text-rose-700' : ''}`}>{money(s.rejected)} <span className="text-[12px] text-slate-500">{pct(s.rejected, s.ordered - s.pending)}</span></td>
+                <td className={`${td} ${num} ${s.rejected > 0 ? 'text-rose-700' : ''}`}>{money(s.rejected)} <span className="text-chico text-slate-500">{pct(s.rejected, s.ordered - s.pending)}</span></td>
                 <td className={`${td} ${num} text-slate-500`}>{money(s.pending)}</td>
                 {pctNum ? <td className={`${td} ${num} font-bold text-emerald-700`}>{money(s.delivered * pctNum / 100)}</td> : null}
               </tr>
             ))}
           </Table>}
-          <p className="text-[12.5px] text-slate-500">La comisión se calcula sobre lo entregado: lo rechazado y lo que todavía no salió no cuentan.{isOwner ? <> El % de cada vendedor y los pagos del mes están en <button onClick={() => setTab('commissions')} className="font-semibold text-rose-700 underline underline-offset-2 cursor-pointer">Comisiones</button>.</> : null}</p>
+          <p className="text-chico text-slate-500">La comisión se calcula sobre lo entregado: lo rechazado y lo que todavía no salió no cuentan.{isOwner ? <> El % de cada vendedor y los pagos del mes están en <button onClick={() => setTab('commissions')} className="font-semibold text-rose-700 underline underline-offset-2 cursor-pointer">Comisiones</button>.</> : null}</p>
         </div>
       );
     }
@@ -250,13 +250,13 @@ export default function DistribReportsScreen() {
       if (!data.lostClients.length) return <Empty text="Todos los clientes que venían comprando pidieron en las últimas 3 semanas." />;
       return (
         <div className="space-y-2">
-          <p className="text-[13px] text-slate-600">Venían comprando y hace más de 3 semanas que no piden. Ordenados por lo que suelen comprar.</p>
+          <p className="text-cuerpo text-slate-600">Venían comprando y hace más de 3 semanas que no piden. Ordenados por lo que suelen comprar.</p>
           <div className={`${card} divide-y divide-slate-100`}>
             {data.lostClients.map((c: any) => (
               <div key={c.clientId} className="px-4 py-3 flex items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold text-slate-900 truncate">{c.name}</p>
-                  <p className="text-[12.5px] text-slate-500">{c.locality || 'Sin localidad'} · último pedido hace {c.days} días · suele pedir {money(c.average)}</p>
+                  <p className="text-medio font-semibold text-slate-900 truncate">{c.name}</p>
+                  <p className="text-chico text-slate-500">{c.locality || 'Sin localidad'} · último pedido hace {c.days} días · suele pedir {money(c.average)}</p>
                 </div>
                 {c.phone && (
                   <>
@@ -277,13 +277,13 @@ export default function DistribReportsScreen() {
           {data.debtByZone.map((z: any) => (
             <div key={z.zone} className={card}>
               <div className="px-4 py-3 flex items-center justify-between border-b border-slate-100">
-                <p className="text-[15px] font-bold text-slate-900">{z.zone}</p>
-                <p className="text-[15px] font-bold text-rose-700 tabular-nums">{money(z.total)}</p>
+                <p className="text-medio font-bold text-slate-900">{z.zone}</p>
+                <p className="text-medio font-bold text-rose-700 tabular-nums">{money(z.total)}</p>
               </div>
               <div className="divide-y divide-slate-100">
                 {z.clients.map((c: any) => (
-                  <div key={c.id} className="px-4 py-2.5 flex items-center justify-between text-[14px]">
-                    <span className="text-slate-800 truncate">{c.name}{c.overLimit && <span className="ml-2 text-[11.5px] font-bold text-rose-700">pasó su límite</span>}</span>
+                  <div key={c.id} className="px-4 py-2.5 flex items-center justify-between text-medio">
+                    <span className="text-slate-800 truncate">{c.name}{c.overLimit && <span className="ml-2 text-chico font-bold text-rose-700">pasó su límite</span>}</span>
                     <span className="tabular-nums text-slate-700 shrink-0">{money(c.balance)}</span>
                   </div>
                 ))}
@@ -297,19 +297,19 @@ export default function DistribReportsScreen() {
     if (!buy?.length) return <Empty text="Con el stock que hay alcanza para los pedidos pendientes y el stock mínimo." />;
     return (
       <div className="space-y-3">
-        <p className="text-[13px] text-slate-600">Lo que falta para cubrir los pedidos que todavía no salieron y dejar el stock mínimo de cada producto, en bultos enteros.</p>
+        <p className="text-cuerpo text-slate-600">Lo que falta para cubrir los pedidos que todavía no salieron y dejar el stock mínimo de cada producto, en bultos enteros.</p>
         {buy.map((s: any) => (
           <div key={s.supplierId || 'sin'} className={card}>
             <div className="px-4 py-3 flex items-center justify-between border-b border-slate-100">
-              <p className="text-[15px] font-bold text-slate-900">{s.supplier}</p>
-              {s.cost > 0 && <p className="text-[13px] text-slate-600 tabular-nums">aprox. {money(s.cost)}</p>}
+              <p className="text-medio font-bold text-slate-900">{s.supplier}</p>
+              {s.cost > 0 && <p className="text-cuerpo text-slate-600 tabular-nums">aprox. {money(s.cost)}</p>}
             </div>
             <div className="divide-y divide-slate-100">
               {s.items.map((it: any) => (
-                <div key={it.productId} className="px-4 py-2.5 flex items-center gap-3 text-[14px]">
+                <div key={it.productId} className="px-4 py-2.5 flex items-center gap-3 text-medio">
                   <span className="min-w-0 flex-1">
                     <span className="block text-slate-800 truncate">{it.name}</span>
-                    <span className="block text-[12px] text-slate-500">Hay {qty(it.stock)} · pedidos {qty(it.committed)}{it.minStock ? ` · mínimo ${qty(it.minStock)}` : ''}</span>
+                    <span className="block text-chico text-slate-500">Hay {qty(it.stock)} · pedidos {qty(it.committed)}{it.minStock ? ` · mínimo ${qty(it.minStock)}` : ''}</span>
                   </span>
                   <span className="shrink-0 text-right font-bold text-slate-900 tabular-nums">{it.bultos ? `${qty(it.bultos)} bulto(s)` : `${qty(it.units)} u.`}</span>
                 </div>
@@ -342,7 +342,7 @@ export default function DistribReportsScreen() {
 
         {!phone && <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
           {PERIODS.map(([k, l]) => (
-            <button key={k} onClick={() => setPeriod(k)} className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-semibold border cursor-pointer ${period === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{l}</button>
+            <button key={k} onClick={() => setPeriod(k)} className={`shrink-0 h-9 px-3.5 rounded-full text-cuerpo font-semibold border cursor-pointer ${period === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{l}</button>
           ))}
         </div>}
 
@@ -357,7 +357,7 @@ export default function DistribReportsScreen() {
 
         <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
           {TABS.filter(([k]) => k !== 'commissions' || isOwner).map(([k, l, Icon]) => (
-            <button key={k} onClick={() => setTab(k)} className={`shrink-0 h-10 px-3.5 rounded-xl text-[13.5px] font-semibold border cursor-pointer flex items-center gap-1.5 ${tab === k ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-200'}`}>
+            <button key={k} onClick={() => setTab(k)} className={`shrink-0 h-10 px-3.5 rounded-xl text-cuerpo font-semibold border cursor-pointer flex items-center gap-1.5 ${tab === k ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-200'}`}>
               <Icon className="w-4 h-4" /> {l}
             </button>
           ))}
@@ -381,16 +381,16 @@ function PhoneList({ items }: { items: { key: string; title: string; value: stri
       {items.map((it) => (
         <div key={it.key} className="px-4 py-3">
           <div className="flex items-baseline gap-3">
-            <p className="flex-1 min-w-0 text-[15px] font-semibold text-slate-900 truncate">{it.title}</p>
-            <p className="shrink-0 text-[15px] font-bold text-slate-900 tabular-nums">{it.value}</p>
+            <p className="flex-1 min-w-0 text-medio font-semibold text-slate-900 truncate">{it.title}</p>
+            <p className="shrink-0 text-medio font-bold text-slate-900 tabular-nums">{it.value}</p>
           </div>
           {(it.sub || it.valueLabel) && (
             <div className="flex items-baseline gap-3">
-              <p className="flex-1 min-w-0 text-[12.5px] text-slate-500">{it.sub}</p>
-              {it.valueLabel && <p className="shrink-0 text-[11.5px] text-slate-400">{it.valueLabel}</p>}
+              <p className="flex-1 min-w-0 text-chico text-slate-500">{it.sub}</p>
+              {it.valueLabel && <p className="shrink-0 text-chico text-slate-400">{it.valueLabel}</p>}
             </div>
           )}
-          {it.extra && <p className="mt-1 text-[13px] font-bold text-emerald-700">{it.extra}</p>}
+          {it.extra && <p className="mt-1 text-cuerpo font-bold text-emerald-700">{it.extra}</p>}
         </div>
       ))}
     </div>
@@ -418,5 +418,5 @@ function Table({ head, th, card, children }: { head: string[]; th: string; card:
 }
 
 function Empty({ text }: { text: string }) {
-  return <div className="rounded-2xl bg-white border border-slate-200 px-4 py-10 text-center text-[14px] text-slate-600">{text}</div>;
+  return <div className="rounded-2xl bg-white border border-slate-200 px-4 py-10 text-center text-medio text-slate-600">{text}</div>;
 }

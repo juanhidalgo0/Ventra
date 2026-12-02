@@ -42,10 +42,10 @@ export function WeightDelta({ from, to, goalWeight, className = '' }: { from?: n
 export function Stat({ label, value, unit, hint, chip }: { label: string; value: string; unit?: string; hint?: React.ReactNode; chip?: { label: string; tone: keyof typeof TONE } | null }) {
   return (
     <div className="rounded-2xl bg-white border border-slate-200/80 px-4 py-3.5 min-w-0">
-      <p className="text-[12px] font-medium text-slate-500">{label}</p>
-      <p className="mt-0.5 text-[22px] font-bold text-slate-900 tabular-nums leading-tight truncate">{value}{unit && value !== '—' && <span className="text-[13px] font-semibold text-slate-400 ml-1">{unit}</span>}</p>
-      {hint && <p className="text-[12px] text-slate-500 mt-0.5 truncate">{hint}</p>}
-      {chip && <span className={`inline-block mt-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ring-1 ring-inset ${TONE[chip.tone]}`}>{chip.label}</span>}
+      <p className="text-chico font-medium text-slate-500">{label}</p>
+      <p className="mt-0.5 text-[22px] font-bold text-slate-900 tabular-nums leading-tight truncate">{value}{unit && value !== '—' && <span className="text-cuerpo font-semibold text-slate-400 ml-1">{unit}</span>}</p>
+      {hint && <p className="text-chico text-slate-500 mt-0.5 truncate">{hint}</p>}
+      {chip && <span className={`inline-block mt-1.5 text-nota font-semibold px-2 py-0.5 rounded-full ring-1 ring-inset ${TONE[chip.tone]}`}>{chip.label}</span>}
     </div>
   );
 }
@@ -60,6 +60,6 @@ export function alertsOf(p: Patient): { label: string; text: string }[] {
 
 export function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={`h-9 px-3.5 rounded-full text-[13px] font-semibold border shrink-0 ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{children}</button>
+    <button onClick={onClick} className={`h-9 px-3.5 rounded-full text-cuerpo font-semibold border shrink-0 ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{children}</button>
   );
 }

@@ -44,13 +44,13 @@ export default function PatientScreen() {
   const sorted = useMemo(() => [...consultas].sort(byDate), [consultas]);
   const points = useMemo(() => (p ? evolution(sorted, p) : []), [sorted, p]);
 
-  if (error) return <p className="p-10 text-center text-[14px] text-slate-500">{error}</p>;
+  if (error) return <p className="p-10 text-center text-medio text-slate-500">{error}</p>;
   if (p === undefined) return <div className="flex-1 flex items-center justify-center"><span className="w-7 h-7 border-[3px] border-rose-600 border-t-transparent rounded-full animate-spin" /></div>;
   if (p === null) {
     return (
       <div className="p-10 text-center">
-        <p className="text-[14px] text-slate-500">No encontramos este paciente.</p>
-        <button onClick={() => navigate('/pacientes')} className="mt-4 h-10 px-4 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold">Ver pacientes</button>
+        <p className="text-medio text-slate-500">No encontramos este paciente.</p>
+        <button onClick={() => navigate('/pacientes')} className="mt-4 h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold">Ver pacientes</button>
       </div>
     );
   }
@@ -68,11 +68,11 @@ export default function PatientScreen() {
     <div className="flex items-center gap-2">
       {p.phone && (
         <a href={`https://wa.me/${waPhone(p.phone)}`} target="_blank" rel="noopener" title="WhatsApp"
-          className={`h-10 ${mobile ? 'w-10 bg-white/15' : 'px-3.5 bg-[#1FAF55] text-white'} rounded-full flex items-center justify-center gap-1.5 text-[13px] font-semibold`}>
+          className={`h-10 ${mobile ? 'w-10 bg-white/15' : 'px-3.5 bg-[#1FAF55] text-white'} rounded-full flex items-center justify-center gap-1.5 text-cuerpo font-semibold`}>
           <MessageCircle className="w-4.5 h-4.5" />{!mobile && 'WhatsApp'}
         </a>
       )}
-      <button onClick={() => setShare('portal')} title="Link del paciente: su plan, su evolución y la ficha previa" className={`h-10 ${mobile ? 'w-10 bg-white/15' : 'px-3.5 bg-white border border-slate-200 text-slate-700'} rounded-full flex items-center justify-center gap-1.5 text-[13px] font-semibold`}><PortalIcon className="w-4 h-4" />{!mobile && 'Su link'}</button>
+      <button onClick={() => setShare('portal')} title="Link del paciente: su plan, su evolución y la ficha previa" className={`h-10 ${mobile ? 'w-10 bg-white/15' : 'px-3.5 bg-white border border-slate-200 text-slate-700'} rounded-full flex items-center justify-center gap-1.5 text-cuerpo font-semibold`}><PortalIcon className="w-4 h-4" />{!mobile && 'Su link'}</button>
       <button onClick={() => setShare('video')} title="Videollamada" className={`h-10 w-10 rounded-full flex items-center justify-center ${mobile ? 'bg-white/15' : 'bg-white border border-slate-200 text-slate-600'}`}><VideoIcon className="w-4 h-4" /></button>
       <button onClick={() => setEditing(true)} title="Editar datos" className={`h-10 w-10 rounded-full flex items-center justify-center ${mobile ? 'bg-white/15' : 'bg-white border border-slate-200 text-slate-600'}`}><Pencil className="w-4 h-4" /></button>
       <button onClick={archive} title={p.archived ? 'Volver a activar' : 'Archivar'} className={`h-10 w-10 rounded-full flex items-center justify-center ${mobile ? 'bg-white/15' : 'bg-white border border-slate-200 text-slate-600'}`}>{p.archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}</button>
@@ -84,8 +84,8 @@ export default function PatientScreen() {
       {TABS.map(([t, text]) => (
         <button key={t} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined}
           className={mobile
-            ? `h-9 px-3.5 rounded-full text-[13px] font-semibold shrink-0 ${tab === t ? 'bg-white text-rose-700' : 'text-white/85'}`
-            : `h-10 px-3.5 text-[13.5px] font-semibold shrink-0 border-b-2 ${tab === t ? 'border-rose-600 text-rose-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+            ? `h-9 px-3.5 rounded-full text-cuerpo font-semibold shrink-0 ${tab === t ? 'bg-white text-rose-700' : 'text-white/85'}`
+            : `h-10 px-3.5 text-cuerpo font-semibold shrink-0 border-b-2 ${tab === t ? 'border-rose-600 text-rose-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
           {text}{t === 'consultas' && consultas.length ? ` (${consultas.length})` : ''}
         </button>
       ))}
@@ -94,7 +94,7 @@ export default function PatientScreen() {
 
   const content = (
     <div className={`${mobile ? 'px-4 py-4 pb-24' : 'px-6 py-5 max-w-5xl w-full mx-auto'} space-y-3`}>
-      {p.archived && <p className="rounded-xl bg-slate-100 text-slate-600 text-[13px] px-3 py-2.5">Paciente archivado. Su historia clínica sigue guardada.</p>}
+      {p.archived && <p className="rounded-xl bg-slate-100 text-slate-600 text-cuerpo px-3 py-2.5">Paciente archivado. Su historia clínica sigue guardada.</p>}
       {(tab === 'resumen' || tab === 'historia') && <IntakeBanner storeId={storeId!} p={p} />}
       {tab === 'resumen' && <Summary storeId={storeId!} p={p} consultas={sorted} points={points} onNew={newConsulta} onTab={setTab} />}
       {tab === 'consultas' && <Consultas storeId={storeId!} p={p} list={sorted} onNew={newConsulta} onEdit={(c) => setConsulta({ edit: c })} />}
@@ -121,7 +121,7 @@ export default function PatientScreen() {
         <ScreenHeader back title={p.name} subtitle={subtitle} action={actions}>{tabs}</ScreenHeader>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">{content}</div>
         {tab !== 'consultas' && tab !== 'historia' && tab !== 'plan' && (
-          <button onClick={newConsulta} className="absolute right-4 bottom-4 z-20 h-12 pl-4 pr-5 rounded-full bg-rose-600 text-white text-[14px] font-bold shadow-lg inline-flex items-center gap-1.5 active:scale-95 transition-transform">
+          <button onClick={newConsulta} className="absolute right-4 bottom-4 z-20 h-12 pl-4 pr-5 rounded-full bg-rose-600 text-white text-medio font-bold shadow-lg inline-flex items-center gap-1.5 active:scale-95 transition-transform">
             <Plus className="w-5 h-5" /> Consulta
           </button>
         )}
@@ -133,15 +133,15 @@ export default function PatientScreen() {
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
       <div className="bg-white border-b border-slate-200">
         <div className="max-w-5xl w-full mx-auto px-6 pt-5">
-          <button onClick={() => navigate('/pacientes')} className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4" /> Pacientes</button>
+          <button onClick={() => navigate('/pacientes')} className="inline-flex items-center gap-1 text-cuerpo font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4" /> Pacientes</button>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3">
             <span className="w-14 h-14 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center text-[19px] font-bold shrink-0">{initials(p.name)}</span>
             <div className="flex-1 min-w-[200px]">
-              <h1 className="text-[24px] font-bold text-slate-900 tracking-tight truncate">{p.name}</h1>
-              <p className="text-[13px] text-slate-500 truncate">{subtitle}{p.phone ? ` · ${p.phone}` : ''}</p>
+              <h1 className="text-titulo font-bold text-slate-900 tracking-tight truncate">{p.name}</h1>
+              <p className="text-cuerpo text-slate-500 truncate">{subtitle}{p.phone ? ` · ${p.phone}` : ''}</p>
             </div>
             {actions}
-            <button onClick={newConsulta} className="h-10 px-4 rounded-full bg-rose-600 text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 shrink-0"><Plus className="w-4 h-4" /> Nueva consulta</button>
+            <button onClick={newConsulta} className="h-10 px-4 rounded-full bg-rose-600 text-white text-cuerpo font-semibold inline-flex items-center gap-1.5 shrink-0"><Plus className="w-4 h-4" /> Nueva consulta</button>
           </div>
           <div className="mt-4">{tabs}</div>
         </div>
@@ -176,11 +176,11 @@ function Summary({ storeId, p, consultas, points, onNew, onTab }: { storeId: str
         {alerts.length > 0 && <Alerts alerts={alerts} />}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center">
           <ClipboardList className="w-10 h-10 text-rose-500 mx-auto" />
-          <p className="mt-3 text-[16px] font-bold text-slate-900">Primera consulta</p>
-          <p className="text-[13.5px] text-slate-500 mt-1 max-w-sm mx-auto">Cargá el peso, la talla y las medidas: calculamos IMC, % de grasa y calorías, y desde la segunda consulta ves la evolución en gráficos.</p>
+          <p className="mt-3 text-grande font-bold text-slate-900">Primera consulta</p>
+          <p className="text-cuerpo text-slate-500 mt-1 max-w-sm mx-auto">Cargá el peso, la talla y las medidas: calculamos IMC, % de grasa y calorías, y desde la segunda consulta ves la evolución en gráficos.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button onClick={onNew} className="h-11 px-5 rounded-xl bg-rose-600 text-white text-[14px] font-semibold">Cargar la consulta</button>
-            <button onClick={() => onTab('historia')} className="h-11 px-5 rounded-xl bg-slate-100 text-slate-700 text-[14px] font-semibold">Completar historia clínica</button>
+            <button onClick={onNew} className="h-11 px-5 rounded-xl bg-rose-600 text-white text-medio font-semibold">Cargar la consulta</button>
+            <button onClick={() => onTab('historia')} className="h-11 px-5 rounded-xl bg-slate-100 text-slate-700 text-medio font-semibold">Completar historia clínica</button>
           </div>
         </div>
         <PacksCard storeId={storeId} p={p} />
@@ -202,28 +202,28 @@ function Summary({ storeId, p, consultas, points, onNew, onTab }: { storeId: str
       <div className="grid lg:grid-cols-3 gap-2.5">
         <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-4">
           <EvolutionCharts points={points} goalWeight={p.goalWeight} compact />
-          <button onClick={() => onTab('mediciones')} className="mt-2 text-[13px] font-semibold text-rose-700 hover:underline">Ver todas las mediciones</button>
+          <button onClick={() => onTab('mediciones')} className="mt-2 text-cuerpo font-semibold text-rose-700 hover:underline">Ver todas las mediciones</button>
         </div>
         <div className="space-y-2.5">
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
-            <p className="flex items-center gap-1.5 text-[13px] font-bold text-slate-900"><Flame className="w-4 h-4 text-rose-600" /> Requerimiento de energía</p>
+            <p className="flex items-center gap-1.5 text-cuerpo font-bold text-slate-900"><Flame className="w-4 h-4 text-rose-600" /> Requerimiento de energía</p>
             {basal != null ? (
-              <div className="mt-2 space-y-1 text-[13px]">
+              <div className="mt-2 space-y-1 text-cuerpo">
                 <p className="flex justify-between"><span className="text-slate-500">Basal (Mifflin-St Jeor)</span><b className="tabular-nums">{basal.toLocaleString('es-AR')} kcal</b></p>
                 <p className="flex justify-between"><span className="text-slate-500">Basal (Harris-Benedict)</span><span className="tabular-nums text-slate-700">{hb?.toLocaleString('es-AR')} kcal</span></p>
                 {get != null ? (
                   <p className="flex justify-between pt-1 border-t border-slate-100"><span className="text-slate-500">Gasto total · {ACTIVITY[p.activity!].label.toLowerCase()}</span><b className="tabular-nums text-rose-700">{get.toLocaleString('es-AR')} kcal</b></p>
-                ) : <p className="text-[12px] text-slate-400 pt-1">Cargá la actividad física en sus datos para el gasto total.</p>}
+                ) : <p className="text-chico text-slate-400 pt-1">Cargá la actividad física en sus datos para el gasto total.</p>}
               </div>
-            ) : <p className="mt-1.5 text-[12.5px] text-slate-500">Para calcularlo falta: {missing.join(', ')}.</p>}
+            ) : <p className="mt-1.5 text-chico text-slate-500">Para calcularlo falta: {missing.join(', ')}.</p>}
           </div>
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
-            <p className="flex items-center gap-1.5 text-[13px] font-bold text-slate-900"><Target className="w-4 h-4 text-rose-600" /> Objetivo</p>
-            <p className="mt-1.5 text-[13px] text-slate-700">{p.goal || <span className="text-slate-400">Sin objetivo cargado.</span>}</p>
+            <p className="flex items-center gap-1.5 text-cuerpo font-bold text-slate-900"><Target className="w-4 h-4 text-rose-600" /> Objetivo</p>
+            <p className="mt-1.5 text-cuerpo text-slate-700">{p.goal || <span className="text-slate-400">Sin objetivo cargado.</span>}</p>
             {toGoal != null && (
-              <p className="mt-1 text-[12.5px] text-slate-500">{toGoal === 0 ? '¡Llegó a su peso objetivo!' : `Le ${toGoal > 0 ? 'faltan bajar' : 'faltan subir'} ${fmt(Math.abs(toGoal))} kg para ${fmt(p.goalWeight)} kg.`}</p>
+              <p className="mt-1 text-chico text-slate-500">{toGoal === 0 ? '¡Llegó a su peso objetivo!' : `Le ${toGoal > 0 ? 'faltan bajar' : 'faltan subir'} ${fmt(Math.abs(toGoal))} kg para ${fmt(p.goalWeight)} kg.`}</p>
             )}
-            {range && <p className="mt-1 text-[12px] text-slate-400">Peso con IMC normal para su talla: {fmt(range[0])} a {fmt(range[1])} kg.</p>}
+            {range && <p className="mt-1 text-chico text-slate-400">Peso con IMC normal para su talla: {fmt(range[0])} a {fmt(range[1])} kg.</p>}
           </div>
           <PacksCard storeId={storeId} p={p} />
         </div>
@@ -234,10 +234,10 @@ function Summary({ storeId, p, consultas, points, onNew, onTab }: { storeId: str
         if (!last.plan && !last.assessment) return null;
         return (
           <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
-            <p className="text-[13px] font-bold text-slate-900">Última consulta · {dayLabel(last.dateKey, true)}</p>
-            {last.assessment && <p className="mt-1.5 text-[13.5px] text-slate-700 whitespace-pre-line">{last.assessment}</p>}
-            {last.plan && <p className="mt-1.5 text-[13.5px] text-slate-700 whitespace-pre-line"><span className="font-semibold">Indicaciones: </span>{last.plan}</p>}
-            {p.nextControl && <p className="mt-2 text-[12.5px] font-semibold text-emerald-700">Próximo control: {dayLabel(p.nextControl, true)}</p>}
+            <p className="text-cuerpo font-bold text-slate-900">Última consulta · {dayLabel(last.dateKey, true)}</p>
+            {last.assessment && <p className="mt-1.5 text-cuerpo text-slate-700 whitespace-pre-line">{last.assessment}</p>}
+            {last.plan && <p className="mt-1.5 text-cuerpo text-slate-700 whitespace-pre-line"><span className="font-semibold">Indicaciones: </span>{last.plan}</p>}
+            {p.nextControl && <p className="mt-2 text-chico font-semibold text-emerald-700">Próximo control: {dayLabel(p.nextControl, true)}</p>}
           </div>
         );
       })()}
@@ -247,7 +247,7 @@ function Summary({ storeId, p, consultas, points, onNew, onTab }: { storeId: str
 
 function Alerts({ alerts }: { alerts: { label: string; text: string }[] }) {
   return (
-    <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-[13px] text-amber-900 space-y-0.5">
+    <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-cuerpo text-amber-900 space-y-0.5">
       {alerts.map((a) => <p key={a.label} className="flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" /><span><b>{a.label}:</b> {a.text}</span></p>)}
     </div>
   );
@@ -258,8 +258,8 @@ function Consultas({ storeId, p, list, onNew, onEdit }: { storeId: string; p: Pa
   const desc = [...list].reverse();
   return (
     <>
-      <button onClick={onNew} className="w-full h-12 rounded-2xl border-2 border-dashed border-rose-300 text-rose-700 text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-rose-50/50"><Plus className="w-4 h-4" /> Nueva consulta</button>
-      {desc.length === 0 && <p className="py-8 text-center text-[13.5px] text-slate-400">Todavía no hay consultas.</p>}
+      <button onClick={onNew} className="w-full h-12 rounded-2xl border-2 border-dashed border-rose-300 text-rose-700 text-medio font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-rose-50/50"><Plus className="w-4 h-4" /> Nueva consulta</button>
+      {desc.length === 0 && <p className="py-8 text-center text-cuerpo text-slate-400">Todavía no hay consultas.</p>}
       {desc.map((c, i) => {
         const prevW = latest(desc.slice(i + 1).reverse(), 'weight');
         const age = ageOn(p.birthDate, c.dateKey);
@@ -276,28 +276,28 @@ function Consultas({ storeId, p, list, onNew, onEdit }: { storeId: string; p: Pa
         return (
           <article key={c.id} className="bg-white rounded-2xl border border-slate-200/80 p-4">
             <header className="flex items-center gap-2">
-              <p className="flex-1 text-[14px] font-bold text-slate-900">{dayLabel(c.dateKey, true)}{c.first && <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Primera consulta</span>}</p>
+              <p className="flex-1 text-medio font-bold text-slate-900">{dayLabel(c.dateKey, true)}{c.first && <span className="ml-2 text-nota font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Primera consulta</span>}</p>
               {open
-                ? <button onClick={() => onEdit(c)} className="h-8 px-3 rounded-full bg-slate-100 text-slate-700 text-[12.5px] font-semibold inline-flex items-center gap-1"><Pencil className="w-3.5 h-3.5" /> Corregir</button>
-                : <button onClick={() => setNoteFor(c)} className="h-8 px-3 rounded-full bg-slate-100 text-slate-700 text-[12.5px] font-semibold inline-flex items-center gap-1"><StickyNote className="w-3.5 h-3.5" /> Agregar nota</button>}
+                ? <button onClick={() => onEdit(c)} className="h-8 px-3 rounded-full bg-slate-100 text-slate-700 text-chico font-semibold inline-flex items-center gap-1"><Pencil className="w-3.5 h-3.5" /> Corregir</button>
+                : <button onClick={() => setNoteFor(c)} className="h-8 px-3 rounded-full bg-slate-100 text-slate-700 text-chico font-semibold inline-flex items-center gap-1"><StickyNote className="w-3.5 h-3.5" /> Agregar nota</button>}
             </header>
             {chips.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {chips.map((t) => <span key={t} className="text-[12px] px-2 py-1 rounded-full bg-slate-100 text-slate-700 tabular-nums">{t}</span>)}
-                {c.weight != null && prevW != null && <span className="text-[12px] px-2 py-1 rounded-full bg-slate-50"><WeightDelta from={prevW} to={c.weight} goalWeight={p.goalWeight} /></span>}
+                {chips.map((t) => <span key={t} className="text-chico px-2 py-1 rounded-full bg-slate-100 text-slate-700 tabular-nums">{t}</span>)}
+                {c.weight != null && prevW != null && <span className="text-chico px-2 py-1 rounded-full bg-slate-50"><WeightDelta from={prevW} to={c.weight} goalWeight={p.goalWeight} /></span>}
               </div>
             )}
             {c.progress && <Block title="Cómo le fue" text={c.progress} />}
             {c.assessment && <Block title="Evaluación" text={c.assessment} />}
             {c.plan && <Block title="Indicaciones" text={c.plan} />}
-            {c.nextControl && <p className="mt-2 text-[12.5px] text-slate-500">Próximo control: {dayLabel(c.nextControl, true)}</p>}
+            {c.nextControl && <p className="mt-2 text-chico text-slate-500">Próximo control: {dayLabel(c.nextControl, true)}</p>}
             {(c.addenda || []).map((a) => (
               <div key={a.at} className="mt-2.5 rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2">
-                <p className="text-[11.5px] font-semibold text-amber-800">Nota agregada el {new Date(a.at).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
-                <p className="text-[13px] text-slate-700 whitespace-pre-line">{a.text}</p>
+                <p className="text-chico font-semibold text-amber-800">Nota agregada el {new Date(a.at).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>
+                <p className="text-cuerpo text-slate-700 whitespace-pre-line">{a.text}</p>
               </div>
             ))}
-            {!open && <p className="mt-2 text-[11.5px] text-slate-400 inline-flex items-center gap-1"><Lock className="w-3 h-3" /> Guardada en la historia clínica</p>}
+            {!open && <p className="mt-2 text-chico text-slate-400 inline-flex items-center gap-1"><Lock className="w-3 h-3" /> Guardada en la historia clínica</p>}
           </article>
         );
       })}
@@ -309,7 +309,7 @@ function Consultas({ storeId, p, list, onNew, onEdit }: { storeId: string; p: Pa
 const Block = ({ title, text }: { title: string; text: string }) => (
   <div className="mt-2.5">
     <p className="text-chico font-semibold text-slate-500">{title}</p>
-    <p className="text-[13.5px] text-slate-700 whitespace-pre-line">{text}</p>
+    <p className="text-cuerpo text-slate-700 whitespace-pre-line">{text}</p>
   </div>
 );
 
@@ -324,10 +324,10 @@ function AddendumModal({ storeId, patientId, consulta, onClose }: { storeId: str
   };
   return (
     <Modal title={`Nota a la consulta del ${shortDate(consulta.dateKey)}`} onClose={onClose}
-      footer={<button disabled={saving || text.trim().length < 2} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-[15px] font-bold disabled:opacity-50">{saving ? 'Guardando…' : 'Agregar nota'}</button>}>
-      <p className="text-[13px] text-slate-500 mb-3">La consulta ya quedó en la historia clínica y no se modifica: la nota se suma al final, con la fecha de hoy.</p>
+      footer={<button disabled={saving || text.trim().length < 2} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-bold disabled:opacity-50">{saving ? 'Guardando…' : 'Agregar nota'}</button>}>
+      <p className="text-cuerpo text-slate-500 mb-3">La consulta ya quedó en la historia clínica y no se modifica: la nota se suma al final, con la fecha de hoy.</p>
       <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={2000} placeholder="Ej.: corrijo el peso: fue 78,4 kg, no 87,4"
-        className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[14px] outline-none focus:border-rose-500 focus:bg-white resize-y" />
+        className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-medio outline-none focus:border-rose-500 focus:bg-white resize-y" />
     </Modal>
   );
 }
@@ -338,8 +338,8 @@ function Measurements({ p, points, onNew }: { p: Patient; points: ReturnType<typ
   if (!withData.length) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center">
-        <p className="text-[14px] text-slate-500">Todavía no hay mediciones.</p>
-        <button onClick={onNew} className="mt-3 h-10 px-4 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold">Cargar una consulta</button>
+        <p className="text-medio text-slate-500">Todavía no hay mediciones.</p>
+        <button onClick={onNew} className="mt-3 h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold">Cargar una consulta</button>
       </div>
     );
   }
@@ -351,9 +351,9 @@ function Measurements({ p, points, onNew }: { p: Patient; points: ReturnType<typ
         <EvolutionCharts points={points} goalWeight={p.goalWeight} />
       </div>
       <div className="bg-white rounded-2xl border border-slate-200/80 overflow-x-auto">
-        <table className="w-full text-[13px] tabular-nums">
+        <table className="w-full text-cuerpo tabular-nums">
           <thead>
-            <tr className="text-left text-[11.5px] font-semibold text-slate-500 border-b border-slate-100">
+            <tr className="text-left text-chico font-semibold text-slate-500 border-b border-slate-100">
               <th className="px-4 py-2.5 font-semibold">Fecha</th>
               {used.map(([k, t]) => <th key={k} className="px-3 py-2.5 font-semibold text-right">{t}</th>)}
             </tr>
@@ -393,21 +393,21 @@ function History({ storeId, p }: { storeId: string; p: Patient }) {
     <div className="space-y-3">
       {HISTORY_SECTIONS.map((s) => (
         <section key={s.title} className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
-          <p className="text-[14px] font-bold text-slate-900">{s.title}</p>
+          <p className="text-medio font-bold text-slate-900">{s.title}</p>
           <div className={s.fields.length > 2 ? 'grid sm:grid-cols-2 gap-3' : 'space-y-3'}>
             {s.fields.map((fl) => (
               <div key={fl.key} className={fl.key === 'eating' || fl.key === 'reason' ? 'sm:col-span-2' : ''}>
                 <label className={label}>{fl.label}</label>
                 <textarea value={h[fl.key] || ''} onChange={(e) => setH((x) => ({ ...x, [fl.key]: e.target.value }))} maxLength={4000}
                   rows={fl.key === 'eating' ? 5 : 2} placeholder={fl.placeholder}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[14px] outline-none focus:border-rose-500 focus:bg-white resize-y" />
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-medio outline-none focus:border-rose-500 focus:bg-white resize-y" />
               </div>
             ))}
           </div>
         </section>
       ))}
       <div className={`sticky bottom-3 ${dirty ? '' : 'hidden'}`}>
-        <button disabled={saving} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-[15px] font-bold shadow-lg disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar historia clínica'}</button>
+        <button disabled={saving} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-bold shadow-lg disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar historia clínica'}</button>
       </div>
     </div>
   );
@@ -424,23 +424,23 @@ function Turnos({ storeId, p }: { storeId: string; p: Patient }) {
   return (
     <>
       <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
-        {list === null ? <p className="px-4 py-8 text-center text-[13px] text-slate-400">Cargando…</p>
-          : list.length === 0 ? <p className="px-4 py-8 text-center text-[13px] text-slate-400">{p.phone ? 'No tiene turnos en la agenda.' : 'Sin turnos. Con el teléfono cargado se cruzan solos los turnos que reserve.'}</p>
+        {list === null ? <p className="px-4 py-8 text-center text-cuerpo text-slate-400">Cargando…</p>
+          : list.length === 0 ? <p className="px-4 py-8 text-center text-cuerpo text-slate-400">{p.phone ? 'No tiene turnos en la agenda.' : 'Sin turnos. Con el teléfono cargado se cruzan solos los turnos que reserve.'}</p>
           : list.map((b) => {
             const st = b.payment ? { label: `Cobrado ${money(b.payment.amount)}`, cls: TONE.ok } : STATUS[b.status];
             return (
               <div key={b.id} className="flex items-center gap-3 px-4 py-3">
                 <CalendarDays className={`w-4 h-4 shrink-0 ${b.dateKey >= today && (b.status === 'PENDING' || b.status === 'CONFIRMED') ? 'text-emerald-600' : 'text-slate-300'}`} />
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[13.5px] font-semibold text-slate-800 truncate">{b.serviceName}</span>
-                  <span className="block text-[12px] text-slate-500">{dayLabel(b.dateKey, true)} · {hhmm(b.startMin)}</span>
+                  <span className="block text-cuerpo font-semibold text-slate-800 truncate">{b.serviceName}</span>
+                  <span className="block text-chico text-slate-500">{dayLabel(b.dateKey, true)} · {hhmm(b.startMin)}</span>
                 </span>
-                <span className={`text-[11px] font-semibold px-2 py-1 rounded-full ring-1 ring-inset shrink-0 ${st.cls}`}>{st.label}</span>
+                <span className={`text-nota font-semibold px-2 py-1 rounded-full ring-1 ring-inset shrink-0 ${st.cls}`}>{st.label}</span>
               </div>
             );
           })}
       </div>
-      <button onClick={() => navigate('/agenda')} className="h-11 px-4 rounded-xl bg-slate-100 text-slate-700 text-[13.5px] font-semibold">Ir a la agenda</button>
+      <button onClick={() => navigate('/agenda')} className="h-11 px-4 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">Ir a la agenda</button>
     </>
   );
 }

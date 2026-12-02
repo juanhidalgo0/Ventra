@@ -269,7 +269,7 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
     catch (err: any) { toast.error(err?.response?.data?.message || 'No se pudo cancelar'); }
   };
 
-  const chip = (on: boolean) => `shrink-0 px-3.5 h-9 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`;
+  const chip = (on: boolean) => `shrink-0 px-3.5 h-9 rounded-full text-cuerpo font-semibold border transition-colors cursor-pointer ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`;
 
   const statusOptions = [['PENDING', 'Pendientes'], ['BILLED', 'Vendidos'], ['CANCELLED', 'Cancelados'], ['ALL', 'Todos']] as const;
   const live = orders.filter((o) => o.status !== 'CANCELLED').length;
@@ -287,17 +287,17 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
       )}
       <div className={`max-w-3xl mx-auto space-y-4 pb-28 ${inShell ? 'px-4 pt-4' : 'px-4 py-6'}`}>
         {inShell && useAuthStore.getState().user?.role !== 'ADMIN' && !myWorkRole() && (
-          <button onClick={() => navigate('/empezar')} className="text-[12px] font-semibold text-slate-400 cursor-pointer">Cambiar lo que hago en este equipo</button>
+          <button onClick={() => navigate('/empezar')} className="text-chico font-semibold text-slate-400 cursor-pointer">Cambiar lo que hago en este equipo</button>
         )}
         {!inShell && <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {<h1 className="text-[24px] font-bold text-slate-900 tracking-tight leading-tight">Preventa</h1>}
-            <p className="text-[13.5px] text-slate-500 leading-snug">Los pedidos que toman los vendedores. Salen en un reparto o se cobran en el mostrador.</p>
+            {<h1 className="text-titulo font-bold text-slate-900 tracking-tight leading-tight">Preventa</h1>}
+            <p className="text-cuerpo text-slate-500 leading-snug">Los pedidos que toman los vendedores. Salen en un reparto o se cobran en el mostrador.</p>
             {useAuthStore.getState().user?.role !== 'ADMIN' && !myWorkRole() && (
-              <button onClick={() => navigate('/empezar')} className="mt-1 text-[12px] font-semibold text-slate-400 hover:text-slate-600 cursor-pointer">Cambiar lo que hago en este equipo</button>
+              <button onClick={() => navigate('/empezar')} className="mt-1 text-chico font-semibold text-slate-400 hover:text-slate-600 cursor-pointer">Cambiar lo que hago en este equipo</button>
             )}
           </div>
-          <button data-tour="preventa-new" onClick={onNew} className="shrink-0 flex items-center gap-1.5 h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[14px] font-bold cursor-pointer active:scale-[0.98] shadow-sm">
+          <button data-tour="preventa-new" onClick={onNew} className="shrink-0 flex items-center gap-1.5 h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-medio font-bold cursor-pointer active:scale-[0.98] shadow-sm">
             <Plus className="w-4 h-4" /> Nuevo pedido
           </button>
         </div>}
@@ -306,21 +306,21 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
           <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white border-2 border-rose-200">
             <PencilLine className="w-5 h-5 text-rose-600 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold text-slate-900">Pedido sin terminar</p>
-              <p className="text-[12.5px] text-slate-500 truncate">
+              <p className="text-medio font-bold text-slate-900">Pedido sin terminar</p>
+              <p className="text-chico text-slate-500 truncate">
                 {draft.client?.name || 'Sin cliente'}{draft.items.length ? ` · ${plural(draft.items.length, 'producto', 'productos')}` : ''}
               </p>
             </div>
-            <button onClick={onDiscard} className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-700 px-2 cursor-pointer">Descartar</button>
-            <button onClick={onResume} className="h-9 px-3.5 rounded-xl bg-rose-600 text-white text-[13px] font-bold cursor-pointer">Seguir</button>
+            <button onClick={onDiscard} className="text-chico font-semibold text-slate-500 hover:text-slate-700 px-2 cursor-pointer">Descartar</button>
+            <button onClick={onResume} className="h-9 px-3.5 rounded-xl bg-rose-600 text-white text-cuerpo font-bold cursor-pointer">Seguir</button>
           </div>
         )}
 
                 <button onClick={() => setWaOrder(true)} className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-white border border-emerald-200 text-left cursor-pointer hover:border-emerald-300">
           <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><Sparkles className="w-[18px] h-[18px]" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-bold text-slate-900">Pedido de WhatsApp</span>
-            <span className="block text-[12.5px] text-slate-500">Pegá el mensaje o la foto de la lista del cliente y se arma solo.</span>
+            <span className="block text-medio font-bold text-slate-900">Pedido de WhatsApp</span>
+            <span className="block text-chico text-slate-500">Pegá el mensaje o la foto de la lista del cliente y se arma solo.</span>
           </span>
         </button>
         {waOrder && (
@@ -340,28 +340,28 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
             <div className="px-4 pt-3.5 pb-2 flex items-start gap-3">
               <CalendarDays className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
-                <p className="text-[14.5px] font-bold text-slate-900 leading-tight">Hoy {dayName(new Date().getDay())} te toca: {todayZones.join(', ')}</p>
-                <p className="text-[12.5px] text-slate-500 mt-0.5">
+                <p className="text-medio font-bold text-slate-900 leading-tight">Hoy {dayName(new Date().getDay())} te toca: {todayZones.join(', ')}</p>
+                <p className="text-chico text-slate-500 mt-0.5">
                   {todayClients.length === 0 ? 'Todavía no hay clientes cargados en esas localidades.'
                     : toVisit.length === 0 ? (todayClients.length === 1 ? 'Ya pidió el cliente de hoy.' : `Ya pidieron los ${todayClients.length} clientes de hoy.`)
                     : `${plural(todayClients.length - toVisit.length, 'cliente ya pidió', 'clientes ya pidieron')} · ${plural(toVisit.length, 'falta', 'faltan')}`}
                 </p>
               </div>
-              {isAdmin && <button onClick={() => setEditingRoute(true)} className="text-[12.5px] font-bold text-rose-700 cursor-pointer shrink-0">Días</button>}
+              {isAdmin && <button onClick={() => setEditingRoute(true)} className="text-chico font-bold text-rose-700 cursor-pointer shrink-0">Días</button>}
             </div>
             {toVisit.length > 0 && (
               <div className="divide-y divide-slate-100 border-t border-slate-100">
                 {(showAllVisit ? toVisit : toVisit.slice(0, 5)).map((c) => (
                   <button key={c.id} onClick={() => onNewFor(c)} className="w-full text-left px-4 py-2.5 flex items-center gap-3 cursor-pointer hover:bg-slate-50">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold text-slate-900 truncate">{c.name}</span>
-                      <span className="block text-[12px] text-slate-500 truncate">{[c.address, c.locality].filter(Boolean).join(', ') || 'Sin dirección'}</span>
+                      <span className="block text-medio font-semibold text-slate-900 truncate">{c.name}</span>
+                      <span className="block text-chico text-slate-500 truncate">{[c.address, c.locality].filter(Boolean).join(', ') || 'Sin dirección'}</span>
                     </span>
-                    <span className="text-[12.5px] font-bold text-rose-700 shrink-0 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Pedido</span>
+                    <span className="text-chico font-bold text-rose-700 shrink-0 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Pedido</span>
                   </button>
                 ))}
                 {toVisit.length > 5 && (
-                  <button onClick={() => setShowAllVisit((v) => !v)} className="w-full py-2.5 text-[12.5px] font-bold text-slate-600 cursor-pointer hover:bg-slate-50">
+                  <button onClick={() => setShowAllVisit((v) => !v)} className="w-full py-2.5 text-chico font-bold text-slate-600 cursor-pointer hover:bg-slate-50">
                     {showAllVisit ? 'Ver menos' : `Ver los ${toVisit.length} que faltan`}
                   </button>
                 )}
@@ -372,8 +372,8 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
           <button data-tour="preventa-today" onClick={() => setEditingRoute(true)} className="w-full text-left flex items-center gap-3 px-4 py-3 rounded-2xl bg-white border border-dashed border-slate-300 cursor-pointer hover:border-slate-400">
             <CalendarDays className="w-5 h-5 text-slate-500 shrink-0" />
             <span className="flex-1 min-w-0">
-              <span className="block text-[14px] font-bold text-slate-800">Armá el recorrido de la semana</span>
-              <span className="block text-[12.5px] text-slate-500">Qué días vas a cada localidad. Cada día te muestra a quién visitar y quién falta pedir.</span>
+              <span className="block text-medio font-bold text-slate-800">Armá el recorrido de la semana</span>
+              <span className="block text-chico text-slate-500">Qué días vas a cada localidad. Cada día te muestra a quién visitar y quién falta pedir.</span>
             </span>
           </button>
         ) : null}
@@ -383,12 +383,12 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
         {queue.length > 0 && (
           <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
             <WifiOff className="w-5 h-5 shrink-0" />
-            <p className="flex-1 text-[13px] leading-snug">
+            <p className="flex-1 text-cuerpo leading-snug">
               {queue.length === 1
                 ? <><strong>Un pedido espera señal.</strong> Está guardado en este celular y se manda solo cuando vuelve la conexión.</>
                 : <><strong>{queue.length} pedidos esperan señal.</strong> Están guardados en este celular y se mandan solos cuando vuelve la conexión.</>}
             </p>
-            <button onClick={() => flushPreOrderQueue()} className="text-[12.5px] font-bold underline cursor-pointer shrink-0">Reintentar</button>
+            <button onClick={() => flushPreOrderQueue()} className="text-chico font-bold underline cursor-pointer shrink-0">Reintentar</button>
           </div>
         )}
 
@@ -430,8 +430,8 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
             <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 mx-auto mb-3 flex items-center justify-center">
               <ClipboardList className="w-7 h-7 text-slate-300" />
             </div>
-            <p className="text-[15px] font-bold text-slate-700">{status === 'PENDING' ? 'No hay pedidos pendientes' : 'No hay pedidos'}</p>
-            <p className="text-[13px] text-slate-500 mt-1">Probá con otras fechas, o tocá "Nuevo pedido" para tomar uno.</p>
+            <p className="text-medio font-bold text-slate-700">{status === 'PENDING' ? 'No hay pedidos pendientes' : 'No hay pedidos'}</p>
+            <p className="text-cuerpo text-slate-500 mt-1">Probá con otras fechas, o tocá "Nuevo pedido" para tomar uno.</p>
           </div>
         ) : (
                     <div data-tour="preventa-list" className="space-y-2.5">
@@ -442,23 +442,23 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
               return (
                 <div key={o.id} className={`rounded-2xl bg-white border overflow-hidden transition-shadow ${isOpen ? 'border-slate-300 shadow-sm' : 'border-slate-200'}`}>
                   <button onClick={() => setOpen(isOpen ? null : o.id)} className="w-full text-left px-4 py-3.5 flex items-center gap-3 cursor-pointer">
-                    <span className="w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[15px] font-bold shrink-0">{(o.client?.name || '?').trim().charAt(0).toUpperCase()}</span>
+                    <span className="w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-medio font-bold shrink-0">{(o.client?.name || '?').trim().charAt(0).toUpperCase()}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold text-slate-900 truncate">{o.client?.name || 'Sin cliente'}</p>
-                      <p className="text-[12.5px] text-slate-500 truncate">
+                      <p className="text-medio font-semibold text-slate-900 truncate">{o.client?.name || 'Sin cliente'}</p>
+                      <p className="text-chico text-slate-500 truncate">
                         N° {o.orderNumber}
                         {o.client?.locality ? ` · ${o.client.locality}` : ''}
                         {' · '}{new Date(o.createdAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}
                       </p>
                       <div className="flex items-center gap-1.5 mt-1">
-                        {(status === 'ALL' || o.status !== status) && <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>}
-                        {o.runId && o.status === 'PENDING' && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border bg-sky-50 text-sky-800 border-sky-200">En reparto</span>}
-                        {o.user && <span className="text-[11.5px] text-slate-400 truncate">{o.user.fullName || o.user.username}</span>}
+                        {(status === 'ALL' || o.status !== status) && <span className={`text-nota font-bold px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>}
+                        {o.runId && o.status === 'PENDING' && <span className="text-nota font-bold px-2 py-0.5 rounded-full border bg-sky-50 text-sky-800 border-sky-200">En reparto</span>}
+                        {o.user && <span className="text-chico text-slate-400 truncate">{o.user.fullName || o.user.username}</span>}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-[15.5px] font-bold text-slate-900">{money(o.total)}</p>
-                      {bultos > 0 && <p className="text-[11.5px] text-slate-500">{plural(bultos, 'bulto', 'bultos')}</p>}
+                      {bultos > 0 && <p className="text-chico text-slate-500">{plural(bultos, 'bulto', 'bultos')}</p>}
                     </div>
                     {isOpen ? <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
                   </button>
@@ -466,23 +466,23 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
                     <div className="px-4 pb-4 border-t border-slate-100">
                       <ul className="divide-y divide-slate-100 mt-1">
                         {(o.items || []).map((it: any) => (
-                          <li key={it.id} className="py-2 flex items-baseline gap-3 text-[13.5px]">
+                          <li key={it.id} className="py-2 flex items-baseline gap-3 text-cuerpo">
                             <span className="w-20 shrink-0 font-bold text-slate-800">
                               {Number(it.packSize) > 1 ? plural(it.quantity / it.packSize, 'bulto', 'bultos') : plural(it.quantity, 'unidad', 'unidades')}
                             </span>
-                            <span className="flex-1 min-w-0 text-slate-700">{it.productName}{it.promoId && <span className="ml-1.5 text-[11.5px] font-bold text-emerald-700">· {it.promoName || 'Combo'}</span>}</span>
+                            <span className="flex-1 min-w-0 text-slate-700">{it.productName}{it.promoId && <span className="ml-1.5 text-chico font-bold text-emerald-700">· {it.promoName || 'Combo'}</span>}</span>
                             <span className="font-semibold text-slate-800">{money(it.total)}</span>
                           </li>
                         ))}
                       </ul>
-                      {o.notes && <p className="mt-2 px-3 py-2 rounded-xl bg-slate-50 text-[13px] text-slate-700"><strong>Aclaración:</strong> {o.notes}</p>}
+                      {o.notes && <p className="mt-2 px-3 py-2 rounded-xl bg-slate-50 text-cuerpo text-slate-700"><strong>Aclaración:</strong> {o.notes}</p>}
                       {o.status === 'PENDING' && (
                         <div className="mt-3 flex flex-wrap gap-2">
-                          <button onClick={() => toCaja(o)} className="flex-1 min-w-[160px] h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[14px] font-bold cursor-pointer flex items-center justify-center gap-2">
+                          <button onClick={() => toCaja(o)} className="flex-1 min-w-[160px] h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-medio font-bold cursor-pointer flex items-center justify-center gap-2">
                             <ShoppingCart className="w-4 h-4" /> Pasar a la caja
                           </button>
-                          <button onClick={() => onEdit(o)} className="h-11 px-4 rounded-xl border border-slate-300 text-slate-700 text-[14px] font-bold cursor-pointer hover:bg-slate-50">Editar</button>
-                          <button onClick={() => cancel(o)} className="h-11 px-4 rounded-xl text-rose-700 text-[14px] font-bold cursor-pointer hover:bg-rose-50">Cancelar</button>
+                          <button onClick={() => onEdit(o)} className="h-11 px-4 rounded-xl border border-slate-300 text-slate-700 text-medio font-bold cursor-pointer hover:bg-slate-50">Editar</button>
+                          <button onClick={() => cancel(o)} className="h-11 px-4 rounded-xl text-rose-700 text-medio font-bold cursor-pointer hover:bg-rose-50">Cancelar</button>
                         </div>
                       )}
                     </div>
@@ -519,11 +519,11 @@ function WholesaleInvite() {
     <div className="flex items-start gap-3 px-4 py-3 rounded-2xl bg-white border border-emerald-200">
       <Globe className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-bold text-slate-900 leading-tight">Que tus clientes te pidan solos</p>
-        <p className="text-[12.5px] text-slate-500 mt-0.5">Cada comercio recibe su link de la tienda, pide por bulto y el pedido te llega acá para aceptarlo.</p>
+        <p className="text-medio font-bold text-slate-900 leading-tight">Que tus clientes te pidan solos</p>
+        <p className="text-chico text-slate-500 mt-0.5">Cada comercio recibe su link de la tienda, pide por bulto y el pedido te llega acá para aceptarlo.</p>
         <div className="mt-2 flex items-center gap-3">
-          <button onClick={open} className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-bold cursor-pointer">Configurar</button>
-          <button onClick={close} className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-700 cursor-pointer">Ahora no</button>
+          <button onClick={open} className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-cuerpo font-bold cursor-pointer">Configurar</button>
+          <button onClick={close} className="text-chico font-semibold text-slate-500 hover:text-slate-700 cursor-pointer">Ahora no</button>
         </div>
       </div>
     </div>
@@ -534,7 +534,7 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
   return (
     <div className="px-3 py-2.5 rounded-xl bg-white border border-slate-200">
       <p className="text-nota font-semibold text-slate-500">{label}</p>
-      <p className={`text-[16px] font-bold truncate ${strong ? 'text-slate-900' : 'text-slate-800'}`}>{value}</p>
+      <p className={`text-grande font-bold truncate ${strong ? 'text-slate-900' : 'text-slate-800'}`}>{value}</p>
     </div>
   );
 }
@@ -553,7 +553,7 @@ function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }:
   const [f, setF] = useState({ name: defaultName, address: '', locality: defaultZone, phone: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', priceList: 'RETAIL' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const input = 'w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white';
+  const input = 'w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-medio outline-none focus:border-rose-500 focus:bg-white';
   const save = async () => {
     if (!f.name.trim()) { toast.error('Poné el nombre del comercio'); return; }
     if (!f.locality.trim()) { toast.error('Poné la localidad: con eso sale en el reparto de su zona'); return; }
@@ -574,7 +574,7 @@ function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }:
   };
   return (
     <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5">
-      <p className="text-[15px] font-bold text-slate-900">Cliente nuevo</p>
+      <p className="text-medio font-bold text-slate-900">Cliente nuevo</p>
       <input className={input} placeholder="Nombre del comercio" value={f.name} onChange={set('name')} autoFocus />
       <input className={input} placeholder="Dirección" value={f.address} onChange={set('address')} />
       <div className="grid grid-cols-2 gap-2">
@@ -592,15 +592,15 @@ function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }:
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Lista de precios">
           {([['RETAIL', 'Minorista'], ['TRADE', tradeListName()]] as const).map(([k, l]) => (
             <button key={k} type="button" role="radio" aria-checked={f.priceList === k} onClick={() => setF({ ...f, priceList: k })}
-              className={`h-11 rounded-xl border text-[14px] font-semibold cursor-pointer ${f.priceList === k ? (k === 'TRADE' ? 'bg-amber-50 border-amber-400 text-amber-800' : 'bg-slate-100 border-slate-400 text-slate-800') : 'bg-white border-slate-200 text-slate-500'}`}>
+              className={`h-11 rounded-xl border text-medio font-semibold cursor-pointer ${f.priceList === k ? (k === 'TRADE' ? 'bg-amber-50 border-amber-400 text-amber-800' : 'bg-slate-100 border-slate-400 text-slate-800') : 'bg-white border-slate-200 text-slate-500'}`}>
               Precio {l.toLowerCase()}
             </button>
           ))}
         </div>
       )}
       <div className="flex gap-2 pt-1">
-        <button onClick={onCancel} className="h-11 px-4 rounded-xl border border-slate-200 text-[14px] font-semibold text-slate-700 cursor-pointer">Cancelar</button>
-        <button onClick={save} disabled={busy} className="flex-1 h-11 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[14.5px] font-bold cursor-pointer flex items-center justify-center gap-2">
+        <button onClick={onCancel} className="h-11 px-4 rounded-xl border border-slate-200 text-medio font-semibold text-slate-700 cursor-pointer">Cancelar</button>
+        <button onClick={save} disabled={busy} className="flex-1 h-11 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-medio font-bold cursor-pointer flex items-center justify-center gap-2">
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Dar de alta y seguir
         </button>
       </div>
@@ -766,7 +766,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
   };
 
   const stepper = (
-        <div data-tour="pedido-steps" className="flex items-center gap-1.5 text-[12.5px] font-semibold">
+        <div data-tour="pedido-steps" className="flex items-center gap-1.5 text-chico font-semibold">
       {(['client', 'products'] as const).map((s, i) => {
         const done = s === 'client' ? !!client : items.length > 0;
         const on = step === s;
@@ -790,7 +790,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
       </button>
       <div className="min-w-0 flex-1">
         <p className="text-grande font-bold text-slate-900 leading-tight truncate">{initial.orderNumber ? `Pedido N° ${initial.orderNumber}` : 'Nuevo pedido'}</p>
-        <p className="text-[11.5px] text-slate-500 truncate">Toma: {user?.fullName || user?.username}</p>
+        <p className="text-chico text-slate-500 truncate">Toma: {user?.fullName || user?.username}</p>
       </div>
       {stepper}
     </div>
@@ -803,18 +803,18 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
         {header}
         <div className="flex-1 overflow-y-auto">
           <div className="max-w-3xl mx-auto px-4 py-4 space-y-3 pb-10">
-            <h2 className="text-[18px] font-bold text-slate-900">¿A qué cliente le tomás el pedido?</h2>
+            <h2 className="text-grande font-bold text-slate-900">¿A qué cliente le tomás el pedido?</h2>
                         <div data-tour="pedido-client-search" className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input autoFocus value={clientQuery} onChange={(e) => setClientQuery(e.target.value)} placeholder="Buscar por nombre o dirección"
-                className="w-full h-12 pl-10 pr-10 rounded-xl bg-white border border-slate-300 text-[15px] outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
+                className="w-full h-12 pl-10 pr-10 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
               {clientQuery && <button onClick={() => setClientQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 cursor-pointer" aria-label="Borrar búsqueda"><X className="w-4 h-4 text-slate-400" /></button>}
             </div>
                                     {(zones.length > 1 || todayZones.length > 0) && (
               <div data-tour="pedido-zones" className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1">
                 {[...(todayZones.length ? [TODAY] : []), '', ...zones].map((z) => (
                   <button key={z || 'todas'} onClick={() => setZone(z)}
-                    className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-semibold border cursor-pointer ${zone === z ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                    className={`shrink-0 h-9 px-3.5 rounded-full text-cuerpo font-semibold border cursor-pointer ${zone === z ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                     {z === TODAY ? `Hoy: ${todayZones.join(', ')}` : z || 'Todas las zonas'}
                   </button>
                 ))}
@@ -836,29 +836,29 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                 }}
               />
             ) : (
-              <button onClick={() => setCreating(true)} className="w-full h-12 rounded-xl border border-dashed border-slate-300 bg-white text-[14.5px] font-semibold text-slate-700 flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50">
+              <button onClick={() => setCreating(true)} className="w-full h-12 rounded-xl border border-dashed border-slate-300 bg-white text-medio font-semibold text-slate-700 flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50">
                 <UserPlus className="w-4 h-4" /> Cliente nuevo
               </button>
             )}
             {foundClients.length === 0 ? (
               <div className="py-10 text-center">
-                <p className="text-[14px] font-semibold text-slate-700">{clients.length ? 'No hay clientes con esa búsqueda' : 'Todavía no hay clientes cargados'}</p>
-                <p className="text-[12.5px] text-slate-500 mt-1">{clients.length ? 'Probá con otra palabra, con otra zona, o dalo de alta con "Cliente nuevo".' : 'Dalo de alta con "Cliente nuevo".'}</p>
+                <p className="text-medio font-semibold text-slate-700">{clients.length ? 'No hay clientes con esa búsqueda' : 'Todavía no hay clientes cargados'}</p>
+                <p className="text-chico text-slate-500 mt-1">{clients.length ? 'Probá con otra palabra, con otra zona, o dalo de alta con "Cliente nuevo".' : 'Dalo de alta con "Cliente nuevo".'}</p>
               </div>
             ) : (
               <div className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100 overflow-hidden">
                 {foundClients.map((c) => (
                   <button key={c.id} onClick={() => { setClient(c); setStep('products'); setTimeout(() => searchRef.current?.focus(), 50); }}
                     className={`w-full text-left px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-slate-50 ${client?.id === c.id ? 'bg-rose-50/60' : ''}`}>
-                    <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[14px] font-bold shrink-0">
+                    <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-medio font-bold shrink-0">
                       {(c.name || '?').trim().charAt(0).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-slate-900 truncate">{c.name}</span>
-                                            <span className="block text-[12.5px] text-slate-500 truncate">{[c.address, c.locality].filter(Boolean).join(', ') || 'Sin dirección cargada'}</span>
+                      <span className="block text-medio font-semibold text-slate-900 truncate">{c.name}</span>
+                                            <span className="block text-chico text-slate-500 truncate">{[c.address, c.locality].filter(Boolean).join(', ') || 'Sin dirección cargada'}</span>
                     </span>
                     {Number(c.balance) > 0.009 && (
-                      <span className={`shrink-0 text-right text-[11.5px] font-bold leading-tight ${Number(c.creditLimit) > 0 && Number(c.balance) > Number(c.creditLimit) ? 'text-rose-700' : 'text-slate-500'}`}>
+                      <span className={`shrink-0 text-right text-chico font-bold leading-tight ${Number(c.creditLimit) > 0 && Number(c.balance) > Number(c.creditLimit) ? 'text-rose-700' : 'text-slate-500'}`}>
                         Debe {money(Number(c.balance))}
                         {Number(c.creditLimit) > 0 && Number(c.balance) > Number(c.creditLimit) && <span className="block text-nota">Pasó su límite</span>}
                       </span>
@@ -883,21 +883,21 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                     <button data-tour="pedido-client" onClick={() => setStep('client')} className="w-full text-left px-4 py-3 rounded-2xl bg-white border border-slate-200 flex items-center gap-3 cursor-pointer hover:border-slate-300">
             <Store className="w-5 h-5 text-rose-600 shrink-0" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-bold text-slate-900 truncate">{client?.name}</span>
-              <span className="block text-[12.5px] text-slate-500 truncate flex items-center gap-1">
+              <span className="block text-medio font-bold text-slate-900 truncate">{client?.name}</span>
+              <span className="block text-chico text-slate-500 truncate flex items-center gap-1">
                                 <MapPin className="w-3 h-3 inline shrink-0" />{[client?.address, client?.locality].filter(Boolean).join(', ') || 'Sin dirección cargada'}
               </span>
               {balance > 0.009 && (
-                <span className="block text-[12px] font-semibold text-slate-600 mt-0.5">Debe {money(balance)}{limit > 0 ? ` · límite ${money(limit)}` : ''}</span>
+                <span className="block text-chico font-semibold text-slate-600 mt-0.5">Debe {money(balance)}{limit > 0 ? ` · límite ${money(limit)}` : ''}</span>
               )}
             </span>
-            <span className="text-[12.5px] font-bold text-rose-700 shrink-0">Cambiar</span>
+            <span className="text-chico font-bold text-rose-700 shrink-0">Cambiar</span>
           </button>
 
           {overBy > 0.009 && (
             <div data-tour="pedido-limit" className="flex gap-3 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900">
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-              <p className="text-[13px] leading-snug">
+              <p className="text-cuerpo leading-snug">
                 <strong>Con este pedido pasa su límite de crédito por {money(overBy)}.</strong> Debe {money(balance)} y su límite es {money(limit)}. Se puede guardar igual; conviene cobrarle algo en la entrega.
               </p>
             </div>
@@ -908,12 +908,12 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
               <div className="flex items-center gap-3">
                 <RotateCcw className="w-5 h-5 text-rose-600 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-bold text-slate-900">Su último pedido</p>
-                  <p className="text-[12px] text-slate-500">N° {last.orderNumber} · {new Date(last.date).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' })} · {plural((last.items || []).length, 'producto', 'productos')}</p>
+                  <p className="text-medio font-bold text-slate-900">Su último pedido</p>
+                  <p className="text-chico text-slate-500">N° {last.orderNumber} · {new Date(last.date).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' })} · {plural((last.items || []).length, 'producto', 'productos')}</p>
                 </div>
-                <button onClick={repeatLast} className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[13.5px] font-bold cursor-pointer shrink-0 active:scale-[0.98]">Repetir</button>
+                <button onClick={repeatLast} className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-cuerpo font-bold cursor-pointer shrink-0 active:scale-[0.98]">Repetir</button>
               </div>
-              <p className="text-[12.5px] text-slate-600 leading-snug">
+              <p className="text-chico text-slate-600 leading-snug">
                 {(last.items || []).slice(0, 4).map((it: any) => `${it.packSize ? `${qtyFmt(it.quantity / it.packSize)} b.` : `${qtyFmt(it.quantity)} u.`} ${it.productName}`).join(' · ')}
                 {(last.items || []).length > 4 ? ` y ${(last.items || []).length - 4} más` : ''}
               </p>
@@ -923,7 +923,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
           {items.length > 0 && (
             <section data-tour="pedido-items"  className="rounded-2xl bg-white border border-slate-200 overflow-hidden">
               <button onClick={() => setShowItems((v) => !v)} className="w-full px-4 py-3 flex items-center justify-between cursor-pointer">
-                <span className="text-[14px] font-bold text-slate-900">Tu pedido · {plural(items.length, 'producto', 'productos')}</span>
+                <span className="text-medio font-bold text-slate-900">Tu pedido · {plural(items.length, 'producto', 'productos')}</span>
                 {showItems ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
               </button>
               {showItems && (
@@ -931,8 +931,8 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                   {priced.map((it, idx) => (
                     <div key={`${it.productId}-${it.packSize || 0}`} className="px-3 py-2.5 flex items-center gap-2.5">
                       <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-semibold text-slate-900 leading-tight">{it.productName}</p>
-                        <p className="text-[12px] text-slate-500 mt-0.5">{it.packSize ? `Bulto x${it.packSize} · ${money(it.unitPrice * it.packSize)}` : `Unidad · ${money(it.unitPrice)}`}{it.offer && <span className="ml-1.5 font-bold text-emerald-700">Oferta por cantidad</span>}</p>
+                        <p className="text-medio font-semibold text-slate-900 leading-tight">{it.productName}</p>
+                        <p className="text-chico text-slate-500 mt-0.5">{it.packSize ? `Bulto x${it.packSize} · ${money(it.unitPrice * it.packSize)}` : `Unidad · ${money(it.unitPrice)}`}{it.offer && <span className="ml-1.5 font-bold text-emerald-700">Oferta por cantidad</span>}</p>
                       </div>
                       <Stepper
                         value={it.packSize ? it.quantity / it.packSize : it.quantity}
@@ -940,17 +940,17 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                         onMinus={() => change(idx, -1)} onPlus={() => change(idx, 1)}
                         removes={it.quantity <= (it.packSize || 1)}
                       />
-                      <span className="w-[76px] text-right text-[14px] font-bold text-slate-900 shrink-0">{money(it.quantity * it.unitPrice)}</span>
+                      <span className="w-[76px] text-right text-medio font-bold text-slate-900 shrink-0">{money(it.quantity * it.unitPrice)}</span>
                     </div>
                   ))}
                   {combos.map((c) => (
                     <div key={c.id} className="px-4 py-2.5 flex items-center gap-2.5 bg-emerald-50/60">
                       <Sparkles className="w-4 h-4 text-emerald-700 shrink-0" />
-                      <p className="min-w-0 flex-1 text-[13.5px] font-semibold text-emerald-900 leading-tight">
+                      <p className="min-w-0 flex-1 text-cuerpo font-semibold text-emerald-900 leading-tight">
                         {c.name}{c.times > 1 ? ` x${c.times}` : ''}
-                        <span className="block text-[12px] font-normal text-emerald-800">{c.ratio !== undefined ? (c.times > 1 ? `Promo aplicada ${c.times} veces` : 'Promo aplicada') : c.times > 1 ? `${c.times} combos de ${money(c.price)}` : `Combo a ${money(c.price)}`}</span>
+                        <span className="block text-chico font-normal text-emerald-800">{c.ratio !== undefined ? (c.times > 1 ? `Promo aplicada ${c.times} veces` : 'Promo aplicada') : c.times > 1 ? `${c.times} combos de ${money(c.price)}` : `Combo a ${money(c.price)}`}</span>
                       </p>
-                      <span className="text-right text-[14px] font-bold text-emerald-700 shrink-0">-{money(c.discount)}</span>
+                      <span className="text-right text-medio font-bold text-emerald-700 shrink-0">-{money(c.discount)}</span>
                     </div>
                   ))}
                 </div>
@@ -962,12 +962,12 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                         <div data-tour="pedido-search" className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto o código"
-                className="w-full h-12 pl-10 pr-10 rounded-xl bg-white border border-slate-300 text-[15px] outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
+                className="w-full h-12 pl-10 pr-10 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
               {query && <button onClick={() => setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 cursor-pointer" aria-label="Borrar búsqueda"><X className="w-4 h-4 text-slate-400" /></button>}
             </div>
             <p className="px-1 text-chico font-bold text-slate-500">{query ? `${foundProducts.length} resultado(s)` : 'Los más vendidos'}</p>
             {products.length === 0 && (
-              <p className="py-6 text-center text-[13px] text-slate-500">No hay catálogo en este equipo. Abrí esta pantalla una vez con señal para bajarlo.</p>
+              <p className="py-6 text-center text-cuerpo text-slate-500">No hay catálogo en este equipo. Abrí esta pantalla una vez con señal para bajarlo.</p>
             )}
             {foundProducts.map((p) => {
               const pack = packOf(p, true);
@@ -984,24 +984,24 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
               return (
                                 <div key={p.id} data-tour="pedido-product" className={`px-3 py-3 rounded-2xl bg-white border flex items-center gap-2.5 ${mine.length ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'}`}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-semibold text-slate-900 leading-tight">{p.name}</p>
-                    <p className="text-[12.5px] text-slate-600 mt-1">
+                    <p className="text-medio font-semibold text-slate-900 leading-tight">{p.name}</p>
+                    <p className="text-chico text-slate-600 mt-1">
                       {pack && <><strong className="text-slate-800">Bulto x{pack.size}</strong> {money(pack.price)}<span className="text-slate-300"> · </span></>}
                       Unidad {money(p.salePrice)}
                     </p>
-                                        <p className={`text-[11.5px] mt-0.5 ${free <= 0 || short ? 'text-amber-700 font-semibold' : 'text-slate-400'}`}>
+                                        <p className={`text-chico mt-0.5 ${free <= 0 || short ? 'text-amber-700 font-semibold' : 'text-slate-400'}`}>
                       {mine.length ? <span className="text-rose-700 font-bold">En el pedido: {mineText}</span> : stockText}
                       {mine.length > 0 && short && <span className="block text-amber-700">No alcanza: {free > 0 ? `quedan ${units(free)} sin pedir` : 'no queda stock sin pedir'}</span>}
                     </p>
                   </div>
                   <div className="flex flex-col gap-1.5 shrink-0">
                     {pack && (
-                      <button onClick={() => add(p, true)} className="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-bold cursor-pointer active:scale-[0.97] flex items-center gap-1">
+                      <button onClick={() => add(p, true)} className="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-cuerpo font-bold cursor-pointer active:scale-[0.97] flex items-center gap-1">
                         <Plus className="w-3.5 h-3.5" /> Bulto
                       </button>
                     )}
                     <button onClick={() => add(p, false)}
-                      className={`h-9 px-3 rounded-xl text-[13px] font-bold cursor-pointer active:scale-[0.97] flex items-center gap-1 ${pack ? 'border border-slate-300 text-slate-700 hover:bg-slate-50' : 'bg-rose-600 hover:bg-rose-700 text-white'}`}>
+                      className={`h-9 px-3 rounded-xl text-cuerpo font-bold cursor-pointer active:scale-[0.97] flex items-center gap-1 ${pack ? 'border border-slate-300 text-slate-700 hover:bg-slate-50' : 'bg-rose-600 hover:bg-rose-700 text-white'}`}>
                       <Plus className="w-3.5 h-3.5" /> Unidad
                     </button>
                   </div>
@@ -1011,9 +1011,9 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
           </section>
 
                     <section data-tour="pedido-notes">
-            <label className="block text-[13px] font-bold text-slate-700 mb-1.5">Aclaración para el reparto <span className="font-normal text-slate-400">(opcional)</span></label>
+            <label className="block text-cuerpo font-bold text-slate-700 mb-1.5">Aclaración para el reparto <span className="font-normal text-slate-400">(opcional)</span></label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder="Ej.: entregar a la tarde, paga con transferencia"
-              className="w-full px-3.5 py-3 rounded-xl bg-white border border-slate-300 text-[14.5px] outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
+              className="w-full px-3.5 py-3 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
           </section>
         </div>
       </div>
@@ -1021,13 +1021,13 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
       <div className="sticky bottom-0 bg-white border-t border-slate-200 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-[0_-8px_24px_-16px_rgba(15,23,42,0.35)]">
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[12px] text-slate-500 truncate">
+            <p className="text-chico text-slate-500 truncate">
               {items.length ? `${plural(items.length, 'producto', 'productos')}${bultos > 0 ? ` · ${plural(bultos, 'bulto', 'bultos')}` : ''}` : 'Todavía no agregaste productos'}
             </p>
             <p className="text-[21px] font-bold text-slate-900 leading-tight">{money(total)}</p>
           </div>
                     <button data-tour="pedido-save" onClick={save} disabled={saving || !items.length}
-            className="h-12 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] flex items-center gap-2 shadow-sm">
+            className="h-12 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-medio font-bold cursor-pointer active:scale-[0.98] flex items-center gap-2 shadow-sm">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Guardar pedido
           </button>
         </div>
@@ -1043,7 +1043,7 @@ function Stepper({ value, unit, onMinus, onPlus, removes }: { value: number; uni
         {removes ? <Trash2 className="w-4 h-4 text-rose-600" /> : <Minus className="w-4 h-4 text-slate-700" />}
       </button>
       <span className="min-w-10 text-center leading-none">
-        <span className="block text-[15px] font-bold text-slate-900">{qtyFmt(value)}</span>
+        <span className="block text-medio font-bold text-slate-900">{qtyFmt(value)}</span>
         <span className="block text-nota font-semibold text-slate-500 mt-0.5">{unit}</span>
       </span>
       <button onClick={onPlus} className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center cursor-pointer active:scale-95" aria-label="Uno más">
@@ -1082,22 +1082,22 @@ function RouteDaysSheet({ localities, initial, onClose }: { localities: string[]
       <div role="dialog" aria-modal="true" aria-label="Recorrido de la semana" className="w-full sm:max-w-lg bg-slate-50 rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 pt-5 pb-3 flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[18px] font-bold text-slate-900">Recorrido de la semana</h2>
-            <p className="text-[13px] text-slate-500 mt-0.5">Tocá los días que se visita cada localidad. Cada día, Preventa muestra a quién visitar y quién falta pedir.</p>
+            <h2 className="text-grande font-bold text-slate-900">Recorrido de la semana</h2>
+            <p className="text-cuerpo text-slate-500 mt-0.5">Tocá los días que se visita cada localidad. Cada día, Preventa muestra a quién visitar y quién falta pedir.</p>
           </div>
           <button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-slate-200/60 flex items-center justify-center cursor-pointer shrink-0" aria-label="Cerrar"><X className="w-5 h-5 text-slate-500" /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 pb-3 space-y-2">
-          {localities.length === 0 && <p className="py-8 text-center text-[13px] text-slate-500">Cargá la localidad de tus clientes para armar el recorrido.</p>}
+          {localities.length === 0 && <p className="py-8 text-center text-cuerpo text-slate-500">Cargá la localidad de tus clientes para armar el recorrido.</p>}
           {localities.map((zone) => (
             <div key={zone} className="rounded-2xl bg-white border border-slate-200 px-3.5 py-3">
-              <p className="text-[14.5px] font-bold text-slate-900 flex items-center gap-1.5"><MapPin className="w-4 h-4 text-slate-400" /> {zone}</p>
+              <p className="text-medio font-bold text-slate-900 flex items-center gap-1.5"><MapPin className="w-4 h-4 text-slate-400" /> {zone}</p>
               <div className="mt-2 grid grid-cols-6 gap-1.5">
                 {WEEK.map((w) => {
                   const on = (map[zone] || []).includes(w.day);
                   return (
                     <button key={w.day} onClick={() => toggle(zone, w.day)} aria-pressed={on} aria-label={`${zone}: ${w.name}`}
-                      className={`h-10 rounded-xl text-[13.5px] font-bold border cursor-pointer transition-colors ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`}>
+                      className={`h-10 rounded-xl text-cuerpo font-bold border cursor-pointer transition-colors ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`}>
                       {w.short}
                     </button>
                   );
@@ -1107,7 +1107,7 @@ function RouteDaysSheet({ localities, initial, onClose }: { localities: string[]
           ))}
         </div>
         <div className="px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] border-t border-slate-200 bg-white rounded-b-3xl">
-          <button onClick={save} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[15px] font-bold cursor-pointer">Guardar recorrido</button>
+          <button onClick={save} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-medio font-bold cursor-pointer">Guardar recorrido</button>
         </div>
       </div>
     </div>
