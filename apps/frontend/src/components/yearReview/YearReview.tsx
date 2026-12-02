@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
-import {
-  type YearReview as Review, fetchYearReview, MIN_TICKETS, MESES, DIAS_PLURAL, money, int, moneyShort, dayLong,
-  peakHour, bestWeekday, bestMonth, growthPct, qtyLabel, paymentGroups, hourPhrase,
-} from './yearReviewData';
+import { type YearReview as Review, fetchYearReview, MIN_TICKETS, MESES, DIAS_PLURAL, money, int, moneyShort, dayLong, peakHour, bestWeekday, bestMonth, growthPct, qtyLabel, paymentGroups, hourPhrase, isReviewVisible, markYearReviewSeen, yearReviewSeen } from './yearReviewData';
 import { openInviteStore } from '../referral/InviteStore';
 import { useVentri, VentriImg, type VentriCara } from '../common/Ventri';
 import { useAuthStore } from '../../stores/authStore';
@@ -65,6 +62,7 @@ export default function YearReview() {
     const onOpen = (e: Event) => {
       const y = (e as CustomEvent).detail?.year ?? (new Date().getMonth() >= 10 ? new Date().getFullYear() : new Date().getFullYear() - 1);
       setYear(y); setI(0); setElapsed(0); setData(null); setError(null);
+      markYearReviewSeen(y);
     };
     const onClose = () => { setYear(null); setData(null); };
     window.addEventListener(OPEN_EVENT, onOpen);
@@ -195,10 +193,16 @@ export default function YearReview() {
 }
 
 /** Tarjeta para abrirlo desde Reportes (PC y celular). Solo el dueño. */
-export function YearReviewBanner({ className = '' }: { className?: string }) {
+export function YearReviewBanner({ className = '', onlyUnseen = false }: { className?: string; /** Se esconde cuando ya lo abrió (Dashboard) */ onlyUnseen?: boolean }) {
   const role = useAuthStore((s) => s.user?.role);
+  const [seen, setSeen] = useState(() => yearReviewSeen());
+  useEffect(() => {
+    const onSeen = () => setSeen(yearReviewSeen());
+    window.addEventListener('ventra:year-review-seen', onSeen);
+    return () => window.removeEventListener('ventra:year-review-seen', onSeen);
+  }, []);
   const isAdmin = role === 'ADMIN' || sessionStorage.getItem('admin_unlocked') === 'true' || localStorage.getItem('admin_unlocked') === 'true';
-  if (!isAdmin) return null;
+  if (!isAdmin || !isReviewVisible() || (onlyUnseen && seen)) return null;
   const year = reviewYear();
   return (
     <button onClick={() => openYearReview(year)}

@@ -46,6 +46,9 @@ import { ComingSoonBadge } from '../common/ComingSoon';
 import { COMING_SOON } from '../../utils/comingSoon';
 import { isProductionRole } from '../../services/workRole';
 import SidebarPlanCard from './SidebarPlanCard';
+import { Sparkles } from 'lucide-react';
+import { openYearReview } from '../yearReview/YearReview';
+import { isReviewVisible, reviewYear, yearReviewSeen } from '../yearReview/yearReviewData';
 
 /** El logo real de GO (redondo, negro) en el tamaño de los íconos del menú */
 const GoIcon = ({ className = '' }: { className?: string }) => (
@@ -117,6 +120,14 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
   // El dueño logueado o el dueño que entró con el candado sobre la sesión del cajero
   const isOwner = useOwnerAccess();
   const isManager = useManagerAccess();
+  // Tu año en Ventra: solo en temporada; el "Nuevo" se apaga cuando lo abre
+  const yearVisible = isReviewVisible();
+  const [yearSeen, setYearSeen] = useState(() => yearReviewSeen());
+  useEffect(() => {
+    const onSeen = () => setYearSeen(yearReviewSeen());
+    window.addEventListener('ventra:year-review-seen', onSeen);
+    return () => window.removeEventListener('ventra:year-review-seen', onSeen);
+  }, []);
   const [goLinked, setGoLinked] = useState(() => localStorage.getItem('go_linked') === '1');
   useEffect(() => {
     if (!isOwner) return;
@@ -214,6 +225,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
     {
       title: 'Análisis',
       items: [
+        // Tu año en Ventra: arriba de todo y con "Nuevo" del 2 de enero a fin de febrero (solo el dueño)
+        ...(isOwner && yearVisible ? [{ label: `Tu ${reviewYear()} en Ventra`, icon: Sparkles, path: '#year-review', action: () => openYearReview(), isNew: !yearSeen }] : []),
         { label: 'Reportes', icon: BarChart3, path: '/reports' },
         ...(isOwner ? [{ label: 'División de ganancias', icon: Users2, path: '/earnings-division' }] : []),
         // Preguntarle a Ventra por WhatsApp: abre el panel de la IA en esa parte (no es una pantalla)

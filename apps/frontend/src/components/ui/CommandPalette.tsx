@@ -18,7 +18,7 @@ import { openYearReview } from '../yearReview/YearReview';
 import { openInviteStore } from '../referral/InviteStore';
 import { openSystemStatus } from '../common/SystemStatus';
 import { openSuggestIdea } from '../common/SuggestIdea';
-import { reviewYear } from '../yearReview/yearReviewData';
+import { reviewYear, isReviewVisible } from '../yearReview/yearReviewData';
 
 // Paleta de comandos (Ctrl+K): buscar cualquier acción o pantalla escribiendo.
 // Las acciones del POS no se duplican: la paleta dispara el mismo atajo de
@@ -114,7 +114,7 @@ export default function CommandPalette() {
     // Las pantallas del panel solo se ofrecen a un usuario administrador.
     if (isAdmin) {
       list.push({ id: 'invite-store', label: 'Invitá un comercio y ganá un mes gratis', group: 'Ir a', icon: Gift, keywords: 'invitar referido recomendar amigo comercio mes gratis link', run: openInviteStore });
-      list.push({ id: 'year-review', label: `Tu ${reviewYear()} en Ventra: el resumen del año`, group: 'Ir a', icon: Sparkles, keywords: 'resumen anual año wrapped balance compartir instagram historia', run: () => openYearReview() });
+      if (isReviewVisible()) list.push({ id: 'year-review', label: `Tu ${reviewYear()} en Ventra: el resumen del año`, group: 'Ir a', icon: Sparkles, keywords: 'resumen anual año wrapped balance compartir instagram historia', run: () => openYearReview() });
       const go: [string, string, LucideIcon, string?][] = [
         ['Punto de venta', '/pos', ShoppingBag, 'vender caja pos'],
         ['Dashboard', '/dashboard', LayoutDashboard, 'inicio resumen metricas'],

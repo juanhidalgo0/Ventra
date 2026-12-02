@@ -24,6 +24,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import LowStockAlertsModal from './LowStockAlertsModal';
 import { PageHeader, Panel, StatCard, Segmented, ui } from '../ui/Page';
+import { YearReviewBanner } from '../yearReview/YearReview';
 import { EmptyState } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
 import { Select, fieldClasses } from '../ui/Field';
@@ -352,6 +353,8 @@ export default function DashboardScreen() {
             </>
           }
         />
+        {/* Tu año en Ventra: en enero y febrero, hasta que el dueño lo abre */}
+        <YearReviewBanner onlyUnseen />
 
         {/* Indicadores principales */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

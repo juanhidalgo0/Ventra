@@ -36,6 +36,25 @@ export function isReviewSeason(now = new Date()) {
   return now.getMonth() === 0 && now.getDate() >= 2;
 }
 
+/** Cuándo se ve en el menú, el Dashboard y Reportes: del 2 de enero a fin de febrero.
+ *  En noviembre y diciembre no aparece en ningún lado (antes la tarjeta de Reportes estaba todo el año). */
+export function isReviewVisible(now = new Date()) {
+  return isReviewSeason(now) || now.getMonth() === 1;
+}
+
+/** Ya lo abrió este año (se apaga el "Nuevo" del menú). La misma marca que la invitación. */
+const seenKey = (year: number) => `ventra_year_review_${year}`;
+export function yearReviewSeen(year = reviewYear()) {
+  try { return !!JSON.parse(localStorage.getItem(seenKey(year)) || '{}').seen; } catch { return false; }
+}
+export function markYearReviewSeen(year = reviewYear()) {
+  try {
+    const st = JSON.parse(localStorage.getItem(seenKey(year)) || '{}');
+    localStorage.setItem(seenKey(year), JSON.stringify({ ...st, seen: true }));
+    window.dispatchEvent(new Event('ventra:year-review-seen'));
+  } catch { /* sin guardado */ }
+}
+
 export async function fetchYearReview(year: number): Promise<YearReview> {
   const from = new Date(year, 0, 1, 0, 0, 0, 0);
   const endOfYear = new Date(year, 11, 31, 23, 59, 59, 999);
