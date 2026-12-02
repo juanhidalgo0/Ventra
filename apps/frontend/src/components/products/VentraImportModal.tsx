@@ -107,7 +107,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
       icon={FileSpreadsheet}
       size="grande"
       closeOnBackdrop={false}
-      bodyClassName="!p-0 flex flex-col min-h-0 h-[82vh]"
+      bodyClassName="!p-0 flex flex-col min-h-0"
     >
 
         <input

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Modal } from '../ui/Modal';
 import CashSourcePicker, { CashSource, isCashMethod } from '../common/CashSourcePicker';
 import { readPurchaseAuto, savePurchaseAuto, roundPriceUp, PRICE_ROUND_STEPS } from '../mobile/ScanInvoiceSheet';
 import { 
@@ -204,7 +205,7 @@ function CostInsight({ info }: { info: { changePct: number; lastSupplier: string
   const money = (n: number) => `$ ${Math.round(n).toLocaleString('es-AR')}`;
   const big = Math.abs(info.changePct) >= 10;
   return (
-    <div className="mt-0.5 space-y-0.5 text-[10px] font-semibold normal-case">
+    <div className="mt-0.5 space-y-0.5 text-nota font-semibold normal-case">
       {big && (
         <p className={info.changePct > 0 ? 'text-rose-600' : 'text-emerald-600'}>
           {info.changePct > 0 ? '▲' : '▼'} {info.changePct > 0 ? '+' : ''}{String(info.changePct).replace('.', ',')}% desde la última compra{info.lastSupplier ? ` (${info.lastSupplier})` : ''}
@@ -220,10 +221,10 @@ function CandidateChips({ candidates, onPick }: { candidates?: { id: string; nam
   if (!candidates?.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-      <span className="text-[10px] font-bold text-slate-500">¿Ya lo tenés? Tocá el tuyo:</span>
+      <span className="text-nota font-bold text-slate-500">¿Ya lo tenés? Tocá el tuyo:</span>
       {candidates.map((c) => (
         <button key={c.id} type="button" onClick={() => onPick(c.id)}
-          className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10.5px] font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer">
+          className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-nota font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer">
           {c.name}
         </button>
       ))}
@@ -1548,7 +1549,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     >
       {/* Las fotos traían varios comprobantes */}
       {otherDocs && (
-        <div className="shrink-0 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 flex items-start gap-3 text-[13px] text-sky-900">
+        <div className="shrink-0 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 flex items-start gap-3 text-cuerpo text-sky-900">
           <Layers className="w-5 h-5 shrink-0 mt-0.5 text-sky-600" />
           <div className="flex-1 min-w-0">
             <b>En las fotos había {otherDocs.total} comprobantes.</b> Acá estás revisando <b>{otherDocs.current}</b>.
@@ -1562,7 +1563,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
 
       {/* Las fotos de la boleta al lado, para comparar con lo leído */}
       {shownPhotos.length > 0 && !showPhotos && (
-        <button onClick={() => setShowPhotos(true)} className="fixed right-4 bottom-24 z-[150] h-11 px-4 rounded-full bg-slate-900 text-white text-[13px] font-bold shadow-lg inline-flex items-center gap-2 cursor-pointer hover:bg-slate-800">
+        <button onClick={() => setShowPhotos(true)} className="fixed right-4 bottom-24 z-[150] h-11 px-4 rounded-full bg-slate-900 text-white text-cuerpo font-bold shadow-lg inline-flex items-center gap-2 cursor-pointer hover:bg-slate-800">
           <ImageIcon className="w-4 h-4" /> Ver la foto de la boleta
         </button>
       )}
@@ -1572,10 +1573,10 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
             className="fixed right-0 top-0 bottom-0 z-[160] w-full sm:w-[min(520px,45vw)] bg-white border-l border-slate-300 shadow-2xl flex flex-col">
             <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200">
               <ImageIcon className="w-4 h-4 text-slate-600" />
-              <span className="flex-1 text-[13.5px] font-bold text-slate-800">Foto de la boleta {shownPhotos.length > 1 ? `(${shownPhotos.length})` : ''}</span>
+              <span className="flex-1 text-cuerpo font-bold text-slate-800">Foto de la boleta {shownPhotos.length > 1 ? `(${shownPhotos.length})` : ''}</span>
               <button onClick={() => setShowPhotos(false)} className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Cerrar"><X className="w-4 h-4" /></button>
             </div>
-            <p className="px-4 pt-2 text-[12px] text-slate-500">Compará cada renglón con la foto antes de confirmar. Tocá la foto para verla más grande.</p>
+            <p className="px-4 pt-2 text-chico text-slate-500">Compará cada renglón con la foto antes de confirmar. Tocá la foto para verla más grande.</p>
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
               {shownPhotos.map((u, i) => (
                 <a key={i} href={u} target="_blank" rel="noopener" className="block"><img src={u} alt={`Foto ${i + 1} de la boleta`} className="w-full rounded-lg border border-slate-200" /></a>
@@ -1588,34 +1589,25 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
       {/* Modal para selección de fotos / cámara */}
       <AnimatePresence>
         {showScanModal && (
-          <div className="fixed inset-0 z-[150] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[85vh]"
-            >
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 uppercase tracking-wider">
-                  <FileText className="w-4 h-4 text-rose-500" /> Cargar boleta del proveedor
-                </h3>
-                <button 
-                  onClick={() => {
+          <Modal
+            open
+            onClose={() => {
                     setShowScanModal(false);
                     setSelectedFilesForScan([]);
-                  }} 
-                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+                  }}
+            title="Cargar boleta del proveedor"
+            icon={FileText}
+            size="chico"
+            closeOnBackdrop={false}
+            bodyClassName="flex flex-col min-h-0 space-y-4"
+          >
 
               {/* Thumbnails of selected photos */}
               <div className="flex-1 overflow-y-auto min-h-[120px] max-h-[40vh] border-2 border-dashed border-slate-300 dark:border-slate-750 rounded-2xl p-4 mb-4 flex flex-wrap gap-3 items-center justify-center bg-slate-50/55 dark:bg-slate-950/30">
                 {selectedFilesForScan.length === 0 ? (
                   <div className="text-center text-slate-400 p-6">
                     <p className="text-xs font-bold uppercase tracking-wider mb-1">No hay archivos seleccionados</p>
-                    <p className="text-[10px]">Subí la factura o remito en PDF, o la planilla Excel / CSV que te manda el proveedor.</p>
+                    <p className="text-nota">Subí la factura o remito en PDF, o la planilla Excel / CSV que te manda el proveedor.</p>
                   </div>
                 ) : (
                   selectedFilesForScan.map((file, idx) => (
@@ -1644,7 +1636,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                 >
                   {COMING_SOON.aiInvoiceScan && <ComingSoonBadge className="absolute -top-2 right-1 !text-[7px]" />}
                   <Scan className="w-5 h-5 text-rose-500" />
-                  <span className="text-[9px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-center leading-tight">Cámara</span>
+                  <span className="text-nota font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-center leading-tight">Cámara</span>
                 </button>
                 <input 
                   ref={cameraInputRef}
@@ -1670,7 +1662,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                 >
                   {COMING_SOON.aiInvoiceScan && <ComingSoonBadge className="absolute -top-2 right-1 !text-[7px]" />}
                   <Plus className="w-5 h-5 text-rose-500" />
-                  <span className="text-[9px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-center leading-tight">Fotos / Galería</span>
+                  <span className="text-nota font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-center leading-tight">Fotos / Galería</span>
                 </button>
                 <input 
                   ref={galleryInputRef}
@@ -1696,7 +1688,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                     Gratis
                   </span>
                   <FileSpreadsheet className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-[9px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider text-center leading-tight">PDF o Excel</span>
+                  <span className="text-nota font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider text-center leading-tight">PDF o Excel</span>
                 </button>
                 <input 
                   ref={excelInputRef}
@@ -1714,16 +1706,16 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
               </div>
 
               {selectedFilesForScan.length > 0 && !selectedFilesForScan.some(isDocumentFile) && (
-                <p className="mb-3 text-[11.5px] text-slate-500">¿Ticket largo? Sacá varias fotos de arriba hacia abajo y dejá 2 renglones repetidos entre una y la siguiente: Ventra junta los tramos sin repetir nada.</p>
+                <p className="mb-3 text-chico text-slate-500">¿Ticket largo? Sacá varias fotos de arriba hacia abajo y dejá 2 renglones repetidos entre una y la siguiente: Ventra junta los tramos sin repetir nada.</p>
               )}
               {photoWarnings.length > 0 && !photoWarningsOk && (
-                <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12.5px] text-amber-900">
+                <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-chico text-amber-900">
                   <p className="font-bold">{photoWarnings.map((w) => warningText(w, selectedFilesForScan.length)).join('. ')}.</p>
                   <p className="mt-0.5">{PHOTO_TIP}</p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     <button type="button" onClick={() => { const bad = new Set(photoWarnings.map((w) => w.index)); setSelectedFilesForScan((prev) => prev.filter((_, i) => !bad.has(i))); cameraInputRef.current?.click(); }}
-                      className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-bold cursor-pointer">Sacar de nuevo</button>
-                    <button type="button" onClick={() => setPhotoWarningsOk(true)} className="h-8 px-3 rounded-lg border border-amber-300 text-amber-900 hover:bg-amber-100 text-[12px] font-bold cursor-pointer">Usar igual</button>
+                      className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-chico font-bold cursor-pointer">Sacar de nuevo</button>
+                    <button type="button" onClick={() => setPhotoWarningsOk(true)} className="h-8 px-3 rounded-lg border border-amber-300 text-amber-900 hover:bg-amber-100 text-chico font-bold cursor-pointer">Usar igual</button>
                   </div>
                 </div>
               )}
@@ -1753,8 +1745,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                   Continuar
                 </button>
               </div>
-            </motion.div>
-          </div>
+          </Modal>
         )}
       </AnimatePresence>
 
@@ -1782,7 +1773,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                   style={{ width: `${scanProgress}%` }}
                 />
               </div>
-              <span className="text-[10px] font-bold text-slate-600 tracking-wider uppercase">{scanProgress}% Completado</span>
+              <span className="text-nota font-bold text-slate-600 tracking-wider uppercase">{scanProgress}% Completado</span>
               </>}
             </div>
           </motion.div>
@@ -1799,7 +1790,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
             
             {/* Monto Fijo Toggle Switch */}
             <div className="flex items-center gap-2.5 bg-slate-100/80 px-4 py-2 rounded-xl border border-slate-400/50">
-               <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider select-none">Monto Fijo (Sin productos)</span>
+               <span className="text-nota font-bold text-slate-700 uppercase tracking-wider select-none">Monto Fijo (Sin productos)</span>
                <label className="relative inline-flex items-center cursor-pointer select-none">
                   <input 
                     type="checkbox" 
@@ -1820,7 +1811,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
          {!isFixedAmount && (
            <button 
              onClick={() => setShowScanModal(true)}
-             className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:scale-[1.02] active:scale-[0.98] text-white rounded-xl text-[10px] font-extrabold uppercase tracking-widest cursor-pointer shadow-md shadow-rose-150 transition-all select-none border border-rose-500"
+             className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:scale-[1.02] active:scale-[0.98] text-white rounded-xl text-nota font-extrabold uppercase tracking-widest cursor-pointer shadow-md shadow-rose-150 transition-all select-none border border-rose-500"
            >
               <FileText className="w-4 h-4" /> Cargar boleta
            </button>
@@ -1831,7 +1822,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
          {/* Top Info Bar */}
          <div className="card p-6 grid grid-cols-12 gap-6 items-end">
             <div className="col-span-4 relative">
-               <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Proveedor</span>
+               <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Proveedor</span>
                 <div className="relative flex items-center">
                    <Search className="absolute left-4 w-4 h-4 text-slate-300 pointer-events-none" />
                   <input 
@@ -1860,10 +1851,10 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                </div>
             </div>
                  <div className="col-span-2">
-                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1 flex items-center gap-1.5">
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1 flex items-center gap-1.5">
                       Comprobante
                       {docKind && (
-                        <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${docKindInfo(docKind)?.blanco ? 'bg-sky-100 text-sky-800' : 'bg-slate-800 text-white'}`}>
+                        <span className={`px-1.5 py-0.5 rounded-md text-nota font-extrabold ${docKindInfo(docKind)?.blanco ? 'bg-sky-100 text-sky-800' : 'bg-slate-800 text-white'}`}>
                           {docKindInfo(docKind)?.blanco ? 'En blanco' : 'En negro'}
                         </span>
                       )}
@@ -1878,20 +1869,20 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                       {DOC_KINDS.map((d) => <option key={d.id} value={d.id}>{d.id === 'X' ? 'Presupuesto' : d.label}</option>)}
                     </select>
                     {!docKind ? (
-                      <label className="mt-1.5 ml-1 inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] font-semibold text-slate-600">
+                      <label className="mt-1.5 ml-1 inline-flex items-center gap-1.5 cursor-pointer select-none text-nota font-semibold text-slate-600">
                         <input type="checkbox" checked={useIvaGlobal} onChange={e => setUseIvaGlobal(e.target.checked)} className="rounded" />
                         Sumar IVA 21%
                       </label>
                     ) : (
-                      <p className="mt-1.5 ml-1 text-[11px] font-semibold text-slate-500 leading-tight">{docKindInfo(docKind)?.hint}</p>
+                      <p className="mt-1.5 ml-1 text-nota font-semibold text-slate-500 leading-tight">{docKindInfo(docKind)?.hint}</p>
                     )}
                  </div>
              {!isFixedAmount && (
                <>
                  <div className="col-span-2">
-                    <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1 flex items-center justify-between gap-1">
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1 flex items-center justify-between gap-1">
                       {hideMargin ? 'Redondeo' : 'Margen % · Redondeo'}
-                      <button type="button" onClick={toggleMargin} className="normal-case tracking-normal text-[10.5px] font-semibold text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+                      <button type="button" onClick={toggleMargin} className="normal-case tracking-normal text-nota font-semibold text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
                         title={hideMargin ? 'Volver a mostrar el margen de ganancia' : 'Ocultar el margen de ganancia (los precios de venta se siguen calculando igual)'}>
                         {hideMargin ? 'Mostrar margen' : 'Ocultar'}
                       </button>
@@ -1918,11 +1909,11 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                </>
              )}
              <div className={isFixedAmount ? "col-span-3" : "col-span-2"}>
-                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Fecha</span>
+                <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Fecha</span>
                 <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-5 py-3 text-sm font-bold outline-none" />
              </div>
              <div className={isFixedAmount ? "col-span-3" : "col-span-2"}>
-                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">N° Comprobante (opc.)</span>
+                <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">N° Comprobante (opc.)</span>
                 <div className="relative">
                    <FileText className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
                    <input type="text" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} placeholder="FA 0001-00001234" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl pl-11 pr-4 py-3 text-sm font-bold outline-none" />
@@ -1936,7 +1927,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
               <div className="bg-[#f0fdf4] border border-emerald-100 px-6 py-3 rounded-2xl flex items-center gap-3">
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <Scan className="w-4 h-4 text-emerald-500" />
-            <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-widest">Escáner activo — Escaneá productos para agregarlos</p>
+            <p className="text-nota font-bold text-emerald-700 uppercase tracking-widest">Escáner activo — Escaneá productos para agregarlos</p>
          </div>
 
          {/* Unmatched Items Card */}
@@ -1947,7 +1938,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                  <AlertTriangle className="w-5 h-5 text-amber-500" />
                  <div>
                    <h3 className="text-xs font-bold text-amber-800 uppercase tracking-wider">Productos no reconocidos por el sistema ({unmatchedItems.length} restantes)</h3>
-                   <p className="text-[10px] font-bold text-amber-600/85 uppercase tracking-wide mt-0.5">Asocia el producto a uno existente en tu inventario o regístralo como nuevo</p>
+                   <p className="text-nota font-bold text-amber-600/85 uppercase tracking-wide mt-0.5">Asocia el producto a uno existente en tu inventario o regístralo como nuevo</p>
                  </div>
                </div>
                <button 
@@ -1955,7 +1946,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                    setUnmatchedItems([]);
                    setActiveUnmatchedIndex(null);
                  }}
-                 className="text-[10px] font-extrabold text-amber-700 hover:text-amber-900 uppercase tracking-widest cursor-pointer"
+                 className="text-nota font-extrabold text-amber-700 hover:text-amber-900 uppercase tracking-widest cursor-pointer"
                >
                  Ignorar todos
                </button>
@@ -1964,12 +1955,12 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
              <div className="bg-white rounded-xl border border-amber-100 p-4 flex flex-col md:flex-row gap-6 items-stretch md:items-center justify-between">
                <div className="space-y-1.5">
                  <div className="flex items-center gap-2">
-                   <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-[9px] font-bold uppercase">Escaneado</span>
+                   <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-nota font-bold uppercase">Escaneado</span>
                    {unmatchedItems[activeUnmatchedIndex].sku && (
-                     <span className="text-[10px] font-bold text-slate-450">SKU: {unmatchedItems[activeUnmatchedIndex].sku}</span>
+                     <span className="text-nota font-bold text-slate-450">SKU: {unmatchedItems[activeUnmatchedIndex].sku}</span>
                    )}
                    {unmatchedItems[activeUnmatchedIndex].barcode && (
-                     <span className="text-[10px] font-bold text-slate-450">Código de barras: {unmatchedItems[activeUnmatchedIndex].barcode}</span>
+                     <span className="text-nota font-bold text-slate-450">Código de barras: {unmatchedItems[activeUnmatchedIndex].barcode}</span>
                    )}
                  </div>
                  <h4 className="text-sm font-extrabold text-slate-800 uppercase">{unmatchedItems[activeUnmatchedIndex].name}</h4>
@@ -2001,11 +1992,11 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                            key={p.id}
                            type="button"
                            onClick={() => handleAssociateUnmatched(p.id, activeUnmatchedIndex)}
-                           className="w-full text-left px-4 py-3 hover:bg-slate-50 text-[11px] font-bold flex items-center justify-between"
+                           className="w-full text-left px-4 py-3 hover:bg-slate-50 text-nota font-bold flex items-center justify-between"
                          >
                            <div>
                              <p className="text-slate-800 uppercase leading-none font-extrabold">{p.name}</p>
-                             <p className="text-[9px] text-slate-600 font-bold mt-0.5">{p.barcode || (p.sku ? `Cód. ${p.sku}` : 'Sin código')}</p>
+                             <p className="text-nota text-slate-600 font-bold mt-0.5">{p.barcode || (p.sku ? `Cód. ${p.sku}` : 'Sin código')}</p>
                            </div>
                            <LinkIcon className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                          </button>
@@ -2018,7 +2009,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                  <button 
                    type="button"
                    onClick={() => openQuickCreate(activeUnmatchedIndex)}
-                   className="bg-amber-500 hover:bg-amber-600 text-white px-5 py-2.5 rounded-xl text-[10px] font-extrabold uppercase tracking-widest flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer border-0"
+                   className="bg-amber-500 hover:bg-amber-600 text-white px-5 py-2.5 rounded-xl text-nota font-extrabold uppercase tracking-widest flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer border-0"
                  >
                    <Plus className="w-4 h-4" /> Crear Nuevo
                  </button>
@@ -2036,7 +2027,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                        setActiveUnmatchedIndex(null);
                      }
                    }}
-                   className="px-4 py-2.5 rounded-xl text-[10px] font-extrabold text-slate-600 hover:text-slate-650 uppercase tracking-widest hover:bg-slate-100 transition-all cursor-pointer border-0"
+                   className="px-4 py-2.5 rounded-xl text-nota font-extrabold text-slate-600 hover:text-slate-650 uppercase tracking-widest hover:bg-slate-100 transition-all cursor-pointer border-0"
                  >
                    Ignorar
                  </button>
@@ -2048,21 +2039,17 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
          {/* Quick Create Modal */}
          <AnimatePresence>
            {showQuickCreate && (
-             <div className="fixed inset-0 z-[210] flex items-center justify-center p-6">
-               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowQuickCreate(false)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-400 overflow-hidden">
-                 <div className="px-6 py-4 border-b border-slate-50 bg-amber-50/20 flex items-center justify-between">
-                   <div className="flex items-center gap-2.5">
-                     <Sparkles className="w-4.5 h-4.5 text-amber-500" />
-                     <h3 className="text-sm font-bold text-slate-800">
-                        {activeUnmatchedIndex !== null ? 'Registrar Producto de Boleta' : 'Crear Nuevo Producto'}
-                     </h3>
-                   </div>
-                   <button type="button" onClick={() => setShowQuickCreate(false)} className="text-slate-600 hover:text-slate-700 text-xl font-bold">×</button>
-                 </div>
+             <Modal
+               open
+               onClose={() => setShowQuickCreate(false)}
+               title={activeUnmatchedIndex !== null ? 'Cargar producto de la boleta' : 'Producto nuevo'}
+               size="chico"
+               closeOnBackdrop={false}
+               bodyClassName="!p-0 flex flex-col min-h-0"
+             >
                  <form onSubmit={e => handleSaveQuickCreate(e, activeUnmatchedIndex)} className="p-6 space-y-4">
                    <div>
-                     <label className="text-[9px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Nombre del Producto</label>
+                     <label className="text-nota font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Nombre del Producto</label>
                      <input 
                        type="text" 
                        required 
@@ -2073,7 +2060,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                    </div>
                    <div className="grid grid-cols-2 gap-3">
                      <div>
-                       <label className="text-[9px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Código de Barras</label>
+                       <label className="text-nota font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Código de Barras</label>
                        <input 
                          type="text" 
                          id="quick-create-barcode"
@@ -2094,7 +2081,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                        />
                      </div>
                      <div>
-                       <label className="text-[9px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5 font-bold">Costo Unitario ($)</label>
+                       <label className="text-nota font-bold text-slate-600 uppercase tracking-wider block mb-1.5 font-bold">Costo Unitario ($)</label>
                        <input 
                          type="number" 
                          required 
@@ -2126,12 +2113,12 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                        onChange={e => setUseIvaForQuickCreate(e.target.checked)}
                        className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-4 h-4 cursor-pointer"
                      />
-                     <label htmlFor="quick-create-iva-toggle" className="text-[10px] font-extrabold text-slate-700 cursor-pointer select-none">
+                     <label htmlFor="quick-create-iva-toggle" className="text-nota font-extrabold text-slate-700 cursor-pointer select-none">
                        Sumar IVA (21%) al costo del producto
                      </label>
                    </div>
                    <div>
-                     <label className="text-[9px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5 text-emerald-600 font-extrabold">Precio de Venta Sugerido ($)</label>
+                     <label className="text-nota font-bold text-slate-600 uppercase tracking-wider block mb-1.5 text-emerald-600 font-extrabold">Precio de Venta Sugerido ($)</label>
                      <input 
                        type="number" 
                        required 
@@ -2144,28 +2131,26 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                      />
                    </div>
                    <div className="flex justify-end gap-3 pt-3">
-                     <button type="button" onClick={() => setShowQuickCreate(false)} className="px-5 py-2.5 text-[10px] font-bold text-slate-600 uppercase tracking-wider">Cancelar</button>
-                     <button id="quick-create-submit-btn" type="submit" className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-wider shadow-md transition-all border-0 focus:ring-2 focus:ring-emerald-300 outline-none">Crear e Insertar</button>
+                     <button type="button" onClick={() => setShowQuickCreate(false)} className="px-5 py-2.5 text-nota font-bold text-slate-600 uppercase tracking-wider">Cancelar</button>
+                     <button id="quick-create-submit-btn" type="submit" className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-nota font-extrabold uppercase tracking-wider shadow-md transition-all border-0 focus:ring-2 focus:ring-emerald-300 outline-none">Crear e Insertar</button>
                    </div>
                  </form>
-               </motion.div>
-             </div>
+             </Modal>
            )}
          </AnimatePresence>
 
           {/* Unrecognized Products Warning Modal */}
           <AnimatePresence>
             {showNewProductsModal && pendingNewProducts.length > 0 && (
-              <div className="fixed inset-0 z-[210] flex items-center justify-center p-6">
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowNewProductsModal(false)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-                <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative bg-white w-full max-w-[95vw] rounded-2xl shadow-xl border border-slate-205 overflow-hidden flex flex-col max-h-[85vh]">
-                  <div className="px-6 py-4 border-b border-slate-50 bg-amber-50/20 flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-2.5">
-                      <AlertTriangle className="w-5 h-5 text-amber-500" />
-                      <h3 className="text-sm font-bold text-slate-800">Productos Nuevos Detectados</h3>
-                    </div>
-                    <button type="button" onClick={() => setShowNewProductsModal(false)} className="text-slate-600 hover:text-slate-700 text-xl font-bold">×</button>
-                  </div>
+              <Modal
+                open
+                onClose={() => setShowNewProductsModal(false)}
+                title="Productos nuevos en la boleta"
+                icon={AlertTriangle}
+                size="enorme"
+                closeOnBackdrop={false}
+                bodyClassName="!p-0 flex flex-col min-h-0"
+              >
                   <div className="p-6 overflow-y-auto space-y-4 flex-1">
                     <p className="text-xs text-slate-700 font-medium leading-relaxed">
                       Hay <strong className="text-slate-800">{pendingNewProducts.length} {pendingNewProducts.length === 1 ? 'renglón' : 'renglones'}</strong> de la boleta que no se encontraron en tu catálogo. Si ya tenés el producto con otro nombre, tocalo abajo del nombre (o "Asociar/Crear uno por uno" para buscarlo): Ventra lo recuerda para las próximas boletas de este proveedor. Los que no tengas, agregalos como nuevos.
@@ -2175,13 +2160,13 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                       <table className="w-full text-left border-collapse min-w-[1100px]">
                         <thead>
                           <tr className="bg-slate-50 border-b border-slate-300">
-                            <th className="px-4 py-3 text-[9px] font-bold text-slate-600 uppercase tracking-widest min-w-[280px]">Descripción / Nombre</th>
-                            <th className="px-4 py-3 text-[9px] font-bold text-slate-600 uppercase tracking-widest min-w-[140px]">SKU</th>
-                            <th className="px-4 py-3 text-[9px] font-bold text-slate-600 uppercase tracking-widest w-44">Código de Barras (EAN)</th>
-                            <th className="px-4 py-3 text-[9px] font-bold text-slate-600 uppercase tracking-widest w-32">Presentación</th>
-                            <th className="px-4 py-3 text-[9px] font-bold text-slate-600 uppercase tracking-widest text-center w-24">Cantidad</th>
-                            <th className="px-4 py-3 text-[9px] font-bold text-slate-600 uppercase tracking-widest text-center w-28">Costo ($)</th>
-                            <th className="px-4 py-3 text-[9px] font-bold text-slate-600 uppercase tracking-widest text-right w-24">Total</th>
+                            <th className="px-4 py-3 text-nota font-bold text-slate-600 uppercase tracking-widest min-w-[280px]">Descripción / Nombre</th>
+                            <th className="px-4 py-3 text-nota font-bold text-slate-600 uppercase tracking-widest min-w-[140px]">SKU</th>
+                            <th className="px-4 py-3 text-nota font-bold text-slate-600 uppercase tracking-widest w-44">Código de Barras (EAN)</th>
+                            <th className="px-4 py-3 text-nota font-bold text-slate-600 uppercase tracking-widest w-32">Presentación</th>
+                            <th className="px-4 py-3 text-nota font-bold text-slate-600 uppercase tracking-widest text-center w-24">Cantidad</th>
+                            <th className="px-4 py-3 text-nota font-bold text-slate-600 uppercase tracking-widest text-center w-28">Costo ($)</th>
+                            <th className="px-4 py-3 text-nota font-bold text-slate-600 uppercase tracking-widest text-right w-24">Total</th>
                             <th className="px-4 py-3 text-center w-12"></th>
                           </tr>
                         </thead>
@@ -2334,7 +2319,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                       </table>
                     </div>
 
-                    <p className="text-[10px] font-bold text-slate-600 uppercase leading-normal">
+                    <p className="text-nota font-bold text-slate-600 uppercase leading-normal">
                       ¿Deseas agregarlos todos a la boleta para que se registren automáticamente en tu catálogo cuando confirmes la compra?
                     </p>
                     <div className="px-6 py-4 border-t border-slate-50 bg-slate-50/50 flex items-center justify-between shrink-0">
@@ -2348,7 +2333,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                          <span className="text-slate-800 whitespace-nowrap">$ {(pendingNewProducts.reduce((sum, item) => sum + ((parseFloat(item.quantity) || 0) * (parseFloat(item.cost) || 0)), 0) * 0.21).toFixed(2)}</span>
                        </div>
                        <div className="flex items-center gap-3 mt-1 pt-1 border-t border-slate-250">
-                         <span className="text-[10px] uppercase tracking-wider text-slate-700">Total con IVA:</span>
+                         <span className="text-nota uppercase tracking-wider text-slate-700">Total con IVA:</span>
                          <span className="text-rose-600 text-sm whitespace-nowrap">$ {(pendingNewProducts.reduce((sum, item) => sum + ((parseFloat(item.quantity) || 0) * (parseFloat(item.cost) || 0)), 0) * 1.21).toFixed(2)}</span>
                        </div>
                      </div>
@@ -2361,7 +2346,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                             setShowNewProductsModal(false);
                             focusUnmatchedSearch();
                           }} 
-                          className="px-5 py-2.5 text-[10px] font-extrabold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl uppercase tracking-wider cursor-pointer border-0 transition-colors"
+                          className="px-5 py-2.5 text-nota font-extrabold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl uppercase tracking-wider cursor-pointer border-0 transition-colors"
                         >
                           Asociar/Crear uno por uno
                         </button>
@@ -2375,29 +2360,29 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                            toast.success(`Se agregaron ${bulkNewItems.length} productos nuevos a la boleta. Escanea sus códigos de barra faltantes en la tabla.`);
                          }} 
                          id="bulk-submit-btn"
-                         className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-wider shadow-md transition-all border-0 cursor-pointer"
+                         className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-nota font-extrabold uppercase tracking-wider shadow-md transition-all border-0 cursor-pointer"
                        >
                          Sí, agregar todos como nuevos
                        </button>
                      </div>
                    </div>
                   </div>
-                </motion.div>
-              </div>
+              </Modal>
             )}
            </AnimatePresence>
 
           {/* Modal para solicitar total de la boleta de forma manual */}
           <AnimatePresence>
             {showTotalPrompt && (
-              <div className="fixed inset-0 z-[220] flex items-center justify-center p-4">
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={cancelTotalPrompt} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-                <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-400 overflow-hidden flex flex-col p-6 space-y-4">
-                  <div className="flex items-center gap-2.5 pb-2 border-b border-slate-300">
-                    <FileText className="w-5 h-5 text-rose-500" />
-                    <h3 className="text-sm font-bold text-slate-800 flex-1">Total de la boleta</h3>
-                    <button type="button" onClick={cancelTotalPrompt} title="Cancelar" aria-label="Cancelar" className="w-8 h-8 -mr-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
-                  </div>
+              <Modal
+                open
+                onClose={cancelTotalPrompt}
+                title="Total de la boleta"
+                icon={FileText}
+                size="chico"
+                closeOnBackdrop={false}
+                bodyClassName="flex flex-col min-h-0 space-y-4"
+              >
                   <div className="space-y-2">
                     <p className="text-xs text-slate-700 font-semibold leading-relaxed">
                       {selectedFilesForScan.some(isDocumentFile)
@@ -2423,33 +2408,32 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 justify-end pt-2">
-                    <button type="button" onClick={backFromTotalPrompt} className="mr-auto px-3 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-1">
+                    <button type="button" onClick={backFromTotalPrompt} className="mr-auto px-3 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl text-nota font-bold uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-1">
                       <ChevronLeft className="w-3.5 h-3.5" /> Volver
                     </button>
                     <button 
                       type="button" 
                       onClick={() => executeScanWithTotal(false)} 
-                      className="px-4 py-2.5 border border-slate-400 hover:bg-slate-50 text-slate-700 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer"
+                      className="px-4 py-2.5 border border-slate-400 hover:bg-slate-50 text-slate-700 rounded-xl text-nota font-bold uppercase tracking-wider transition-all cursor-pointer"
                     >
                       Seguir sin el total
                     </button>
                     <button 
                       type="button" 
                       onClick={() => executeScanWithTotal(true)} 
-                      className="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                      className="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-nota font-extrabold uppercase tracking-wider shadow-md transition-all cursor-pointer"
                     >
                       Leer la boleta
                     </button>
                   </div>
-                </motion.div>
-              </div>
+              </Modal>
             )}
           </AnimatePresence>
 
           {remitoMatch && (
             <label className="mb-3 flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 cursor-pointer">
               <input type="checkbox" checked={asRemitoInvoice} onChange={(e) => setAsRemitoInvoice(e.target.checked)} className="w-5 h-5 mt-0.5 accent-sky-600 shrink-0" />
-              <span className="text-[13px] text-slate-700">
+              <span className="text-cuerpo text-slate-700">
                 <b className="block text-slate-900">Es la factura del remito{remitoMatch.invoiceNumber ? ` N° ${remitoMatch.invoiceNumber}` : ''} del {new Date(remitoMatch.createdAt).toLocaleDateString('es-AR')}</b>
                 Trae los mismos productos y cantidades. Al confirmar se completan los costos y la deuda, y <b>el stock no se vuelve a sumar</b> (ya lo sumó el remito). Destildalo si es otra compra.
               </span>
@@ -2465,21 +2449,21 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
           )}
           {scanReview && (
             <div className="mb-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="text-[14px] font-bold text-slate-800">
+              <span className="text-medio font-bold text-slate-800">
                 <span className="text-emerald-700">{okCount} {okCount === 1 ? 'renglón bien' : 'renglones bien'}</span>, <span className={lookRows.length ? 'text-amber-700' : 'text-slate-500'}>{lookRows.length} para mirar</span>
               </span>
               {scanCheck && (
-                <span className={`text-[12.5px] font-semibold ${scanCheck.ok ? 'text-emerald-700' : scanCheck.ok === false ? 'text-red-700' : 'text-slate-500'}`}>
+                <span className={`text-chico font-semibold ${scanCheck.ok ? 'text-emerald-700' : scanCheck.ok === false ? 'text-red-700' : 'text-slate-500'}`}>
                   {scanCheck.ok ? `✓ Suma ${pesosFmt(rowsTotalWithIva)} = total impreso${scanCheck.printed ? ` ${pesosFmt(scanCheck.printed)}` : ''}` : scanCheck.message}
                 </span>
               )}
-              <div className="ml-auto inline-flex rounded-lg border border-slate-300 overflow-hidden text-[12px] font-semibold">
+              <div className="ml-auto inline-flex rounded-lg border border-slate-300 overflow-hidden text-chico font-semibold">
                 {(['boleta', 'tabla'] as const).map((v) => (
                   <button key={v} type="button" onClick={() => setReviewView(v)} className={`h-8 px-3 cursor-pointer ${reviewView === v ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'}`}>{v === 'boleta' ? 'Boleta' : 'Tabla'}</button>
                 ))}
               </div>
               {reviewView === 'tabla' && okCount > 0 && lookRows.length > 0 && (
-                <button type="button" onClick={() => setShowAllRows((v) => !v)} className="h-8 px-3 rounded-lg border border-slate-300 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                <button type="button" onClick={() => setShowAllRows((v) => !v)} className="h-8 px-3 rounded-lg border border-slate-300 text-chico font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
                   {showAllRows ? 'Ocultar los que están bien' : `Ver los ${okCount} que están bien`}
                 </button>
               )}
@@ -2512,15 +2496,15 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                onCreateBrand={createBrandFor}
                renderNameExtras={(item) => (
                  <>
-                   {item.doubtful && item.reasons?.length && !(item.isNew && item.reasons.length === 1 && item.reasons[0] === 'producto nuevo') ? <p className="text-[11.5px] text-amber-700 mt-0.5">Mirar: {item.reasons.join(', ')}</p> : null}
+                   {item.doubtful && item.reasons?.length && !(item.isNew && item.reasons.length === 1 && item.reasons[0] === 'producto nuevo') ? <p className="text-chico text-amber-700 mt-0.5">Mirar: {item.reasons.join(', ')}</p> : null}
                    {item.handQuantity !== null && item.handQuantity !== undefined && (
-                     <button type="button" onClick={() => updateHandRow(item)} className="mt-1 h-6 px-2 rounded-full border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-800 hover:bg-amber-100 cursor-pointer">
+                     <button type="button" onClick={() => updateHandRow(item)} className="mt-1 h-6 px-2 rounded-full border border-amber-300 bg-amber-50 text-nota font-bold text-amber-800 hover:bg-amber-100 cursor-pointer">
                        {item.handQuantity === 0 ? 'Sacar: no vino (anotado a mano)' : `Usar ${String(item.handQuantity).replace('.', ',')} (lo anotado a mano)`}
                      </button>
                    )}
-                   {item.info?.length ? <p className="text-[11.5px] text-emerald-700 mt-0.5">{item.info.join(' · ')}</p> : null}
+                   {item.info?.length ? <p className="text-chico text-emerald-700 mt-0.5">{item.info.join(' · ')}</p> : null}
                    {!item.isNew && (item.stockOnly || item.info?.some((t) => t.startsWith('boleta del'))) && (
-                     <label className="mt-1 inline-flex items-center gap-1.5 text-[11.5px] text-slate-600 cursor-pointer">
+                     <label className="mt-1 inline-flex items-center gap-1.5 text-chico text-slate-600 cursor-pointer">
                        <input type="checkbox" checked={!!item.stockOnly} onChange={(e) => toggleStockOnly(item, e.target.checked)} className="w-3.5 h-3.5 accent-amber-600" />
                        Solo sumar stock (no cambiar costo ni precio)
                      </label>
@@ -2528,11 +2512,11 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                    {item.isNew && item.candidates?.length ? <CandidateChips candidates={item.candidates} onPick={(id) => associateNewRow(item, id)} /> : null}
                    {item.isNew && !item.barcode && (item as any).scanned?.barcodeSuggestions?.length ? (
                      <div className="mt-1 flex flex-wrap items-center gap-1">
-                       <span className="text-[11.5px] text-slate-500">¿Código de barras?</span>
+                       <span className="text-chico text-slate-500">¿Código de barras?</span>
                        {(item as any).scanned.barcodeSuggestions.map((sg: any) => (
                          <button key={sg.barcode} type="button" title={`Lo cargaron así otros comercios: ${sg.barcode}`}
                            onClick={() => setItems((prev) => prev.map((it) => rowId(it) === rowId(item) ? { ...it, barcode: sg.barcode, newProductData: it.newProductData ? { ...it.newProductData, barcode: sg.barcode } : it.newProductData } : it))}
-                           className="h-6 px-2 rounded-full border border-sky-200 bg-sky-50 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 cursor-pointer">{sg.name} · {sg.barcode}</button>
+                           className="h-6 px-2 rounded-full border border-sky-200 bg-sky-50 text-nota font-semibold text-sky-800 hover:bg-sky-100 cursor-pointer">{sg.name} · {sg.barcode}</button>
                        ))}
                      </div>
                    ) : null}
@@ -2549,23 +2533,23 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                               value={productSearch}
                               onChange={e => searchProducts(e.target.value)}
                               placeholder="Buscar producto (min 2 letras)..."
-                              className="w-full bg-slate-50/50 border border-slate-300 rounded-xl pl-10 pr-4 py-2 text-[11px] font-bold outline-none focus:bg-white focus:border-rose-300 transition-all"
+                              className="w-full bg-slate-50/50 border border-slate-300 rounded-xl pl-10 pr-4 py-2 text-nota font-bold outline-none focus:bg-white focus:border-rose-300 transition-all"
                             />
                             {(productResults.length > 0 || productSearch.trim().length >= 2) && (
                               <div className="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-300 z-[100] overflow-hidden max-h-64 overflow-y-auto">
                                  {productResults.map(p => (
                                    <button key={p.id} type="button" onClick={() => addItem(p)} className="w-full text-left px-5 py-4 hover:bg-slate-50 flex items-center justify-between border-b border-slate-50 last:border-0 group transition-colors border-0 cursor-pointer">
                                       <div className="flex flex-col">
-                                         <div className="text-[12px] font-bold text-slate-700 group-hover:text-rose-600 transition-colors">{p.name}</div>
-                                         <div className="text-[9px] font-bold text-slate-600">{p.barcode || (p.sku ? `Cód. ${p.sku}` : 'Sin código')}</div>
+                                         <div className="text-chico font-bold text-slate-700 group-hover:text-rose-600 transition-colors">{p.name}</div>
+                                         <div className="text-nota font-bold text-slate-600">{p.barcode || (p.sku ? `Cód. ${p.sku}` : 'Sin código')}</div>
                                       </div>
-                                      <div className="px-3 py-1 rounded-lg bg-rose-50 text-rose-600 text-[9px] font-bold uppercase">Stock: {p.stock}</div>
+                                      <div className="px-3 py-1 rounded-lg bg-rose-50 text-rose-600 text-nota font-bold uppercase">Stock: {p.stock}</div>
                                    </button>
                                  ))}
                                  <button
                                    type="button"
                                    onClick={() => openQuickCreate(null)}
-                                   className="w-full text-left px-5 py-4 bg-rose-50/50 hover:bg-rose-50 border-0 text-rose-600 font-extrabold text-[11px] flex items-center gap-2 cursor-pointer transition-colors"
+                                   className="w-full text-left px-5 py-4 bg-rose-50/50 hover:bg-rose-50 border-0 text-rose-600 font-extrabold text-nota flex items-center gap-2 cursor-pointer transition-colors"
                                  >
                                    <Plus className="w-4 h-4" />
                                    <span>Crear y agregar producto nuevo: "{productSearch.toUpperCase()}"</span>
@@ -2578,7 +2562,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
              <div className="mt-auto p-6 border-t border-slate-300 flex flex-col items-end gap-2 bg-slate-50/20">
                 {isFixedAmount ? (
                   <div className="flex items-center gap-6 w-72 justify-end">
-                     <span className="text-[10px] font-extrabold text-slate-700 uppercase tracking-widest">Total Fijo</span>
+                     <span className="text-nota font-extrabold text-slate-700 uppercase tracking-widest">Total Fijo</span>
                      <div className="text-3xl font-extrabold text-slate-800 whitespace-nowrap">$ {(parseFloat(fixedAmountTotal) || 0).toFixed(2)}</div>
                   </div>
                 ) : docKind ? (
@@ -2596,7 +2580,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                       </div>
                     )}
                     <div className="flex items-center gap-6 mt-1 border-t border-slate-400/60 pt-2 w-72 justify-end">
-                       <span className="text-[10px] font-extrabold text-slate-700 uppercase tracking-widest">{useIvaGlobal ? 'Total con IVA' : 'Total'}</span>
+                       <span className="text-nota font-extrabold text-slate-700 uppercase tracking-widest">{useIvaGlobal ? 'Total con IVA' : 'Total'}</span>
                        <div className="text-3xl font-extrabold text-slate-800 whitespace-nowrap">$ {(useIvaGlobal ? calculateTotal() * 1.21 : calculateTotal()).toFixed(2)}</div>
                     </div>
                   </>
@@ -2631,7 +2615,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
          {/* Bottom Controls */}
          <div className="grid grid-cols-2 gap-6 pb-10">
             <div className="space-y-3">
-               <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest ml-1">Notas</span>
+               <span className="text-nota font-bold text-slate-600 uppercase tracking-widest ml-1">Notas</span>
                <textarea 
                  value={notes}
                  onChange={e => setNotes(e.target.value)}
@@ -2641,17 +2625,17 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
             </div>
             <div className="space-y-6">
                <div className="space-y-3">
-                  <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest ml-1">¿Cómo pagaste?</span>
+                  <span className="text-nota font-bold text-slate-600 uppercase tracking-widest ml-1">¿Cómo pagaste?</span>
                   <div className="flex gap-2 p-1 bg-slate-100/50 rounded-2xl border border-slate-300">
                      <button 
                        onClick={() => setPaymentStatus('PAID')}
-                       className={`flex-1 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${paymentStatus === 'PAID' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-600'}`}
+                       className={`flex-1 py-3 rounded-xl text-nota font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${paymentStatus === 'PAID' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-600'}`}
                      >
                        <CheckCircle2 className="w-3.5 h-3.5" /> Pagada
                      </button>
                      <button 
                        onClick={() => setPaymentStatus('OWED')}
-                       className={`flex-1 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${paymentStatus === 'OWED' ? 'bg-white text-rose-500 shadow-sm' : 'text-slate-600'}`}
+                       className={`flex-1 py-3 rounded-xl text-nota font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${paymentStatus === 'OWED' ? 'bg-white text-rose-500 shadow-sm' : 'text-slate-600'}`}
                      >
                        <Clock className="w-3.5 h-3.5" /> A deber
                      </button>
@@ -2676,7 +2660,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                </AnimatePresence>
                
                <div className="flex items-center justify-end gap-4 pt-4">
-                  <button onClick={onBack} className="px-8 py-3 rounded-xl text-[11px] font-bold text-slate-600 uppercase tracking-widest">Cancelar</button>
+                  <button onClick={onBack} className="px-8 py-3 rounded-xl text-nota font-bold text-slate-600 uppercase tracking-widest">Cancelar</button>
                    <button 
                      type="button"
                      onClick={() => {
@@ -2685,14 +2669,14 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                          onBack();
                        }
                      }}
-                     className="px-8 py-3 rounded-xl border border-red-200 bg-white text-red-650 text-[11px] font-bold uppercase tracking-widest hover:bg-red-50 transition-all"
+                     className="px-8 py-3 rounded-xl border border-red-200 bg-white text-red-650 text-nota font-bold uppercase tracking-widest hover:bg-red-50 transition-all"
                    >
                      Descartar boleta
                    </button>
                   <button 
                     onClick={handleSubmit}
                     disabled={isSubmitting}
-                    className="px-12 py-3 rounded-xl bg-emerald-500 text-white text-[11px] font-bold uppercase tracking-widest shadow-xl shadow-emerald-200 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+                    className="px-12 py-3 rounded-xl bg-emerald-500 text-white text-nota font-bold uppercase tracking-widest shadow-xl shadow-emerald-200 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
                   >
                      {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                      Confirmar
