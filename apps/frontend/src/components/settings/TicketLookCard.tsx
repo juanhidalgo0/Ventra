@@ -88,7 +88,7 @@ export default function TicketLookCard() {
     window.print();
   };
 
-  const pill = (on: boolean) => `px-3 py-2 rounded-xl text-[13px] font-semibold border transition-colors ${on ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-rose-300'}`;
+  const pill = (on: boolean) => `px-3 py-2 rounded-xl text-cuerpo font-semibold border transition-colors ${on ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-rose-300'}`;
   const storeName = (read('gd_store_name') || 'Mi comercio').toUpperCase();
 
   return (
@@ -96,62 +96,62 @@ export default function TicketLookCard() {
       {printing && <style>{ticketPrintCss('#printable-receipt-test', width)}</style>}
       <div className="flex items-center gap-3">
         <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-rose-50 text-rose-600"><Receipt className="w-[18px] h-[18px]" /></span>
-        <h3 className="text-[15px] font-bold text-slate-900 tracking-tight">Cómo sale el ticket</h3>
+        <h3 className="text-medio font-bold text-slate-900 tracking-tight">Cómo sale el ticket</h3>
       </div>
 
       <div className="grid md:grid-cols-[1fr_auto] gap-6">
         <div className="space-y-5">
           <div>
-            <label className="block text-[12.5px] font-semibold text-slate-600 mb-1.5">Ancho del papel (esta PC)</label>
+            <label className="block text-chico font-semibold text-slate-600 mb-1.5">Ancho del papel (esta PC)</label>
             <div className="flex gap-2">
               {([80, 58] as TicketWidth[]).map((w) => (
                 <button key={w} type="button" className={pill(width === w)} onClick={() => { setWidth(w); setTicketWidth(w); }}>{w} mm</button>
               ))}
             </div>
-            <p className="text-[12.5px] text-slate-500 mt-1.5">Mirá el rollo: el ancho viene escrito en la caja. Si el ticket sale cortado a la derecha, es de 58 mm.</p>
+            <p className="text-chico text-slate-500 mt-1.5">Mirá el rollo: el ancho viene escrito en la caja. Si el ticket sale cortado a la derecha, es de 58 mm.</p>
           </div>
 
           <div>
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input type="checkbox" checked={logoOn} className="w-4 h-4 accent-rose-600"
                 onChange={(e) => { setLogoOn(e.target.checked); setStoreSetting('ticket_logo', e.target.checked ? '1' : '0'); }} />
-              <span className="text-[14px] font-semibold text-slate-800">Logo arriba</span>
+              <span className="text-medio font-semibold text-slate-800">Logo arriba</span>
             </label>
             {logoOn && (
               <div className="mt-2">
                 <StoreLogoField compact onChange={(l) => setHasLogo(!!l)} />
-                <p className="text-[12.5px] text-slate-500 mt-1">{hasLogo ? 'Sale en blanco y negro, que es lo que imprime la térmica.' : 'Subí el logo y sale en todos los tickets.'}</p>
+                <p className="text-chico text-slate-500 mt-1">{hasLogo ? 'Sale en blanco y negro, que es lo que imprime la térmica.' : 'Subí el logo y sale en todos los tickets.'}</p>
               </div>
             )}
           </div>
 
           <div>
-            <label className="block text-[12.5px] font-semibold text-slate-600 mb-1.5">QR al pie</label>
+            <label className="block text-chico font-semibold text-slate-600 mb-1.5">QR al pie</label>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={pill(qr === 'none')} onClick={() => chooseQr('none')}>Sin QR</button>
               <button type="button" className={pill(qr === 'store')} onClick={() => chooseQr('store')}>Mi tienda online</button>
               <button type="button" className={pill(qr === 'whatsapp')} onClick={() => chooseQr('whatsapp')}>Mi WhatsApp</button>
             </div>
-            <p className="text-[12.5px] text-slate-500 mt-1.5">El cliente lo escanea y te vuelve a comprar: abre tu tienda o te escribe por WhatsApp. En las facturas no va (ya llevan el QR de ARCA).</p>
+            <p className="text-chico text-slate-500 mt-1.5">El cliente lo escanea y te vuelve a comprar: abre tu tienda o te escribe por WhatsApp. En las facturas no va (ya llevan el QR de ARCA).</p>
           </div>
 
           <div>
-            <label className="block text-[12.5px] font-semibold text-slate-600 mb-1.5">Mensaje al pie</label>
+            <label className="block text-chico font-semibold text-slate-600 mb-1.5">Mensaje al pie</label>
             <input value={footer} maxLength={90} placeholder={`¡Muchas gracias por su compra! - ${storeName}`}
               onChange={(e) => setFooter(e.target.value)}
               onBlur={() => setStoreSetting('ticket_footer', footer.trim())}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[14px] bg-white" />
-            <p className="text-[12.5px] text-slate-500 mt-1.5">Ej.: "Seguinos en Instagram @tukiosco". La dirección y el teléfono salen de Datos del comercio.</p>
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-medio bg-white" />
+            <p className="text-chico text-slate-500 mt-1.5">Ej.: "Seguinos en Instagram @tukiosco". La dirección y el teléfono salen de Datos del comercio.</p>
           </div>
 
           <button type="button" onClick={printTest}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[13px] font-semibold hover:bg-slate-800">
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-cuerpo font-semibold hover:bg-slate-800">
             <Printer className="w-4 h-4" /> Imprimir prueba
           </button>
         </div>
 
         <div>
-          <p className="text-[12.5px] font-semibold text-slate-600 mb-1.5">Vista previa</p>
+          <p className="text-chico font-semibold text-slate-600 mb-1.5">Vista previa</p>
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 mx-auto" style={{ width: width === 58 ? 230 : 310 }}>
             <TicketReceipt createdSale={SAMPLE} storeName={storeName} formatPrice={money} />
           </div>

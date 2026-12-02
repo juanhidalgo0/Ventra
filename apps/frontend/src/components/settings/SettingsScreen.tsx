@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Button } from '../ui/Button';
 import TicketPrinterCard from './TicketPrinterCard';
 import FontSizeCard from './FontSizeCard';
 import CursorSizeCard from './CursorSizeCard';
@@ -559,7 +560,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
         data-tour={`settings-${sec.id}`}
         onClick={() => setActiveTab(sec.id)}
         aria-current={active ? 'page' : undefined}
-        className={`shrink-0 lg:w-full flex items-center gap-2.5 h-9 px-3 rounded-lg text-left text-[13.5px] whitespace-nowrap transition-colors cursor-pointer border lg:border-0 ${
+        className={`shrink-0 lg:w-full flex items-center gap-2.5 h-9 px-3 rounded-lg text-left text-cuerpo whitespace-nowrap transition-colors cursor-pointer border lg:border-0 ${
           active
             ? sec.danger ? 'bg-red-50 text-red-700 font-semibold border-red-200' : 'bg-rose-50 text-rose-800 font-semibold border-rose-200'
             : sec.danger ? 'bg-white lg:bg-transparent text-red-600 font-medium border-slate-200 hover:bg-red-50/60' : 'bg-white lg:bg-transparent text-slate-700 font-medium border-slate-200 hover:bg-slate-100'
@@ -575,7 +576,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     <div className="h-full flex flex-col lg:flex-row bg-slate-50 overflow-hidden">
       {/* ── Columna izquierda: secciones agrupadas ── */}
       <aside className={`${embedded ? 'hidden' : 'flex'} w-full lg:w-[240px] shrink-0 flex-col gap-3 p-3 lg:p-4 lg:overflow-y-auto custom-scrollbar border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50`}>
-        <h1 className="hidden lg:block px-3 pt-1 text-[18px] font-bold text-slate-900 tracking-tight">Configuración</h1>
+        <h1 className="hidden lg:block px-3 pt-1 text-grande font-bold text-slate-900 tracking-tight">Configuración</h1>
 
         {/* Celular y pantallas angostas: una tira que se desliza */}
         <nav className="flex lg:hidden gap-1.5 overflow-x-auto scrollbar-hide">
@@ -585,7 +586,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
         <nav className="hidden lg:flex flex-col gap-0.5">
           {navGroups.map((g) => (
             <div key={g.title} className="flex flex-col gap-0.5">
-              <p className="px-3 pt-3 pb-1 text-[11.5px] font-semibold text-slate-400">{g.title}</p>
+              <p className="px-3 pt-3 pb-1 text-chico font-semibold text-slate-400">{g.title}</p>
               {g.items.map(navButton)}
             </div>
           ))}
@@ -597,8 +598,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
         {setupDone < setupSteps.length && (
           <div className="hidden lg:block mt-auto bg-white rounded-xl border border-slate-200 p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-semibold text-slate-800">Terminá de configurarlo</p>
-              <span className="text-[12px] font-semibold text-slate-500 tabular-nums">{setupPercent}%</span>
+              <p className="text-cuerpo font-semibold text-slate-800">Terminá de configurarlo</p>
+              <span className="text-chico font-semibold text-slate-500 tabular-nums">{setupPercent}%</span>
             </div>
             <div className="h-1.5 rounded-full bg-slate-100 mt-2 overflow-hidden">
               <div className="h-full rounded-full bg-rose-600 transition-all duration-500" style={{ width: `${setupPercent}%` }} />
@@ -611,7 +612,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     className="w-full flex items-center gap-2 px-1.5 py-1 -mx-1.5 rounded-md text-left hover:bg-slate-50 cursor-pointer"
                   >
                     {step.done ? <CheckCircle2 className="w-3.5 h-3.5 text-rose-600 shrink-0" /> : <Circle className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                    <span className={`flex-1 text-[12.5px] ${step.done ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{step.label}</span>
+                    <span className={`flex-1 text-chico ${step.done ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{step.label}</span>
                     {!step.done && <ChevronRight className="w-3.5 h-3.5 text-slate-300" />}
                   </button>
                 </li>
@@ -667,10 +668,10 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     <StoreLogoField />
                   </div>
                   <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                    <p className="text-[12.5px] text-slate-500">Solo el nombre es obligatorio.</p>
-                    <button onClick={handleSaveStoreData} className="btn-primary h-10 px-5 text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <p className="text-chico text-slate-500">Solo el nombre es obligatorio.</p>
+                    <Button variant="principal" onClick={handleSaveStoreData}>
                       <Check className="w-4 h-4" /> Guardar datos
-                    </button>
+                    </Button>
                   </div>
                 </SettingsCard>
               )}
@@ -687,11 +688,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                           <button key={i} type="button" disabled={locked} onClick={() => toggleIntent(i)} aria-pressed={on}
                             className={`text-left p-3 rounded-xl border-2 transition-colors ${locked ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed' : on ? 'border-rose-500 bg-rose-50/60 cursor-pointer' : 'border-slate-200 hover:border-slate-300 cursor-pointer'}`}>
                             <span className="flex items-center justify-between gap-2">
-                              <span className="text-[13.5px] font-semibold text-slate-800">{INTENT_LABELS[i].title}</span>
+                              <span className="text-cuerpo font-semibold text-slate-800">{INTENT_LABELS[i].title}</span>
                               {on && <Check className="w-4 h-4 text-rose-600 shrink-0" />}
                               {locked && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
                             </span>
-                            <span className="block text-[12px] text-slate-500 mt-0.5 leading-snug">{locked ? 'Incluido en Ventra Full' : INTENT_LABELS[i].description}</span>
+                            <span className="block text-chico text-slate-500 mt-0.5 leading-snug">{locked ? 'Incluido en Ventra Full' : INTENT_LABELS[i].description}</span>
                           </button>
                         );
                       })}
@@ -722,19 +723,19 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                               {active && <Check className="w-3 h-3" strokeWidth={3} />}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-semibold text-slate-800">
+                              <span className="flex flex-wrap items-center gap-1.5 text-cuerpo font-semibold text-slate-800">
                                 {info.emoji} {info.title}
-                                {main && <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-rose-600 text-white">Principal</span>}
+                                {main && <span className="text-nota font-semibold px-1.5 py-0.5 rounded-md bg-rose-600 text-white">Principal</span>}
                                 {active && isCustomProfile && businessProfiles[0] === profile && (
-                                  <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800">A medida</span>
+                                  <span className="text-nota font-semibold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800">A medida</span>
                                 )}
                               </span>
-                              <span className="block text-[12px] text-slate-500 leading-snug mt-0.5">{info.description}</span>
+                              <span className="block text-chico text-slate-500 leading-snug mt-0.5">{info.description}</span>
                               {active && !main && businessProfiles.length > 1 && (
                                 <button
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); setMainBusinessProfile(profile); toastSaved(`${info.title} es tu rubro principal`); }}
-                                  className="mt-1 text-[12px] font-semibold text-rose-700 hover:underline cursor-pointer"
+                                  className="mt-1 text-chico font-semibold text-rose-700 hover:underline cursor-pointer"
                                   title="El principal define los ejemplos de la práctica, los recorridos y cómo te conoce la IA"
                                 >
                                   Hacer principal
@@ -808,7 +809,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       description="El cambio que tiene que haber en el cajón al abrir. Queda siempre en el cajón: no se suma a las ventas."
                     >
                       <div className="relative w-36">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-slate-400">$</span>
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-medio text-slate-400">$</span>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -876,7 +877,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                       {posnets.map((p) => (
                         <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                          <span className="text-[14px] font-semibold text-slate-800">{p.name}</span>
+                          <span className="text-medio font-semibold text-slate-800">{p.name}</span>
                           <button onClick={() => handleRemovePosnet(p.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" title="Sacar posnet" aria-label={`Sacar ${p.name}`}>
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -893,9 +894,9 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         placeholder="Nuevo posnet, por ejemplo Clover Regalos"
                         aria-label="Nombre del posnet nuevo"
                       />
-                      <button onClick={handleAddPosnet} className="btn-primary h-10 px-4 text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0">
+                      <Button variant="principal" onClick={handleAddPosnet}>
                         <Plus className="w-4 h-4" /> Agregar
-                      </button>
+                      </Button>
                     </div>
                   </SettingsCard>
 
@@ -913,13 +914,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         </Field>
                       </div>
                       <div>
-                        <p className="text-[12.5px] font-semibold text-slate-600 mb-1.5">Se cobra con</p>
+                        <p className="text-chico font-semibold text-slate-600 mb-1.5">Se cobra con</p>
                         <div className="flex flex-wrap gap-2">
                           {PAYMENT_METHODS.map((m) => {
                             const on = selectedMethods.includes(m.id);
                             return (
                               <button key={m.id} type="button" onClick={() => toggleMethod(m.id)} aria-pressed={on}
-                                className={`h-9 px-3.5 rounded-xl text-[13px] font-semibold border flex items-center gap-2 cursor-pointer transition-colors ${on ? 'bg-rose-50 border-rose-500 text-rose-800' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
+                                className={`h-9 px-3.5 rounded-xl text-cuerpo font-semibold border flex items-center gap-2 cursor-pointer transition-colors ${on ? 'bg-rose-50 border-rose-500 text-rose-800' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
                                 <span className={`w-4 h-4 rounded border flex items-center justify-center ${on ? 'bg-rose-600 border-rose-600 text-white' : 'border-slate-400'}`}>
                                   {on && <Check className="w-3 h-3" strokeWidth={3} />}
                                 </span>
@@ -929,24 +930,24 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                           })}
                         </div>
                       </div>
-                      <button type="submit" disabled={isSavingSurcharge} className="btn-primary h-10 px-5 text-[14px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                      <Button variant="principal" type="submit" disabled={isSavingSurcharge}>
                         {isSavingSurcharge ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Agregar recargo
-                      </button>
+                      </Button>
                     </form>
 
                     <div className="mt-5 pt-4 border-t border-slate-100">
-                      <p className="text-[12px] font-semibold text-slate-500 mb-1">Recargos activos</p>
+                      <p className="text-chico font-semibold text-slate-500 mb-1">Recargos activos</p>
                       {isLoadingSurcharges ? (
-                        <p className="py-4 text-[13px] text-slate-500">Cargando recargos...</p>
+                        <p className="py-4 text-cuerpo text-slate-500">Cargando recargos...</p>
                       ) : surcharges.length === 0 ? (
-                        <p className="py-4 text-[13px] text-slate-500">Todavía no hay recargos.</p>
+                        <p className="py-4 text-cuerpo text-slate-500">Todavía no hay recargos.</p>
                       ) : (
                         <div className="divide-y divide-slate-100">
                           {surcharges.map((s: any) => (
                             <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                               <div className="min-w-0">
-                                <div className="text-[14px] font-semibold text-slate-800">{s.category?.name || 'Categoría borrada'}</div>
-                                <div className="text-[12.5px] text-slate-500">
+                                <div className="text-medio font-semibold text-slate-800">{s.category?.name || 'Categoría borrada'}</div>
+                                <div className="text-chico text-slate-500">
                                   <span className="font-semibold text-rose-700">+{s.percentage}%</span> con {s.paymentMethods.map(methodLabel).join(', ')}
                                 </div>
                               </div>
@@ -966,9 +967,9 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     description="Al escribir uno de estos códigos en la caja y tocar Enter, pide el monto de la carga."
                     scope="store"
                     action={
-                      <button onClick={handleSaveVirtualConfigs} className="btn-primary h-9 px-4 text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer">
+                      <Button variant="principal" onClick={handleSaveVirtualConfigs}>
                         <Check className="w-4 h-4" /> Guardar
-                      </button>
+                      </Button>
                     }
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -977,7 +978,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         { n: 2, code: virtual2Code, setCode: setVirtual2Code, pct: virtual2Surcharge, setPct: setVirtual2Surcharge },
                       ].map((v) => (
                         <div key={v.n} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                          <p className="text-[13.5px] font-semibold text-slate-800">Carga virtual {v.n}</p>
+                          <p className="text-cuerpo font-semibold text-slate-800">Carga virtual {v.n}</p>
                           <Field label="Código">
                             <input type="text" value={v.code} onChange={(e) => v.setCode(e.target.value)} className={`${inputCls} uppercase`} placeholder={`VIRTUAL${v.n}`} />
                           </Field>
@@ -999,34 +1000,34 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     title="Usuarios"
                     description="Cada uno entra a la caja con el suyo, así las ventas quedan a su nombre."
                     action={
-                      <button onClick={() => setUserModal({ mode: 'create' })} className="btn-primary h-9 px-4 text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer">
+                      <Button variant="principal" onClick={() => setUserModal({ mode: 'create' })}>
                         <UserPlus className="w-4 h-4" /> Sumar usuario
-                      </button>
+                      </Button>
                     }
                   >
                     {users.length === 0 ? (
-                      <p className="py-6 text-center text-[13px] text-slate-500">Todavía no hay usuarios.</p>
+                      <p className="py-6 text-center text-cuerpo text-slate-500">Todavía no hay usuarios.</p>
                     ) : (
                       <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                         {users.map((u: any) => {
                           const inactive = u.isActive === false;
                           return (
                             <div key={u.id} className="flex items-center gap-3 px-4 py-2.5">
-                              <span className={`w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0 ${inactive ? 'bg-slate-100 text-slate-400' : 'bg-rose-50 text-rose-700'}`}>
+                              <span className={`w-9 h-9 rounded-full flex items-center justify-center text-cuerpo font-bold shrink-0 ${inactive ? 'bg-slate-100 text-slate-400' : 'bg-rose-50 text-rose-700'}`}>
                                 {String(u.username || '?').slice(0, 2)}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className={`text-[14px] font-semibold truncate ${inactive ? 'text-slate-400' : 'text-slate-800'}`}>
-                                  {u.username}{u.id === user?.id && <span className="ml-1.5 text-[12px] font-normal text-slate-400">(vos)</span>}
+                                <div className={`text-medio font-semibold truncate ${inactive ? 'text-slate-400' : 'text-slate-800'}`}>
+                                  {u.username}{u.id === user?.id && <span className="ml-1.5 text-chico font-normal text-slate-400">(vos)</span>}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                  <span className={`text-[11.5px] font-semibold px-1.5 py-0.5 rounded-md ${u.role === 'ADMIN' ? 'bg-rose-50 text-rose-700' : u.role === 'SUPERVISOR' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+                                  <span className={`text-chico font-semibold px-1.5 py-0.5 rounded-md ${u.role === 'ADMIN' ? 'bg-rose-50 text-rose-700' : u.role === 'SUPERVISOR' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
                                     {u.role === 'ADMIN' ? 'Administrador' : u.role === 'SUPERVISOR' ? 'Supervisor' : 'Cajero'}
                                   </span>
                                   {u.role !== 'ADMIN' && workRoleLabel(u.workRole) && (
-                                    <span className="text-[11.5px] font-semibold px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700">{workRoleLabel(u.workRole)}</span>
+                                    <span className="text-chico font-semibold px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700">{workRoleLabel(u.workRole)}</span>
                                   )}
-                                  {inactive && <span className="text-[11.5px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">Inactivo</span>}
+                                  {inactive && <span className="text-chico font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">Inactivo</span>}
                                 </div>
                               </div>
                               <button onClick={() => setUserModal({ mode: 'edit', user: u })} className="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer" title="Editar" aria-label={`Editar ${u.username}`}>
@@ -1060,16 +1061,16 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         placeholder="Clave nueva"
                         aria-label="Clave nueva del administrador"
                       />
-                      <button onClick={handleChangeAdminPassword} disabled={isChangingPassword || !newAdminPassword} className="btn-primary h-10 px-4 text-[14px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0">
+                      <Button variant="principal" onClick={handleChangeAdminPassword} disabled={isChangingPassword || !newAdminPassword}>
                         {isChangingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />} Cambiar clave
-                      </button>
+                      </Button>
                     </div>
                   </SettingsCard>
 
                   <SettingsCard icon={Clock} title="Sueldos" scope="store">
                     <SettingRow first stack title="Valor de la hora trabajada" description='Se usa para calcular lo que se paga en los gastos de tipo "Cobrar sueldo".'>
                       <div className="relative w-36">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-slate-400">$</span>
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-medio text-slate-400">$</span>
                         <input
                           type="text"
                           inputMode="numeric"
@@ -1091,10 +1092,10 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
               {tab === 'equipo' && (
                 <SettingsCard icon={Laptop} title="Este equipo" scope="pc">
                   <SettingRow first title="Nombre en la red" description="Lo pone Ventra según el orden en que se conectó cada PC. Así se distinguen las cajas abiertas en cada equipo.">
-                    <span className="inline-flex items-center h-9 px-3 rounded-lg bg-slate-100 text-[14px] font-semibold text-slate-800">{terminalName}</span>
+                    <span className="inline-flex items-center h-9 px-3 rounded-lg bg-slate-100 text-medio font-semibold text-slate-800">{terminalName}</span>
                   </SettingRow>
                   <SettingRow stack title="Código del equipo" description="Por si te lo pide soporte.">
-                    <span className="block max-w-[220px] truncate font-mono text-[12.5px] text-slate-600 select-all" title={terminalUuid}>{terminalUuid}</span>
+                    <span className="block max-w-[220px] truncate font-mono text-chico text-slate-600 select-all" title={terminalUuid}>{terminalUuid}</span>
                   </SettingRow>
                   <ToggleRow
                     title="Modo rendimiento"
@@ -1158,25 +1159,25 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     title="Copias guardadas en esta PC"
                     action={
                       <>
-                        <label className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer">
+                        <label className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-cuerpo font-semibold flex items-center gap-1.5 cursor-pointer">
                           <Upload className="w-4 h-4" /> Cargar copia
                           <input type="file" accept=".db,.sqlite" onChange={triggerFileRestore} className="hidden" />
                         </label>
-                        <button onClick={handleCreateBackup} disabled={isCreatingBackup} className="btn-primary h-9 px-3.5 text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                        <Button variant="principal" onClick={handleCreateBackup} disabled={isCreatingBackup}>
                           {isCreatingBackup ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Hacer copia ahora
-                        </button>
+                        </Button>
                       </>
                     }
                   >
                     {backups.length === 0 ? (
-                      <p className="py-8 text-center text-[13px] text-slate-500 rounded-xl border border-dashed border-slate-300">Todavía no hay copias en este equipo.</p>
+                      <p className="py-8 text-center text-cuerpo text-slate-500 rounded-xl border border-dashed border-slate-300">Todavía no hay copias en este equipo.</p>
                     ) : (
                       <div className="max-h-[360px] overflow-y-auto custom-scrollbar rounded-xl border border-slate-200 divide-y divide-slate-100">
                         {backups.map((b, idx) => (
                           <div key={idx} className="flex items-center gap-3 px-4 py-2.5">
                             <div className="min-w-0 flex-1">
-                              <div className="text-[14px] font-semibold text-slate-800">{new Date(b.createdAt).toLocaleString('es-AR')}</div>
-                              <div className="text-[12.5px] text-slate-500">
+                              <div className="text-medio font-semibold text-slate-800">{new Date(b.createdAt).toLocaleString('es-AR')}</div>
+                              <div className="text-chico text-slate-500">
                                 {b.type === 'MANUAL' ? 'Hecha a mano' : 'Automática'} · {(b.size / 1024 / 1024).toFixed(1)} MB
                               </div>
                             </div>
@@ -1185,7 +1186,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                             </button>
                             <button
                               onClick={() => { setSelectedBackupToRestore(b.filename); setUploadedFileToRestore(null); setShowRestoreModal(true); }}
-                              className="h-8 px-3 rounded-lg border border-slate-300 text-[12.5px] font-semibold text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-800 flex items-center gap-1.5 cursor-pointer"
+                              className="h-8 px-3 rounded-lg border border-slate-300 text-chico font-semibold text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-800 flex items-center gap-1.5 cursor-pointer"
                             >
                               <RotateCcw className="w-3.5 h-3.5" /> Restaurar
                             </button>
@@ -1265,14 +1266,14 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 bg-amber-50 flex items-center gap-2.5">
               <RotateCcw className="w-5 h-5 text-amber-700" />
-              <h2 className="text-[16px] font-bold text-slate-800">Reiniciá Ventra para terminar</h2>
+              <h2 className="text-grande font-bold text-slate-800">Reiniciá Ventra para terminar</h2>
             </div>
-            <div className="p-6 space-y-3 text-[14px] text-slate-700">
+            <div className="p-6 space-y-3 text-medio text-slate-700">
               <p>{pendingRestartMessage}</p>
-              <p className="text-[13px] text-slate-500">No se perdió nada: la base actual quedó guardada como copia de seguridad antes de reemplazarla.</p>
+              <p className="text-cuerpo text-slate-500">No se perdió nada: la base actual quedó guardada como copia de seguridad antes de reemplazarla.</p>
             </div>
             <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end">
-              <button onClick={() => setPendingRestartMessage(null)} className="h-10 px-4 rounded-xl bg-amber-600 text-white text-[14px] font-semibold hover:bg-amber-700 cursor-pointer">
+              <button onClick={() => setPendingRestartMessage(null)} className="h-10 px-4 rounded-xl bg-amber-600 text-white text-medio font-semibold hover:bg-amber-700 cursor-pointer">
                 Entendido
               </button>
             </div>
@@ -1294,7 +1295,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
               className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 flex flex-col"
             >
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-                <h3 className="text-[16px] font-bold text-slate-900 flex items-center gap-2">
+                <h3 className="text-grande font-bold text-slate-900 flex items-center gap-2">
                   <AlertTriangle className="w-5 h-5 text-amber-500" /> Restaurar una copia
                 </h3>
                 <button disabled={isRestoring} onClick={closeRestoreModal} aria-label="Cerrar" className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 cursor-pointer">
@@ -1302,10 +1303,10 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 </button>
               </div>
               <div className="px-6 py-5 space-y-4">
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-900 leading-relaxed">
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-cuerpo text-amber-900 leading-relaxed">
                   Vas a reemplazar <b>toda la base de datos</b> de este equipo por la copia: ventas, productos, stock, ajustes y cajas abiertas quedan como estaban en ese momento.
                 </div>
-                <p className="text-[13px] text-slate-600">
+                <p className="text-cuerpo text-slate-600">
                   Copia: <span className="font-mono text-slate-800 break-all">{uploadedFileToRestore ? uploadedFileToRestore.name : selectedBackupToRestore}</span>
                 </p>
                 <Field label="Para confirmar, escribí RESTAURAR">
@@ -1325,11 +1326,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                 <button
                   onClick={handleRestoreBackup}
                   disabled={isRestoring || restoreConfirmWord.toUpperCase() !== 'RESTAURAR'}
-                  className="flex-1 h-11 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[14px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 h-11 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-medio font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {isRestoring ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />} {isRestoring ? 'Restaurando…' : 'Reemplazar base de datos'}
                 </button>
-                <button type="button" disabled={isRestoring} onClick={closeRestoreModal} className="h-11 px-5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-[14px] font-semibold cursor-pointer">
+                <button type="button" disabled={isRestoring} onClick={closeRestoreModal} className="h-11 px-5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-medio font-semibold cursor-pointer">
                   Cancelar
                 </button>
               </div>

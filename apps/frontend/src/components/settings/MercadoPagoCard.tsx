@@ -141,25 +141,25 @@ function MercadoPagoCardActive() {
             <Wallet className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-[15px] font-bold text-slate-900 dark:text-white tracking-tight">Mercado Pago</h3>
-            <p className="text-[13px] text-slate-500 mt-0.5">
+            <h3 className="text-medio font-bold text-slate-900 dark:text-white tracking-tight">Mercado Pago</h3>
+            <p className="text-cuerpo text-slate-500 mt-0.5">
               Conectá la cuenta del comercio para que Ventra controle los cobros con Mercado Pago y cuadre la caja.
             </p>
           </div>
         </div>
         {status?.connected && !status.needsReconnect && (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[12px] font-semibold whitespace-nowrap bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-chico font-semibold whitespace-nowrap bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800">
             <BadgeCheck className="w-3.5 h-3.5" /> Conectado
           </span>
         )}
       </div>
 
       {!status && !error && (
-        <p className="text-[13px] text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Consultando…</p>
+        <p className="text-cuerpo text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Consultando…</p>
       )}
 
       {error && !status && (
-        <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-[13px] text-amber-900 dark:text-amber-200 flex gap-2">
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-cuerpo text-amber-900 dark:text-amber-200 flex gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
@@ -168,28 +168,28 @@ function MercadoPagoCardActive() {
       {status?.connected && !pending && (
         <div className="space-y-3">
           {status.needsReconnect && (
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-[13px] text-amber-900 dark:text-amber-200 flex gap-2">
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-cuerpo text-amber-900 dark:text-amber-200 flex gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>Mercado Pago dejó de autorizar a Ventra (se quitó el permiso o venció). Volvé a conectar la cuenta.</span>
             </div>
           )}
-          <dl className="grid sm:grid-cols-2 gap-3 text-[13px]">
+          <dl className="grid sm:grid-cols-2 gap-3 text-cuerpo">
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
               <dt className="text-slate-500">Cuenta</dt>
               <dd className="font-bold text-slate-900 dark:text-white mt-0.5 break-all">{who}</dd>
-              {status.email && status.email !== who && <dd className="text-slate-500 text-[12px] break-all">{status.email}</dd>}
+              {status.email && status.email !== who && <dd className="text-slate-500 text-chico break-all">{status.email}</dd>}
             </div>
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
               <dt className="text-slate-500">Conectada</dt>
               <dd className="font-bold text-slate-900 dark:text-white mt-0.5">{fmtDate(status.connectedAt) || '—'}</dd>
-              {status.liveMode === false && <dd className="text-amber-700 text-[12px] font-semibold">Cuenta de prueba</dd>}
+              {status.liveMode === false && <dd className="text-amber-700 text-chico font-semibold">Cuenta de prueba</dd>}
             </div>
           </dl>
           {!status.needsReconnect && (
             <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-3 cursor-pointer select-none">
               <span>
-                <span className="block text-[13px] font-semibold text-slate-800 dark:text-slate-100">Contar transferencias recibidas</span>
-                <span className="block text-[12px] text-slate-500 leading-snug">
+                <span className="block text-cuerpo font-semibold text-slate-800 dark:text-slate-100">Contar transferencias recibidas</span>
+                <span className="block text-chico text-slate-500 leading-snug">
                   Activalo si tus clientes te pagan por transferencia a esta cuenta. Dejalo apagado si es una cuenta personal
                   donde entran transferencias que no son del negocio: así solo cuentan los cobros con QR y maquinita.
                 </span>
@@ -211,22 +211,22 @@ function MercadoPagoCardActive() {
         <div className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-5 flex flex-col sm:flex-row items-center gap-5">
           <img src={pending.qr} alt="Código QR para conectar Mercado Pago" className="w-44 h-44 rounded-xl bg-white p-2 shrink-0" />
           <div className="space-y-2 text-center sm:text-left">
-            <p className="text-[14px] font-bold text-slate-900 dark:text-white flex items-center justify-center sm:justify-start gap-2">
+            <p className="text-medio font-bold text-slate-900 dark:text-white flex items-center justify-center sm:justify-start gap-2">
               <Smartphone className="w-4 h-4" /> Escaneá el código con tu celular
             </p>
-            <ol className="text-[13px] text-slate-600 dark:text-slate-300 space-y-1 list-decimal pl-5 text-left">
+            <ol className="text-cuerpo text-slate-600 dark:text-slate-300 space-y-1 list-decimal pl-5 text-left">
               <li>Abrí la cámara y apuntá al código.</li>
               <li>Entrá con la cuenta de Mercado Pago <b>del negocio</b> (la de las maquinitas).</li>
               <li>Tocá <b>Autorizar</b>. Esta pantalla se actualiza sola.</li>
             </ol>
-            <p className="text-[12px] text-slate-500 flex items-center justify-center sm:justify-start gap-1.5 pt-1">
+            <p className="text-chico text-slate-500 flex items-center justify-center sm:justify-start gap-1.5 pt-1">
               <Loader2 className="w-3.5 h-3.5 animate-spin" /> Esperando la autorización… (el código vence a los 15 minutos)
             </p>
             <div className="flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-1 pt-1">
-              <button onClick={() => openExternal(pending.url)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-rose-600 hover:underline">
+              <button onClick={() => openExternal(pending.url)} className="inline-flex items-center gap-1.5 text-cuerpo font-semibold text-rose-600 hover:underline">
                 Prefiero hacerlo en esta PC <ExternalLink className="w-3.5 h-3.5" />
               </button>
-              <button onClick={() => setPending(null)} className="text-[13px] font-semibold text-slate-500 hover:underline">
+              <button onClick={() => setPending(null)} className="text-cuerpo font-semibold text-slate-500 hover:underline">
                 Cancelar
               </button>
             </div>
@@ -237,13 +237,13 @@ function MercadoPagoCardActive() {
       {status && !pending && (
         <div className="flex flex-wrap gap-2 pt-1">
           {(!status.connected || status.needsReconnect) && (
-            <button onClick={connect} disabled={busy} className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-bold inline-flex items-center gap-2 disabled:opacity-60">
+            <button onClick={connect} disabled={busy} className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-cuerpo font-bold inline-flex items-center gap-2 disabled:opacity-60">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wallet className="w-4 h-4" />}
               {status.connected ? 'Volver a conectar' : 'Conectar Mercado Pago'}
             </button>
           )}
           {status.connected && (
-            <button onClick={disconnect} disabled={busy} className="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-[13px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60">
+            <button onClick={disconnect} disabled={busy} className="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-cuerpo font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60">
               <Unlink className="w-4 h-4" /> Desconectar
             </button>
           )}
@@ -312,8 +312,8 @@ function PointTerminalSection() {
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
       <div>
-        <h4 className="text-[14px] font-bold text-slate-900 dark:text-white">Maquinitas de esta caja</h4>
-        <p className="text-[12.5px] text-slate-500 mt-0.5">
+        <h4 className="text-medio font-bold text-slate-900 dark:text-white">Maquinitas de esta caja</h4>
+        <p className="text-chico text-slate-500 mt-0.5">
           {chosen.length
             ? 'Al cobrar con Mercado Pago, el monto aparece solo en la maquinita y la venta se registra cuando el pago se aprueba.' + (chosen.length > 1 ? ' Con varias, el cajero elige en cuál cobra.' : '')
             : 'Agregá las Point de esta caja para que el POS les mande el monto. Así ninguna venta queda cargada como Mercado Pago sin haberse cobrado.'}
@@ -331,18 +331,18 @@ function PointTerminalSection() {
                   onChange={(e) => rename(c.id, e.target.value.slice(0, 30))}
                   onBlur={(e) => { if (!e.target.value.trim()) rename(c.id, terminalLabel(c.id)); }}
                   aria-label="Nombre de la maquinita"
-                  className="w-full bg-transparent text-[13px] font-bold text-slate-900 dark:text-white outline-none border-b border-transparent focus:border-emerald-500"
+                  className="w-full bg-transparent text-cuerpo font-bold text-slate-900 dark:text-white outline-none border-b border-transparent focus:border-emerald-500"
                 />
-                <p className="text-[11.5px] text-slate-500">{terminalLabel(c.id)} · tocá el nombre para cambiarlo</p>
+                <p className="text-chico text-slate-500">{terminalLabel(c.id)} · tocá el nombre para cambiarlo</p>
               </div>
-              <button onClick={() => remove(c.id)} className="text-[12px] font-semibold text-slate-500 hover:text-red-600 shrink-0">Quitar</button>
+              <button onClick={() => remove(c.id)} className="text-chico font-semibold text-slate-500 hover:text-red-600 shrink-0">Quitar</button>
             </li>
           ))}
         </ul>
       )}
 
       {restartHint && (
-        <div className="rounded-xl bg-sky-50 dark:bg-sky-900/20 border border-sky-200 dark:border-sky-800 p-3 text-[13px] text-sky-900 dark:text-sky-200 flex gap-2">
+        <div className="rounded-xl bg-sky-50 dark:bg-sky-900/20 border border-sky-200 dark:border-sky-800 p-3 text-cuerpo text-sky-900 dark:text-sky-200 flex gap-2">
           <RotateCw className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             <b>Reiniciá la maquinita</b> (apagala y prendela). Después, en la maquinita, <i>Más opciones → Configuraciones → Modo de vinculación</i> tiene que decir <b>Punto de Venta (PDV)</b>.
@@ -352,7 +352,7 @@ function PointTerminalSection() {
 
       {available && (
         available.length === 0 ? (
-          <p className="text-[13px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3">
+          <p className="text-cuerpo text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3">
             {list && list.length
               ? 'Todas las maquinitas de la cuenta ya están agregadas a esta caja.'
               : <>No encontramos maquinitas Point en esta cuenta. Revisá que la Point esté vinculada a la misma cuenta de Mercado Pago que conectaste (en la app: <i>Tu negocio → Point</i>) y volvé a buscar.</>}
@@ -362,13 +362,13 @@ function PointTerminalSection() {
             {available.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-800 p-3">
                 <div className="min-w-0">
-                  <p className="text-[13px] font-bold text-slate-900 dark:text-white">{terminalLabel(t.id)}</p>
-                  <p className="text-[12px] text-slate-500">
+                  <p className="text-cuerpo font-bold text-slate-900 dark:text-white">{terminalLabel(t.id)}</p>
+                  <p className="text-chico text-slate-500">
                     {t.operatingMode === 'PDV' ? 'Modo punto de venta' : 'Modo independiente (se pasa a punto de venta al agregarla)'}
                     {t.externalPosId ? ` · Caja ${t.externalPosId}` : ''}
                   </p>
                 </div>
-                <button onClick={() => add(t)} disabled={loading} className="h-9 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-bold disabled:opacity-50 shrink-0 inline-flex items-center gap-1.5">
+                <button onClick={() => add(t)} disabled={loading} className="h-9 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-chico font-bold disabled:opacity-50 shrink-0 inline-flex items-center gap-1.5">
                   <Plus className="w-4 h-4" /> Agregar
                 </button>
               </li>
@@ -377,7 +377,7 @@ function PointTerminalSection() {
         )
       )}
 
-      <button onClick={search} disabled={loading} className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60">
+      <button onClick={search} disabled={loading} className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-chico font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60">
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
         {chosen.length ? 'Agregar otra maquinita' : 'Buscar maquinitas'}
       </button>

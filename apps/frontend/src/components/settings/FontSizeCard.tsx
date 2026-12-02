@@ -24,14 +24,14 @@ export default function FontSizeCard() {
               <button key={s} role="radio" aria-checked={zoom === s} onClick={() => setUiZoom(s).then(setZoom)}
                 className={`rounded-xl border py-2.5 flex flex-col items-center gap-1 transition-colors ${zoom === s ? 'border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-500/20' : 'border-slate-200 text-slate-700 hover:border-slate-300'}`}>
                 <span className="font-bold leading-none" style={{ fontSize: `${Math.round(15 * s)}px` }}>Aa</span>
-                <span className="text-[11px] font-semibold">{ZOOM_LABELS[s]}</span>
+                <span className="text-nota font-semibold">{ZOOM_LABELS[s]}</span>
               </button>
             ))}
           </div>
-          <p className="text-[12.5px] text-slate-500 mt-3">Atajos: <b>Ctrl +</b> agranda, <b>Ctrl −</b> achica y <b>Ctrl 0</b> vuelve a normal.</p>
+          <p className="text-chico text-slate-500 mt-3">Atajos: <b>Ctrl +</b> agranda, <b>Ctrl −</b> achica y <b>Ctrl 0</b> vuelve a normal.</p>
         </>
       ) : (
-        <p className="mt-3 text-[13px] text-slate-600 leading-relaxed">
+        <p className="mt-3 text-cuerpo text-slate-600 leading-relaxed">
           Usá <b>Ctrl y +</b> para agrandar, <b>Ctrl y −</b> para achicar y <b>Ctrl y 0</b> para volver a normal. El navegador lo recuerda para la próxima vez.
         </p>
       )}

@@ -24,7 +24,7 @@ export default function CursorSizeCard() {
             <span className="h-12 flex items-center justify-center">
               <img src={o.img} alt="" width={o.px} height={o.px} draggable={false} />
             </span>
-            <span className="text-[11px] font-semibold">{o.label}</span>
+            <span className="text-nota font-semibold">{o.label}</span>
           </button>
         ))}
       </div>

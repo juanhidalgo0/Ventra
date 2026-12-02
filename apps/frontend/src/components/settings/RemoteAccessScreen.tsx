@@ -88,7 +88,7 @@ export default function RemoteAccessScreen() {
         <Smartphone className="w-7 h-7 text-rose-500 animate-pulse-soft" />
         <div>
           <h2 className="text-xl font-black text-slate-800 uppercase tracking-wider dark:text-slate-100">Acceso Remoto y Móvil</h2>
-          <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mt-0.5">Conecta tu celular a Ventra en tiempo real</p>
+          <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-0.5">Conecta tu celular a Ventra en tiempo real</p>
         </div>
       </div>
 
@@ -105,13 +105,13 @@ export default function RemoteAccessScreen() {
               {/* Tailscale IP status */}
               <div className="p-4 rounded-xl border border-slate-400/50 bg-slate-50 dark:bg-slate-950 dark:border-slate-800/80 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Red Tailscale VPN</span>
+                  <span className="text-nota font-black uppercase text-slate-600 tracking-wider">Red Tailscale VPN</span>
                   {tailscaleIp ? (
-                    <span className="flex items-center gap-1 text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-600 px-2 py-0.5 rounded-full dark:bg-emerald-950/60 dark:text-emerald-400">
+                    <span className="flex items-center gap-1 text-nota font-extrabold uppercase bg-emerald-100 text-emerald-600 px-2 py-0.5 rounded-full dark:bg-emerald-950/60 dark:text-emerald-400">
                       <CheckCircle2 className="w-3 h-3" /> Activo
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1 text-[9px] font-extrabold uppercase bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full dark:bg-amber-950/60 dark:text-amber-400">
+                    <span className="flex items-center gap-1 text-nota font-extrabold uppercase bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full dark:bg-amber-950/60 dark:text-amber-400">
                       <ShieldAlert className="w-3 h-3" /> No detectado
                     </span>
                   )}
@@ -119,14 +119,14 @@ export default function RemoteAccessScreen() {
                 <div className="text-lg font-black text-slate-800 dark:text-slate-100">
                   {tailscaleIp || 'VPN Desconectada'}
                 </div>
-                <p className="text-[10px] text-slate-600 leading-normal font-semibold">
+                <p className="text-nota text-slate-600 leading-normal font-semibold">
                   Utiliza esta dirección para conectarte de forma segura desde cualquier parte del mundo.
                 </p>
               </div>
 
               {/* Local network IP status */}
               <div className="p-4 rounded-xl border border-slate-400/50 bg-slate-50 dark:bg-slate-950 dark:border-slate-800/80 space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Red Local Wi-Fi (LAN)</span>
+                <span className="text-nota font-black uppercase text-slate-600 tracking-wider">Red Local Wi-Fi (LAN)</span>
                 <div className="text-base font-bold text-slate-700 dark:text-slate-300">
                   {localIp}:{uiPort}
                 </div>
@@ -136,7 +136,7 @@ export default function RemoteAccessScreen() {
 
           <div className="space-y-3">
             <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Enlace de Conexión Directa</span>
+              <span className="text-nota font-black uppercase text-slate-600 tracking-wider">Enlace de Conexión Directa</span>
               <div className="flex items-center gap-2 p-3 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-400/50 dark:border-slate-800/60">
                 <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 truncate select-all">{remoteUrl}</span>
                 <button 
@@ -175,7 +175,7 @@ export default function RemoteAccessScreen() {
             <QrCode className="w-5 h-5 text-rose-500" />
             Escanear Código QR
           </h3>
-          <p className="text-[10px] text-slate-600 font-bold uppercase max-w-xs leading-normal">
+          <p className="text-nota text-slate-600 font-bold uppercase max-w-xs leading-normal">
             Escanea este código con tu celular (conectado a Tailscale) para ingresar directamente sin escribir la IP.
           </p>
 
@@ -217,7 +217,7 @@ export default function RemoteAccessScreen() {
             </div>
             <ol className="list-decimal list-inside text-xs text-slate-700 font-bold space-y-1.5 leading-normal dark:text-slate-600">
               <li>Debido a que usamos una IP HTTP local, Chrome requiere activar un permiso de seguridad:
-                <div className="my-2 p-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/50 rounded-lg text-[10px] text-amber-700 dark:text-amber-400 font-bold">
+                <div className="my-2 p-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/50 rounded-lg text-nota text-amber-700 dark:text-amber-400 font-bold">
                   1. Abre una pestaña en Chrome en tu celular y entra a: <strong className="select-all block font-mono bg-white dark:bg-black p-1 rounded mt-1">chrome://flags/#unsafely-treat-insecure-origin-as-secure</strong>
                   2. Activa ("Enabled") la opción e introduce en el cuadro de texto:<strong className="select-all block font-mono bg-white dark:bg-black p-1 rounded mt-1">{remoteUrl}</strong>
                   3. Toca en "Relaunch" abajo a la derecha para reiniciar Chrome.
