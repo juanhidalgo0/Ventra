@@ -34,6 +34,41 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.128',
+    fecha: '2026-12-02',
+    items: [
+      {
+        tipo: 'mejora',
+        titulo: 'Unidad o bulto, a la vista en cada producto',
+        detalle: 'Tocar el producto o escanear su código suma una unidad, al precio que ves en la tarjeta. Para el bulto entero tocá "+ Bulto", que muestra cuántas unidades trae y su precio. Y el stock se ve siempre, con los bultos que alcanzan, para saber si hay antes de tomar el pedido.',
+        plan: 'caja',
+        pedido: true,
+        rubros: ['DISTRIBUIDORA'],
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Compraste en oferta: el precio de venta no baja solo',
+        detalle: 'Si la boleta trae un costo más bajo, el costo se actualiza (así la ganancia sale bien) pero el precio de venta queda igual. Si lo querés bajar, tocá "Bajarlo a $…" en el renglón. Y cuando el costo vuelve a lo normal, el precio no salta: se calcula con tu margen de siempre.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Reimprimí el ticket de cualquier venta',
+        detalle: '¿El cliente perdió el ticket? En el Historial de la caja (F6) buscá la venta por número, producto o nombre del cliente y tocá "Imprimir ticket". Lo pueden hacer los cajeros. Si la venta se facturó, sale la factura.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'arreglo',
+        titulo: 'Anular un pago a un proveedor devuelve la deuda',
+        detalle: 'Si borrás en Tesorería la plata que salió para pagarle a un proveedor, el pago también se anula y lo que le debés vuelve a subir. En Proveedores ahora ves los pagos de cada uno y podés anular el que esté mal.',
+        plan: 'caja',
+        pedido: true,
+      },
+    ],
+  },
+  {
     version: '1.0.127',
     fecha: '2026-12-02',
     items: [
