@@ -56,6 +56,7 @@ import { toast } from 'react-hot-toast';
 import { wsService } from '../../services/websocket';
 import { useFeature, useTradeList, tradeListName } from '../../stores/businessStore';
 import { undoable } from '../../utils/undo';
+import { Money } from '../ui/Money';
 
 export default function ProductsScreen() {
   const navigate = useNavigate();
@@ -914,13 +915,13 @@ export default function ProductsScreen() {
            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg shrink-0 w-fit">
               <button 
                 onClick={() => setViewMode('grid')}
-                className={`p-2 rounded-md transition-all ${viewMode === 'grid' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-600 hover:text-slate-600'}`}
+                className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-600 hover:text-slate-600'}`}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
               <button 
                 onClick={() => setViewMode('list')}
-                className={`p-2 rounded-md transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-600 hover:text-slate-600'}`}
+                className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-600 hover:text-slate-600'}`}
               >
                 <ListIcon className="w-4 h-4" />
               </button>
@@ -1228,13 +1229,13 @@ export default function ProductsScreen() {
                                     setSelectedProduct(p); 
                                     setShowModal(true); 
                                   }}
-                                  className="p-1.5 rounded-md text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-all"
+                                  className="p-1.5 rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-all"
                                >
                                   <Edit2 className="w-3.5 h-3.5" />
                                </button>
                                <button 
                                   onClick={(e) => { e.stopPropagation(); handleDelete(p.id); }}
-                                  className="p-1.5 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 transition-all"
+                                  className="p-1.5 rounded-lg text-slate-600 hover:text-red-600 hover:bg-red-50 transition-all"
                                >
                                   <Trash2 className="w-3.5 h-3.5" />
                                </button>
@@ -1341,7 +1342,7 @@ export default function ProductsScreen() {
                     </div>
                     
                     <div className="bg-slate-50 border border-slate-400 rounded-xl p-4 space-y-2">
-                      <p className="text-[10px] font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-300 pb-2">Últimos artículos:</p>
+                      <p className="text-nota font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-300 pb-2">Últimos artículos:</p>
                       <div className="space-y-1.5">
                         {importStatus.recentItems.map((item, idx) => (
                           <motion.div 
@@ -1479,16 +1480,16 @@ export default function ProductsScreen() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-emerald-50 border border-emerald-250 p-4 rounded-xl text-center">
                     <p className="text-xl font-extrabold text-emerald-700">{imageSyncStatus.successCount || 0}</p>
-                    <p className="text-[10px] font-bold text-emerald-600 mt-0.5 uppercase tracking-wider">{isHardwareStore ? 'Productos con foto' : 'Exitosas'}</p>
+                    <p className="text-nota font-bold text-emerald-600 mt-0.5 uppercase tracking-wider">{isHardwareStore ? 'Productos con foto' : 'Exitosas'}</p>
                   </div>
                   <div className="bg-slate-50 border border-slate-400 p-4 rounded-xl text-center">
                     <p className="text-xl font-extrabold text-slate-700">{imageSyncStatus.noMatchCount || 0}</p>
-                    <p className="text-[10px] font-bold text-slate-700 mt-0.5 uppercase tracking-wider">{isHardwareStore ? 'Artículos sin resultado' : 'Sin Coincidencia'}</p>
+                    <p className="text-nota font-bold text-slate-700 mt-0.5 uppercase tracking-wider">{isHardwareStore ? 'Artículos sin resultado' : 'Sin Coincidencia'}</p>
                   </div>
                 </div>
               </div>
 
-              <p className="text-[10px] text-slate-600 font-medium">
+              <p className="text-nota text-slate-600 font-medium">
                 {isHardwareStore
                   ? '🔒 Buscando en catálogos de Easy, Frávega, Carrefour, Más Online, OnCity y Jumbo. Las medidas de un mismo artículo comparten foto.'
                   : '🔒 Buscando en base de Open Food Facts Argentina y portales retail asociados (Carrefour, Coto, Día).'}
@@ -1525,8 +1526,8 @@ export default function ProductsScreen() {
           </div>
           <div className="text-left pr-2">
             <p className="text-xs font-bold text-slate-800">Cargando fotos con IA...</p>
-            <p className="text-[10px] text-slate-700 font-semibold mt-0.5">{imageSyncStatus.current} / {imageSyncStatus.total} ({imageSyncStatus.progress}%)</p>
-            <p className="text-[9px] font-bold text-slate-600 mt-0.5">🟢 {imageSyncStatus.successCount || 0} exitosas | ⚪ {imageSyncStatus.noMatchCount || 0} sin coincidencia</p>
+            <p className="text-nota text-slate-700 font-semibold mt-0.5">{imageSyncStatus.current} / {imageSyncStatus.total} ({imageSyncStatus.progress}%)</p>
+            <p className="text-nota font-bold text-slate-600 mt-0.5">🟢 {imageSyncStatus.successCount || 0} exitosas | ⚪ {imageSyncStatus.noMatchCount || 0} sin coincidencia</p>
           </div>
         </div>
       )}
@@ -1565,7 +1566,7 @@ export default function ProductsScreen() {
                     className="w-full p-4 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-left transition-all active:scale-[0.98] cursor-pointer"
                   >
                     <p className="text-xs font-extrabold text-amber-800">Resetear Stock de todos los productos a 0</p>
-                    <p className="text-[10px] text-amber-600 font-semibold mt-1">Mantiene el catálogo pero pone el stock de todos en cero.</p>
+                    <p className="text-nota text-amber-600 font-semibold mt-1">Mantiene el catálogo pero pone el stock de todos en cero.</p>
                   </button>
 
                   <button 
@@ -1573,7 +1574,7 @@ export default function ProductsScreen() {
                     className="w-full p-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-left transition-all active:scale-[0.98] cursor-pointer"
                   >
                     <p className="text-xs font-extrabold text-rose-850">Remover imágenes de todos los productos</p>
-                    <p className="text-[10px] text-rose-600 font-semibold mt-1">Restablece todas las fotos cargadas en los productos del catálogo.</p>
+                    <p className="text-nota text-rose-600 font-semibold mt-1">Restablece todas las fotos cargadas en los productos del catálogo.</p>
                   </button>
 
                   <button 
@@ -1581,7 +1582,7 @@ export default function ProductsScreen() {
                     className="w-full p-4 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-left transition-all active:scale-[0.98] cursor-pointer"
                   >
                     <p className="text-xs font-extrabold text-red-800">Eliminar todos los productos del catálogo</p>
-                    <p className="text-[10px] text-red-650 font-semibold mt-1">Borra todo tu inventario por completo de la base de datos.</p>
+                    <p className="text-nota text-red-650 font-semibold mt-1">Borra todo tu inventario por completo de la base de datos.</p>
                   </button>
 
                   <button 
@@ -1589,7 +1590,7 @@ export default function ProductsScreen() {
                     className="w-full p-4 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-left transition-all active:scale-[0.98] cursor-pointer"
                   >
                     <p className="text-xs font-extrabold text-red-800">Eliminar productos con stock cero o negativo</p>
-                    <p className="text-[10px] text-red-650 font-semibold mt-1">Limpia tu base de datos eliminando productos sin stock real.</p>
+                    <p className="text-nota text-red-650 font-semibold mt-1">Limpia tu base de datos eliminando productos sin stock real.</p>
                   </button>
                 </div>
               ) : (
@@ -1601,7 +1602,7 @@ export default function ProductsScreen() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-450 uppercase tracking-wider mb-2">
+                    <label className="block text-nota font-bold text-slate-450 uppercase tracking-wider mb-2">
                       Escribe <span className="text-red-600 font-extrabold">"{bulkAction === 'reset' ? 'RESETEAR' : bulkAction === 'remove_images' ? 'REMOVER' : bulkAction === 'delete_zero_negative' ? 'DEPURAR' : 'BORRAR'}"</span> para confirmar:
                     </label>
                     <input 
@@ -1651,14 +1652,14 @@ export default function ProductsScreen() {
               className="bg-white rounded-2xl w-full max-w-md p-6 border border-slate-300 shadow-2xl space-y-4 relative animate-in zoom-in-95 duration-200"
             >
               <div>
-                <h3 className="text-sm font-bold text-slate-850 uppercase tracking-wider">Cambiar Categoría en Lote</h3>
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">
+                <h3 className="text-medio font-bold text-slate-850">Cambiar la categoría</h3>
+                <p className="text-cuerpo text-slate-500 mt-1">
                   Se modificará la categoría de {selectedIds.length} productos seleccionados.
                 </p>
               </div>
 
               <div className="space-y-3">
-                <label className="block text-[9px] font-bold text-slate-600 uppercase tracking-wider">Selecciona la Nueva Categoría</label>
+                <label className="block text-chico font-semibold text-slate-600">Elegí la categoría nueva</label>
                 <select 
                   value={selectedBulkCategory} 
                   onChange={(e) => setSelectedBulkCategory(e.target.value)}

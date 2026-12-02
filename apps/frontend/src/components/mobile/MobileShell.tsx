@@ -238,7 +238,7 @@ export default function MobileShell({ children, tabs: staffTabs }: { children: R
                   />
                 )}
                 <Icon className={`relative w-[22px] h-[22px] ${isActive ? 'text-rose-600' : 'text-slate-400'}`} strokeWidth={isActive ? 2.3 : 1.9} />
-                <span className={`relative text-[10.5px] leading-none ${isActive ? 'font-semibold text-rose-700' : 'font-medium text-slate-500'}`}>{label}</span>
+                <span className={`relative text-chico leading-none tracking-[-0.01em] whitespace-nowrap ${isActive ? 'font-semibold text-rose-700' : 'font-medium text-slate-500'}`}>{label}</span>
               </button>
             );
           })}

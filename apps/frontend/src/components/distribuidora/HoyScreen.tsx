@@ -32,7 +32,7 @@ const dayLabel = (d: any) => {
 
 function Card({ title, icon: Icon, action, tour, children }: { title: string; icon: any; action?: { label: string; onClick: () => void }; tour?: string; children: any }) {
   return (
-    <section data-tour={tour} className="rounded-3xl bg-white border border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col min-h-0">
+    <section data-tour={tour} className="rounded-2xl bg-white border border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col min-h-0">
       <div className="px-5 pt-4 pb-3 flex items-center gap-2.5">
         <span className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><Icon className="w-4 h-4" /></span>
         <h2 className="flex-1 text-[16px] font-bold text-slate-900">{title}</h2>
@@ -188,7 +188,7 @@ export default function HoyScreen() {
                 return (
                   <button key={r.id} onClick={() => navigate(`/reparto?run=${r.id}`)} className="text-left rounded-2xl border border-slate-200 hover:border-slate-300 px-4 py-3.5 cursor-pointer space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
+                      <span className={`text-nota font-bold px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
                       <span className="text-[13px] font-semibold text-slate-500">{dayLabel(r.date)} · N° {r.runNumber}</span>
                       <ChevronRight className="w-4 h-4 text-slate-300 ml-auto" />
                     </div>
@@ -231,7 +231,7 @@ export default function HoyScreen() {
                 <div className="rounded-2xl bg-slate-50 px-3.5 py-3" title="Lo vendido en los repartos que salieron y todavía no volvieron a rendir">
                   <p className="text-[11.5px] font-semibold text-slate-500">Por cobrar en reparto</p>
                   <p className="text-[17px] font-bold text-slate-900">{money(data.money.onStreet)}</p>
-                  <p className="text-[10.5px] text-slate-500 leading-tight mt-0.5">En camiones que todavía no rindieron</p>
+                  <p className="text-nota text-slate-500 leading-tight mt-0.5">En camiones que todavía no rindieron</p>
                 </div>
               </div>
               <button onClick={() => navigate('/clients')} className="text-left rounded-2xl border border-slate-200 hover:border-slate-300 px-4 py-3 cursor-pointer">

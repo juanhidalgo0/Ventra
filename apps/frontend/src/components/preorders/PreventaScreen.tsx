@@ -533,7 +533,7 @@ function WholesaleInvite() {
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="px-3 py-2.5 rounded-xl bg-white border border-slate-200">
-      <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{label}</p>
+      <p className="text-nota font-semibold text-slate-500">{label}</p>
       <p className={`text-[16px] font-bold truncate ${strong ? 'text-slate-900' : 'text-slate-800'}`}>{value}</p>
     </div>
   );
@@ -773,7 +773,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
         return (
           <button key={s} onClick={() => (s === 'products' && !client ? null : setStep(s))}
             className={`flex items-center gap-1.5 h-8 px-3 rounded-full cursor-pointer transition-colors ${on ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>
-            <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${on ? 'bg-white text-slate-900' : done ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-white'}`}>
+            <span className={`w-4 h-4 rounded-full text-nota flex items-center justify-center ${on ? 'bg-white text-slate-900' : done ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-white'}`}>
               {done && !on ? <Check className="w-3 h-3" /> : i + 1}
             </span>
             {s === 'client' ? 'Cliente' : 'Productos'}
@@ -789,7 +789,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
         <ArrowLeft className="w-5 h-5 text-slate-700" />
       </button>
       <div className="min-w-0 flex-1">
-        <p className="text-[15.5px] font-bold text-slate-900 leading-tight truncate">{initial.orderNumber ? `Pedido N° ${initial.orderNumber}` : 'Nuevo pedido'}</p>
+        <p className="text-grande font-bold text-slate-900 leading-tight truncate">{initial.orderNumber ? `Pedido N° ${initial.orderNumber}` : 'Nuevo pedido'}</p>
         <p className="text-[11.5px] text-slate-500 truncate">Toma: {user?.fullName || user?.username}</p>
       </div>
       {stepper}
@@ -860,7 +860,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                     {Number(c.balance) > 0.009 && (
                       <span className={`shrink-0 text-right text-[11.5px] font-bold leading-tight ${Number(c.creditLimit) > 0 && Number(c.balance) > Number(c.creditLimit) ? 'text-rose-700' : 'text-slate-500'}`}>
                         Debe {money(Number(c.balance))}
-                        {Number(c.creditLimit) > 0 && Number(c.balance) > Number(c.creditLimit) && <span className="block text-[10.5px]">Pasó su límite</span>}
+                        {Number(c.creditLimit) > 0 && Number(c.balance) > Number(c.creditLimit) && <span className="block text-nota">Pasó su límite</span>}
                       </span>
                     )}
                     {client?.id === c.id && <Check className="w-5 h-5 text-rose-600 shrink-0" />}
@@ -965,7 +965,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                 className="w-full h-12 pl-10 pr-10 rounded-xl bg-white border border-slate-300 text-[15px] outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
               {query && <button onClick={() => setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 cursor-pointer" aria-label="Borrar búsqueda"><X className="w-4 h-4 text-slate-400" /></button>}
             </div>
-            <p className="px-1 text-[11.5px] font-bold text-slate-500 uppercase tracking-wide">{query ? `${foundProducts.length} resultado(s)` : 'Los más vendidos'}</p>
+            <p className="px-1 text-chico font-bold text-slate-500">{query ? `${foundProducts.length} resultado(s)` : 'Los más vendidos'}</p>
             {products.length === 0 && (
               <p className="py-6 text-center text-[13px] text-slate-500">No hay catálogo en este equipo. Abrí esta pantalla una vez con señal para bajarlo.</p>
             )}
@@ -1044,7 +1044,7 @@ function Stepper({ value, unit, onMinus, onPlus, removes }: { value: number; uni
       </button>
       <span className="min-w-10 text-center leading-none">
         <span className="block text-[15px] font-bold text-slate-900">{qtyFmt(value)}</span>
-        <span className="block text-[9.5px] font-semibold text-slate-500 uppercase mt-0.5">{unit}</span>
+        <span className="block text-nota font-semibold text-slate-500 mt-0.5">{unit}</span>
       </span>
       <button onClick={onPlus} className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center cursor-pointer active:scale-95" aria-label="Uno más">
         <Plus className="w-4 h-4 text-slate-700" />
@@ -1079,7 +1079,7 @@ function RouteDaysSheet({ localities, initial, onClose }: { localities: string[]
   };
   return (
     <div className="fixed inset-0 z-[200] bg-slate-900/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Recorrido de la semana" className="w-full sm:max-w-lg bg-slate-50 rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Recorrido de la semana" className="w-full sm:max-w-lg bg-slate-50 rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 pt-5 pb-3 flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-[18px] font-bold text-slate-900">Recorrido de la semana</h2>

@@ -60,11 +60,12 @@ export default function CashRegisterScreen() {
   const fmt = (p: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(p);
   const fmtTime = (d: string) => new Date(d).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 
-  if (isLoading) return <div className="h-full card flex items-center justify-center text-gray-400">Cargando...</div>;
+  if (isLoading) return <div className="h-full card flex items-center justify-center text-slate-400">Cargando…</div>;
 
   // Calculate session totals
   const salesTotal = session?.sales?.reduce((s: number, v: any) => s + v.total, 0) || 0;
-  const salesCount = session?.sales?.length || 0;
+  // El backend manda una sola "venta" que junta todas (para no bajar cada una): la cantidad real viene en salesCount
+  const salesCount = session?.salesCount ?? session?.sales?.length ?? 0;
 
   // Calculate VIRTUAL1 and VIRTUAL2 sales breakdown
   const virtual1SalesBreakdown = session?.sales?.reduce((acc: Record<string, number>, v: any) => {
@@ -127,7 +128,7 @@ export default function CashRegisterScreen() {
     <div className="h-full card p-5 overflow-y-auto custom-scrollbar bg-slate-50/20">
       <div className="flex items-center gap-2 mb-6">
         {session ? <Unlock className="w-5 h-5 text-emerald-500" /> : <Lock className="w-5 h-5 text-gray-400" />}
-        <h1 className="text-xl font-bold text-gray-800">Gestión de Caja</h1>
+        <h1 className="text-xl font-bold text-gray-800">Caja y turnos</h1>
       </div>
 
       {!session ? (
@@ -141,7 +142,7 @@ export default function CashRegisterScreen() {
             <div>
               <label className="block text-sm text-gray-500 mb-1">Terminal</label>
               <input value={terminalName} disabled={true} className="input-field bg-slate-100 text-slate-700 font-bold select-none cursor-not-allowed" placeholder="Terminal 1" />
-              <p className="text-[9px] text-slate-600 font-semibold mt-1">🖥️ Dispositivo detectado localmente.</p>
+              <p className="text-nota text-slate-600 font-semibold mt-1">🖥️ Dispositivo detectado localmente.</p>
             </div>
             <button onClick={handleOpen} className="w-full btn-primary py-3 flex items-center justify-center gap-2"><Unlock className="w-5 h-5" /> Abrir Caja</button>
           </div>
@@ -150,40 +151,40 @@ export default function CashRegisterScreen() {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100 shadow-sm">
-              <p className="text-[10px] text-emerald-600 mb-0.5 flex items-center gap-1 uppercase tracking-wider font-bold"><DollarSign className="w-3 h-3" />Ventas Totales</p>
+              <p className="text-nota text-emerald-600 mb-0.5 flex items-center gap-1 font-bold"><DollarSign className="w-3 h-3" />Ventas totales</p>
               <p className="text-xl font-bold text-emerald-700 leading-none">{fmt(salesTotal)}</p>
-              <p className="text-[9px] text-emerald-500 mt-1 font-medium">{salesCount} ventas realizadas</p>
+              <p className="text-nota text-emerald-500 mt-1 font-medium">{salesCount} {salesCount === 1 ? 'venta' : 'ventas'}</p>
             </div>
             <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 shadow-sm">
-              <p className="text-[10px] text-blue-600 mb-0.5 flex items-center gap-1 uppercase tracking-wider font-bold"><Banknote className="w-3 h-3" />Efectivo</p>
+              <p className="text-nota text-blue-600 mb-0.5 flex items-center gap-1 font-bold"><Banknote className="w-3 h-3" />Efectivo</p>
               <p className="text-xl font-bold text-blue-700 leading-none">{fmt(cashPayments)}</p>
             </div>
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-100 shadow-sm">
-              <p className="text-[10px] text-amber-600 mb-0.5 flex items-center gap-1 uppercase tracking-wider font-bold"><CreditCard className="w-3 h-3" />Clover</p>
+              <p className="text-nota text-amber-600 mb-0.5 flex items-center gap-1 font-bold"><CreditCard className="w-3 h-3" />Clover</p>
               <p className="text-xl font-bold text-amber-700 leading-none">{fmt(cloverPayments)}</p>
             </div>
             <div className="p-3 rounded-xl bg-sky-50 border border-sky-100 shadow-sm">
-              <p className="text-[10px] text-sky-600 mb-0.5 flex items-center gap-1 uppercase tracking-wider font-bold"><Smartphone className="w-3 h-3" />Mercado Pago</p>
+              <p className="text-nota text-sky-600 mb-0.5 flex items-center gap-1 font-bold"><Smartphone className="w-3 h-3" />Mercado Pago</p>
               <p className="text-xl font-bold text-sky-700 leading-none">{fmt(mpPayments)}</p>
             </div>
             <div className="p-3 rounded-xl bg-pink-50 border border-pink-100 shadow-sm">
-              <p className="text-[10px] text-pink-600 mb-0.5 flex items-center gap-1 uppercase tracking-wider font-bold"><Wallet className="w-3 h-3" />Cta. Corriente</p>
+              <p className="text-nota text-pink-600 mb-0.5 flex items-center gap-1 font-bold"><Wallet className="w-3 h-3" />Cuenta corriente</p>
               <p className="text-xl font-bold text-pink-700 leading-none">{fmt(debtPayments)}</p>
-              <p className="text-[8px] text-pink-400 mt-1 uppercase font-bold tracking-tight">No afecta caja</p>
+              <p className="text-nota text-pink-400 mt-1 font-bold tracking-tight">No afecta caja</p>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="p-3 rounded-xl bg-red-50 border border-red-100 text-center shadow-sm">
-              <p className="text-[9px] text-red-400 mb-0.5 uppercase tracking-wider font-bold">Gastos</p>
+              <p className="text-nota text-red-400 mb-0.5 font-bold">Gastos</p>
               <p className="text-base font-bold text-red-600 leading-none">{fmt(expenses + withdrawals)}</p>
             </div>
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-100 text-center shadow-sm">
-              <p className="text-[9px] text-rose-400 mb-0.5 uppercase tracking-wider font-bold">Efectivo esperado</p>
+              <p className="text-nota text-rose-400 mb-0.5 font-bold">Efectivo esperado</p>
               <p className="text-base font-bold text-rose-700 leading-none">{fmt(expectedCash)}</p>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-300 text-center shadow-sm">
-              <p className="text-[9px] text-slate-600 mb-0.5 uppercase tracking-wider font-bold">Terminal</p>
+              <p className="text-nota text-slate-600 mb-0.5 font-bold">Terminal</p>
               <p className="text-base font-bold text-slate-700 leading-none truncate">{session.terminalName}</p>
             </div>
           </div>
@@ -193,16 +194,16 @@ export default function CashRegisterScreen() {
           </div>
 
           {!showCloseConfirm ? (
-            <button onClick={() => setShowCloseConfirm(true)} className="btn-danger py-3.5 px-6 flex items-center gap-2 text-xs font-bold uppercase tracking-wider shadow-md"><Lock className="w-4 h-4" /> Cerrar Caja</button>
+            <button onClick={() => setShowCloseConfirm(true)} className="btn-danger py-3.5 px-6 flex items-center gap-2 text-xs font-bold shadow-md"><Lock className="w-4 h-4" /> Cerrar caja</button>
           ) : (
             <div className="p-5 rounded-2xl border border-red-200 bg-red-50/50 space-y-4 max-w-md shadow-sm">
               <h3 className="font-bold text-red-700 flex items-center gap-2"><Lock className="w-4.5 h-4.5" />Confirmar Cierre de Caja</h3>
               <div>
-                <label className="block text-[10px] font-bold text-red-500 uppercase tracking-wider mb-1.5">Monto contado ($)</label>
+                <label className="block text-nota font-bold text-red-500 mb-1.5">Monto contado ($)</label>
                 <input type="number" value={closingAmount || ''} onChange={(e) => setClosingAmount(Number(e.target.value))} className="w-full bg-white border border-red-200 rounded-xl px-4 py-3 text-lg font-bold text-red-800 outline-none focus:border-red-400 transition-all shadow-inner" placeholder="Contá el efectivo..." autoFocus />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-red-500 uppercase tracking-wider mb-1.5">Notas (opcional)</label>
+                <label className="block text-nota font-bold text-red-500 mb-1.5">Notas (opcional)</label>
                 <input value={closingNotes} onChange={(e) => setClosingNotes(e.target.value)} className="w-full bg-white border border-red-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 outline-none focus:border-red-400 transition-all shadow-inner" placeholder="Notas del cierre..." />
               </div>
               <div className="flex gap-3 pt-2">
@@ -215,11 +216,11 @@ export default function CashRegisterScreen() {
           {/* Detailed expenses view of the current shift */}
           {session.cashMovements && session.cashMovements.length > 0 && (
             <div className="mt-8 border-t border-slate-400/60 pt-6">
-              <h3 className="text-sm font-bold text-slate-800 mb-4 uppercase tracking-wider">Detalle de Gastos y Egresos del Turno</h3>
+              <h3 className="text-sm font-bold text-slate-800 mb-4">Detalle de Gastos y Egresos del Turno</h3>
               <div className="card overflow-x-auto max-h-[300px] custom-scrollbar">
                 <table className="w-full text-left text-xs font-semibold text-slate-600 border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-400 bg-slate-50/50 text-[10px] uppercase text-slate-600 tracking-wider">
+                    <tr className="border-b border-slate-400 bg-slate-50/50 text-nota text-slate-600">
                       <th className="py-3.5 px-4 text-left">Categoría</th>
                       <th className="py-3.5 px-4 text-left">Descripción</th>
                       <th className="py-3.5 px-4 text-left">Hora</th>
@@ -248,7 +249,7 @@ export default function CashRegisterScreen() {
                       return (
                         <tr key={mov.id} className="border-b border-slate-300 last:border-0 hover:bg-slate-50/40 transition-colors">
                           <td className="py-3 px-4">
-                            <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg border uppercase ${getCatStyles(category)}`}>
+                            <span className={`text-nota font-bold px-2 py-0.5 rounded-lg border ${getCatStyles(category)}`}>
                               {category}
                             </span>
                           </td>

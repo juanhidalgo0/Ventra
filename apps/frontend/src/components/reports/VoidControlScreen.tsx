@@ -155,7 +155,7 @@ export default function VoidControlScreen() {
     <div className="p-4 sm:p-6 max-w-5xl w-full mx-auto space-y-4 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-red-600" /> Control de anulaciones</h1>
+          <h1 className="text-titulo font-bold text-slate-900 tracking-tight flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-red-600" /> Control de anulaciones</h1>
           <p className="text-[13px] text-slate-500">Lo que se saca de los tickets y se borra del catálogo. Solo lo ves vos: en la caja no aparece nada.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -205,14 +205,14 @@ export default function VoidControlScreen() {
 
       {cashiers.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <p className="px-4 pt-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Por cajero</p>
+          <p className="px-4 pt-3 pb-2 text-chico font-bold text-slate-500">Por cajero</p>
           <div className="divide-y divide-slate-100">
             {cashiers.map((c) => (
               <button key={c.userId} onClick={() => setUserId(userId === c.userId ? '' : c.userId)} className={`w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 ${userId === c.userId ? 'bg-slate-50' : ''}`}>
                 <div className={`w-9 h-9 rounded-full font-bold flex items-center justify-center shrink-0 ${c.flagged || c.suspicious ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600'}`}>{(c.userName || '?').charAt(0).toUpperCase()}</div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-bold text-slate-900 truncate">{c.userName}{userId === c.userId && <span className="ml-2 text-[11px] font-semibold text-slate-500">(filtrando)</span>}</p>
-                  <p className="text-[12.5px] text-slate-500">{c.voids} {c.voids === 1 ? 'anulación' : 'anulaciones'} en {c.sales} ventas{c.per100 != null ? ` · ${c.per100} cada 100` : ''}</p>
+                  <p className="text-[12.5px] text-slate-500">{c.voids} {c.voids === 1 ? 'anulación' : 'anulaciones'} en {c.sales} ventas{c.per100 != null ? ` · ${Number(c.per100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} cada 100` : ''}</p>
                 </div>
                 {c.suspicious > 0 && <span className="text-[12px] font-bold px-2 py-0.5 rounded-full border bg-red-50 text-red-700 border-red-200">{c.suspicious} sosp.</span>}
                 {c.review > 0 && <span className="text-[12px] font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-800 border-amber-200">{c.review} rev.</span>}
@@ -266,11 +266,11 @@ export default function VoidControlScreen() {
                   {open === e.id && (
                     <div className="border-t border-slate-100 p-4 grid sm:grid-cols-2 gap-4">
                       <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Qué pasó</p>
+                        <p className="text-chico font-bold text-slate-500 mb-2">Qué pasó</p>
                         <Timeline e={e} />
                       </div>
                       <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">{e.action.startsWith('PRODUCT') ? 'Productos borrados' : 'Lo que se quitó'}</p>
+                        <p className="text-chico font-bold text-slate-500 mb-2">{e.action.startsWith('PRODUCT') ? 'Productos borrados' : 'Lo que se quitó'}</p>
                         <div className="space-y-1">
                           {e.items.map((i, k) => (
                             <div key={k} className="flex justify-between gap-3 text-[13.5px]">

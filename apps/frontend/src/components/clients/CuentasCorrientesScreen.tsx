@@ -39,6 +39,10 @@ import { hasFeature, hasTradeList, tradeListName } from '../../stores/businessSt
 import { undoable } from '../../utils/undo';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
+import { PageHeader, StatCard } from '../ui/Page';
+import { Money } from '../ui/Money';
+import { EmptyState } from '../ui/EmptyState';
+import { Input } from '../ui/Field';
 
 const IVA_OPTIONS: [string, string][] = [
   ['CONSUMIDOR_FINAL', 'Consumidor final'],
@@ -457,53 +461,27 @@ export default function CuentasCorrientesScreen() {
   };
 
   return (
-    <div className="flex-1 min-h-0 w-full flex flex-col gap-4 md:gap-6 bg-[#f8fafc] p-4 md:p-6 overflow-y-auto custom-scrollbar">
-      {/* Header Info */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Cuentas Corrientes</h1>
-          <p className="text-[11px] font-bold text-slate-600 uppercase tracking-[0.3em] mt-1">Control de deudas y pagos de clientes</p>
-        </div>
-        <ExportButtons build={buildReport} disabled={isLoading} />
-      </div>
+    <div className="flex-1 min-h-0 w-full flex flex-col gap-4 md:gap-6 p-4 md:p-6 overflow-y-auto custom-scrollbar">
+      <PageHeader title="Cuentas corrientes" description="Lo que te deben tus clientes y lo que te van pagando" actions={<ExportButtons build={buildReport} disabled={isLoading} />} />
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6">
-        {[
-          { label: 'DEUDA TOTAL', value: fmt(totalDebt), sub: `${withDebtCount} ${withDebtCount === 1 ? 'cliente' : 'clientes'}`, color: 'bg-amber-600', textColor: 'text-white', icon: TrendingDown },
-          { label: 'ACTIVOS', value: activeCount.toString(), sub: 'cuentas habilitadas', color: 'bg-[#f0fdf4]', textColor: 'text-emerald-600', icon: UserCheck, border: 'border-emerald-100' },
-          { label: 'PASARON EL LÍMITE', value: overdueCount.toString(), sub: totalCredit > 0 ? `A favor de clientes: ${fmt(totalCredit)}` : 'deben más que su límite', color: 'bg-[#fff7ed]', textColor: 'text-orange-600', icon: AlertCircle, border: 'border-orange-100' },
-          { label: 'CON DEUDA', value: withDebtCount.toString(), sub: 'deben algo', color: 'bg-[#f5f3ff]', textColor: 'text-purple-600', icon: Clock, border: 'border-purple-100' }
-        ].map((card) => (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} key={card.label} className={`${card.color} ${card.border ? `border ${card.border}` : ''} p-5 md:p-7 rounded-2xl shadow-sm relative overflow-hidden group`}>
-            <div className="relative z-10">
-              <p className={`text-[10px] font-bold tracking-[0.2em] mb-4 ${card.textColor === 'text-white' ? 'text-white/70' : 'text-slate-600'}`}>{card.label}</p>
-              <h3 className={`text-2xl md:text-3xl font-bold mb-1.5 ${card.textColor}`}>{card.value}</h3>
-              <p className={`text-[11px] font-bold opacity-60 uppercase tracking-widest ${card.textColor}`}>{card.sub}</p>
-            </div>
-            <card.icon className={`absolute -right-6 -bottom-6 w-28 h-28 opacity-10 ${card.textColor} group-hover:scale-110 transition-transform duration-500`} />
-          </motion.div>
-        ))}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <StatCard label="Deuda total" value={<Money value={totalDebt} />} valueTone={totalDebt > 0 ? 'danger' : 'neutral'} hint={`${withDebtCount} ${withDebtCount === 1 ? 'cliente debe' : 'clientes deben'}`} icon={TrendingDown} tone="danger" />
+        <StatCard label="Activos" value={activeCount.toLocaleString('es-AR')} hint="Cuentas habilitadas" icon={UserCheck} tone="brand" />
+        <StatCard label="Pasaron el límite" value={overdueCount.toLocaleString('es-AR')} valueTone={overdueCount > 0 ? 'danger' : 'neutral'} hint={totalCredit > 0 ? `A favor de clientes: ${fmt(totalCredit)}` : 'Deben más que su límite'} icon={AlertCircle} tone="warning" />
+        <StatCard label="Con deuda" value={withDebtCount.toLocaleString('es-AR')} hint="Deben algo" icon={Clock} />
       </div>
 
       {/* Toolbar */}
       <div className="bg-white p-4 md:p-5 rounded-2xl border border-slate-300 shadow-sm space-y-4 md:space-y-5">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="flex-1 relative flex items-center">
-            <Search className="absolute left-5 w-4 h-4 text-slate-350 pointer-events-none" />
-            <input 
-              type="text" 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por nombre, DNI o teléfono..." 
-              className="w-full bg-slate-50/50 border border-slate-300 rounded-2xl pl-12 pr-4 py-3 text-sm font-bold text-slate-600 focus:bg-white focus:border-rose-200 transition-all outline-none shadow-inner"
-            />
+          <div className="flex-1">
+            <Input icon={Search} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar por nombre, DNI o teléfono…" aria-label="Buscar cliente" />
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={loadClients} className="p-3 rounded-2xl bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all"><RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /></button>
+            <button onClick={loadClients} title="Actualizar" aria-label="Actualizar" className="size-10 flex items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors"><RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /></button>
             {isOwner && (
               <button onClick={() => setShowImport(true)} title="Importar clientes desde una planilla de Excel"
-                className="h-12 px-4 rounded-2xl border border-slate-300 bg-white text-slate-700 text-[10px] font-bold uppercase tracking-[0.15em] hover:bg-slate-50 transition-all flex items-center gap-2 cursor-pointer">
+                className="h-10 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-[13px] font-semibold hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer">
                 <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Importar
               </button>
             )}
@@ -511,9 +489,9 @@ export default function CuentasCorrientesScreen() {
                         <button
               data-tour="clients-new"
               onClick={() => setShowAddModal(true)}
-              className="h-12 px-6 rounded-2xl bg-[#10b981] text-white text-[10px] font-bold uppercase tracking-[0.2em] shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 w-full sm:w-auto justify-center cursor-pointer"
+              className="btn-primary text-medio h-10 w-full sm:w-auto cursor-pointer"
             >
-              <UserPlus className="w-4 h-4" /> Nuevo Cliente
+              <UserPlus className="w-4 h-4" /> Nuevo cliente
             </button>
           </div>
         </div>
@@ -529,7 +507,7 @@ export default function CuentasCorrientesScreen() {
               <button
                 key={f.id}
                 onClick={() => setActiveFilter(f.id as any)}
-                className={`px-4 py-2 rounded-xl text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all ${activeFilter === f.id ? 'bg-slate-800 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
+                className={`h-8 px-3 rounded-lg text-cuerpo font-semibold transition-colors duration-fast ${activeFilter === f.id ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
                 {f.label} ({f.count})
               </button>
@@ -551,10 +529,10 @@ export default function CuentasCorrientesScreen() {
           {noticeZone && <ZoneNotice zone={noticeZone} clients={zoneClients} onClose={() => setNoticeZone(null)} />}
           <button 
             onClick={() => setShowListModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-100 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all active:scale-[0.97] cursor-pointer shrink-0"
+            className="flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-cuerpo font-semibold transition-colors active:scale-[0.97] cursor-pointer shrink-0"
           >
             <Maximize2 className="w-3.5 h-3.5" />
-            <span>Ver Lista Completa</span>
+            <span>Ver lista completa</span>
           </button>
         </div>
       </div>
@@ -562,25 +540,17 @@ export default function CuentasCorrientesScreen() {
       {/* Main List */}
       <div className="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
         {clients.length === 0 ? (
-          <div className="flex flex-col items-center justify-center text-center py-20 px-10">
-            <div className="w-20 h-20 rounded-2xl bg-slate-50 flex items-center justify-center mb-8 shadow-inner">
-              <FileText className="w-8 h-8 text-slate-200" />
-            </div>
-            <h3 className="text-xl font-bold text-slate-800 tracking-tight mb-2">No hay clientes registrados</h3>
-            <p className="text-[11px] text-slate-600 font-bold uppercase tracking-widest max-w-xs leading-relaxed">
-              Agregá tu primer cliente para comenzar a gestionar fiaos.
-            </p>
-          </div>
+          <EmptyState dibujo="clientes" title="Todavía no cargaste clientes" description="Agregá tu primer cliente para anotarle lo que se lleva fiado." actionLabel="Nuevo cliente" actionIcon={UserPlus} onAction={() => setShowAddModal(true)} />
         ) : (
           <div className="overflow-x-auto p-4 md:p-6">
              {/* Table placeholder for actual data */}
              <table className="w-full min-w-[550px] text-left">
                <thead>
                  <tr className="border-b border-slate-50">
-                    <th className="pb-6 text-[10px] font-bold text-slate-600 uppercase tracking-widest px-4">Cliente</th>
-                    <th className="pb-6 text-[10px] font-bold text-slate-600 uppercase tracking-widest px-4">DNI / Teléfono</th>
-                    <th className="pb-6 text-[10px] font-bold text-slate-600 uppercase tracking-widest px-4 text-right">Saldo Actual</th>
-                    <th className="pb-6 text-[10px] font-bold text-slate-600 uppercase tracking-widest px-4 text-center">Acciones</th>
+                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4">Cliente</th>
+                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4">DNI / Teléfono</th>
+                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4 text-right">Saldo Actual</th>
+                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4 text-center">Acciones</th>
                  </tr>
                </thead>
                <tbody>
@@ -596,7 +566,7 @@ export default function CuentasCorrientesScreen() {
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-bold text-slate-800">{displayName}</span>
                               {hasTradeList() && client.priceList === 'TRADE' && (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-100 text-amber-850 border border-amber-300 shrink-0">
+                                <span className="px-1.5 py-0.5 rounded text-nota font-extrabold bg-amber-100 text-amber-850 border border-amber-300 shrink-0">
                                   {tradeListName() === 'Mayorista' ? '🏪 MAYORISTA' : '🔧 GREMIO'} {client.tradeDiscountPercentage ? `(-${client.tradeDiscountPercentage}%)` : ''}
                                 </span>
                               )}
@@ -605,7 +575,7 @@ export default function CuentasCorrientesScreen() {
                         </td>
                         <td className="py-5 px-4">
                            <p className="text-[11px] font-bold text-slate-700 uppercase">{client.dni || 'S/D'}</p>
-                           <p className="text-[10px] font-bold text-slate-600">{client.phone || 'S/D'}</p>
+                           <p className="text-nota font-bold text-slate-600">{client.phone || 'S/D'}</p>
                         </td>
                         <td className="py-5 px-4 text-right">
                            <span className={`text-sm font-bold ${(client.balance || 0) > 0 ? 'text-rose-500' : (client.balance || 0) < 0 ? 'text-emerald-500' : 'text-slate-600'}`}>
@@ -683,8 +653,8 @@ export default function CuentasCorrientesScreen() {
             >
               <div className="flex items-center justify-between border-b border-slate-300 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Registrar Nuevo Cliente</h3>
-                  <p className="text-[9px] text-slate-600 font-semibold tracking-widest mt-0.5">FICHA DE CUENTA CORRIENTE</p>
+                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Nuevo cliente</h3>
+                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">FICHA DE CUENTA CORRIENTE</p>
                 </div>
                 <button onClick={() => setShowAddModal(false)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
               </div>
@@ -734,7 +704,7 @@ export default function CuentasCorrientesScreen() {
               <div className="flex items-center justify-between border-b border-slate-300 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Modificar / Eliminar Cliente</h3>
-                  <p className="text-[9px] text-slate-600 font-semibold tracking-widest mt-0.5">EDITAR FICHA DE CLIENTE</p>
+                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">EDITAR FICHA DE CLIENTE</p>
                 </div>
                 <button onClick={() => { setShowEditModal(false); setEditingClient(null); }} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
               </div>
@@ -795,7 +765,7 @@ export default function CuentasCorrientesScreen() {
 
               {/* Client Balance Summary */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center shrink-0">
-                <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Estado de Cuenta</span>
+                <span className="text-nota font-black uppercase text-slate-500 tracking-wider">Estado de Cuenta</span>
                 <span className={`text-base font-black ${selectedClientForHistory.balance > 0 ? 'text-rose-500' : selectedClientForHistory.balance < 0 ? 'text-emerald-500' : 'text-slate-600'}`}>
                   {selectedClientForHistory.balance > 0 ? `Debe: ${fmt(selectedClientForHistory.balance)}` : selectedClientForHistory.balance < 0 ? `A favor: ${fmt(Math.abs(selectedClientForHistory.balance))}` : 'Al día / Sin Saldo'}
                 </span>
@@ -811,7 +781,7 @@ export default function CuentasCorrientesScreen() {
                       key={filter}
                       type="button"
                       onClick={() => setHistoryFilter(filter)}
-                      className={`flex-1 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all ${
+                      className={`flex-1 py-1.5 text-nota font-black uppercase tracking-wider rounded-lg transition-all ${
                         active 
                           ? 'bg-white text-rose-600 shadow-sm' 
                           : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'
@@ -865,7 +835,7 @@ export default function CuentasCorrientesScreen() {
                               <p className="text-xs font-bold text-slate-800 pt-1">
                                 {mov.description || (isPayment ? 'Pago Registrado' : 'Venta Registrada')}
                               </p>
-                              <p className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
+                              <p className="text-nota text-slate-400 font-semibold flex items-center gap-1">
                                 <Clock className="w-3.5 h-3.5" /> {formattedDate}
                               </p>
                               
@@ -875,7 +845,7 @@ export default function CuentasCorrientesScreen() {
                                   <p className="text-[8px] font-black uppercase text-rose-500 tracking-wider">Detalle de Productos:</p>
                                   <div className="space-y-0.5">
                                     {mov.sale.items.map((item: any) => (
-                                      <div key={item.id} className="flex justify-between items-center text-[10px] text-slate-500 font-bold gap-3">
+                                      <div key={item.id} className="flex justify-between items-center text-nota text-slate-500 font-bold gap-3">
                                         <span>• {item.quantity}x {item.productName}</span>
                                         <span className="text-slate-650">{fmt(item.total)}</span>
                                       </div>
@@ -888,7 +858,7 @@ export default function CuentasCorrientesScreen() {
                               <p className={`text-sm font-black ${isPayment ? 'text-emerald-600' : 'text-rose-650'}`}>
                                 {isPayment ? '-' : '+'} {fmt(Math.abs(mov.amount))}
                               </p>
-                              <p className="text-[9px] text-slate-450 font-bold">
+                              <p className="text-nota text-slate-450 font-bold">
                                 Saldo: {fmt(mov.balanceAfter)}
                               </p>
                             </div>
@@ -933,9 +903,9 @@ export default function CuentasCorrientesScreen() {
               <div className="flex items-center justify-between border-b border-slate-300 pb-3 shrink-0">
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                    <Users className="w-5 h-5 text-emerald-600" /> Fichas de Cuentas Corrientes
+                    <Users className="w-5 h-5 text-emerald-600" /> Fichas de cuentas corrientes
                   </h3>
-                  <p className="text-[9px] text-slate-600 font-semibold tracking-widest mt-0.5">LISTA COMPLETA DE CLIENTES</p>
+                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">LISTA COMPLETA DE CLIENTES</p>
                 </div>
                 <button onClick={() => setShowListModal(false)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
               </div>
@@ -962,7 +932,7 @@ export default function CuentasCorrientesScreen() {
                     <button
                       key={f.id}
                       onClick={() => setActiveFilter(f.id as any)}
-                      className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider transition-all ${activeFilter === f.id ? 'bg-slate-800 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
+                      className={`px-3 py-1.5 rounded-lg text-nota font-bold uppercase tracking-wider transition-all ${activeFilter === f.id ? 'bg-slate-800 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}
                     >
                       {f.label} ({f.count})
                     </button>
@@ -976,16 +946,16 @@ export default function CuentasCorrientesScreen() {
                   <div className="flex flex-col items-center justify-center text-center py-12 px-6">
                     <FileText className="w-10 h-10 text-slate-200 mb-3" />
                     <p className="text-xs font-bold text-slate-700 uppercase">Sin resultados</p>
-                    <p className="text-[10px] text-slate-450 mt-1 font-semibold">No se encontraron clientes para la búsqueda.</p>
+                    <p className="text-nota text-slate-450 mt-1 font-semibold">No se encontraron clientes para la búsqueda.</p>
                   </div>
                 ) : (
                   <table className="w-full text-left">
                     <thead className="sticky top-0 bg-white shadow-sm border-b border-slate-300 z-10">
                       <tr>
-                        <th className="py-3 text-[9px] font-bold text-slate-600 uppercase tracking-wider px-4">Cliente</th>
-                        <th className="py-3 text-[9px] font-bold text-slate-600 uppercase tracking-wider px-4">DNI / Teléfono</th>
-                        <th className="py-3 text-[9px] font-bold text-slate-600 uppercase tracking-wider px-4 text-right">Saldo</th>
-                        <th className="py-3 text-[9px] font-bold text-slate-600 uppercase tracking-wider px-4 text-center"></th>
+                        <th className="py-3 text-nota font-bold text-slate-600 uppercase tracking-wider px-4">Cliente</th>
+                        <th className="py-3 text-nota font-bold text-slate-600 uppercase tracking-wider px-4">DNI / Teléfono</th>
+                        <th className="py-3 text-nota font-bold text-slate-600 uppercase tracking-wider px-4 text-right">Saldo</th>
+                        <th className="py-3 text-nota font-bold text-slate-600 uppercase tracking-wider px-4 text-center"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1002,8 +972,8 @@ export default function CuentasCorrientesScreen() {
                               </div>
                             </td>
                             <td className="py-3.5 px-4">
-                              <p className="text-[10px] font-bold text-slate-700 uppercase">{client.dni || 'S/D'}</p>
-                              <p className="text-[9px] font-bold text-slate-600">{client.phone || 'S/D'}</p>
+                              <p className="text-nota font-bold text-slate-700 uppercase">{client.dni || 'S/D'}</p>
+                              <p className="text-nota font-bold text-slate-600">{client.phone || 'S/D'}</p>
                             </td>
                             <td className="py-3.5 px-4 text-right">
                               <span className={`text-xs font-bold ${(client.balance || 0) > 0 ? 'text-rose-500' : (client.balance || 0) < 0 ? 'text-emerald-500' : 'text-slate-600'}`}>
@@ -1083,7 +1053,7 @@ export default function CuentasCorrientesScreen() {
             >
               <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4">Abonar a {clientToAbonar.name}</h3>
               <div className="mb-6">
-                <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2">Monto a abonar</label>
+                <label className="block text-nota font-bold text-slate-600 uppercase tracking-widest mb-2">Monto a abonar</label>
                 <input 
                   type="number" 
                   value={abonoAmount || ''} 

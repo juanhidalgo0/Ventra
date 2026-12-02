@@ -69,7 +69,7 @@ export default function MobilePromosScreen() {
                   <p className="text-[15px] font-semibold text-slate-900 leading-snug">{p.name}</p>
                   <p className="text-[13px] text-rose-700 font-medium mt-0.5">{describe(p)}</p>
                 </div>
-                <span className={`text-[11.5px] font-semibold px-2 py-1 rounded-full shrink-0 ${st.cls}`}>{st.label}</span>
+                <span className={`text-chico font-semibold px-2 py-1 rounded-full shrink-0 ${st.cls}`}>{st.label}</span>
               </div>
               <p className="text-[12px] text-slate-500 mt-2">
                 {(p.products || []).length} productos
@@ -209,7 +209,7 @@ export function QtyPromoSheet({ open, onClose, onCreated }: { open: boolean; onC
               </button>
             ))}
           </div>
-          <p className="text-[11.5px] text-slate-400 mt-1">Tocá una categoría para elegir todos sus productos de una vez.</p>
+          <p className="text-chico text-slate-400 mt-1">Tocá una categoría para elegir todos sus productos de una vez.</p>
         </div>
         <div>
           <p className="mb-1.5 text-[12.5px] font-medium text-slate-500">Nombre de la promo</p>

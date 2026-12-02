@@ -27,6 +27,9 @@ import SalesNotePreview from './SalesNotePreview';
 import ExportButtons from '../common/ExportButtons';
 import { PageHeader, StatCard, Segmented, Pill, tbl, ui } from '../ui/Page';
 import type { Report } from '../../utils/report';
+import { Money } from '../ui/Money';
+import { buttonClasses } from '../ui/Button';
+import { fieldClasses } from '../ui/Field';
 
 const SALES_LIST_LIMIT = 1000;
 
@@ -433,9 +436,9 @@ export default function HistorialScreen() {
                   <div className="space-y-4">
                     {/* Efectivo */}
                     <div>
-                      <div className="flex justify-between text-[13px] text-slate-600 mb-1.5">
+                      <div className="flex justify-between text-cuerpo font-semibold text-slate-700 mb-1.5">
                         <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Efectivo</span>
-                        <span>{fmt(cashTotal)} ({cashPercentage.toFixed(1)}%)</span>
+                        <span><Money value={cashTotal} /> <span className="text-slate-400 font-medium">({cashPercentage.toFixed(1).replace('.', ',')}%)</span></span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                         <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${cashPercentage}%` }} />
@@ -444,9 +447,9 @@ export default function HistorialScreen() {
 
                     {/* Tarjeta */}
                     <div>
-                      <div className="flex justify-between text-[13px] text-slate-600 mb-1.5">
+                      <div className="flex justify-between text-cuerpo font-semibold text-slate-700 mb-1.5">
                         <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Tarjeta</span>
-                        <span>{fmt(cardTotal)} ({cardPercentage.toFixed(1)}%)</span>
+                        <span><Money value={cardTotal} /> <span className="text-slate-400 font-medium">({cardPercentage.toFixed(1).replace('.', ',')}%)</span></span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                         <div className="h-full bg-amber-500 rounded-full" style={{ width: `${cardPercentage}%` }} />
@@ -455,12 +458,12 @@ export default function HistorialScreen() {
 
                     {/* Mercado Pago */}
                     <div>
-                      <div className="flex justify-between text-[13px] text-slate-600 mb-1.5">
+                      <div className="flex justify-between text-cuerpo font-semibold text-slate-700 mb-1.5">
                         <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Mercado Pago</span>
-                        <span>{fmt(mpTotal)} ({mpPercentage.toFixed(1)}%)</span>
+                        <span><Money value={mpTotal} /> <span className="text-slate-400 font-medium">({mpPercentage.toFixed(1).replace('.', ',')}%)</span></span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-500 rounded-full" style={{ width: `${mpPercentage}%` }} />
+                        <div className="h-full bg-slate-500 rounded-full" style={{ width: `${mpPercentage}%` }} />
                       </div>
                     </div>
                   </div>
@@ -544,7 +547,7 @@ export default function HistorialScreen() {
                                   {/* Table of items */}
                                   <table className="w-full text-xs">
                                     <thead>
-                                      <tr className="text-[9px] font-bold text-slate-600 uppercase tracking-widest pb-2 border-b border-slate-300"><th className="text-left pb-2">Producto</th><th className="text-right pb-2">Cant.</th><th className="text-right pb-2">P. Unit</th><th className="text-right pb-2">Subtotal</th></tr>
+                                      <tr className="text-nota font-bold text-slate-600 uppercase tracking-widest pb-2 border-b border-slate-300"><th className="text-left pb-2">Producto</th><th className="text-right pb-2">Cant.</th><th className="text-right pb-2">P. Unit</th><th className="text-right pb-2">Subtotal</th></tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100/50">
                                       {sale.items?.map((item: any) => (
@@ -556,7 +559,7 @@ export default function HistorialScreen() {
                                   {/* Payments detail */}
                                   <div className="flex flex-wrap gap-2.5 pt-3 border-t border-slate-300/50">
                                     {sale.payments.map((p: any, i: number) => (
-                                      <span key={i} className="text-[10px] text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-300/70 font-semibold">
+                                      <span key={i} className="text-nota text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-300/70 font-semibold">
                                         {p.method === 'CASH' ? '💵 Efectivo' : p.method === 'CLOVER' ? '💳 Clover' : p.method === 'DEBT' ? '👛 Cta. Cte.' : '📱 MP'}: <b className="text-slate-800 font-bold ml-1">{fmt(p.amount)}</b>
                                       </span>
                                     ))}
@@ -568,14 +571,14 @@ export default function HistorialScreen() {
                                       {usesDelivery && (
                                         <button
                                           onClick={() => setNoteSale(sale)}
-                                          className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-[10px] font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
+                                          className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-nota font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
                                         >
                                           <FileText className="w-3.5 h-3.5" /> Nota y remito
                                         </button>
                                       )}
                                       <button 
                                         onClick={() => handleCancelSale(sale.id)}
-                                        className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-rose-100 text-rose-600 bg-rose-50/20 hover:bg-rose-50 text-[10px] font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
+                                        className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-rose-100 text-rose-600 bg-rose-50/20 hover:bg-rose-50 text-nota font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
                                       >
                                         <Ban className="w-3.5 h-3.5" /> Cancelar / Devolver Venta
                                       </button>
@@ -607,7 +610,7 @@ export default function HistorialScreen() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-700">Integración con Pedidos Web</h3>
-                  <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
+                  <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
                     Los pedidos del Catálogo Online se gestionan en la pestaña <b>"Pedidos Recibidos"</b> de la barra lateral.
                   </p>
                 </div>
@@ -628,7 +631,7 @@ export default function HistorialScreen() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-700">Presupuestos y Cotizaciones</h3>
-                  <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
+                  <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-1 max-w-[280px] leading-relaxed mx-auto">
                     Los presupuestos de clientes se gestionan en la pestaña <b>"Presupuestos"</b> de la barra lateral.
                   </p>
                 </div>
@@ -657,15 +660,15 @@ export default function HistorialScreen() {
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-bold text-slate-800">#{sale.saleNumber}</span>
-                              <span className="text-[9px] px-2 py-0.5 rounded-lg bg-rose-50 text-rose-500 font-bold border border-rose-100 uppercase tracking-tight">Cancelada</span>
+                              <span className="text-nota px-2 py-0.5 rounded-lg bg-rose-50 text-rose-500 font-bold border border-rose-100 uppercase tracking-tight">Cancelada</span>
                             </div>
-                            <p className="text-[10px] text-slate-600 font-medium mt-1">
+                            <p className="text-nota text-slate-600 font-medium mt-1">
                               Fecha: {fmtDate(sale.createdAt)} — Cajero: {sale.user?.username}
                             </p>
                           </div>
                           <div className="text-right">
                             <span className="text-sm font-bold text-rose-600">-{fmt(sale.total)}</span>
-                            <p className="text-[9px] text-slate-600 font-bold uppercase tracking-wider mt-0.5">Efectivo devuelto</p>
+                            <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-0.5">Efectivo devuelto</p>
                           </div>
                         </div>
                       ))}

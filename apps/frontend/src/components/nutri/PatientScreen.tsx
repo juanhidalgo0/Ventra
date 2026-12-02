@@ -308,7 +308,7 @@ function Consultas({ storeId, p, list, onNew, onEdit }: { storeId: string; p: Pa
 
 const Block = ({ title, text }: { title: string; text: string }) => (
   <div className="mt-2.5">
-    <p className="text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">{title}</p>
+    <p className="text-chico font-semibold text-slate-500">{title}</p>
     <p className="text-[13.5px] text-slate-700 whitespace-pre-line">{text}</p>
   </div>
 );

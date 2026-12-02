@@ -13,6 +13,7 @@ import ZToMonthFund from '../cash-register/ZToMonthFund';
 import { useFeature } from '../../stores/businessStore';
 import { useConfirm } from '../common/ConfirmDialog';
 import { ScreenHeader, Sheet, PrimaryButton, MoneyInput, EmptyState, ListSkeleton, money, parseAmount, METHOD_LABELS } from './ui';
+import { Money } from '../ui/Money';
 
 const time = (d: string) => new Date(d).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 const dayTime = (d: string) => {
@@ -174,7 +175,7 @@ export default function MobileCashScreen() {
       <ScreenHeader back title="Cajas" subtitle={active ? `${active.length} ${active.length === 1 ? 'abierta' : 'abiertas'}` : 'Cargando…'}>
         <div className="rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-4 py-3">
           <p className="text-[12px] text-rose-100">Efectivo en las cajas abiertas</p>
-          <p className="text-[26px] font-bold tabular-nums tracking-tight">{money(totalCash)}</p>
+          <p className="text-[26px] font-bold tabular-nums tracking-tight"><Money value={totalCash} centavos="nunca" negativoRojo={false} /></p>
         </div>
       </ScreenHeader>
 
@@ -241,16 +242,16 @@ export default function MobileCashScreen() {
                             <p className="text-[15px] font-semibold text-slate-900">{s.terminalName}</p>
                             <p className="text-[12px] text-slate-500">{s.user?.fullName} · desde {dayTime(s.openedAt)}</p>
                           </div>
-                          <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full shrink-0">
+                          <span className="flex items-center gap-1.5 text-chico font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Abierta
                           </span>
                         </div>
                         <p className="mt-3 text-[12px] text-slate-500">Efectivo esperado</p>
-                        <p className="text-[24px] font-bold text-slate-900 tabular-nums tracking-tight">{money(s.expectedAmount)}</p>
+                        <p className="text-[24px] font-bold text-slate-900 tabular-nums tracking-tight"><Money value={s.expectedAmount} centavos="nunca" /></p>
                         {other.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {other.map(([k, v]) => (
-                              <span key={k} className="text-[11.5px] font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">{METHOD_LABELS[k] || k} {money(v)}</span>
+                              <span key={k} className="text-chico font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">{METHOD_LABELS[k] || k} {money(v)}</span>
                             ))}
                           </div>
                         )}
@@ -330,7 +331,7 @@ function XRow({ s, onClick }: { s: any; onClick: () => void }) {
       </span>
       <span className="text-right shrink-0">
         <span className="block text-[14px] font-semibold text-slate-900 tabular-nums">{counted ? money(s.closingAmountCounted) : money(s.closingAmountExpected ?? 0)}</span>
-        <span className={`block text-[11.5px] font-medium tabular-nums ${!counted ? 'text-amber-600' : ok ? 'text-emerald-600' : diff > 0 ? 'text-amber-600' : 'text-red-600'}`}>
+        <span className={`block text-chico font-medium tabular-nums ${!counted ? 'text-amber-600' : ok ? 'text-emerald-600' : diff > 0 ? 'text-amber-600' : 'text-red-600'}`}>
           {!counted ? 'Falta arqueo' : ok ? 'Sin diferencia' : `${diff > 0 ? 'Sobran' : 'Faltan'} ${money(Math.abs(diff))}`}
         </span>
       </span>
@@ -352,7 +353,7 @@ function ZRow({ r, onClick }: { r: any; onClick: () => void }) {
       </span>
       <span className="text-right shrink-0">
         <span className="block text-[14px] font-semibold text-slate-900 tabular-nums">{money(r.totalDeclared)}</span>
-        <span className={`block text-[11.5px] font-medium tabular-nums ${ok ? 'text-emerald-600' : diff > 0 ? 'text-amber-600' : 'text-red-600'}`}>
+        <span className={`block text-chico font-medium tabular-nums ${ok ? 'text-emerald-600' : diff > 0 ? 'text-amber-600' : 'text-red-600'}`}>
           {ok ? 'Sin diferencia' : `${diff > 0 ? 'Sobran' : 'Faltan'} ${money(Math.abs(diff))}`}
         </span>
       </span>
@@ -388,7 +389,7 @@ function SessionSheet({ session: s, onClose, onCloseCash }: { session: any | nul
           <p className="text-[13px] text-slate-500">{s.user?.fullName} · abierta {dayTime(s.openedAt)}</p>
           <div className="rounded-2xl bg-rose-50 px-4 py-3">
             <p className="text-[12px] text-rose-800">Efectivo que debería haber</p>
-            <p className="text-[28px] font-bold text-rose-800 tabular-nums tracking-tight">{money(s.expectedAmount)}</p>
+            <p className="text-[28px] font-bold text-rose-800 tabular-nums tracking-tight"><Money value={s.expectedAmount} centavos="nunca" /></p>
           </div>
           <div className="rounded-2xl border border-slate-200 px-4 py-2 divide-y divide-slate-100">
             <Row label="Inicio de caja" value={money(s.openingAmount)} />
@@ -415,7 +416,7 @@ function SessionSheet({ session: s, onClose, onCloseCash }: { session: any | nul
                   <div key={mv.id} className="flex items-center justify-between px-4 py-2.5 text-[13.5px]">
                     <span className="min-w-0">
                       <span className="block text-slate-800 truncate">{mv.description || (mv.type === 'INCOME' ? 'Ingreso' : mv.type === 'WITHDRAWAL' ? 'Retiro' : 'Gasto')}</span>
-                      <span className="block text-[11.5px] text-slate-500">{time(mv.createdAt)}</span>
+                      <span className="block text-chico text-slate-500">{time(mv.createdAt)}</span>
                     </span>
                     <span className={`font-semibold tabular-nums ${mv.type === 'INCOME' ? 'text-emerald-700' : 'text-red-600'}`}>
                       {mv.type === 'INCOME' ? '+' : '−'}{money(mv.amount)}
@@ -510,7 +511,7 @@ function CloseSheet({ data, onClose, onDone }: { data: { session: any; mode: 'cl
           {posnets.length > 0 && (
             <div>
               <p className="text-[12.5px] font-medium text-slate-500">¿Cuánto marca cada posnet?</p>
-              <p className="mb-2 text-[11.5px] text-slate-400">Opcional. Lo que dejes en blanco no se controla.</p>
+              <p className="mb-2 text-chico text-slate-400">Opcional. Lo que dejes en blanco no se controla.</p>
               <div className="space-y-2">
                 {posnets.map((p) => {
                   const exp = Number(breakdown[p.id]) || 0;
@@ -521,7 +522,7 @@ function CloseSheet({ data, onClose, onDone }: { data: { session: any; mode: 'cl
                       <div className="flex items-center justify-between gap-3">
                         <span className="min-w-0">
                           <span className="block text-[14px] font-medium text-slate-800 truncate">{p.name}</span>
-                          <span className="block text-[11.5px] text-slate-500 tabular-nums">Ventas: {money(exp)}</span>
+                          <span className="block text-chico text-slate-500 tabular-nums">Ventas: {money(exp)}</span>
                         </span>
                         <div className="flex items-center gap-1 w-36 shrink-0 h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 focus-within:border-rose-500 focus-within:bg-white">
                           <span className="text-[16px] font-semibold text-slate-400">$</span>
@@ -603,7 +604,7 @@ function HistorySheet({ session: s, onClose, onPdf, pdfBusy }: { session: any | 
           {typeof sum.totalRevenue === 'number' && (
             <div className="rounded-2xl bg-rose-50 px-4 py-3">
               <p className="text-[12px] text-rose-800">Vendido en el turno{typeof sum.totalSales === 'number' ? ` · ${sum.totalSales} ${sum.totalSales === 1 ? 'venta' : 'ventas'}` : ''}</p>
-              <p className="text-[26px] font-bold text-rose-800 tabular-nums tracking-tight">{money(sum.totalRevenue)}</p>
+              <p className="text-[26px] font-bold text-rose-800 tabular-nums tracking-tight"><Money value={sum.totalRevenue} centavos="nunca" /></p>
             </div>
           )}
 
@@ -665,7 +666,7 @@ function HistorySheet({ session: s, onClose, onPdf, pdfBusy }: { session: any | 
                 <div key={mv.id} className="flex items-center justify-between py-2 text-[13.5px]">
                   <span className="min-w-0">
                     <span className="block text-slate-800 truncate">{mv.description || (mv.type === 'INCOME' ? 'Ingreso' : mv.type === 'WITHDRAWAL' ? 'Retiro' : 'Gasto')}</span>
-                    <span className="block text-[11.5px] text-slate-500">{time(mv.createdAt)}</span>
+                    <span className="block text-chico text-slate-500">{time(mv.createdAt)}</span>
                   </span>
                   <span className={`font-semibold tabular-nums ${mv.type === 'INCOME' ? 'text-emerald-700' : 'text-red-600'}`}>
                     {mv.type === 'INCOME' ? '+' : '−'}{money(mv.amount)}
@@ -699,7 +700,7 @@ function ZSheet({ report: r, fresh = false, onClose, onOpenSession, onPdf, pdfBu
 
           <div className="rounded-2xl bg-rose-50 px-4 py-3">
             <p className="text-[12px] text-rose-800">Vendido en el día</p>
-            <p className="text-[26px] font-bold text-rose-800 tabular-nums tracking-tight">{money(sold)}</p>
+            <p className="text-[26px] font-bold text-rose-800 tabular-nums tracking-tight"><Money value={sold} centavos="nunca" /></p>
           </div>
 
           <Block title="Totales">

@@ -148,7 +148,7 @@ function PlanView({ storeId, p, plan, weight, onEdit, onNew, onDelete }: { store
     <section className="rounded-2xl bg-white border border-slate-200/80 p-4 space-y-3">
       <div className="flex flex-wrap items-start gap-2">
         <div className="flex-1 min-w-[180px]">
-          <p className="text-[11.5px] font-semibold text-emerald-700 uppercase tracking-wide">Plan vigente</p>
+          <p className="text-chico font-semibold text-emerald-700">Plan vigente</p>
           <p className="text-[17px] font-bold text-slate-900">{plan.title}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ function TemplatePicker({ storeId, get, own, onClose, onPick }: { storeId: strin
       {askDialog}
       <div className="space-y-2">
         {PLAN_TEMPLATES.map((t) => option(t.id, t.title, t.description))}
-        {own.length > 0 && <p className="pt-2 text-[12px] font-semibold text-slate-500 uppercase tracking-wide">Tus plantillas</p>}
+        {own.length > 0 && <p className="pt-2 text-chico font-semibold text-slate-500">Tus plantillas</p>}
         {own.map((t) => option(`own:${t.id}`, t.title, `${t.kcal.toLocaleString('es-AR')} kcal`, (
           <button onClick={(e) => { e.stopPropagation(); removeOwn(t); }} title="Borrar plantilla" className="w-8 h-8 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button>
         )))}

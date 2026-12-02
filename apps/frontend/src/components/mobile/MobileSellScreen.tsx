@@ -190,12 +190,12 @@ export default function MobileSellScreen() {
           >
             <span className="relative">
               <ShoppingBag className="w-6 h-6" />
-              <span className="absolute -top-2 -right-2.5 min-w-[20px] h-5 px-1 rounded-full bg-orange-200 text-orange-900 text-[11px] font-bold flex items-center justify-center">
+              <span className="absolute -top-2 -right-2.5 min-w-[20px] h-5 px-1 rounded-full bg-orange-200 text-orange-900 text-chico font-bold flex items-center justify-center">
                 {qty(count)}
               </span>
             </span>
             <span className="flex-1 text-left ml-1">
-              <span className="block text-[11.5px] text-rose-100 leading-none">Ver carrito</span>
+              <span className="block text-chico text-rose-100 leading-none">Ver carrito</span>
               <span className="block text-[18px] font-bold tabular-nums leading-tight">{money(total)}</span>
             </span>
             <span
@@ -307,10 +307,10 @@ function ProductTile({ product: p, inCart, onAdd }: { product: any; inCart: numb
       <div className="mt-1 flex items-end justify-between gap-1">
         <p className="text-[15px] font-bold text-slate-900 tabular-nums leading-tight">
           {price.main}
-          {price.sub && <span className="block text-[11.5px] font-medium text-slate-500">{price.sub}</span>}
+          {price.sub && <span className="block text-chico font-medium text-slate-500">{price.sub}</span>}
         </p>
         {showStock && (
-          <span className={`text-[10.5px] font-medium px-1.5 py-0.5 rounded-md ${p.stock <= 0 ? 'bg-red-50 text-red-600' : low ? 'bg-amber-50 text-amber-800' : 'text-slate-400'}`}>
+          <span className={`text-chico font-medium px-1.5 py-0.5 rounded-lg shrink-0 whitespace-nowrap ${p.stock <= 0 ? 'bg-red-50 text-red-600' : low ? 'bg-amber-50 text-amber-800' : 'text-slate-400'}`}>
             {p.stock <= 0 ? 'Sin stock' : `${qty(p.stock)} u.`}
           </span>
         )}
@@ -345,7 +345,7 @@ function Stepper({ value, onChange, unit }: { value: number; onChange: (v: numbe
       ) : (
         <button onClick={() => { setDraft(qty(value)); setEditing(true); }} className="min-w-[36px] h-9 text-[14px] font-semibold text-slate-900 tabular-nums leading-none">
           {qty(value)}
-          {unit && <span className="block text-[9.5px] font-semibold text-slate-500 uppercase mt-0.5">{unit}</span>}
+          {unit && <span className="block text-chico font-semibold text-slate-500 mt-0.5">{unit}</span>}
         </button>
       )}
       <button onClick={() => onChange(value + 1)} className="w-9 h-9 flex items-center justify-center active:scale-90" aria-label="Uno más">
@@ -640,7 +640,7 @@ function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, a
                 <span className="flex-1 min-w-0">
                   <span className="block text-[14px] text-slate-800 truncate">{c.name}{c.priceList === 'TRADE' && hasTradeList() && <span className="ml-1.5 text-[10.5px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1 py-px align-middle">{tradeListName()}</span>}</span>
                   {typeof c.balance === 'number' && c.balance !== 0 && (
-                    <span className={`block text-[11.5px] ${c.balance > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                    <span className={`block text-chico ${c.balance > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
                       {c.balance > 0 ? `Debe ${money(c.balance)}` : `A favor ${money(-c.balance)}`}
                     </span>
                   )}

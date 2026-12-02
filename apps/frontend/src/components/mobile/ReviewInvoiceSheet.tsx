@@ -192,18 +192,18 @@ export default function ReviewInvoiceSheet({ purchase, open, onClose, onDone, ca
             {/* Proveedor y número */}
             <button onClick={() => setPickSupplier(true)} className="w-full flex items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-3 text-left">
               <span className="flex-1 min-w-0">
-                <span className="block text-[11.5px] text-slate-500">Proveedor</span>
+                <span className="block text-chico text-slate-500">Proveedor</span>
                 <span className={`block text-[15px] font-semibold truncate ${supplier ? 'text-slate-900' : 'text-red-700'}`}>{supplier?.name || 'Elegí el proveedor'}</span>
               </span>
               <ChevronRight className="w-5 h-5 text-slate-400" />
             </button>
             <div className="grid grid-cols-2 gap-2">
               <label className="rounded-2xl border border-slate-200 px-3.5 py-2">
-                <span className="block text-[11.5px] text-slate-500">N° de factura</span>
+                <span className="block text-chico text-slate-500">N° de factura</span>
                 <input value={invoiceNumber} onChange={(e) => { setInvoiceNumber(e.target.value); setDirty(true); }} className="w-full bg-transparent outline-none text-[15px] font-semibold text-slate-900" placeholder="0001-00001234" />
               </label>
               <label className="rounded-2xl border border-slate-200 px-3.5 py-2">
-                <span className="block text-[11.5px] text-slate-500">Total de la boleta</span>
+                <span className="block text-chico text-slate-500">Total de la boleta</span>
                 <input inputMode="decimal" value={printed} onChange={(e) => { setPrinted(e.target.value.replace(/[^\d.,]/g, '')); setDirty(true); setConfirmAnyway(false); }} className="w-full bg-transparent outline-none text-[15px] font-semibold text-slate-900 tabular-nums" placeholder="$ con IVA" />
               </label>
             </div>
@@ -241,14 +241,14 @@ export default function ReviewInvoiceSheet({ purchase, open, onClose, onDone, ca
                       <div className="flex justify-between gap-3">
                         <span className="min-w-0 text-[13.5px] text-slate-800 leading-snug">
                           {l.product?.name || l.name}
-                          {!l.product && <span className="ml-1.5 text-[11px] font-semibold text-sky-700">nuevo</span>}
-                          {l.edited && <span className="ml-1.5 text-[11px] font-semibold text-emerald-700">corregido</span>}
+                          {!l.product && <span className="ml-1.5 text-chico font-semibold text-sky-700">nuevo</span>}
+                          {l.edited && <span className="ml-1.5 text-chico font-semibold text-emerald-700">corregido</span>}
                         </span>
                         <span className="text-[13.5px] font-medium text-slate-900 tabular-nums shrink-0">{money(l.quantity * l.cost)}</span>
                       </div>
                       <p className="text-[12px] text-slate-500 tabular-nums">{qty(l.quantity)} × {money(l.cost)} sin IVA{l.suggestedSalePrice ? ` · venta ${money(l.suggestedSalePrice)}` : ''}</p>
-                      {look && <p className="text-[11.5px] font-semibold text-amber-800">Mirar: {(l.reasons || []).join(', ') || 'puede que ya lo tengas cargado'}</p>}
-                      {Array.isArray(l.info) && l.info.length > 0 && <p className="text-[11.5px] text-emerald-700">{(l.stockOnly ? l.info : l.info.filter((t: string) => !t.startsWith('boleta del'))).join(' · ')}</p>}
+                      {look && <p className="text-chico font-semibold text-amber-800">Mirar: {(l.reasons || []).join(', ') || 'puede que ya lo tengas cargado'}</p>}
+                      {Array.isArray(l.info) && l.info.length > 0 && <p className="text-chico text-emerald-700">{(l.stockOnly ? l.info : l.info.filter((t: string) => !t.startsWith('boleta del'))).join(' · ')}</p>}
                     </button>
                   );
                 })}
@@ -364,17 +364,17 @@ function LineEditor({ line, onClose, onSave, onDelete }: { line: Line | null; on
 
           <div className="grid grid-cols-2 gap-2">
             <label className="rounded-2xl border border-slate-200 px-3.5 py-2">
-              <span className="block text-[11.5px] text-slate-500">Cantidad (unidades)</span>
+              <span className="block text-chico text-slate-500">Cantidad (unidades)</span>
               <input inputMode="decimal" value={q} onChange={(e) => setQ(e.target.value.replace(/[^\d.,]/g, ''))} className="w-full bg-transparent outline-none text-[17px] font-bold tabular-nums" />
             </label>
             <label className="rounded-2xl border border-slate-200 px-3.5 py-2">
-              <span className="block text-[11.5px] text-slate-500">Costo c/u sin IVA</span>
+              <span className="block text-chico text-slate-500">Costo c/u sin IVA</span>
               <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.,]/g, ''))} className="w-full bg-transparent outline-none text-[17px] font-bold tabular-nums" />
             </label>
           </div>
           <p className="px-1 text-[12.5px] text-slate-600 tabular-nums">Total del renglón: <b>{money(qN * costN)}</b> sin IVA · {money(qN * costN * 1.21)} con IVA</p>
           <label className="block rounded-2xl border border-slate-200 px-3.5 py-2">
-            <span className="block text-[11.5px] text-slate-500">Precio de venta{product?.salePrice ? ` (hoy ${money(product.salePrice)})` : ''}</span>
+            <span className="block text-chico text-slate-500">Precio de venta{product?.salePrice ? ` (hoy ${money(product.salePrice)})` : ''}</span>
             <input inputMode="decimal" value={sale} onChange={(e) => setSale(e.target.value.replace(/[^\d.,]/g, ''))} className="w-full bg-transparent outline-none text-[17px] font-bold tabular-nums" />
           </label>
           <button onClick={onDelete} className="w-full h-11 rounded-xl text-red-700 text-[14px] font-semibold flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> Sacar este renglón</button>

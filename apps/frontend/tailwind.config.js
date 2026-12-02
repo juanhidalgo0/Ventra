@@ -85,6 +85,38 @@ export default {
         outfit: ['Bricolage Grotesque Variable', 'Outfit Variable', 'Inter Variable', 'sans-serif'],
         mono: ['IBM Plex Mono', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
+      // ── Escala de letra de Ventra ──────────────────────────────────────
+      // 7 tamaños más uno para totales, con nombres propios: NO se redefinen
+      // text-xs/sm/base/lg… porque eso cambiaría en silencio todas las
+      // pantallas (la caja incluida). Ningún texto por debajo de 11 px.
+      // Para pasar de lo viejo a lo nuevo:
+      //   8–10,5 → nota · 11–11,5 → nota o chico · 12–12,5 → chico o cuerpo
+      //   13–13,5 → cuerpo · 14–15 → medio · 16–18 → grande · 20–24 → titulo
+      //   26 o más → cifra
+      // Ojo: un texto que pasa de 9 a 11 px puede no entrar en un chip con
+      // mayúsculas y espaciado ancho; revisarlos uno por uno.
+      fontSize: {
+        nota: ['11px', { lineHeight: '14px' }],   // etiquetas, chips, ayudas al pie
+        chico: ['12px', { lineHeight: '16px' }],  // datos secundarios, encabezados de tabla
+        cuerpo: ['13px', { lineHeight: '18px' }], // texto normal del panel
+        medio: ['14px', { lineHeight: '20px' }],  // nombres de producto, ítems de menú, botones
+        grande: ['16px', { lineHeight: '22px' }], // precios en listas, subtítulos
+        titulo: ['20px', { lineHeight: '26px' }], // título de pantalla
+        cifra: ['28px', { lineHeight: '32px' }],  // indicadores grandes
+        total: ['40px', { lineHeight: '40px' }],  // total de la caja y vuelto
+      },
+      // ── Medidas fijas ──────────────────────────────────────────────────
+      // Botones de 36 px (normal) o 44 px (grande) y campos de 40 px de alto.
+      // Espacios siempre en múltiplos de 4 (la escala de Tailwind: 1 = 4 px).
+      // Íconos lucide de 16 px (size-4, en texto y botones) o 20 px (size-5,
+      // sueltos), con el grosor de línea por defecto (2).
+      // Redondeos: tres más el círculo, con los nombres de Tailwind de siempre:
+      //   rounded-lg (8 px) chips y botones chicos · rounded-xl (12 px) botones y
+      //   campos · rounded-2xl (16 px) tarjetas y ventanas · rounded-full puntos
+      //   y avatares. rounded-md pasa a lg y rounded-3xl a 2xl (pantalla por
+      //   pantalla, no acá: cambiar el valor de esos nombres movería todo).
+      height: { boton: '36px', 'boton-grande': '44px', campo: '40px' },
+      minHeight: { boton: '36px', 'boton-grande': '44px', campo: '40px' },
       // Tokens de movimiento: los mismos en modo normal y en modo rendimiento.
       transitionTimingFunction: { 'out-soft': 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
       transitionDuration: { press: '80ms', fast: '120ms', base: '160ms' },

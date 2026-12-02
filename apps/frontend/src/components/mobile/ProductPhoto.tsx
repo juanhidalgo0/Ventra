@@ -99,7 +99,7 @@ export default function ProductPhoto({ product, onSaved }: { product: any; onSav
           : (
             <span className="w-full h-full rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center gap-1 text-slate-500">
               <Camera className="w-6 h-6" strokeWidth={1.8} />
-              <span className="text-[11px] font-semibold leading-none">Agregar foto</span>
+              <span className="text-chico font-semibold leading-none">Agregar foto</span>
             </span>
           )}
         {src && (
@@ -357,7 +357,7 @@ function ResultTile({ url, thumb, title, source, busy, disabled, onPick, wide }:
       </span>
       <span className={`block ${wide ? 'flex-1 min-w-0' : 'px-2.5 py-2 border-t border-slate-100'}`}>
         <span className="block text-[12px] text-slate-700 leading-tight line-clamp-2">{title}</span>
-        <span className="block text-[10.5px] text-slate-400 mt-0.5">{source}</span>
+        <span className="block text-chico text-slate-400 mt-0.5">{source}</span>
       </span>
       {busy && (
         <span className="absolute inset-0 bg-white/75 flex items-center justify-center">

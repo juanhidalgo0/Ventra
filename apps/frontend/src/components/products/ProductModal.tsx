@@ -1252,7 +1252,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                           toast.error('No se pudo generar el código interno');
                         }
                       }}
-                      className="absolute inset-y-0 right-1.5 my-auto h-7 w-7 flex items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      className="absolute inset-y-0 right-1.5 my-auto h-7 w-7 flex items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
                       title="Generar código interno (para productos sin código)"
                     >
                       <Wand2 className="w-3.5 h-3.5" />
@@ -1318,7 +1318,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                     <ImageIcon className="w-6 h-6 text-slate-300" />
                   )}
                   {isSearchingImage && (
-                    <div className="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center text-white text-[9px] font-bold">
+                    <div className="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center text-white text-nota font-bold">
                       <RefreshCw className="w-4 h-4 animate-spin mb-1" />
                       Buscando...
                     </div>
@@ -1776,7 +1776,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                   onChange={e => setFormData({ ...formData, allowCustomPrice: e.target.checked })}
                   className="w-4 h-4 accent-rose-600 cursor-pointer"
                 />
-                Permitir cambiar el precio al vender en el POS
+                Permitir cambiar el precio al vender en la caja
               </label>
             </div>
 
@@ -2073,7 +2073,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                         key={val}
                         type="button"
                         onClick={() => setFormData({ ...formData, stock: parseFloat(((formData.stock || 0) + val).toFixed(2)) })}
-                        className="h-7 bg-white border border-slate-200 rounded-md text-[11px] font-semibold text-slate-600 hover:text-rose-700 hover:border-rose-300 transition-colors"
+                        className="h-7 bg-white border border-slate-200 rounded-lg text-nota font-semibold text-slate-600 hover:text-rose-700 hover:border-rose-300 transition-colors"
                       >
                         +{val}
                       </button>
@@ -2087,7 +2087,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                           key={units}
                           type="button"
                           onClick={() => setFormData({ ...formData, stock: parseFloat(((formData.stock || 0) + units).toFixed(2)) })}
-                          className="h-7 px-2 bg-white border border-slate-200 rounded-md text-[11px] font-semibold text-slate-600 hover:text-rose-700 hover:border-rose-300 transition-colors"
+                          className="h-7 px-2 bg-white border border-slate-200 rounded-lg text-nota font-semibold text-slate-600 hover:text-rose-700 hover:border-rose-300 transition-colors"
                         >
                           +1 pack ({units})
                         </button>
@@ -2307,13 +2307,13 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                                     <ImageIcon className="w-5 h-5 text-slate-300" />
                                   )}
                                 </label>
-                                <span className="text-[10px] font-bold text-slate-700 truncate max-w-full">{color}</span>
+                                <span className="text-nota font-bold text-slate-700 truncate max-w-full">{color}</span>
 
                                 <div className="flex items-center gap-1.5">
                                   {hasCamera && (
                                     <label
                                       htmlFor={`variant-cam-${slug}`}
-                                      className="text-[9.5px] font-semibold text-rose-600 hover:underline cursor-pointer flex items-center gap-0.5"
+                                      className="text-nota font-semibold text-rose-600 hover:underline cursor-pointer flex items-center gap-0.5"
                                       title={`Sacar la foto de ${color} con la cámara`}
                                     >
                                       <Camera className="w-3 h-3" /> Foto
@@ -2323,12 +2323,12 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                                     <button
                                       type="button"
                                       onClick={() => setVariantImages(prev => { const next = { ...prev }; delete next[color]; return next; })}
-                                      className="text-[9.5px] font-semibold text-slate-500 hover:underline cursor-pointer"
+                                      className="text-nota font-semibold text-slate-500 hover:underline cursor-pointer"
                                     >
                                       Quitar
                                     </button>
                                   ) : (
-                                    !hasCamera && <span className="text-[9.5px] font-semibold text-slate-400">Sin foto</span>
+                                    !hasCamera && <span className="text-nota font-semibold text-slate-400">Sin foto</span>
                                   )}
                                 </div>
 
@@ -2379,10 +2379,10 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                     {variantCombos.length > 0 && (
                       <div className="rounded-xl border border-slate-200 overflow-hidden">
                         <div className={`grid ${variantPriceMode ? 'grid-cols-[1fr_4.5rem_6rem_1fr]' : 'grid-cols-[1fr_5rem_1fr]'} gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200`}>
-                          <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Variante</span>
-                          <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Stock</span>
-                          {variantPriceMode && <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Precio</span>}
-                          <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Código de barras</span>
+                          <span className="text-chico font-semibold text-slate-500">Variante</span>
+                          <span className="text-chico font-semibold text-slate-500">Stock</span>
+                          {variantPriceMode && <span className="text-chico font-semibold text-slate-500">Precio</span>}
+                          <span className="text-chico font-semibold text-slate-500">Código de barras</span>
                         </div>
                         <div className="max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100">
                           {variantCombos.map(({ a, b }) => {
@@ -2565,7 +2565,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
               {formData.additionalBarcodes.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 max-h-[88px] overflow-y-auto custom-scrollbar">
                   {formData.additionalBarcodes.map(b => (
-                    <span key={b} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2 py-1 rounded-md text-[11.5px] font-medium text-slate-700">
+                    <span key={b} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg text-chico font-medium text-slate-700">
                       {b}
                       <button type="button" onClick={() => handleRemoveBarcode(b)} className="text-slate-400 hover:text-red-500"><X className="w-3 h-3" /></button>
                     </span>
@@ -2657,7 +2657,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
           >
             {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {isEditing ? 'Guardar cambios' : 'Crear producto'}
-            <kbd className="hidden sm:inline text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/15 border border-white/25 ml-1">Ctrl+Enter</kbd>
+            <kbd className="hidden sm:inline text-nota font-mono font-bold px-1.5 py-0.5 rounded bg-white/15 border border-white/25 ml-1">Ctrl+Enter</kbd>
           </button>
         </div>
       </motion.div>
@@ -2669,7 +2669,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative bg-white border border-slate-200 dark:border-slate-800 w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-6 text-center"
+            className="relative bg-white border border-slate-200 dark:border-slate-800 w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-6 text-center"
           >
             <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto border border-amber-500/20 shadow-md">
               <Info className="w-8 h-8" />
@@ -2682,9 +2682,9 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
               </p>
               <div className="mt-3 p-4 rounded-2xl bg-slate-50 border border-slate-400 text-left space-y-1">
                 <p className="text-sm font-bold text-slate-700">{similarProduct.name}</p>
-                <p className="text-[10px] font-bold text-slate-450 uppercase tracking-wider">Código principal: {similarProduct.barcode || 'N/A'}</p>
+                <p className="text-nota font-bold text-slate-450 uppercase tracking-wider">Código principal: {similarProduct.barcode || 'sin código'}</p>
                 {similarProduct.category?.name && (
-                  <span className="text-[9px] font-bold px-2 py-0.5 rounded-md text-white bg-slate-600 inline-block uppercase mt-1">
+                  <span className="text-nota font-bold px-2 py-0.5 rounded-lg text-white bg-slate-600 inline-block uppercase mt-1">
                     {similarProduct.category.name}
                   </span>
                 )}
@@ -2732,7 +2732,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col p-6 space-y-4 font-sans text-slate-800 dark:text-slate-100"
+            className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col p-6 space-y-4 font-sans text-slate-800 dark:text-slate-100"
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-750 pb-2.5">
               <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">

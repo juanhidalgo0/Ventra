@@ -335,7 +335,7 @@ function Row({ icon: Icon, tint, title, text, badge, onClick }: { icon: any; tin
         <span className="block text-[15px] font-semibold text-slate-900">{title}</span>
         <span className="block text-[12.5px] text-slate-500 truncate">{text}</span>
       </span>
-      {!!badge && <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-600 text-white text-[11.5px] font-bold flex items-center justify-center">{badge}</span>}
+      {!!badge && <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-600 text-white text-chico font-bold flex items-center justify-center">{badge}</span>}
       <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
     </button>
   );
@@ -346,7 +346,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div>
       <p className="text-[12.5px] font-medium text-slate-500 mb-1.5">{label}</p>
       {children}
-      {hint && <p className="text-[11.5px] text-slate-400 mt-1">{hint}</p>}
+      {hint && <p className="text-chico text-slate-400 mt-1">{hint}</p>}
     </div>
   );
 }
@@ -635,7 +635,7 @@ function LookSheet({ open, config, onClose, onSave }: { open: boolean; config: S
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-slate-900 truncate">{f.businessName}</p>
               <p className="text-[12px] text-slate-500">Tocá el logo o la portada para cambiarlos</p>
-              <p className="text-[11.5px] text-slate-400">Logo 512×512 px · Portada 1500×500 px</p>
+              <p className="text-chico text-slate-400">Logo 512×512 px · Portada 1500×500 px</p>
             </div>
           </div>
         </div>

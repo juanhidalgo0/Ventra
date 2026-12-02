@@ -24,7 +24,7 @@ import CategoryPickerModal from './CategoryPickerModal';
 import UpdateBadge from '../updater/UpdateBadge';
 import NotificationBell from '../notifications/NotificationBell';
 import toast from 'react-hot-toast';
-import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes } from 'lucide-react';
+import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes, MapPin } from 'lucide-react';
 import { GoDeliveryLogo } from '../auth/ConnectionScreen';
 import QRCode from 'qrcode';
 import { wsService } from '../../services/websocket';
@@ -68,6 +68,8 @@ import { OrderTypeBar, foodEmoji, ItemComanda } from './gastro';
 import { canPrintSilently, printSilently, printFailMessage } from '../../utils/ticketPrinter';
 import { isPrinting, onAfterPrint } from '../../utils/printing';
 import { ticketPrintCss } from '../../utils/ticketLook';
+import { useMarcaCaja } from '../../utils/marcaCaja';
+import { moneyParts } from '../../utils/money';
 
 interface Product { 
   id: string; 
@@ -223,6 +225,8 @@ export default function POSScreen() {
   const [exchangeSource, setExchangeSource] = useState<any | null>(null);
   const [isPending, startTransition] = useTransition();
   const [perfMode] = useState(() => localStorage.getItem('performance_mode') === 'true');
+  // Estilos de la caja que cuelgan de html[data-caja] (index.css)
+  useMarcaCaja();
   
   const [showAdminPrompt, setShowAdminPrompt] = useState(false);
   const [generateZAfterArqueo, setGenerateZAfterArqueo] = useState(false);
@@ -2064,6 +2068,26 @@ export default function POSScreen() {
     cartEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [cart.length]);
 
+  // La línea que se acaba de agregar (o sumar) se marca un instante y queda a la vista
+  const prevCartQtyRef = useRef<Map<string, number> | null>(null);
+  const [flashCartKey, setFlashCartKey] = useState<string | null>(null);
+  useEffect(() => {
+    const prev = prevCartQtyRef.current;
+    const next = new Map<string, number>(cart.map((i: any) => [i.cartKey, Number(i.quantity) || 0]));
+    prevCartQtyRef.current = next;
+    if (!prev) return;
+    let changed: string | null = null;
+    for (const [k, q] of next) { const p = prev.get(k); if (p === undefined || q > p) changed = k; }
+    if (!changed) return;
+    const key = changed;
+    setFlashCartKey(key);
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-cart-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+    const t = setTimeout(() => setFlashCartKey((k) => (k === key ? null : k)), 650);
+    return () => clearTimeout(t);
+  }, [cart]);
+
   // Calculate suggested promo price
   let suggestedPromoPrice = 0;
   if (suggestedPromo) {
@@ -2613,7 +2637,6 @@ export default function POSScreen() {
                             : `group bg-teal-800 dark:bg-teal-900 border rounded-2xl p-3.5 text-left shadow-sm hover:shadow-md transition-all active:scale-[0.99] flex items-center justify-between gap-4 cursor-pointer ${isComboSelected ? 'border-2 border-rose-400 ring-2 ring-rose-400/30' : 'border-teal-700/70 hover:border-rose-400/80 dark:border-teal-700/70'}`
                           }
                         >
-                          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-rose-500/10 to-transparent rounded-bl-full pointer-events-none" />
                           
                           {productViewMode === 'grid' ? (
                             <>
@@ -2735,9 +2758,10 @@ export default function POSScreen() {
                             title={[product.name, product.barcode || product.sku, product.category?.name].filter(Boolean).join(' · ')}
                             className={`group p-3 text-left transition-[transform,border-color,background-color] duration-fast ease-out-soft active:scale-[0.98] select-none flex flex-col justify-between h-[172px] rounded-xl overflow-hidden ${
                               selectedProductIndex === navIndex
-                                ? 'border-2 border-rose-500 dark:border-rose-400 bg-rose-50/40 dark:bg-rose-950/30 shadow-md ring-2 ring-rose-500/20'
+                                // El elegido con las flechas se ve de lejos (borde y anillo marcados)
+                                ? 'border-2 border-rose-600 dark:border-rose-400 bg-rose-50 dark:bg-rose-950/40 shadow-md ring-4 ring-rose-500/30'
                                 : 'bg-white dark:bg-slate-800/95 border border-slate-200/60 dark:border-slate-700/60 hover:border-slate-300 dark:hover:border-slate-500 hover:-translate-y-0.5 shadow-xs'
-                            }`}
+                            }${!gastro && product.stock <= 0 && !product.unlimitedStock ? ' opacity-60 hover:opacity-90' : ''}`}
                           >
                             {/* Foto de borde a borde, entera (sin recortar): los productos tienen formas muy distintas */}
                             <div className={`-mx-3 -mt-3 mb-1.5 h-[78px] flex-shrink-0 flex items-center justify-center relative overflow-hidden border-b ${gastro && !product.imageUrl ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900/40' : product.imageUrl ? 'bg-white border-slate-100 dark:border-slate-700/60' : 'bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-700/60'}`}>
@@ -2796,7 +2820,7 @@ export default function POSScreen() {
 
                             {/* Bottom: Price & Add Button */}
                             <div className="mt-auto pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-                              <span className="text-lg font-bold text-slate-900 dark:text-white tracking-[-0.02em]" title={cardTitle(product)}>
+                              <span className="text-[22px] leading-none tabular-nums font-bold text-slate-900 dark:text-white tracking-[-0.02em]" title={cardTitle(product)}>
                                 {formatPrice(cardPrice(product))}
                               </span>
 
@@ -2873,7 +2897,7 @@ export default function POSScreen() {
                                   )}
                                   {product.location && (
                                     <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800/80 inline-flex items-center gap-1 leading-none">
-                                      📍 {product.location}
+                                      <MapPin className="w-3 h-3 shrink-0" aria-hidden /> {product.location}
                                     </span>
                                   )}
                                   {product.wholesalePrice && product.wholesaleMinQty && (
@@ -3203,7 +3227,8 @@ export default function POSScreen() {
                           exit: { opacity: 0, height: 0 },
                           transition: { duration: 0.12 }
                         })}
-                        className={`py-2 border-b border-slate-200 dark:border-slate-800 last:border-0 group flex items-center gap-3 anim-rise`}
+                        data-cart-key={item.cartKey}
+                        className={`py-2 border-b border-slate-200 dark:border-slate-800 last:border-0 group flex items-center gap-3 anim-rise${flashCartKey === item.cartKey ? ' caja-flash' : ''}`}
                       >
                         {/* Product Image */}
                         {gastro && item.productId !== QUICK_SALE_PRODUCT_ID && !item.imageUrl ? (
@@ -3255,7 +3280,7 @@ export default function POSScreen() {
                             return (
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                                 {(item.quantity > 1 || kgLine) && (
-                                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-none inline-block">
+                                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-none inline-block tabular-nums">
                                     {formatPrice(item.price)} {kgLine ? 'el kilo' : 'c/u'}
                                   </span>
                                 )}
@@ -3306,7 +3331,7 @@ export default function POSScreen() {
                                 {formatPrice(originalTotal)}
                               </span>
                             )}
-                            <p className="text-base font-bold text-slate-900 dark:text-white leading-none tracking-[-0.02em]">{formatPrice(promoTotal)}</p>
+                            <p className="text-base font-bold text-slate-900 dark:text-white leading-none tracking-[-0.02em] tabular-nums">{formatPrice(promoTotal)}</p>
                           </div>
                           <button onClick={() => { trailRemoveLine(item.cartKey); focusSearch(); }} className="text-slate-400 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-all p-1 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg active:scale-90" title="Eliminar del carrito">
                             <X className="w-4 h-4" />
@@ -3344,7 +3369,18 @@ export default function POSScreen() {
                 )}
                 <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-700/70 first:pt-0 first:border-t-0">
                   <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">Total</span>
-                  <span data-pos-total key={getFinalTotal() + activePaymentSurcharge + activeServices} className="anim-bump text-[34px] sm:text-[40px] leading-none font-extrabold text-slate-950 dark:text-white tracking-[-0.03em]">{formatPrice(getFinalTotal() + activePaymentSurcharge + activeServices)}</span>
+                  <span data-pos-total key={getFinalTotal() + activePaymentSurcharge + activeServices} className="anim-bump text-[34px] sm:text-[40px] leading-none font-extrabold text-slate-950 dark:text-white tracking-[-0.03em]">{(() => {
+                    // El "$" y los centavos más chicos para que resalte el número
+                    const tot = getFinalTotal() + activePaymentSurcharge + activeServices;
+                    const p = moneyParts(tot);
+                    return (
+                      <span aria-label={formatPrice(tot)}>
+                        <span aria-hidden="true">
+                          {p.negativo ? '-' : ''}<span className="text-[0.6em] mr-[0.15em]">{p.simbolo}</span>{p.entero}{p.decimales && <span className="text-[0.6em]">{p.decimales}</span>}
+                        </span>
+                      </span>
+                    );
+                  })()}</span>
                 </div>
               </div>
 
@@ -3364,7 +3400,7 @@ export default function POSScreen() {
                     title="Guardar como Presupuesto / Cotización"
                   >
                     <FileText className="w-5 h-5 mb-0.5" />
-                    <span className="text-[8.5px] font-black uppercase tracking-wider">Presup.</span>
+                    <span className="text-nota font-bold">Presup.</span>
                   </button>
                 )}
 
@@ -3393,25 +3429,23 @@ export default function POSScreen() {
           </div>
         </>
         ) : (
-            <div className="flex-1 flex items-center justify-center bg-slate-50/50 dark:bg-slate-950/40 backdrop-blur-sm rounded-2xl border border-dashed border-slate-400 dark:border-slate-700 p-8 shadow-sm">
-              <MotionDiv 
-                {...(perfMode ? {} : { initial: { opacity: 0, scale: 0.95 }, animate: { opacity: 1, scale: 1 } })}
-                className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-300 dark:border-slate-800 shadow-xl text-center space-y-6"
-              >
-                <div className="w-20 h-20 bg-rose-550/10 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-3xl flex items-center justify-center mx-auto shadow-md">
-                  <Lock className="w-10 h-10" />
+            // Caja cerrada: sin desenfoque, sin animación ni sombra grande, en palabras simples
+            <div className="flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8">
+              <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-6">
+                <div className="w-16 h-16 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center mx-auto">
+                  <Lock className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-slate-850 dark:text-slate-100">Caja Registradora Cerrada</h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">Para comenzar a vender y utilizar las funciones del Punto de Venta (POS), debés abrir una sesión de caja.</p>
+                  <h3 className="text-titulo font-bold text-slate-900 dark:text-slate-100">La caja está cerrada</h3>
+                  <p className="text-medio text-slate-600 dark:text-slate-400 mt-2">Abrila para empezar a vender.</p>
                 </div>
                 <button
                   onClick={() => setShowAbrirCaja(true)}
-                  className="w-full py-4 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-2xl text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 cursor-pointer"
+                  className="w-full h-14 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-grande flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
                 >
-                  <Unlock className="w-5 h-5 text-rose-200" /> Abrir Caja Registradora
+                  <Unlock className="w-5 h-5" /> Abrir caja
                 </button>
-              </MotionDiv>
+              </div>
             </div>
           )}
         </div>
@@ -3420,11 +3454,12 @@ export default function POSScreen() {
         {activeMobileTab === 'products' && cart.length > 0 && (
           <button
             onClick={() => setActiveMobileTab('cart')}
-            className="fixed bottom-20 right-4 z-40 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-full px-5 py-3 shadow-2xl flex items-center gap-2 animate-pulse cursor-pointer md:hidden"
+            className={`fixed bottom-20 right-4 z-40 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-full px-5 py-3 shadow-2xl flex items-center gap-2 cursor-pointer md:hidden`}
           >
             <ShoppingCart className="w-5 h-5" />
-            <span className="text-xs uppercase tracking-wider">Ver Carrito</span>
-            <span className="bg-white text-rose-600 text-[10px] font-black rounded-full h-5 w-5 flex items-center justify-center">
+            <span className={'text-chico font-bold'}>{'Ver carrito'}</span>
+            {/* Quieto; el número da un saltito (anim-bump) solo cuando cambia */}
+            <span key={cart.reduce((sum, item) => sum + item.quantity, 0)} className={`bg-white text-rose-600 text-[10px] font-black rounded-full h-5 min-w-5 px-1 anim-bump flex items-center justify-center`}>
               {cart.reduce((sum, item) => sum + item.quantity, 0)}
             </span>
           </button>
@@ -3886,7 +3921,7 @@ export default function POSScreen() {
                         }
                       }}
                       className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-305 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-750 dark:text-slate-250 outline-none focus:bg-white focus:border-rose-500 transition-all" 
-                      placeholder="Escanea el código de barra o busca el nombre y presiona Enter..." 
+                      placeholder={"Escaneá el código de barras o buscá el nombre y presioná Enter…"} 
                       autoFocus
                     />
                   </div>
@@ -4578,7 +4613,7 @@ export default function POSScreen() {
 
               <div className="flex flex-col items-center text-center space-y-3">
                 <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  Escanea el código QR con la cámara de tu celular para acceder al sistema desde esta terminal.
+                  {'Escaneá el código QR con la cámara de tu celular para entrar desde esta caja.'}
                 </p>
                 
                 {cellularQrCodeUrl && (

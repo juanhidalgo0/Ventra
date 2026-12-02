@@ -80,6 +80,7 @@ Secciones: **General y POS** (rubro, datos del negocio y del ticket, comportamie
 - Cambiar el rubro: General y POS → Rubros del comercio. Se pueden marcar varios (por ejemplo almacén + carnicería) y se suman sus funciones; "Hacer principal" elige el principal.
 - Balanza (carnicería y fiambrería): General y POS → **Balanza y etiquetas**: probar una etiqueta, detectar el formato, ajustarlo a mano, bajar la lista para la balanza y cargar los cortes, fiambres y quesos de una. El código de balanza (PLU) de cada producto se pone en el producto, en "Código de balanza".
 - La clave del administrador se cambia en Personal y cajeros (o en Mi usuario, F10). Si se olvidó: en la pantalla de ingreso, "¿Olvidaste la contraseña del administrador?".
+- Letra más grande: en la app instalada, General y caja → **Tamaño de letra** → Grande (toda la pantalla un 15% más grande, solo en esa PC; los tickets se imprimen igual). En el navegador: Ctrl y + para agrandar y Ctrl y 0 para volver.
 
 ## Tienda online
 - **Tienda Online → Configuración**: datos del negocio, dirección web, WhatsApp para los pedidos, colores, logo y portada, entregas y pagos, cupones. Elegir qué productos se ven en la tienda. **Mirala como tu cliente** para probarla y hacerla visible cuando esté lista; si cambiás algo después, aparece el aviso para publicar los cambios.
@@ -104,6 +105,7 @@ Secciones: **General y POS** (rubro, datos del negocio y del ticket, comportamie
 
 ## Problemas comunes
 - No imprime el ticket: revisar en Configuración → General y POS qué impresora está elegida y que esté instalada y prendida en Windows.
+- Se ve todo muy chico o la letra cuesta leerla: Configuración → General y caja → Tamaño de letra → Grande (en la app instalada). En el navegador, Ctrl y +.
 - El lector de códigos no anda: los lectores USB funcionan sin configurar; probar en un bloc de notas que escriba el código y que el cursor esté en el buscador de la caja.
 - "Equipo no vinculado" o funciones de la nube que no andan: Configuración → Suscripción y nube → vincular la PC con el código de 8 caracteres de "Mi cuenta" (ventra.store/cuenta.html).
 - El sistema quedó en modo solo lectura: la suscripción venció (pasaron los 7 días de gracia); se renueva desde Mi cuenta.

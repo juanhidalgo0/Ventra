@@ -182,16 +182,16 @@ export default function ScanInvoiceSheet({ open, onClose, onDone }: { open: bool
             {(result.items || []).map((it: any, i: number) => (
               <div key={i} className="px-3.5 py-2 text-[13px]">
                 <div className="flex justify-between gap-3">
-                  <span className="text-slate-700 min-w-0">{it.quantity} × {it.product?.name || it.name}{!it.product && <span className="ml-1.5 text-[11px] font-semibold text-sky-700">nuevo</span>}</span>
+                  <span className="text-slate-700 min-w-0">{it.quantity} × {it.product?.name || it.name}{!it.product && <span className="ml-1.5 text-chico font-semibold text-sky-700">nuevo</span>}</span>
                   <span className="text-slate-800 tabular-nums shrink-0">{money(Number(it.total) || 0)}</span>
                 </div>
                 {it.product && it.suggestedSalePrice !== it.product.salePrice && (
-                  <p className="text-[11.5px] text-slate-500">Precio de venta {money(it.product.salePrice)} → {money(it.suggestedSalePrice)}</p>
+                  <p className="text-chico text-slate-500">Precio de venta {money(it.product.salePrice)} → {money(it.suggestedSalePrice)}</p>
                 )}
                 {it.product && it.changePct !== null && Math.abs(it.changePct) >= 10 && (
-                  <p className={`text-[11.5px] font-semibold ${it.changePct > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>Costo {it.changePct > 0 ? '+' : ''}{String(it.changePct).replace('.', ',')}% desde el que tenía</p>
+                  <p className={`text-chico font-semibold ${it.changePct > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>Costo {it.changePct > 0 ? '+' : ''}{String(it.changePct).replace('.', ',')}% desde el que tenía</p>
                 )}
-                {it.doubtful && <p className="text-[11.5px] text-amber-700">Revisar: {(it.reasons || []).join(', ')}</p>}
+                {it.doubtful && <p className="text-chico text-amber-700">Revisar: {(it.reasons || []).join(', ')}</p>}
               </div>
             ))}
           </div>
@@ -227,7 +227,7 @@ export default function ScanInvoiceSheet({ open, onClose, onDone }: { open: bool
               {photos.map((p, i) => (
                 <div key={p.thumb} className="relative aspect-[3/4] rounded-xl overflow-hidden bg-slate-100">
                   <img src={p.thumb} alt={`Hoja ${i + 1}`} decoding="async" className="w-full h-full object-cover" />
-                  <span className="absolute left-1.5 top-1.5 text-[11px] font-bold bg-black/60 text-white rounded px-1.5">Hoja {i + 1}</span>
+                  <span className="absolute left-1.5 top-1.5 text-chico font-bold bg-black/60 text-white rounded px-1.5">Hoja {i + 1}</span>
                   {!busy && <button onClick={() => remove(i)} className="absolute right-1 top-1 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center" aria-label="Sacar la foto"><X className="w-4 h-4" /></button>}
                 </div>
               ))}

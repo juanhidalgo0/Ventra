@@ -76,20 +76,20 @@ export default function PromosScreen() {
          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
             <button onClick={loadPromos} className="p-2 rounded-xl border border-gray-105 text-gray-400 hover:bg-slate-50 transition-all flex items-center justify-center gap-2 shrink-0">
                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> 
-               <span className="text-[10px] font-bold uppercase tracking-widest">Actualizar</span>
+               <span className="text-nota font-bold">Actualizar</span>
             </button>
             <div className="hidden sm:block h-6 w-[1px] bg-slate-200" />
             <div className="flex gap-1 bg-slate-50 p-1 rounded-xl border border-slate-300 overflow-x-auto whitespace-nowrap scrollbar-hide">
                {[
                  { key: 'ALL', label: 'Todos' },
                  { key: 'NX_M', label: 'N x M' },
-                 { key: 'FIXED_COMBO', label: 'Combo Fijo' },
+                 { key: 'FIXED_COMBO', label: 'Combo fijo' },
                  { key: 'DISCOUNT_PERCENT', label: 'Oferta %' }
                ].map((type) => (
                  <button
                    key={type.key}
                    onClick={() => setSelectedType(type.key)}
-                   className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider transition-all cursor-pointer ${selectedType === type.key ? 'bg-emerald-600 text-white shadow-md shadow-emerald-150' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-600'}`}
+                   className={`px-3 py-1.5 rounded-lg text-nota font-bold transition-all cursor-pointer ${selectedType === type.key ? 'bg-emerald-600 text-white shadow-md shadow-emerald-150' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-600'}`}
                  >
                    {type.label}
                  </button>
@@ -104,21 +104,21 @@ export default function PromosScreen() {
                  value={searchQuery}
                  onChange={e => setSearchQuery(e.target.value)}
                  placeholder="Buscar promoción..." 
-                 className="bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-[10px] font-bold outline-none focus:bg-white focus:border-emerald-250 transition-all w-full sm:w-64" 
+                 className="bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-nota font-bold outline-none focus:bg-white focus:border-emerald-250 transition-all w-full sm:w-64" 
                />
             </div>
             {/* Lo más usado en gastronomía: media docena o docena de empanadas mezclando gustos */}
             <button
               onClick={() => setShowQtyPromo(true)}
-              className="px-5 py-2.5 bg-white border border-emerald-300 text-emerald-700 rounded-xl flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest hover:bg-emerald-50 transition-all active:scale-95 cursor-pointer w-full sm:w-auto"
+              className="px-5 py-2.5 bg-white border border-emerald-300 text-emerald-700 rounded-xl flex items-center justify-center gap-2 text-nota font-bold hover:bg-emerald-50 transition-all active:scale-95 cursor-pointer w-full sm:w-auto"
             >
               <Package className="w-4 h-4" /> Precio por cantidad (docena)
             </button>
             <button 
               onClick={() => { setSelectedPromo(null); setShowModal(true); }}
-              className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-widest hover:bg-emerald-700 shadow-md shadow-emerald-100 transition-all active:scale-95 cursor-pointer w-full sm:w-auto"
+              className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl flex items-center justify-center gap-2 text-nota font-bold hover:bg-emerald-700 shadow-md shadow-emerald-100 transition-all active:scale-95 cursor-pointer w-full sm:w-auto"
             >
-              <Plus className="w-4 h-4" /> Nueva Promoción
+              <Plus className="w-4 h-4" /> Nueva promoción
             </button>
          </div>
       </div>
@@ -126,10 +126,10 @@ export default function PromosScreen() {
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         {[
-          { label: 'Total Promociones', val: promos.length, icon: Tag, color: 'bg-emerald-50 text-emerald-600' },
-          { label: 'Promociones Activas', val: activePromos, icon: CheckCircle2, color: 'bg-emerald-50 text-emerald-600' },
-          { label: 'Veces Aplicadas', val: '0', icon: TrendingUp, color: 'bg-emerald-50 text-emerald-600' },
-          { label: 'Ganancia Estimada', val: '$0.00', icon: DollarSign, color: 'bg-emerald-50 text-emerald-600' }
+          { label: 'Promociones', val: promos.length, icon: Tag, color: 'bg-emerald-50 text-emerald-600' },
+          { label: 'Activas', val: activePromos, icon: CheckCircle2, color: 'bg-emerald-50 text-emerald-600' },
+          { label: 'Veces aplicadas', val: '—', hint: 'Todavía no se mide', icon: TrendingUp, color: 'bg-emerald-50 text-emerald-600' },
+          { label: 'Ganancia estimada', val: '—', hint: 'Todavía no se mide', icon: DollarSign, color: 'bg-emerald-50 text-emerald-600' }
         ].map((card) => (
           <div key={card.label} className="card p-4 md:p-6 flex items-center gap-4">
             <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl ${card.color.split(' ')[0]} flex items-center justify-center ${card.color.split(' ')[1]} shadow-sm`}>
@@ -137,7 +137,8 @@ export default function PromosScreen() {
             </div>
             <div>
                <h4 className="text-lg md:text-2xl font-bold text-gray-800 tracking-tighter">{card.val}</h4>
-               <p className="text-[9px] md:text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none mt-0.5">{card.label}</p>
+               <p className="text-chico font-semibold text-slate-500 leading-none mt-1">{card.label}</p>
+               {(card as any).hint && <p className="text-nota text-slate-400 mt-1">{(card as any).hint}</p>}
             </div>
           </div>
         ))}
@@ -148,9 +149,9 @@ export default function PromosScreen() {
         <div className="flex items-center justify-between mb-4 md:mb-6">
           <div>
             <h3 className="text-sm font-bold text-gray-800 tracking-tight flex items-center gap-3">
-               Todas las Promociones
+               Todas las promociones
             </h3>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Promociones registradas</p>
+            <p className="text-nota font-bold text-gray-400 mt-1">Promociones registradas</p>
           </div>
         </div>
 
@@ -160,13 +161,13 @@ export default function PromosScreen() {
                <div className="w-20 h-20 rounded-2xl bg-[#fff7ed] flex items-center justify-center mb-6">
                   <Tag className="w-10 h-10 text-orange-200" />
                </div>
-               <h4 className="text-[11px] font-bold text-slate-700 uppercase tracking-[0.2em] mb-2">No hay promociones creadas</h4>
-               <p className="text-[10px] text-slate-600 font-bold max-w-[280px] uppercase tracking-widest mb-8">Comenzá creando tu primera promoción para aumentar tus ventas.</p>
+               <h4 className="text-[11px] font-bold text-slate-700 mb-2">No hay promociones creadas</h4>
+               <p className="text-nota text-slate-600 font-bold max-w-[280px] mb-8">Comenzá creando tu primera promoción para aumentar tus ventas.</p>
                <button 
                 onClick={() => setShowModal(true)}
-                className="px-8 py-3.5 bg-[#10b981] text-white rounded-2xl text-[10px] font-bold uppercase tracking-widest shadow-xl shadow-emerald-200 hover:bg-[#059669] transition-all active:scale-95"
+                className="px-8 py-3.5 bg-[#10b981] text-white rounded-2xl text-nota font-bold shadow-xl shadow-emerald-200 hover:bg-[#059669] transition-all active:scale-95"
                >
-                 + Crear Primera Promoción
+                 + Crear la primera promoción
                </button>
             </div>
           ) : (
@@ -196,11 +197,11 @@ export default function PromosScreen() {
                         {promo.type === 'NX_M' ? `${promo.nValue} x ${promo.mValue}` : promo.type === 'DISCOUNT_PERCENT' ? `${promo.name || 'Oferta'}` : promo.name}
                       </h4>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">
+                        <span className="text-nota font-bold text-slate-600">
                           {promo.type === 'NX_M' ? 'Promoción de cantidad' : promo.type === 'DISCOUNT_PERCENT' ? 'Oferta de porcentaje' : 'Combo de productos'}
                         </span>
                         {promo.code && (
-                          <span className="text-[9px] font-extrabold text-emerald-600 bg-emerald-50 border border-emerald-100/80 px-2 py-0.5 rounded-md tracking-wider">
+                          <span className="text-nota font-extrabold text-emerald-600 bg-emerald-50 border border-emerald-100/80 px-2 py-0.5 rounded-md">
                             COD: {promo.code.toUpperCase()}
                           </span>
                         )}
@@ -208,7 +209,7 @@ export default function PromosScreen() {
                     </div>
 
                     <div className="bg-white/70 border border-emerald-100/50 rounded-2xl p-3 mb-4">
-                       <p className="text-[9px] font-bold text-emerald-600 uppercase tracking-widest mb-2">Componentes</p>
+                       <p className="text-nota font-bold text-emerald-600 mb-2">Componentes</p>
                        <div className="space-y-1">
                           {(() => {
                             if (promo.type === 'FIXED_COMBO') {
@@ -222,7 +223,7 @@ export default function PromosScreen() {
                               return (
                                 <>
                                   {groups.slice(0, 3).map((gItems, gIdx) => (
-                                    <div key={gIdx} className="text-[10px] font-bold text-slate-700 flex justify-between gap-1">
+                                    <div key={gIdx} className="text-nota font-bold text-slate-700 flex justify-between gap-1">
                                       <span className="truncate">
                                         {gItems.length === 1 
                                           ? gItems[0].product.name 
@@ -231,7 +232,7 @@ export default function PromosScreen() {
                                       <span className="text-slate-600 shrink-0">x{gItems[0].quantity}</span>
                                     </div>
                                   ))}
-                                  {groups.length > 3 && <p className="text-[9px] text-emerald-600 font-bold">+{groups.length - 3} grupos más...</p>}
+                                  {groups.length > 3 && <p className="text-nota text-emerald-600 font-bold">+{groups.length - 3} grupos más...</p>}
                                 </>
                               );
                             }
@@ -239,12 +240,12 @@ export default function PromosScreen() {
                             return (
                               <>
                                 {promo.products.slice(0, 3).map((pp: any) => (
-                                   <div key={pp.id} className="text-[10px] font-bold text-slate-700 flex justify-between">
+                                   <div key={pp.id} className="text-nota font-bold text-slate-700 flex justify-between">
                                       <span className="truncate">{pp.product.name}</span>
                                       <span className="text-slate-600">x{pp.quantity}</span>
                                    </div>
                                 ))}
-                                {promo.products.length > 3 && <p className="text-[9px] text-emerald-600 font-bold">+{promo.products.length - 3} más...</p>}
+                                {promo.products.length > 3 && <p className="text-nota text-emerald-600 font-bold">+{promo.products.length - 3} más...</p>}
                               </>
                             );
                           })()}
@@ -261,7 +262,7 @@ export default function PromosScreen() {
                             <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">{tradeListName()} -{promo.tradeDiscountPercentage}%</span>
                           )}
                        </div>
-                       <div className="flex items-center gap-1 text-[9px] font-bold text-slate-600 uppercase tracking-tight">
+                       <div className="flex items-center gap-1 text-nota font-bold text-slate-600 tracking-tight">
                           <Calendar className="w-3 h-3 text-slate-300" /> 
                           {promo.limitType === 'DATE' && promo.endDate ? (
                             <span>Hasta {new Date(promo.endDate).toLocaleDateString('es-AR')}</span>

@@ -23,14 +23,28 @@ function ToastIcon({ t }: { t: Toast }) {
   return <Info className="w-[18px] h-[18px] text-sky-300" />;
 }
 
+// Barrita de color a la izquierda según el tipo de aviso (verde, rojo o dorado).
+function accentOf(t: Toast) {
+  if (t.type === 'success') return 'bg-emerald-400';
+  if (t.type === 'error') return 'bg-red-400';
+  if (t.icon === '⚠️') return 'bg-amber-400';
+  return '';
+}
+
 /**
  * Avisos de la app: pastilla oscura y compacta abajo al centro, que no tapa
  * la barra superior ni el ticket. Máximo 3 a la vez; los errores duran más.
  * En el celular van arriba: abajo están los botones principales y las hojas que se abren.
+ * Para mostrarlos, usar `aviso` (components/ui/avisos.tsx).
  */
 export default function AppToaster() {
   const { toasts } = useToasterStore();
   const small = useSmallScreen();
+  // Pulido visual: la barrita de color va en el panel de la PC. La caja (/pos) y
+  // el celular quedan como estaban hasta sus etapas (la caja, con su interruptor).
+  // (Se lee la dirección al dibujar: el aviso se dibuja cada vez que aparece uno.
+  // No usa useLocation porque AppToaster también vive en páginas sin enrutador.)
+  const conBarrita = !small && !window.location.hash.startsWith('#/pos');
 
   // Nunca más de MAX_VISIBLE en pantalla: los más viejos se van primero
   useEffect(() => {
@@ -62,6 +76,7 @@ export default function AppToaster() {
               }`}
               role={t.type === 'error' ? 'alert' : 'status'}
             >
+              {conBarrita && accentOf(t) && <span aria-hidden="true" className={`-ml-1.5 w-1 self-stretch rounded-full shrink-0 ${accentOf(t)}`} />}
               <span className="shrink-0 flex items-center"><ToastIcon t={t} /></span>
               <div className="flex-1 min-w-0 text-[13.5px] font-medium leading-snug break-words [&_b]:font-bold">
                 {cleanMessage(t.message, t)}

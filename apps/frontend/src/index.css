@@ -6,6 +6,33 @@
    Tokens de diseño (Ventra)
    Una sola fuente de verdad para color, movimiento y superficies. Las
    pantallas nuevas leen estas variables en vez de inventar tonos propios.
+
+   COLORES CON PAPEL FIJO (cada color significa una sola cosa en toda la app)
+   Ojo: en tailwind.config.js `rose-*` ES EL VERDE DE LA MARCA, `amber-*` es
+   un dorado y `orange-*` es el lima. El rojo de error es `red-*`.
+   - Verde Ventra (rose-* / --v-brand): marca, lo seleccionado, el foco y el
+     botón principal del panel.
+   - Esmeralda (emerald-* / --v-cobrar): cobrar y la plata que entra
+     ("Confirmar venta", vuelto, pagado).
+   - Verde azulado (teal-* / --v-promo): solo combos y promociones.
+   - Dorado (amber-* / --v-warning): pendiente, atención, presupuesto.
+   - Rojo (red-* / --v-danger): errores, borrar, la plata que sale y los
+     negativos.
+   - Lima (orange-* / --v-destacar): solo para destacar planes.
+   - Índigo, violeta, azul y pizarra: solo en los botones de la cabecera de
+     la caja (Ctas. ctes., Historial, Proveedores, Caja). No se usan en otro
+     lado para que no compitan.
+   - Grises: una sola familia, `slate` (con --v-line, --v-ink-muted…). Un
+     color escrito a mano que significa lo mismo que una variable pasa a la
+     variable; si tiene una razón propia, se queda con un comentario.
+   Tienen color propio y no se tocan: el rojo de GO (.go-badge), los emojis
+   de comida del modo gastronomía y el modo navidad.
+
+   LA PLATA SIEMPRE IGUAL: pieza <Money> (components/ui/Money.tsx) y
+   formatPrice (utils/money.ts). Números de ancho fijo, "$" y centavos más
+   chicos, negativos en rojo y totales con la letra de títulos.
+
+   ESCALAS (letra, alturas, redondeos, íconos): ver tailwind.config.js.
    ====================================================== */
 :root {
   /* Movimiento: cortos y con salida suave. Solo se animan opacity/transform. */
@@ -25,13 +52,22 @@
   --v-ink-muted: #475569;
   --v-ink-subtle: #64748b;
 
-  /* Marca y estados */
-  --v-brand: #0E6E52;
-  --v-brand-hover: #0B5A43;
-  --v-brand-soft: #EAF7F1;
-  --v-success: #17925F;
-  --v-warning: #B5870A;
-  --v-danger: #DC2626;
+  /* Marca y estados (ver "Colores con papel fijo" arriba) */
+  --v-brand: #0E6E52;          /* rose-600 */
+  --v-brand-hover: #0B5A43;    /* rose-700 */
+  --v-brand-soft: #EAF7F1;     /* rose-50 */
+  --v-success: #17925F;        /* rose-500: tilde de "hecho", íconos de listo */
+  --v-cobrar: #059669;         /* emerald-600: cobrar y la plata que entra */
+  --v-cobrar-hover: #047857;   /* emerald-700 */
+  --v-cobrar-soft: #ECFDF5;    /* emerald-50 */
+  --v-promo: #0D9488;          /* teal-600: solo combos y promociones */
+  --v-promo-soft: #F0FDFA;     /* teal-50 */
+  --v-warning: #B5870A;        /* amber-600 (dorado): pendiente, atención */
+  --v-warning-soft: #FEFBEA;   /* amber-50 */
+  --v-danger: #DC2626;         /* red-600: errores, borrar, plata que sale */
+  --v-danger-soft: #FEF2F2;    /* red-50 */
+  --v-destacar: #74891B;       /* orange-600 (lima): solo para destacar planes */
+  --v-destacar-soft: #F7FAE8;  /* orange-50 */
   --v-focus: 0 0 0 3px rgba(14, 110, 82, 0.22);
 }
 html.dark {
@@ -44,45 +80,14 @@ html.dark {
   --v-ink-muted: #cbd5e1;
   --v-ink-subtle: #94a3b8;
   --v-brand-soft: rgba(23, 146, 95, 0.14);
-}
-
-/* ======================================================
-   Midnight Retail Theme (POS Screen)
-   ====================================================== */
-.pos-theme {
-    background-color: #0f172a !important;
-    color: #f8fafc !important;
-}
-.pos-theme .pos-card {
-    background-color: #1e293b;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 1rem;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
-}
-.pos-theme .pos-input {
-    background-color: #0f172a;
-    border: 2px solid #334155;
-    color: #f8fafc;
-    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-}
-.pos-theme .pos-input:focus {
-    border-color: #0E6E52;
-    box-shadow: 0 0 0 3px rgba(14,110,82,0.2);
-}
-.pos-theme .pos-btn-secondary {
-    background-color: #334155;
-    color: #f8fafc;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    transition: background-color var(--dur-fast) var(--ease-out);
-}
-.pos-theme .pos-btn-secondary:hover {
-    background-color: #475569;
-}
-.pos-theme .digital-display {
-    background: #020617;
-    border: 2px solid #334155;
-    border-radius: 1rem;
-    box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+  --v-cobrar: #10B981;                    /* emerald-500: se lee mejor sobre oscuro */
+  --v-cobrar-soft: rgba(16, 185, 129, 0.14);
+  --v-promo: #14B8A6;                     /* teal-500 */
+  --v-promo-soft: rgba(20, 184, 166, 0.14);
+  --v-warning-soft: rgba(217, 167, 15, 0.14);
+  --v-danger: #F87171;                    /* red-400 */
+  --v-danger-soft: rgba(239, 68, 68, 0.14);
+  --v-destacar-soft: rgba(147, 174, 37, 0.16);
 }
 
 /* ======================================================
@@ -295,12 +300,6 @@ html.dark {
   .input-field::placeholder {
     color: #64748b; /* Darker placeholder */
     font-weight: 500;
-  }
-
-  /* ── Nav Buttons ─────────────────────────── */
-  .nav-btn {
-    @apply flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm cursor-pointer select-none whitespace-nowrap active:scale-[0.97];
-    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
   }
 }
 
@@ -648,3 +647,24 @@ html.navidad .pos-header::after {
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 16px; pointer-events: none; z-index: 1;
   background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22170%22%20height%3D%2216%22%3E%3Cpath%20d%3D%22M0%201.2%20Q17%207%2034%201.2%22%20fill%3D%22none%22%20stroke%3D%22%23314a3f%22%20stroke-width%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M34%201.2%20Q51%207%2068%201.2%22%20fill%3D%22none%22%20stroke%3D%22%23314a3f%22%20stroke-width%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M68%201.2%20Q85%207%20102%201.2%22%20fill%3D%22none%22%20stroke%3D%22%23314a3f%22%20stroke-width%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M102%201.2%20Q119%207%20136%201.2%22%20fill%3D%22none%22%20stroke%3D%22%23314a3f%22%20stroke-width%3D%221.1%22%2F%3E%3Cpath%20d%3D%22M136%201.2%20Q153%207%20170%201.2%22%20fill%3D%22none%22%20stroke%3D%22%23314a3f%22%20stroke-width%3D%221.1%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%229.6%22%20rx%3D%224.6%22%20ry%3D%225.4%22%20fill%3D%22%23E63946%22%20opacity%3D%22.22%22%2F%3E%3Crect%20x%3D%2215.5%22%20y%3D%223.4%22%20width%3D%223%22%20height%3D%222.2%22%20rx%3D%22.6%22%20fill%3D%22%233b4a43%22%2F%3E%3Cellipse%20cx%3D%2217%22%20cy%3D%229.4%22%20rx%3D%222.5%22%20ry%3D%223.9%22%20fill%3D%22%23E63946%22%2F%3E%3Cellipse%20cx%3D%2216.2%22%20cy%3D%228.2%22%20rx%3D%22.7%22%20ry%3D%221.2%22%20fill%3D%22%23fff%22%20opacity%3D%22.55%22%2F%3E%3Cellipse%20cx%3D%2251%22%20cy%3D%229.6%22%20rx%3D%224.6%22%20ry%3D%225.4%22%20fill%3D%22%23FFC93C%22%20opacity%3D%22.22%22%2F%3E%3Crect%20x%3D%2249.5%22%20y%3D%223.4%22%20width%3D%223%22%20height%3D%222.2%22%20rx%3D%22.6%22%20fill%3D%22%233b4a43%22%2F%3E%3Cellipse%20cx%3D%2251%22%20cy%3D%229.4%22%20rx%3D%222.5%22%20ry%3D%223.9%22%20fill%3D%22%23FFC93C%22%2F%3E%3Cellipse%20cx%3D%2250.2%22%20cy%3D%228.2%22%20rx%3D%22.7%22%20ry%3D%221.2%22%20fill%3D%22%23fff%22%20opacity%3D%22.55%22%2F%3E%3Cellipse%20cx%3D%2285%22%20cy%3D%229.6%22%20rx%3D%224.6%22%20ry%3D%225.4%22%20fill%3D%22%232EC46D%22%20opacity%3D%22.22%22%2F%3E%3Crect%20x%3D%2283.5%22%20y%3D%223.4%22%20width%3D%223%22%20height%3D%222.2%22%20rx%3D%22.6%22%20fill%3D%22%233b4a43%22%2F%3E%3Cellipse%20cx%3D%2285%22%20cy%3D%229.4%22%20rx%3D%222.5%22%20ry%3D%223.9%22%20fill%3D%22%232EC46D%22%2F%3E%3Cellipse%20cx%3D%2284.2%22%20cy%3D%228.2%22%20rx%3D%22.7%22%20ry%3D%221.2%22%20fill%3D%22%23fff%22%20opacity%3D%22.55%22%2F%3E%3Cellipse%20cx%3D%22119%22%20cy%3D%229.6%22%20rx%3D%224.6%22%20ry%3D%225.4%22%20fill%3D%22%233FA7F5%22%20opacity%3D%22.22%22%2F%3E%3Crect%20x%3D%22117.5%22%20y%3D%223.4%22%20width%3D%223%22%20height%3D%222.2%22%20rx%3D%22.6%22%20fill%3D%22%233b4a43%22%2F%3E%3Cellipse%20cx%3D%22119%22%20cy%3D%229.4%22%20rx%3D%222.5%22%20ry%3D%223.9%22%20fill%3D%22%233FA7F5%22%2F%3E%3Cellipse%20cx%3D%22118.2%22%20cy%3D%228.2%22%20rx%3D%22.7%22%20ry%3D%221.2%22%20fill%3D%22%23fff%22%20opacity%3D%22.55%22%2F%3E%3Cellipse%20cx%3D%22153%22%20cy%3D%229.6%22%20rx%3D%224.6%22%20ry%3D%225.4%22%20fill%3D%22%23FF7AB6%22%20opacity%3D%22.22%22%2F%3E%3Crect%20x%3D%22151.5%22%20y%3D%223.4%22%20width%3D%223%22%20height%3D%222.2%22%20rx%3D%22.6%22%20fill%3D%22%233b4a43%22%2F%3E%3Cellipse%20cx%3D%22153%22%20cy%3D%229.4%22%20rx%3D%222.5%22%20ry%3D%223.9%22%20fill%3D%22%23FF7AB6%22%2F%3E%3Cellipse%20cx%3D%22152.2%22%20cy%3D%228.2%22%20rx%3D%22.7%22%20ry%3D%221.2%22%20fill%3D%22%23fff%22%20opacity%3D%22.55%22%2F%3E%3C%2Fsvg%3E") repeat-x 0 0;
 }
+
+/* ── La caja ──────────────────────────────────────────────────────────────
+   Cuelga de html[data-caja], que la caja pone solo mientras está en pantalla
+   (utils/marcaCaja.ts): así alcanza también a sus ventanas (cobro, historial,
+   gastos…), que se dibujan fuera de la raíz de la caja, sin tocar el panel. */
+
+/* Ningún texto por debajo de 11 px */
+html[data-caja] :is(.text-\[7px\], .text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]) {
+  font-size: 11px;
+}
+
+/* Sin desenfoques detrás de las ventanas: la capa oscura alcanza y es más liviano */
+html[data-caja] :is(.backdrop-blur-xs, .backdrop-blur-sm, .backdrop-blur, .backdrop-blur-md, .backdrop-blur-lg) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* La línea del ticket que se acaba de agregar: verde suave un instante */
+.caja-flash { animation: caja-flash 600ms ease-out; }
+@keyframes caja-flash { 0% { background-color: rgb(16 185 129 / 0.18); } 100% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .caja-flash { animation: none; } }

@@ -25,6 +25,12 @@ import GastosModal from '../pos/GastosModal';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
 import { undoable } from '../../utils/undo';
+import { PageHeader, StatCard } from '../ui/Page';
+import { Money } from '../ui/Money';
+import { EmptyState } from '../ui/EmptyState';
+import { Button } from '../ui/Button';
+import { Input, Select } from '../ui/Field';
+import { SkeletonList } from '../ui/Skeleton';
 
 export default function GastosScreen() {
   const { user } = useAuthStore();
@@ -254,121 +260,50 @@ export default function GastosScreen() {
 
   return (
     <div className="h-full flex flex-col gap-5 overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <Receipt className="w-7 h-7 text-rose-500" /> Gastos
-          </h1>
-          <p className="text-[11px] text-slate-600 font-bold uppercase tracking-widest mt-0.5">Control de gastos operativos</p>
-        </div>
-        <ExportButtons build={buildReport} disabled={isLoading} />
-      </div>
+      <PageHeader title="Gastos" description="Lo que sale de la caja: servicios, sueldos, insumos y más." className="shrink-0" actions={<ExportButtons build={buildReport} disabled={isLoading} />} />
 
-      {/* Grid Cards (Total, Fijos, Variables) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
-        {/* TOTAL */}
-        <motion.div 
-          initial={{ opacity: 0, y: 15 }} 
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-2xl bg-gradient-to-br from-rose-500 to-rose-600 text-white shadow-xl shadow-rose-500/10 flex flex-col relative overflow-hidden"
-        >
-          <div className="absolute -top-6 -right-6 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
-          <span className="text-[9px] font-bold uppercase tracking-widest text-rose-100">TOTAL</span>
-          <span className="text-3xl font-bold mt-1 leading-none">{formatPrice(totalAmount)}</span>
-          <span className="text-[11px] font-bold text-rose-100 mt-2 flex items-center gap-1">
-            <TrendingDown className="w-3.5 h-3.5" /> {totalCount} gastos operativos
-          </span>
-        </motion.div>
-
-        {/* FIJOS */}
-        <motion.div 
-          initial={{ opacity: 0, y: 15 }} 
-          animate={{ opacity: 1, y: 0 }} 
-          transition={{ delay: 0.05 }}
-          className="card p-6 flex flex-col relative overflow-hidden"
-        >
-          <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600">FIJOS</span>
-          <span className="text-3xl font-bold mt-1 text-slate-800 leading-none">{formatPrice(fixedAmount)}</span>
-          <span className="text-[11px] font-bold text-slate-600 mt-2 flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-blue-500" /> {fixedCount} gastos fijos (Servicios, Sueldos, Impuestos)
-          </span>
-        </motion.div>
-
-        {/* VARIABLES */}
-        <motion.div 
-          initial={{ opacity: 0, y: 15 }} 
-          animate={{ opacity: 1, y: 0 }} 
-          transition={{ delay: 0.1 }}
-          className="card p-6 flex flex-col relative overflow-hidden"
-        >
-          <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600">VARIABLES</span>
-          <span className="text-3xl font-bold mt-1 text-slate-800 leading-none">{formatPrice(variableAmount)}</span>
-          <span className="text-[11px] font-bold text-slate-600 mt-2 flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-amber-500" /> {variableCount} variables (Insumos, Mantenimiento)
-          </span>
-        </motion.div>
+        <StatCard label="Total del mes" value={<Money value={totalAmount} />} hint={`${totalCount} ${totalCount === 1 ? 'gasto' : 'gastos'}`} icon={TrendingDown} tone="danger" />
+        <StatCard label="Fijos" value={<Money value={fixedAmount} />} hint={`${fixedCount} fijos · servicios, sueldos, impuestos`} icon={Receipt} />
+        <StatCard label="Variables" value={<Money value={variableAmount} />} hint={`${variableCount} variables · insumos, mantenimiento`} icon={Wallet} />
       </div>
 
       {/* Filter and controls bar */}
       <div className="card px-6 py-4 flex flex-col md:flex-row items-center gap-4 shrink-0 justify-between">
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
-          <input 
-            type="text" 
-            value={searchQuery} 
-            onChange={(e) => setSearchQuery(e.target.value)} 
-            placeholder="Buscar gasto..." 
-            className="w-full bg-slate-50/50 border border-slate-300 rounded-2xl pl-11 pr-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all placeholder:text-slate-600"
-          />
+        <div className="relative w-full md:flex-1 md:min-w-[200px] md:max-w-80">
+          <Input icon={Search} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar gasto…" aria-label="Buscar gasto" />
         </div>
 
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto shrink-0 justify-end">
           {/* Category selector */}
-          <select 
-            value={selectedCategoryFilter} 
-            onChange={(e) => setSelectedCategoryFilter(e.target.value)} 
-            className="bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all appearance-none cursor-pointer"
-          >
+          <Select value={selectedCategoryFilter} onChange={(e) => setSelectedCategoryFilter(e.target.value)} >
             <option value="all">Todas las categorías</option>
             {categories.map(c => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
+          </Select>
 
           {/* Employee selector */}
-          <select 
-            value={selectedEmployeeFilter} 
-            onChange={(e) => setSelectedEmployeeFilter(e.target.value)} 
-            className="bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all appearance-none cursor-pointer"
-          >
+          <Select value={selectedEmployeeFilter} onChange={(e) => setSelectedEmployeeFilter(e.target.value)} >
             <option value="all">Todos los empleados</option>
             {allUsers.map(u => (
               <option key={u.id} value={u.id}>{u.fullName || u.username}</option>
             ))}
-          </select>
+          </Select>
 
           {/* Month selector */}
-          <select 
-            value={selectedMonth} 
-            onChange={(e) => setSelectedMonth(Number(e.target.value))} 
-            className="bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all appearance-none cursor-pointer capitalize min-w-[120px]"
-          >
+          <Select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="capitalize">
             {months.map((m, i) => (
               <option key={m} value={i}>{m}</option>
             ))}
-          </select>
+          </Select>
 
           {/* Year selector */}
-          <select 
-            value={selectedYear} 
-            onChange={(e) => setSelectedYear(Number(e.target.value))} 
-            className="bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all appearance-none cursor-pointer"
-          >
+          <Select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} >
             {years.map(y => (
               <option key={y} value={y}>{y}</option>
             ))}
-          </select>
+          </Select>
 
           {isFiltered && (
             <button 
@@ -380,7 +315,7 @@ export default function GastosScreen() {
               }}
               className="px-3.5 py-2.5 bg-rose-50 border border-rose-200 text-rose-600 rounded-2xl text-xs font-bold hover:bg-rose-100 transition-all cursor-pointer"
             >
-              Limpiar Filtros
+              Limpiar filtros
             </button>
           )}
 
@@ -393,9 +328,9 @@ export default function GastosScreen() {
               }
               setShowModal(true);
             }} 
-            className="btn-primary text-xs shrink-0"
+            className="btn-primary text-medio h-10 shrink-0"
           >
-            <Plus className="w-4 h-4" /> Nuevo Gasto
+            <Plus className="w-4 h-4" /> Nuevo gasto
           </button>
         </div>
       </div>
@@ -427,7 +362,7 @@ export default function GastosScreen() {
             </div>
             {isFiltered && (
               <div className="px-4 py-2 bg-rose-50 border border-rose-150 text-rose-700 rounded-2xl text-xs font-bold shrink-0">
-                Monto Filtrado: <span className="text-rose-900 font-extrabold">{formatPrice(filteredTotalAmount)}</span>
+                Con estos filtros: <span className="text-rose-900 font-extrabold">{formatPrice(filteredTotalAmount)}</span>
               </div>
             )}
           </div>
@@ -437,7 +372,7 @@ export default function GastosScreen() {
             className="flex items-center gap-1.5 px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-100 rounded-xl text-xs font-bold transition-all active:scale-[0.97] cursor-pointer shrink-0"
           >
             <Maximize2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Ver Completo</span>
+            <span className="hidden sm:inline">Ver completo</span>
             <span className="sm:hidden">Expandir</span>
           </button>
         </div>
@@ -445,24 +380,14 @@ export default function GastosScreen() {
         {/* List of movements */}
         <div className="flex-1 overflow-y-auto custom-scrollbar">
           {isLoading ? (
-            <div className="h-full flex items-center justify-center text-slate-600 text-sm font-medium">
-              Cargando movimientos...
-            </div>
+            <SkeletonList rows={6} foto={false} />
           ) : filteredMovements.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center p-8 gap-4">
-              <div className="w-16 h-16 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-300">
-                <Wallet className="w-8 h-8 text-slate-300" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-slate-600">No hay gastos en este período.</p>
-                <p className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mt-1">Registrá un egreso usando el botón "Nuevo Gasto"</p>
-              </div>
-            </div>
+            <EmptyState dibujo="plata" title="No hay gastos en este período" description="Anotá luz, alquiler, sueldos o compras chicas para ver cuánto sale por mes." className="h-full" />
           ) : (
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full min-w-[700px] text-left border-collapse">
                 <thead>
-                  <tr className="text-[9px] font-bold text-slate-600 uppercase tracking-widest border-b border-slate-300 pb-3">
+                  <tr className="text-chico font-semibold text-slate-500 border-b border-slate-300 pb-3">
                     <th className="pb-3 text-left pl-2">Categoría</th>
                     <th className="pb-3 text-left">Descripción</th>
                     <th className="pb-3 text-left">Fecha/Hora</th>
@@ -475,7 +400,7 @@ export default function GastosScreen() {
                   {filteredMovements.map((mov) => (
                     <tr key={mov.id} onClick={() => setSelectedMovement(mov)} className="hover:bg-slate-50 transition-colors group cursor-pointer font-medium">
                       <td className="py-4 text-left pl-2">
-                        <span className={`text-[10px] font-bold px-3 py-1 rounded-xl border uppercase tracking-tight inline-block ${getCategoryStyles(mov.category)}`}>
+                        <span className={`text-nota font-bold px-3 py-1 rounded-xl border uppercase tracking-tight inline-block ${getCategoryStyles(mov.category)}`}>
                           {mov.category}
                         </span>
                       </td>
@@ -563,42 +488,42 @@ export default function GastosScreen() {
               <div className="flex items-center justify-between border-b border-slate-300 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Detalle del Gasto</h3>
-                  <p className="text-[9px] text-slate-600 font-semibold tracking-widest mt-0.5">COMPROBANTE OPERATIVO</p>
+                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">COMPROBANTE OPERATIVO</p>
                 </div>
                 <button onClick={() => setSelectedMovement(null)} className="p-1.5 hover:bg-slate-150 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
               </div>
 
               <div className="space-y-4 text-xs font-semibold text-slate-600">
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] text-slate-600 uppercase font-bold tracking-wider">Categoría</span>
-                  <span className={`text-[10px] font-bold px-3 py-1 rounded-xl border uppercase tracking-tight ${getCategoryStyles(selectedMovement.category)}`}>
+                  <span className="text-nota text-slate-600 uppercase font-bold tracking-wider">Categoría</span>
+                  <span className={`text-nota font-bold px-3 py-1 rounded-xl border uppercase tracking-tight ${getCategoryStyles(selectedMovement.category)}`}>
                     {selectedMovement.category}
                   </span>
                 </div>
 
                 <div className="bg-slate-50 border border-slate-150 p-4 rounded-xl space-y-1.5">
-                  <span className="text-[9px] text-slate-600 uppercase font-bold tracking-wider block">Descripción</span>
+                  <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block">Descripción</span>
                   <p className="text-slate-800 font-bold leading-relaxed">{selectedMovement.description || 'Gasto general de caja registradora'}</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-[9px] text-slate-600 uppercase font-bold tracking-wider block mb-1">Fecha / Hora</span>
+                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Fecha / Hora</span>
                     <span className="text-slate-700 text-[11px] font-bold">{new Date(selectedMovement.createdAt).toLocaleString('es-AR')}</span>
                   </div>
                   <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-[9px] text-slate-600 uppercase font-bold tracking-wider block mb-1">Usuario</span>
+                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Usuario</span>
                     <span className="text-slate-700 text-[11px] font-bold">{selectedMovement.user?.fullName || 'Desconocido'}</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-[9px] text-slate-600 uppercase font-bold tracking-wider block mb-1">Terminal</span>
+                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Terminal</span>
                     <span className="text-slate-700 text-[11px] font-bold uppercase">{selectedMovement.session?.terminalName || 'Terminal Principal'}</span>
                   </div>
                   <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-[9px] text-slate-600 uppercase font-bold tracking-wider block mb-1">Medio de Pago</span>
+                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Medio de Pago</span>
                     <span className="text-slate-700 text-[11px] font-bold">💵 Efectivo de Caja</span>
                   </div>
                 </div>
@@ -632,7 +557,7 @@ export default function GastosScreen() {
                 <h3 className="text-sm font-bold text-slate-850 flex items-center gap-2 uppercase tracking-wider">
                   <Receipt className="w-5 h-5 text-rose-500" /> Historial de Gastos Completo
                 </h3>
-                <p className="text-[9px] text-slate-600 font-bold uppercase tracking-wider mt-0.5">Vista ampliada del período seleccionado</p>
+                <p className="text-nota text-slate-600 font-bold uppercase tracking-wider mt-0.5">Vista ampliada del período seleccionado</p>
               </div>
               <button 
                 onClick={() => setIsExpanded(false)}
@@ -659,28 +584,20 @@ export default function GastosScreen() {
                   </div>
 
                   {/* Category selector */}
-                  <select 
-                    value={selectedCategoryFilter} 
-                    onChange={(e) => setSelectedCategoryFilter(e.target.value)} 
-                    className="bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all appearance-none cursor-pointer"
-                  >
+                  <Select value={selectedCategoryFilter} onChange={(e) => setSelectedCategoryFilter(e.target.value)} >
                     <option value="all">Todas las categorías</option>
                     {categories.map(c => (
                       <option key={c} value={c}>{c}</option>
                     ))}
-                  </select>
+                  </Select>
 
                   {/* Employee selector */}
-                  <select 
-                    value={selectedEmployeeFilter} 
-                    onChange={(e) => setSelectedEmployeeFilter(e.target.value)} 
-                    className="bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all appearance-none cursor-pointer"
-                  >
+                  <Select value={selectedEmployeeFilter} onChange={(e) => setSelectedEmployeeFilter(e.target.value)} >
                     <option value="all">Todos los empleados</option>
                     {allUsers.map(u => (
                       <option key={u.id} value={u.id}>{u.fullName || u.username}</option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -708,7 +625,7 @@ export default function GastosScreen() {
                   {isFiltered && (
                     <div className="flex items-center gap-3">
                       <div className="px-4 py-1.5 bg-rose-50 border border-rose-150 text-rose-700 rounded-xl text-xs font-bold">
-                        Monto Filtrado: <span className="text-rose-900 font-extrabold">{formatPrice(filteredTotalAmount)}</span>
+                        Con estos filtros: <span className="text-rose-900 font-extrabold">{formatPrice(filteredTotalAmount)}</span>
                       </div>
                       <button 
                         onClick={() => {
@@ -719,7 +636,7 @@ export default function GastosScreen() {
                         }}
                         className="px-3.5 py-1.5 bg-rose-50 border border-rose-200 text-rose-600 rounded-xl text-xs font-bold hover:bg-rose-100 transition-all cursor-pointer"
                       >
-                        Limpiar Filtros
+                        Limpiar filtros
                       </button>
                     </div>
                   )}
@@ -743,7 +660,7 @@ export default function GastosScreen() {
                   <div className="overflow-x-auto custom-scrollbar">
                     <table className="w-full min-w-[750px] text-left border-collapse">
                       <thead>
-                        <tr className="text-[9px] font-bold text-slate-600 uppercase tracking-widest border-b border-slate-300 pb-3">
+                        <tr className="text-chico font-semibold text-slate-500 border-b border-slate-300 pb-3">
                           <th className="pb-3 text-left pl-2">Categoría</th>
                           <th className="pb-3 text-left">Descripción</th>
                           <th className="pb-3 text-left">Fecha/Hora</th>
@@ -756,7 +673,7 @@ export default function GastosScreen() {
                         {filteredMovements.map((mov) => (
                           <tr key={mov.id} onClick={() => setSelectedMovement(mov)} className="hover:bg-slate-50 transition-colors group cursor-pointer font-medium">
                             <td className="py-4 text-left pl-2">
-                              <span className={`text-[10px] font-bold px-3 py-1 rounded-xl border uppercase tracking-tight inline-block ${getCategoryStyles(mov.category)}`}>
+                              <span className={`text-nota font-bold px-3 py-1 rounded-xl border uppercase tracking-tight inline-block ${getCategoryStyles(mov.category)}`}>
                                 {mov.category}
                               </span>
                             </td>

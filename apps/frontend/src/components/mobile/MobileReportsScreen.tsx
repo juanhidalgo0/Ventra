@@ -125,11 +125,11 @@ export default function MobileReportsScreen() {
         />
         <div className="grid grid-cols-2 gap-2 mt-3">
           <div className="rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-3 py-2.5">
-            <p className="text-[11.5px] text-rose-100">Ventas</p>
+            <p className="text-chico text-rose-100">Ventas</p>
             <p className="text-[19px] font-bold tabular-nums">{summary ? money(revenue) : '—'}</p>
           </div>
           <div className="rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-3 py-2.5">
-            <p className="text-[11.5px] text-rose-100">Ganancia bruta</p>
+            <p className="text-chico text-rose-100">Ganancia bruta</p>
             <p className="text-[19px] font-bold tabular-nums">{summary ? money(profit) : '—'}</p>
           </div>
         </div>
@@ -168,7 +168,7 @@ export default function MobileReportsScreen() {
               <div className="border-t border-dashed border-slate-200 my-1.5" />
               <Line label="Ganancia bruta" value={money(profit)} strong />
               {summary.expenses > 0 && <Line label="Gastos, compras y pagos a proveedores" value={`− ${money(summary.expenses)}`} muted />}
-              <p className="text-[11.5px] text-slate-400 mt-1.5">La ganancia bruta no descuenta gastos. Para la ganancia del día a día mirá Inicio.</p>
+              <p className="text-chico text-slate-400 mt-1.5">La ganancia bruta no descuenta gastos. Para la ganancia del día a día mirá Inicio.</p>
             </Card>
 
             {pays.length > 0 && (
@@ -180,7 +180,7 @@ export default function MobileReportsScreen() {
                   {pays.map(([k, v], i) => (
                     <div key={k} className="flex items-center justify-between text-[13px]">
                       <span className="flex items-center gap-2 text-slate-600"><span className="w-2 h-2 rounded-full" style={{ background: PAY_COLORS[i % PAY_COLORS.length] }} />{METHOD_LABELS[k] || k}</span>
-                      <span className="font-medium text-slate-800 tabular-nums">{money(v)} <span className="text-slate-400 text-[11.5px]">{Math.round((v / paysTotal) * 100)}%</span></span>
+                      <span className="font-medium text-slate-800 tabular-nums">{money(v)} <span className="text-slate-400 text-chico">{Math.round((v / paysTotal) * 100)}%</span></span>
                     </div>
                   ))}
                 </div>
@@ -191,10 +191,10 @@ export default function MobileReportsScreen() {
               <Card title="Lo más vendido" icon={Package}>
                 {dash.topProducts.map((p: any, i: number) => (
                   <div key={p.id + i} className="flex items-center gap-3 py-2 border-b last:border-0 border-slate-100">
-                    <span className="w-6 h-6 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
+                    <span className="w-6 h-6 rounded-lg bg-rose-50 text-rose-700 text-chico font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] text-slate-800 truncate">{p.name}</p>
-                      <p className="text-[11.5px] text-slate-500">{qty(p.quantity)} unidades · quedan {qty(p.stock)}</p>
+                      <p className="text-chico text-slate-500">{qty(p.quantity)} unidades · quedan {qty(p.stock)}</p>
                     </div>
                     <p className="text-[13px] font-medium text-slate-800 tabular-nums">{money(p.revenue)}</p>
                   </div>
@@ -209,7 +209,7 @@ export default function MobileReportsScreen() {
                     <span className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 text-[12px] font-semibold flex items-center justify-center shrink-0">{(c.name || '?')[0]}</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] text-slate-800 truncate">{c.name}</p>
-                      <p className="text-[11.5px] text-slate-500">{c.salesCount} compras</p>
+                      <p className="text-chico text-slate-500">{c.salesCount} compras</p>
                     </div>
                     <p className="text-[13px] font-medium text-slate-800 tabular-nums">{money(c.totalSpent)}</p>
                   </div>
@@ -233,7 +233,7 @@ export default function MobileReportsScreen() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 px-3 py-2.5">
-      <p className="text-[11px] text-slate-500">{label}</p>
+      <p className="text-chico text-slate-500">{label}</p>
       <p className="text-[15px] font-bold text-slate-900 tabular-nums truncate">{value}</p>
     </div>
   );
@@ -244,7 +244,7 @@ function Card({ title, right, icon: Icon, children }: { title: string; right?: s
     <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
       <div className="flex items-baseline justify-between">
         <p className="text-[13px] font-semibold text-slate-800 flex items-center gap-1.5">{Icon && <Icon className="w-4 h-4 text-slate-400" />}{title}</p>
-        {right && <p className="text-[11px] text-slate-500">{right}</p>}
+        {right && <p className="text-chico text-slate-500">{right}</p>}
       </div>
       {children}
     </div>
