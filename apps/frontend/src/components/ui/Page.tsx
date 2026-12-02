@@ -1,3 +1,5 @@
+import { buttonBaseClasses, buttonVariantClasses } from './Button';
+import { fieldClasses } from './Field';
 import type { LucideIcon } from 'lucide-react';
 
 // Piezas compartidas de las pantallas del panel. Todas siguen la misma escala:
@@ -105,28 +107,6 @@ export function StatCard({ label, value, hint, icon: Icon, tone = 'neutral', val
   );
 }
 
-/** Estado vacío: invita a actuar en vez de solo decir "no hay nada". */
-export function EmptyState({ icon: Icon, title, description, action, className = '' }: {
-  icon?: LucideIcon;
-  title: string;
-  description?: string;
-  action?: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`flex flex-col items-center justify-center text-center py-10 px-4 ${className}`}>
-      {Icon && (
-        <span className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
-          <Icon className="w-5 h-5" strokeWidth={2} />
-        </span>
-      )}
-      <p className="text-[14px] font-semibold text-slate-700 dark:text-slate-200">{title}</p>
-      {description && <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-1 max-w-[280px] leading-relaxed">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
-    </div>
-  );
-}
-
 /** Selector de opciones excluyentes (Mes / Día / Rango). */
 export function Segmented<T extends string>({ options, value, onChange }: {
   options: { id: T; label: string }[];
@@ -153,45 +133,12 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   );
 }
 
-/** Estilos compartidos para controles sueltos (selects, fechas, botones). */
+/** Estilos compartidos para controles sueltos (selects, fechas, botones). Salen de Button y Field:
+ *  una sola fuente para que todo el panel se vea igual. */
 export const ui = {
-  field: 'h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 text-[13px] font-medium text-slate-700 dark:text-slate-200 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition-colors',
-  btn: 'h-9 inline-flex items-center justify-center gap-2 px-3.5 rounded-lg text-[13px] font-semibold transition-[background-color,border-color,transform] duration-fast active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
-  btnSecondary: 'bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-200',
-  btnPrimary: 'bg-rose-600 hover:bg-rose-700 text-white border border-transparent',
-  btnDark: 'bg-slate-900 hover:bg-slate-800 text-white border border-transparent dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100',
+  field: fieldClasses(false, '!h-9 !w-auto pl-3 pr-8 text-[13px] font-medium'),
+  btn: buttonBaseClasses(),
+  btnSecondary: buttonVariantClasses('secundario'),
+  btnPrimary: buttonVariantClasses('principal'),
+  btnDark: buttonVariantClasses('secundario'),
 };
-
-/**
- * Tablas del panel, todas iguales (2026-12-02): encabezado gris claro en mayúscula chica, filas con
- * hover, montos a la derecha con números en columna. Se usan como clases para no cambiar cómo cada
- * pantalla arma su tabla (selección, filas que se abren, carga infinita).
- */
-export const tbl = {
-  wrap: 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden',
-  thead: 'sticky top-0 z-20 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700',
-  th: 'px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500 dark:text-slate-400 whitespace-nowrap',
-  tr: 'border-b border-slate-100 dark:border-slate-800 last:border-b-0 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors',
-  td: 'px-3 py-2.5 text-[13px] text-slate-700 dark:text-slate-200',
-  num: 'text-right tabular-nums whitespace-nowrap',
-};
-
-type PillTone = 'success' | 'warning' | 'danger' | 'neutral' | 'info' | 'violet' | 'brand';
-const pillTone: Record<PillTone, string> = {
-  success: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/20',
-  warning: 'bg-amber-50 text-amber-800 ring-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20',
-  danger: 'bg-red-50 text-red-700 ring-red-200/70 dark:bg-red-500/10 dark:text-red-400 dark:ring-red-500/20',
-  neutral: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
-  info: 'bg-sky-50 text-sky-700 ring-sky-200/70 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/20',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-200/70 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/20',
-  brand: 'bg-rose-50 text-rose-700 ring-rose-200/70 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/20',
-};
-
-/** Estado en una pastilla de color (Pagado, Debe, Sin stock…). Color solo donde significa algo. */
-export function Pill({ tone = 'neutral', children, className = '', title }: { tone?: PillTone; children: React.ReactNode; className?: string; title?: string }) {
-  return (
-    <span title={title} className={`inline-flex items-center gap-1 h-[22px] px-2 rounded-full ring-1 ring-inset text-[11.5px] font-semibold whitespace-nowrap ${pillTone[tone]} ${className}`}>
-      {children}
-    </span>
-  );
-}

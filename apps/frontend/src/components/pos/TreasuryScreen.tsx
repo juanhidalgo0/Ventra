@@ -4,7 +4,8 @@ import toast from 'react-hot-toast';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Clock, Loader2, Receipt, Trash2, Truck, Wallet, X } from 'lucide-react';
 import api from '../../services/api';
 import { useConfirm } from '../common/ConfirmDialog';
-import { PageHeader, Panel, StatCard, EmptyState, Segmented, ui } from '../ui/Page';
+import { PageHeader, Panel, StatCard, Segmented, ui } from '../ui/Page';
+import { EmptyState } from '../ui/EmptyState';
 import { useFeature } from '../../stores/businessStore';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
@@ -136,7 +137,7 @@ export default function TreasuryScreen() {
             {!sessions ? (
               <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 text-slate-400 animate-spin" /></div>
             ) : sessions.length === 0 ? (
-              <EmptyState title="No hay cajas abiertas" description="Los movimientos se registran en una caja: abrí una desde el punto de venta." action={<button onClick={() => navigate('/pos')} className={`${ui.btn} ${ui.btnSecondary}`}>Ir a la caja</button>} className="py-5" />
+              <EmptyState compacto dibujo="plata" title="No hay cajas abiertas" description="Los movimientos se registran en una caja: abrí una desde el punto de venta." action={<button onClick={() => navigate('/pos')} className={`${ui.btn} ${ui.btnSecondary}`}>Ir a la caja</button>} className="py-5" />
             ) : (
               <div className="divide-y divide-slate-100">
                 {sessions.map((s) => (
@@ -171,7 +172,7 @@ export default function TreasuryScreen() {
             {!movements ? (
               <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 text-slate-400 animate-spin" /></div>
             ) : movements.length === 0 ? (
-              <EmptyState icon={Clock} title="Sin movimientos este mes" description="Los ingresos, gastos y retiros que se carguen aparecen acá." />
+              <EmptyState dibujo="lista" title="Sin movimientos este mes" description="Los ingresos, gastos y retiros que se carguen aparecen acá." />
             ) : (
               <div className="divide-y divide-slate-100">
                 {movements.map((m) => (
@@ -251,7 +252,7 @@ function MoveModal({ direction, sessions, onClose, onDone }: { direction: 'INCOM
         </div>
 
         {sessions.length === 0 ? (
-          <EmptyState icon={Wallet} title="No hay cajas abiertas" description="Abrí una caja desde el punto de venta para poder registrar movimientos." action={<button type="button" onClick={() => navigate('/pos')} className={`${ui.btn} ${ui.btnPrimary}`}>Ir a la caja</button>} className="py-4" />
+          <EmptyState compacto dibujo="plata" title="No hay cajas abiertas" description="Abrí una caja desde el punto de venta para poder registrar movimientos." action={<button type="button" onClick={() => navigate('/pos')} className={`${ui.btn} ${ui.btnPrimary}`}>Ir a la caja</button>} className="py-4" />
         ) : (
           <>
             {direction === 'OUT' && (

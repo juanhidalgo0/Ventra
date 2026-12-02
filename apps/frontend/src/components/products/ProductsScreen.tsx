@@ -47,7 +47,10 @@ import ShelfLabelModal from './ShelfLabelModal';
 import BarcodeLabelModal from './BarcodeLabelModal';
 import VentraImportModal from './VentraImportModal';
 import ToolbarMenu from '../common/ToolbarMenu';
-import { PageHeader, EmptyState, Pill, tbl, ui } from '../ui/Page';
+import { PageHeader, ui } from '../ui/Page';
+import { EmptyState } from '../ui/EmptyState';
+import { Chip } from '../ui/StatusChip';
+import { tbl } from '../ui/Table';
 import { usePOSStore } from '../../stores/posStore';
 import ImageReviewModal from './ImageReviewModal';
 import PdfPhotosModal from './PdfPhotosModal';
@@ -1187,12 +1190,12 @@ export default function ProductsScreen() {
                       <td className="px-3 py-2.5 text-center">
                          {/* Pastilla de stock: verde hay, amarilla queda poco, roja no hay. Pack o kit: lo que alcanza con sus piezas */}
                          {p.isKit
-                           ? <Pill tone="neutral" title="Lo que alcanza con sus piezas">{p.stock} alcanzan</Pill>
+                           ? <Chip dot={false} tono="gris" title="Lo que alcanza con sus piezas">{p.stock} alcanzan</Chip>
                            : p.stock <= 0
-                             ? <Pill tone="danger" title={`Mínimo ${p.minStock}`}>Sin stock</Pill>
+                             ? <Chip dot={false} tono="rojo" title={`Mínimo ${p.minStock}`}>Sin stock</Chip>
                              : p.stock <= p.minStock
-                               ? <Pill tone="warning" title={`Mínimo ${p.minStock}`}>Quedan {p.stock}</Pill>
-                               : <Pill tone="success" title={`Mínimo ${p.minStock}`}>{p.stock}</Pill>}
+                               ? <Chip dot={false} tono="dorado" title={`Mínimo ${p.minStock}`}>Quedan {p.stock}</Chip>
+                               : <Chip dot={false} tono="esmeralda" title={`Mínimo ${p.minStock}`}>{p.stock}</Chip>}
                       </td>
                       <td className={`${tbl.td} ${tbl.num} text-slate-500`}>
                          {money(p.costPrice)}
@@ -1213,10 +1216,11 @@ export default function ProductsScreen() {
                             {/* Más de 500% casi siempre es un costo mal cargado: se marca para revisarlo */}
                             {margin === '---'
                               ? <span className="text-slate-300">—</span>
-                              : <Pill
-                                  tone={parseFloat(margin) > 500 ? 'warning' : parseFloat(margin) > 40 ? 'success' : 'danger'}
+                              : <Chip
+                                  dot={false}
+                                  tono={parseFloat(margin) > 500 ? 'dorado' : parseFloat(margin) > 40 ? 'esmeralda' : 'rojo'}
                                   title={parseFloat(margin) > 500 ? 'Margen muy alto: revisá el precio de costo' : undefined}
-                                >{`${parseFloat(margin).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`}</Pill>}
+                                >{`${parseFloat(margin).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`}</Chip>}
                             <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                <button 
                                   onClick={(e) => { 
@@ -1259,7 +1263,7 @@ export default function ProductsScreen() {
           ) : (
             <EmptyState
               className="h-full py-24"
-              icon={Package}
+              dibujo={searchQuery || selectedCategory ? 'busqueda' : 'productos'}
               title={searchQuery || selectedCategory ? 'No hay productos con ese filtro' : 'Todavía no cargaste productos'}
               description={searchQuery || selectedCategory ? 'Probá con otro nombre o código, o quitá el filtro de categoría.' : 'Cargá el primero a mano, importá una planilla o subí la boleta del proveedor.'}
               action={

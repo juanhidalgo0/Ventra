@@ -25,11 +25,13 @@ import { useAuthStore } from '../../stores/authStore';
 import { hasFeature } from '../../stores/businessStore';
 import SalesNotePreview from './SalesNotePreview';
 import ExportButtons from '../common/ExportButtons';
-import { PageHeader, StatCard, Segmented, Pill, tbl, ui } from '../ui/Page';
+import { PageHeader, StatCard, Segmented, ui } from '../ui/Page';
+import { Chip } from '../ui/StatusChip';
+import { tbl } from '../ui/Table';
 import type { Report } from '../../utils/report';
 import { Money } from '../ui/Money';
 import { buttonClasses } from '../ui/Button';
-import { fieldClasses } from '../ui/Field';
+import { fieldClasses, Select } from '../ui/Field';
 
 const SALES_LIST_LIMIT = 1000;
 
@@ -282,7 +284,7 @@ export default function HistorialScreen() {
   };
 
   const methodBadge = (m: string, clientName?: string) => {
-    const tone: any = { CASH: 'success', CLOVER: 'violet', MERCADOPAGO: 'info', TRANSFER: 'info', MIXED: 'neutral', DEBT: 'warning' };
+    const tone: any = { CASH: 'esmeralda', CLOVER: 'violeta', MERCADOPAGO: 'azul', TRANSFER: 'azul', MIXED: 'gris', DEBT: 'dorado' };
     const labels: any = {
       CASH: 'Efectivo',
       CLOVER: 'Tarjeta',
@@ -291,7 +293,7 @@ export default function HistorialScreen() {
       MIXED: 'Mixto',
       DEBT: clientName ? `A cuenta: ${clientName}` : 'Cta. cte.',
     };
-    return <Pill tone={tone[m] || 'neutral'}>{labels[m] || m}</Pill>;
+    return <Chip tono={tone[m] || 'gris'}>{labels[m] || m}</Chip>;
   };
 
   return (
@@ -310,12 +312,12 @@ export default function HistorialScreen() {
             />
             {filterMode === 'month' && (
               <>
-                <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className={`${ui.field} capitalize`}>
+                <Select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="w-[150px] capitalize" aria-label="Mes">
                   {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
-                </select>
-                <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className={ui.field}>
+                </Select>
+                <Select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="w-[104px]" aria-label="Año">
                   {years.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
+                </Select>
               </>
             )}
             {filterMode === 'day' && (
@@ -524,7 +526,7 @@ export default function HistorialScreen() {
                             <span className={`${tbl.td} truncate`}>{sale.user?.username}</span>
                             <span className={`${tbl.td} flex items-center gap-1.5 min-w-0`}>
                               {methodBadge(sale.paymentMethodSummary)}
-                              {sale.status === 'CANCELLED' && <Pill tone="danger">Anulada</Pill>}
+                              {sale.status === 'CANCELLED' && <Chip dot={false} tono="rojo">Anulada</Chip>}
                             </span>
                             <span className={`${tbl.td} truncate`}>
                               {sale.client ? <>{sale.client.name}{sale.client.locality ? <span className="text-slate-400"> · {sale.client.locality}</span> : null}</> : <span className="text-slate-300">—</span>}

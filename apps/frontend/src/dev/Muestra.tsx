@@ -9,7 +9,8 @@ import '../index.css';
 import toast from 'react-hot-toast';
 import { Download, Plus, Search, Pencil, Trash2, MoreHorizontal, Save, Moon, Sun, Truck, ChevronDown } from 'lucide-react';
 import AppToaster from '../components/common/AppToaster';
-import { PageHeader } from '../components/ui/Page';
+import { PageHeader, StatCard, Panel, Segmented, ui } from '../components/ui/Page';
+import { TrendingUp, ShoppingCart, DollarSign, AlertTriangle } from 'lucide-react';
 import { Button, IconButton } from '../components/ui/Button';
 import { Field, Input, Select, TextArea } from '../components/ui/Field';
 import { Modal } from '../components/ui/Modal';
@@ -154,6 +155,14 @@ function Muestra() {
               <Chip tono="dorado">3 sin revisar</Chip>
               <Chip tono="gris" dot={false}>Sin punto</Chip>
             </div>
+            <p className="text-chico text-slate-500 mt-4 mb-2">Medios de pago (Historial de ventas)</p>
+            <div className="flex flex-wrap gap-2">
+              <Chip tono="esmeralda">Efectivo</Chip><Chip tono="azul">Mercado Pago</Chip><Chip tono="violeta">Tarjeta</Chip><Chip tono="dorado">Cta. cte.</Chip><Chip tono="gris">Mixto</Chip>
+            </div>
+            <p className="text-chico text-slate-500 mt-4 mb-2">Stock y margen (Productos), sin punto</p>
+            <div className="flex flex-wrap gap-2">
+              <Chip dot={false} tono="esmeralda">136</Chip><Chip dot={false} tono="dorado">Quedan 4</Chip><Chip dot={false} tono="rojo">Sin stock</Chip><Chip dot={false} tono="gris">12 alcanzan</Chip>
+            </div>
           </Section>
 
           <Section title="La plata" hint='Números de ancho fijo, "$" y centavos más chicos, negativos en rojo y totales con la letra de títulos.'>
@@ -173,6 +182,23 @@ function Muestra() {
             </div>
           </Section>
         </div>
+
+        <Section title="Tarjetas y paneles" hint="Las del Dashboard: cifra grande, comparación chica abajo y el selector de períodos.">
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <Segmented options={[{ id: 'mes', label: 'Mes' }, { id: 'dia', label: 'Día' }, { id: 'rango', label: 'Rango' }]} value="mes" onChange={() => {}} />
+            <select className={ui.field}><option>Noviembre</option></select>
+            <button className={`${ui.btn} ${ui.btnSecondary}`}><Download className="size-4" /> Excel</button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard label="Ventas del mes" value={<Money value={4239600} />} hint={<><Chip dot={false} tono="esmeralda" className="mr-1.5">▲ 12%</Chip>vs. octubre</>} icon={TrendingUp} tone="brand" />
+            <StatCard label="Transacciones" value="589" hint="Promedio $ 7.198" icon={ShoppingCart} tone="info" />
+            <StatCard label="Ganancia neta" value={<Money value={1354850} />} hint="Rendimiento 32%" icon={DollarSign} tone="success" />
+            <StatCard label="Alertas de stock" value="4" valueTone="warning" hint="Tocá para ver y reponer" icon={AlertTriangle} tone="warning" />
+          </div>
+          <Panel className="mt-4" title="Un panel con título" action={<button className="text-chico font-semibold text-rose-700">Ver todos →</button>}>
+            <p className="text-cuerpo text-slate-500">El contenido va acá: una lista, un gráfico o un resumen.</p>
+          </Panel>
+        </Section>
 
         <Section title="Tabla" hint="Encabezado fijo en letra chica gris, la fila se marca al pasar el mouse, números a la derecha. Abajo, la versión compacta.">
           <Table maxHeight={260}>

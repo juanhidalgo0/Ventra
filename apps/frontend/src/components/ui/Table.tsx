@@ -14,6 +14,19 @@ import { createContext, useContext } from 'react';
 
 const Compact = createContext(false);
 
+/**
+ * Las mismas clases, para tablas que se arman a mano (selección con casilla, carga infinita,
+ * filas que se abren en grilla): Productos e Historial de ventas.
+ */
+export const tbl = {
+  wrap: 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden',
+  thead: 'sticky top-0 z-20 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800',
+  th: 'px-4 py-2.5 text-chico font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap',
+  tr: 'border-b border-slate-100 dark:border-slate-800 last:border-b-0 transition-colors duration-fast hover:bg-slate-50 dark:hover:bg-slate-800/50',
+  td: 'px-4 py-3 text-cuerpo text-slate-700 dark:text-slate-300 align-middle',
+  num: 'text-right tabular-nums whitespace-nowrap',
+};
+
 type Align = 'left' | 'right' | 'center';
 const ALIGN: Record<Align, string> = { left: 'text-left', right: 'text-right', center: 'text-center' };
 

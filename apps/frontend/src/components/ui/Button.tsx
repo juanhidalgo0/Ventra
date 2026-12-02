@@ -30,12 +30,22 @@ const SIZES: Record<ButtonSize, string> = {
   grande: 'h-boton-grande px-5 text-grande font-bold',
 };
 
+const BASE = 'inline-flex items-center justify-center gap-2 rounded-xl border select-none whitespace-nowrap cursor-pointer '
+  + 'transition-[background-color,border-color,color,transform] duration-fast ease-out-soft active:scale-[0.97] '
+  + 'disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
+
+/** Forma del botón sin color (la usa `ui.btn` de Page.tsx junto con una variante). */
+export function buttonBaseClasses(size: ButtonSize = 'normal') {
+  return `${BASE} ${SIZES[size]}`;
+}
+/** Solo el color de una variante. */
+export function buttonVariantClasses(variant: ButtonVariant) {
+  return VARIANTS[variant];
+}
+
 /** Clases del botón, para un <a> o un <Link> que tiene que verse igual. */
 export function buttonClasses(variant: ButtonVariant = 'secundario', size: ButtonSize = 'normal', extra = '') {
-  return `inline-flex items-center justify-center gap-2 rounded-xl border select-none whitespace-nowrap cursor-pointer
-    transition-[background-color,border-color,color,transform] duration-fast ease-out-soft active:scale-[0.97]
-    disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100
-    ${VARIANTS[variant]} ${SIZES[size]} ${extra}`.replace(/\s+/g, ' ');
+  return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${extra}`;
 }
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

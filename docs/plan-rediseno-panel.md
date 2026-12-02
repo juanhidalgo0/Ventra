@@ -63,6 +63,7 @@ Cada etapa: un commit (o pocos) por tema, revisión en la vista previa con datos
 - Un solo juego de piezas en `components/ui` (lo de noviembre + `tbl`, `Pill`, `PageHeader` y `StatCard` de diciembre, sin duplicados).
 - Pantalla de muestra al día.
 - **Listo cuando:** la muestra tiene todas las piezas y Dashboard, Productos e Historial las usan sin estilos sueltos.
+- **Hecho el 2026-12-02.** Una sola versión de cada pieza: `EmptyState` con dibujo (`ui/EmptyState`), chips de `ui/StatusChip` (sumó los tonos azul y violeta para medios de pago), tablas de `ui/Table` (con `tbl` para las armadas a mano) y `ui.*` de Page sale de Button y Field. Se borraron el `EmptyState` viejo, `Pill` y el `tbl` de Page. La muestra (`/muestra.html`) suma tarjetas, paneles y los chips de pago y stock.
 
 ### Etapa 2 — Pantallas del panel por grupos
 Mismo encabezado, misma tabla, mismos estados vacíos y de carga en cada una:

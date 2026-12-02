@@ -6,7 +6,7 @@
 //   <StatusChip estado="pendiente" />
 //   <Chip tono="dorado">3 sin revisar</Chip>
 
-export type ChipTone = 'gris' | 'marca' | 'esmeralda' | 'dorado' | 'rojo' | 'promo';
+export type ChipTone = 'gris' | 'marca' | 'esmeralda' | 'dorado' | 'rojo' | 'promo' | 'azul' | 'violeta';
 
 const TONES: Record<ChipTone, string> = {
   gris: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
@@ -15,6 +15,9 @@ const TONES: Record<ChipTone, string> = {
   dorado: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300',
   rojo: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300',
   promo: 'bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-300',
+  // Medios de pago: Mercado Pago / transferencia y tarjeta
+  azul: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
+  violeta: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300',
 };
 
 const DOTS: Record<ChipTone, string> = {
@@ -24,6 +27,8 @@ const DOTS: Record<ChipTone, string> = {
   dorado: 'bg-amber-500',
   rojo: 'bg-red-500',
   promo: 'bg-teal-500',
+  azul: 'bg-sky-500',
+  violeta: 'bg-violet-500',
 };
 
 /** Los estados de toda la app, con su texto y su color. */
@@ -50,15 +55,16 @@ export const ESTADOS = {
 export type Estado = keyof typeof ESTADOS;
 
 /** Chip libre, para un texto propio con uno de los tonos. */
-export function Chip({ tono = 'gris', dot = true, children, className = '' }: {
+export function Chip({ tono = 'gris', dot = true, children, className = '', title }: {
   tono?: ChipTone;
+  title?: string;
   /** Puntito de color a la izquierda. */
   dot?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-lg text-nota font-semibold whitespace-nowrap ${TONES[tono]} ${className}`}>
+    <span title={title} className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-lg text-nota font-semibold whitespace-nowrap ${TONES[tono]} ${className}`}>
       {dot && <span className={`size-1.5 rounded-full shrink-0 ${DOTS[tono]}`} aria-hidden="true" />}
       {children}
     </span>
