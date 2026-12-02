@@ -36,13 +36,18 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import PaymentModal from '../pos/PaymentModal';
 import { hasFeature, hasTradeList, tradeListName } from '../../stores/businessStore';
+import { useClientSellers, sellerName, type ClientSeller } from '../../services/clientSellers';
 import { undoable } from '../../utils/undo';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
-import { PageHeader, StatCard } from '../ui/Page';
+import { PageHeader, StatCard, Segmented } from '../ui/Page';
+import { Button, IconButton } from '../ui/Button';
+import { Table, Th, Tr, Td } from '../ui/Table';
+import { Chip } from '../ui/StatusChip';
+import { SkeletonTable } from '../ui/Skeleton';
 import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
-import { Input } from '../ui/Field';
+import { Input, Select } from '../ui/Field';
 
 const IVA_OPTIONS: [string, string][] = [
   ['CONSUMIDOR_FINAL', 'Consumidor final'],
@@ -59,8 +64,8 @@ const LABEL = 'text-[10px] text-slate-600 uppercase font-bold tracking-wider blo
  * izquierda, precios y cuenta corriente a la derecha. Lo que se usa poco (email, autorizados, factura
  * del mes, otras direcciones) va plegado en "Más datos".
  */
-function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, localities, isOwner }: {
-  value: any; onChange: (patch: any) => void; isNew: boolean; fiscal: boolean; delivery: boolean; invoicing: boolean; localities: string[]; isOwner: boolean;
+function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, localities, isOwner, sellers }: {
+  value: any; onChange: (patch: any) => void; isNew: boolean; fiscal: boolean; delivery: boolean; invoicing: boolean; localities: string[]; isOwner: boolean; sellers: ClientSeller[];
 }) {
   const addresses = parseClientAddresses(value.addresses).length;
   const extras = [value.email && 'email', value.authorizedPickups && 'autorizados', invoicing && value.monthlyInvoice && 'factura del mes', addresses && `${addresses} ${addresses === 1 ? 'dirección' : 'direcciones'}`].filter(Boolean) as string[];
@@ -93,7 +98,7 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
             <>
               <div className="grid grid-cols-2 gap-3">
                 {delivery && <div className="space-y-1">
-                  <label className={LABEL}>Localidad</label>
+                  <label className={LABEL} title="Con la localidad sale en el reparto de su zona">Localidad / zona</label>
                   <input type="text" list="client-localities" value={value.locality || ''} onChange={(e) => onChange({ locality: e.target.value })} placeholder="Ej. Verónica" className={FIELD} />
                   <datalist id="client-localities">{localities.map((l) => <option key={l} value={l} />)}</datalist>
                 </div>}
@@ -109,6 +114,21 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
                 </select>
               </div>
             </>
+          )}
+          {delivery && (
+            <div className="space-y-1">
+              <label className={LABEL}>Vendedor</label>
+              {isOwner ? (
+                <select value={value.sellerId || ''} onChange={(e) => onChange({ sellerId: e.target.value || null })} className={FIELD}>
+                  <option value="">Sin vendedor (la venta es de quien lo atiende)</option>
+                  {sellers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                  {value.sellerId && !sellers.some((u) => u.id === value.sellerId) && <option value={value.sellerId}>Usuario dado de baja</option>}
+                </select>
+              ) : (
+                <p className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">{sellerName(sellers, value.sellerId) || 'Sin vendedor'}</p>
+              )}
+              <p className="text-[10.5px] text-slate-500">Lo que compre, por pedido o en el mostrador, le suma la comisión a su vendedor.</p>
+            </div>
           )}
         </div>
 
@@ -264,8 +284,13 @@ export default function CuentasCorrientesScreen() {
     monthlyInvoice: false,
     addresses: [] as any[],
     discounts: [] as any[],
+    sellerId: null as string | null,
   });
   const isOwner = useOwnerAccess();
+  // Vendedor de cada cliente (distribuidora): para elegirlo y para filtrar la cartera
+  const usesSellers = hasFeature('delivery');
+  const sellers = useClientSellers(usesSellers);
+  const [sellerFilter, setSellerFilter] = useState('');
   const [showImport, setShowImport] = useState(false);
   const usesDelivery = hasFeature('delivery');
   // Con la facturación activada: CUIT, IVA y factura del mes en cualquier rubro
@@ -317,6 +342,7 @@ export default function CuentasCorrientesScreen() {
         priceList: newClient.priceList || 'RETAIL',
         tradeDiscountPercentage: newClient.tradeDiscountPercentage !== '' && !isNaN(Number(newClient.tradeDiscountPercentage)) ? Number(newClient.tradeDiscountPercentage) : null,
         ...(isOwner && newClient.discounts ? { discounts: newClient.discounts } : {}),
+        ...(isOwner && usesSellers ? { sellerId: newClient.sellerId || null } : {}),
         ...(fiscalFields ? {
           ...(usesDelivery ? { locality: newClient.locality.trim() || null } : {}),
           monthlyInvoice: !!newClient.monthlyInvoice,
@@ -327,7 +353,7 @@ export default function CuentasCorrientesScreen() {
       };
       await api.post('/clients', payload);
       setShowAddModal(false);
-      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, addresses: [], discounts: [] });
+      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, addresses: [], discounts: [], sellerId: null });
       loadClients();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Error al registrar el cliente. Verifique que el DNI no esté duplicado.');
@@ -356,6 +382,7 @@ export default function CuentasCorrientesScreen() {
         priceList: editingClient.priceList || 'RETAIL',
         tradeDiscountPercentage: editingClient.tradeDiscountPercentage !== '' && editingClient.tradeDiscountPercentage !== null && !isNaN(Number(editingClient.tradeDiscountPercentage)) ? Number(editingClient.tradeDiscountPercentage) : null,
         ...(isOwner && editingClient.discounts !== undefined ? { discounts: editingClient.discounts } : {}),
+        ...(isOwner && usesSellers ? { sellerId: editingClient.sellerId || null } : {}),
         ...(fiscalFields ? {
           ...(usesDelivery ? { locality: editingClient.locality?.trim() || null } : {}),
           monthlyInvoice: !!editingClient.monthlyInvoice,
@@ -396,7 +423,8 @@ export default function CuentasCorrientesScreen() {
     const nameMatch = c.name?.toLowerCase().includes(searchQuery.toLowerCase());
     const dniMatch = c.dni?.toLowerCase().includes(searchQuery.toLowerCase());
     const phoneMatch = c.phone?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesSearch = (nameMatch || dniMatch || phoneMatch) && (!zone || (c.locality || '').trim() === zone);
+    const matchesSeller = !sellerFilter || (sellerFilter === 'none' ? !c.sellerId : c.sellerId === sellerFilter);
+    const matchesSearch = (nameMatch || dniMatch || phoneMatch) && (!zone || (c.locality || '').trim() === zone) && matchesSeller;
     
     if (activeFilter === 'debt') return matchesSearch && c.balance > 0;
     if (activeFilter === 'credit') return matchesSearch && c.balance < 0;
@@ -432,7 +460,7 @@ export default function CuentasCorrientesScreen() {
     const state = (c: any) => overLimit(c) ? 'Pasó el límite' : c.balance > 0 ? 'Debe' : c.balance < 0 ? 'A favor' : 'Al día';
     return {
       title: 'Cuentas corrientes',
-      subtitle: [`Saldos al ${new Date().toLocaleDateString('es-AR')}`, FILTER[activeFilter], zone && `Localidad: ${zone}`, searchQuery && `Búsqueda: "${searchQuery}"`].filter(Boolean).join(' · '),
+      subtitle: [`Saldos al ${new Date().toLocaleDateString('es-AR')}`, FILTER[activeFilter], zone && `Localidad: ${zone}`, sellerFilter && `Vendedor: ${sellerFilter === 'none' ? 'sin vendedor' : sellerName(sellers, sellerFilter)}`, searchQuery && `Búsqueda: "${searchQuery}"`].filter(Boolean).join(' · '),
       fileName: `Cuentas corrientes ${new Date().toLocaleDateString('es-AR').replace(/\//g, '-')}`,
       summary: [
         { label: 'Deuda total', value: debt, type: 'money', tone: debt > 0 ? 'bad' : 'good' },
@@ -444,9 +472,9 @@ export default function CuentasCorrientesScreen() {
       tables: [
         {
           title: 'Clientes',
-          columns: [{ header: 'Cliente' }, { header: 'DNI / CUIT' }, { header: 'Teléfono' }, { header: 'Localidad' }, { header: 'Lista' }, { header: 'Límite', type: 'money' }, { header: 'Saldo', type: 'money' }, { header: 'Estado' }],
-          rows: list.map((c) => [c.name, c.cuit || c.dni || '', c.phone || '', c.locality || '', LIST[c.priceList] || '', Number(c.creditLimit) > 0 ? Number(c.creditLimit) : null, c.balance || 0, state(c)]),
-          totals: ['Saldo neto', '', '', '', '', null, list.reduce((t, c) => t + (c.balance || 0), 0), ''],
+          columns: [{ header: 'Cliente' }, { header: 'DNI / CUIT' }, { header: 'Teléfono' }, { header: 'Localidad' }, ...(usesSellers ? [{ header: 'Vendedor' }] : []), { header: 'Lista' }, { header: 'Límite', type: 'money' }, { header: 'Saldo', type: 'money' }, { header: 'Estado' }],
+          rows: list.map((c) => [c.name, c.cuit || c.dni || '', c.phone || '', c.locality || '', ...(usesSellers ? [sellerName(sellers, c.sellerId)] : []), LIST[c.priceList] || '', Number(c.creditLimit) > 0 ? Number(c.creditLimit) : null, c.balance || 0, state(c)]),
+          totals: ['Saldo neto', '', '', '', ...(usesSellers ? [''] : []), '', null, list.reduce((t, c) => t + (c.balance || 0), 0), ''],
           emptyText: 'No hay clientes con estos filtros',
         },
         ...(zones.size > 1 ? [{
@@ -471,165 +499,145 @@ export default function CuentasCorrientesScreen() {
         <StatCard label="Con deuda" value={withDebtCount.toLocaleString('es-AR')} hint="Deben algo" icon={Clock} />
       </div>
 
-      {/* Toolbar */}
-      <div className="bg-white p-4 md:p-5 rounded-2xl border border-slate-300 shadow-sm space-y-4 md:space-y-5">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+      {/* Búsqueda, filtros y acciones (etapa 2 del rediseño: piezas comunes) */}
+      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div className="flex-1">
             <Input icon={Search} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar por nombre, DNI o teléfono…" aria-label="Buscar cliente" />
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={loadClients} title="Actualizar" aria-label="Actualizar" className="size-10 flex items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition-colors"><RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /></button>
+            <IconButton icon={RefreshCw} label="Actualizar" variant="secundario" loading={isLoading} onClick={loadClients} />
             {isOwner && (
-              <button onClick={() => setShowImport(true)} title="Importar clientes desde una planilla de Excel"
-                className="h-10 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-[13px] font-semibold hover:bg-slate-50 transition-colors flex items-center gap-2 cursor-pointer">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Importar
-              </button>
+              <Button icon={FileSpreadsheet} onClick={() => setShowImport(true)} title="Importar clientes desde una planilla de Excel">Importar</Button>
             )}
             {showImport && <ContactImportModal kind="clients" onClose={() => setShowImport(false)} onDone={loadClients} />}
-                        <button
-              data-tour="clients-new"
-              onClick={() => setShowAddModal(true)}
-              className="btn-primary text-medio h-10 w-full sm:w-auto cursor-pointer"
-            >
-              <UserPlus className="w-4 h-4" /> Nuevo cliente
-            </button>
+            <Button data-tour="clients-new" variant="principal" icon={UserPlus} onClick={() => setShowAddModal(true)} className="w-full sm:w-auto">
+              Nuevo cliente
+            </Button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            {[
-              { id: 'all', label: 'Todos', count: clients.length },
-              { id: 'debt', label: 'Con deuda', count: withDebtCount },
-              { id: 'credit', label: 'A favor', count: clients.filter(c => c.balance < 0).length },
-              { id: 'none', label: 'Sin deuda', count: clients.filter(c => c.balance === 0).length }
-            ].map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setActiveFilter(f.id as any)}
-                className={`h-8 px-3 rounded-lg text-cuerpo font-semibold transition-colors duration-fast ${activeFilter === f.id ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-              >
-                {f.label} ({f.count})
-              </button>
-            ))}
+            <Segmented
+              options={[
+                { id: 'all', label: `Todos (${clients.length})` },
+                { id: 'debt', label: `Con deuda (${withDebtCount})` },
+                { id: 'credit', label: `A favor (${clients.filter(c => c.balance < 0).length})` },
+                { id: 'none', label: `Sin deuda (${clients.filter(c => c.balance === 0).length})` },
+              ]}
+              value={activeFilter as any}
+              onChange={(v) => setActiveFilter(v as any)}
+            />
             {localities.length > 0 && (
-              <select value={zone} onChange={(e) => setZone(e.target.value)} aria-label="Zona"
-                className={`h-9 px-3 rounded-xl border text-[11px] font-bold outline-none cursor-pointer ${zone ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+              <Select value={zone} onChange={(e) => setZone(e.target.value)} aria-label="Zona" className="!h-9 w-[190px]">
                 <option value="">Todas las zonas</option>
                 {localities.map((l) => <option key={l} value={l}>{l} ({clients.filter((c: any) => (c.locality || '').trim() === l).length})</option>)}
-              </select>
+              </Select>
+            )}
+            {usesSellers && sellers.length > 0 && (
+              <Select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} aria-label="Vendedor" className="!h-9 w-[200px]">
+                <option value="">Todos los vendedores</option>
+                {sellers.map((u) => { const n = clients.filter((c: any) => c.sellerId === u.id).length; return n ? <option key={u.id} value={u.id}>{u.name} ({n})</option> : null; })}
+                <option value="none">Sin vendedor ({clients.filter((c: any) => !c.sellerId).length})</option>
+              </Select>
             )}
             {zone && (
-              <button onClick={() => setNoticeZone(zone)}
-                className="h-9 px-3.5 rounded-xl bg-[#25D366] hover:bg-[#1fbe5b] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer">
-                <MessageCircle className="w-3.5 h-3.5" /> Avisar a {zoneClients.length}
-              </button>
+              <Button icon={MessageCircle} onClick={() => setNoticeZone(zone)} className="!h-9 !bg-[#25D366] hover:!bg-[#1fbe5b] !text-white !border-transparent">
+                Avisar a {zoneClients.length}
+              </Button>
             )}
           </div>
           {noticeZone && <ZoneNotice zone={noticeZone} clients={zoneClients} onClose={() => setNoticeZone(null)} />}
-          <button 
-            onClick={() => setShowListModal(true)}
-            className="flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-cuerpo font-semibold transition-colors active:scale-[0.97] cursor-pointer shrink-0"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-            <span>Ver lista completa</span>
-          </button>
+          <Button icon={Maximize2} onClick={() => setShowListModal(true)} className="!h-9">Ver lista completa</Button>
         </div>
       </div>
 
-      {/* Main List */}
-      <div className="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
-        {clients.length === 0 ? (
+      {/* Lista de clientes */}
+      {isLoading && clients.length === 0 ? (
+        <SkeletonTable rows={6} cols={5} />
+      ) : clients.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
           <EmptyState dibujo="clientes" title="Todavía no cargaste clientes" description="Agregá tu primer cliente para anotarle lo que se lleva fiado." actionLabel="Nuevo cliente" actionIcon={UserPlus} onAction={() => setShowAddModal(true)} />
-        ) : (
-          <div className="overflow-x-auto p-4 md:p-6">
-             {/* Table placeholder for actual data */}
-             <table className="w-full min-w-[550px] text-left">
-               <thead>
-                 <tr className="border-b border-slate-50">
-                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4">Cliente</th>
-                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4">DNI / Teléfono</th>
-                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4 text-right">Saldo Actual</th>
-                    <th className="pb-6 text-nota font-bold text-slate-600 uppercase tracking-widest px-4 text-center">Acciones</th>
-                 </tr>
-               </thead>
-               <tbody>
-                 {filteredClients.map(client => {
-                    if (!client) return null;
-                    const displayName = client.name || 'Cliente sin nombre';
-                    const initialLetter = displayName ? displayName[0].toUpperCase() : '?';
-                    return (
-                      <tr key={client.id} className="border-b border-slate-50/50 hover:bg-slate-50/50 transition-colors group">
-                        <td className="py-5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-slate-600 shrink-0">{initialLetter}</div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-slate-800">{displayName}</span>
-                              {hasTradeList() && client.priceList === 'TRADE' && (
-                                <span className="px-1.5 py-0.5 rounded text-nota font-extrabold bg-amber-100 text-amber-850 border border-amber-300 shrink-0">
-                                  {tradeListName() === 'Mayorista' ? '🏪 MAYORISTA' : '🔧 GREMIO'} {client.tradeDiscountPercentage ? `(-${client.tradeDiscountPercentage}%)` : ''}
-                                </span>
-                              )}
-                            </div>
+        </div>
+      ) : filteredClients.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <EmptyState dibujo="busqueda" title="Ningún cliente con ese filtro" description="Probá con otro nombre, DNI o teléfono, o mirá todos." actionLabel="Ver todos" onAction={() => { setSearchQuery(''); setActiveFilter('all' as any); setZone(''); setSellerFilter(''); }} />
+        </div>
+      ) : (
+        <Table className="shrink-0">
+          <thead>
+            <tr>
+              <Th>Cliente</Th>
+              <Th>DNI / Teléfono</Th>
+              <Th>Estado</Th>
+              <Th align="right">Saldo</Th>
+              <Th align="right"><span className="sr-only">Acciones</span></Th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredClients.map(client => {
+              if (!client) return null;
+              const displayName = client.name || 'Cliente sin nombre';
+              const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join('').toUpperCase() || '?';
+              const bal = client.balance || 0;
+              return (
+                <Tr key={client.id}>
+                  <Td>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="size-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-chico font-bold text-slate-600 dark:text-slate-300 shrink-0">{initials}</span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 dark:text-white truncate">{displayName}</p>
+                        {(hasTradeList() && client.priceList === 'TRADE') || (usesSellers && sellerName(sellers, client.sellerId)) ? (
+                          <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            {hasTradeList() && client.priceList === 'TRADE' && (
+                              <Chip dot={false} tono="dorado">{tradeListName() === 'Mayorista' ? 'Mayorista' : 'Gremio'}{client.tradeDiscountPercentage ? ` −${client.tradeDiscountPercentage}%` : ''}</Chip>
+                            )}
+                            {usesSellers && sellerName(sellers, client.sellerId) && (
+                              <Chip dot={false} tono="gris" title="Vendedor del cliente">{sellerName(sellers, client.sellerId)}</Chip>
+                            )}
                           </div>
-                        </td>
-                        <td className="py-5 px-4">
-                           <p className="text-[11px] font-bold text-slate-700 uppercase">{client.dni || 'S/D'}</p>
-                           <p className="text-nota font-bold text-slate-600">{client.phone || 'S/D'}</p>
-                        </td>
-                        <td className="py-5 px-4 text-right">
-                           <span className={`text-sm font-bold ${(client.balance || 0) > 0 ? 'text-rose-500' : (client.balance || 0) < 0 ? 'text-emerald-500' : 'text-slate-600'}`}>
-                             {fmt(client.balance || 0)}
-                           </span>
-                        </td>
-                        <td className="py-5 px-4 text-center">
-                           <div className="flex items-center justify-center gap-2">
-                             {(client.balance || 0) > 0 && (
-                               <button 
-                                 onClick={() => { setClientToAbonar(client); setAbonoAmount(Math.abs(client.balance)); setShowAbonoAmountModal(true); }}
-                                 className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-all text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 border border-emerald-100"
-                               >
-                                 <DollarSign className="w-3.5 h-3.5" /> Abonar
-                               </button>
-                             )}
-                              {invoicing && client.monthlyInvoice && (
-                                <button onClick={() => setMonthlyFor(client)} className="px-3 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-all text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" title="Juntar las compras del mes en una sola factura">
-                                  <Receipt className="w-3.5 h-3.5" /> Factura del mes
-                                </button>
-                              )}
-                              <button 
-                                onClick={() => handleViewMovements(client)}
-                                className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 border border-rose-100"
-                                title="Ver Historial / Pagos"
-                              >
-                                <FileText className="w-3.5 h-3.5" /> Historial
-                              </button>
-                              {hasFeature('bulk') && (
-                                <button
-                                  onClick={() => sendClientOrderLink(client)}
-                                  className="p-2.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-all"
-                                  title="Mandarle su link de pedidos (tienda online)"
-                                >
-                                  <Link2 className="w-4 h-4" />
-                                </button>
-                              )}
-                              <button 
-                                onClick={() => { setEditingClient(client); setShowEditModal(true); }}
-                                className="p-2.5 rounded-xl bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition-all"
-                                title="Editar / Eliminar Cliente"
-                              >
-                                 <ChevronRight className="w-4 h-4" />
-                              </button>
-                           </div>
-                        </td>
-                      </tr>
-                    );
-                 })}
-               </tbody>
-             </table>
-          </div>
-        )}
-      </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </Td>
+                  <Td>
+                    <p className="text-slate-700 dark:text-slate-300">{client.dni || <span className="text-slate-300">—</span>}</p>
+                    <p className="text-chico text-slate-500">{client.phone || 'Sin teléfono'}</p>
+                  </Td>
+                  <Td>
+                    {overLimit(client)
+                      ? <Chip tono="rojo">Pasó el límite</Chip>
+                      : bal > 0 ? <Chip tono="dorado">Debe</Chip>
+                      : bal < 0 ? <Chip tono="esmeralda">A favor</Chip>
+                      : <Chip tono="gris">Al día</Chip>}
+                  </Td>
+                  <Td align="right">
+                    <Money value={bal} negativoRojo={false} className={`font-bold ${bal > 0 ? 'text-slate-900 dark:text-white' : bal < 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'}`} />
+                  </Td>
+                  <Td align="right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {bal > 0 && (
+                        <Button variant="cobrar" icon={DollarSign} onClick={() => { setClientToAbonar(client); setAbonoAmount(Math.abs(client.balance)); setShowAbonoAmountModal(true); }}>
+                          Abonar
+                        </Button>
+                      )}
+                      {invoicing && client.monthlyInvoice && (
+                        <Button icon={Receipt} onClick={() => setMonthlyFor(client)} title="Juntar las compras del mes en una sola factura">Factura del mes</Button>
+                      )}
+                      <Button icon={FileText} onClick={() => handleViewMovements(client)} title="Ver historial y pagos">Historial</Button>
+                      {hasFeature('bulk') && (
+                        <IconButton icon={Link2} label="Mandarle su link de pedidos (tienda online)" onClick={() => sendClientOrderLink(client)} />
+                      )}
+                      <IconButton icon={ChevronRight} label="Editar o eliminar cliente" onClick={() => { setEditingClient(client); setShowEditModal(true); }} />
+                    </div>
+                  </Td>
+                </Tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
 
       {statementFor && <StatementPreview client={statementFor} onClose={() => setStatementFor(null)} />}
       {monthlyFor && <MonthlyInvoiceModal client={monthlyFor} onClose={() => { setMonthlyFor(null); loadClients(); }} />}
@@ -660,7 +668,7 @@ export default function CuentasCorrientesScreen() {
               </div>
 
               <form onSubmit={handleCreateClient} className="space-y-3 text-xs font-semibold text-slate-600">
-                <ClientFormBody value={newClient} onChange={(patch) => setNewClient({ ...newClient, ...patch })} isNew fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} />
+                <ClientFormBody value={newClient} onChange={(patch) => setNewClient({ ...newClient, ...patch })} isNew fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} sellers={sellers} />
 
                 <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white border-t border-slate-300 flex gap-3">
                   <button 
@@ -710,7 +718,7 @@ export default function CuentasCorrientesScreen() {
               </div>
 
               <form onSubmit={handleUpdateClient} className="space-y-3 text-xs font-semibold text-slate-600">
-                <ClientFormBody value={editingClient} onChange={(patch) => setEditingClient({ ...editingClient, ...patch })} isNew={false} fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} />
+                <ClientFormBody value={editingClient} onChange={(patch) => setEditingClient({ ...editingClient, ...patch })} isNew={false} fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} sellers={sellers} />
 
                 <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white flex items-center gap-3 border-t border-slate-300">
                   <button 
