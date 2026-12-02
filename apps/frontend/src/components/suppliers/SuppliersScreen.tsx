@@ -30,7 +30,8 @@ import { undoable } from '../../utils/undo';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
 import { PageHeader, StatCard, Panel } from '../ui/Page';
-import { Input, Select, fieldClasses } from '../ui/Field';
+import { Input, Select, TextArea, Field as UiField, fieldClasses } from '../ui/Field';
+import { Modal } from '../ui/Modal';
 import { Table, Th, Tr, Td } from '../ui/Table';
 import { Chip } from '../ui/StatusChip';
 import { SkeletonList } from '../ui/Skeleton';
@@ -450,128 +451,80 @@ export default function SuppliersScreen() {
         </div>
       </div>
 
-      {/* New Supplier Modal */}
-      <AnimatePresence>
-        {showModal && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-6">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowModal(false)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative bg-white w-full max-w-xl rounded-2xl shadow-xl border border-slate-400 overflow-hidden">
-               <div className="px-8 py-6 border-b border-slate-50 flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                     <div className="w-10 h-10 rounded-xl bg-rose-600 flex items-center justify-center text-white"><Truck className="w-5 h-5" /></div>
-                     <h3 className="text-lg font-bold text-slate-800">Nuevo Proveedor</h3>
-                  </div>
-                  <button onClick={() => setShowModal(false)} className="p-2 text-slate-600 hover:text-slate-800"><X className="w-5 h-5" /></button>
-               </div>
-               <form onSubmit={handleCreate} className="p-8 space-y-6">
-                  <div className="group">
-                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1 group-focus-within:text-rose-500 transition-colors">Razón Social / Nombre *</span>
-                    <input type="text" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ej: Distribuidora Coca-Cola S.A." className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                     <div>
-                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Teléfono de Contacto</span>
-                        <input type="text" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} placeholder="+54 11 ..." className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
-                     </div>
-                     <div>
-                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Correo Electrónico</span>
-                        <input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="admin@distribuidora.com" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
-                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                     <div>
-                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">CUIT</span>
-                        <input type="text" value={formData.cuit} onChange={e => setFormData({...formData, cuit: e.target.value})} placeholder="30-12345678-9" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
-                     </div>
-                     <div>
-                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Plazo de pago (días)</span>
-                        <input type="number" min={0} value={formData.paymentDays} onChange={e => setFormData({...formData, paymentDays: e.target.value})} placeholder="Ej: 30" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
-                     </div>
-                  </div>
-                  <div className="group">
-                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Persona de Contacto</span>
-                    <input type="text" value={formData.contact} onChange={e => setFormData({...formData, contact: e.target.value})} placeholder="Nombre del vendedor..." className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all" />
-                  </div>
-                  <div className="flex justify-end gap-4 pt-4">
-                     <button type="button" onClick={() => setShowModal(false)} className="px-8 py-4 text-[11px] font-bold text-slate-600 uppercase tracking-widest">Cancelar</button>
-                     <button type="submit" className="px-10 py-4 bg-emerald-500 text-white rounded-2xl text-[11px] font-bold uppercase tracking-widest shadow-xl shadow-emerald-100 hover:scale-105 active:scale-95 transition-all">Crear Proveedor</button>
-                  </div>
-               </form>
-            </motion.div>
+      {/* Nuevo proveedor (etapa 3: ventana común) */}
+      <Modal
+        open={showModal}
+        onClose={() => setShowModal(false)}
+        title="Nuevo proveedor"
+        icon={Truck}
+        closeOnBackdrop={false}
+        confirmLabel="Crear proveedor"
+        confirmDisabled={!formData.name.trim()}
+        onConfirm={() => handleCreate({ preventDefault() {} } as React.FormEvent)}
+      >
+        <div className="space-y-4">
+          <UiField label="Razón social o nombre">
+            <Input autoFocus value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ej: Distribuidora Coca-Cola S.A." />
+          </UiField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <UiField label="Teléfono" optional>
+              <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} placeholder="+54 11 ..." />
+            </UiField>
+            <UiField label="Correo" optional>
+              <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="admin@distribuidora.com" />
+            </UiField>
+            <UiField label="CUIT" optional>
+              <Input value={formData.cuit} onChange={e => setFormData({...formData, cuit: e.target.value})} placeholder="30-12345678-9" />
+            </UiField>
+            <UiField label="Plazo de pago (días)" optional>
+              <Input type="number" min={0} value={formData.paymentDays} onChange={e => setFormData({...formData, paymentDays: e.target.value})} placeholder="Ej: 30" />
+            </UiField>
           </div>
-        )}
-      </AnimatePresence>
+          <UiField label="Persona de contacto" optional>
+            <Input value={formData.contact} onChange={e => setFormData({...formData, contact: e.target.value})} placeholder="Nombre del vendedor" />
+          </UiField>
+        </div>
+      </Modal>
 
-      {/* Payment Modal */}
-      <AnimatePresence>
-        {showPaymentModal && selectedSupplier && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-6">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowPaymentModal(false)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative bg-white w-full max-w-xl rounded-2xl shadow-xl border border-slate-400 overflow-hidden">
-               <div className="px-8 py-6 border-b border-slate-50 bg-emerald-50/50 flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                     <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-white shadow-lg shadow-emerald-100"><Wallet className="w-5 h-5" /></div>
-                     <div>
-                        <h3 className="text-lg font-bold text-slate-800 leading-none">Registrar pago</h3>
-                        <p className="text-nota font-bold text-emerald-600 uppercase tracking-widest mt-1">Proveedor: {selectedSupplier.name}</p>
-                     </div>
-                  </div>
-                  <button onClick={() => setShowPaymentModal(false)} className="p-2 text-slate-600 hover:text-slate-800"><X className="w-5 h-5" /></button>
-               </div>
-               <form onSubmit={handlePayment} className="p-8 space-y-6">
-                  <div className="group">
-                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Monto a Pagar *</span>
-                    <div className="relative">
-                       <span className="absolute left-6 top-1/2 -translate-y-1/2 text-2xl font-bold text-slate-300">$</span>
-                       <input 
-                         type="number" 
-                         required 
-                         autoFocus
-                         value={paymentData.amount} 
-                         onChange={e => setPaymentData({...paymentData, amount: parseFloat(e.target.value)})} 
-                         className="w-full bg-slate-50 border-2 border-slate-300 rounded-3xl pl-12 pr-6 py-5 text-3xl font-bold text-slate-800 outline-none focus:bg-white focus:border-emerald-500/50 transition-all shadow-sm" 
-                       />
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                     <div>
-                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Método de Pago</span>
-                        <select 
-                          value={paymentData.method} 
-                          onChange={e => setPaymentData({...paymentData, method: e.target.value})} 
-                          className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500/50 transition-all appearance-none cursor-pointer"
-                        >
-                           <option>Efectivo</option>
-                           <option>Transferencia</option>
-                           <option>Mercado Pago</option>
-                           <option>Efectivo Caja</option>
-                        </select>
-                     </div>
-                     <div>
-                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Referencia / N° Op.</span>
-                        <input type="text" value={paymentData.reference} onChange={e => setPaymentData({...paymentData, reference: e.target.value})} placeholder="Ej: 00012345" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500/50 transition-all" />
-                     </div>
-                  </div>
-
-                  {isCashMethod(paymentData.method) && <CashSourcePicker value={cashSource} onChange={setCashSource} />}
-
-                  <div className="group">
-                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Notas Internas</span>
-                    <textarea value={paymentData.notes} onChange={e => setPaymentData({...paymentData, notes: e.target.value})} placeholder="Descripción opcional..." className="w-full h-24 bg-slate-50 border-2 border-slate-300 rounded-2xl px-6 py-4 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500/50 transition-all resize-none" />
-                  </div>
-
-                  <div className="flex justify-end gap-4 pt-4">
-                     <button type="button" onClick={() => setShowPaymentModal(false)} className="px-8 py-4 text-[11px] font-bold text-slate-600 uppercase tracking-widest">Cancelar</button>
-                     <button type="submit" className="px-10 py-4 bg-emerald-500 text-white rounded-2xl text-[11px] font-bold uppercase tracking-widest shadow-xl shadow-emerald-200 hover:scale-105 active:scale-95 transition-all flex items-center gap-2">
-                        <CheckCircle2 className="w-5 h-5" /> Confirmar Pago
-                     </button>
-                  </div>
-               </form>
-            </motion.div>
+      {/* Registrar pago (etapa 3: ventana común) */}
+      <Modal
+        open={showPaymentModal && !!selectedSupplier}
+        onClose={() => setShowPaymentModal(false)}
+        title="Registrar pago"
+        description={selectedSupplier?.name}
+        icon={Wallet}
+        closeOnBackdrop={false}
+        confirmLabel="Confirmar pago"
+        confirmVariant="cobrar"
+        confirmDisabled={!(Number(paymentData.amount) > 0)}
+        onConfirm={() => handlePayment({ preventDefault() {} } as React.FormEvent)}
+      >
+        <div className="space-y-4">
+          <UiField label="Monto a pagar">
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-grande font-bold text-slate-400">$</span>
+              <Input type="number" autoFocus value={paymentData.amount} onChange={e => setPaymentData({...paymentData, amount: parseFloat(e.target.value)})} className="!pl-8 !text-grande font-bold" placeholder="0" />
+            </div>
+          </UiField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <UiField label="Medio de pago">
+              <Select value={paymentData.method} onChange={e => setPaymentData({...paymentData, method: e.target.value})}>
+                <option>Efectivo</option>
+                <option>Transferencia</option>
+                <option>Mercado Pago</option>
+                <option>Efectivo Caja</option>
+              </Select>
+            </UiField>
+            <UiField label="Referencia o N° de operación" optional>
+              <Input value={paymentData.reference} onChange={e => setPaymentData({...paymentData, reference: e.target.value})} placeholder="Ej: 00012345" />
+            </UiField>
           </div>
-        )}
-      </AnimatePresence>
+          {isCashMethod(paymentData.method) && <CashSourcePicker value={cashSource} onChange={setCashSource} />}
+          <UiField label="Notas" optional>
+            <TextArea value={paymentData.notes} onChange={e => setPaymentData({...paymentData, notes: e.target.value})} placeholder="Descripción opcional" rows={3} />
+          </UiField>
+        </div>
+      </Modal>
     </div>
   );
 }

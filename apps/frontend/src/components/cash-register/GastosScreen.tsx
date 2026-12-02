@@ -30,6 +30,7 @@ import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
 import { Button, IconButton } from '../ui/Button';
 import { Table, Th, Tr, Td } from '../ui/Table';
+import { Modal } from '../ui/Modal';
 import { Chip, type ChipTone } from '../ui/StatusChip';
 import { Input, Select } from '../ui/Field';
 import { SkeletonList, SkeletonTable } from '../ui/Skeleton';
@@ -425,79 +426,33 @@ export default function GastosScreen() {
         )}
       </AnimatePresence>
 
-      {/* Detailed Expense Modal */}
-      <AnimatePresence>
+      {/* Detalle del gasto (etapa 3: ventana común) */}
+      <Modal
+        open={!!selectedMovement}
+        onClose={() => setSelectedMovement(null)}
+        title="Detalle del gasto"
+        size="chico"
+        actions={<Button onClick={() => setSelectedMovement(null)}>Cerrar</Button>}
+      >
         {selectedMovement && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" 
-            onClick={() => setSelectedMovement(null)}
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.95, opacity: 0 }} 
-              onClick={(e) => e.stopPropagation()} 
-              className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl border border-slate-400 p-6 space-y-5"
-            >
-              <div className="flex items-center justify-between border-b border-slate-300 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Detalle del Gasto</h3>
-                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">COMPROBANTE OPERATIVO</p>
-                </div>
-                <button onClick={() => setSelectedMovement(null)} className="p-1.5 hover:bg-slate-150 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
-              </div>
-
-              <div className="space-y-4 text-xs font-semibold text-slate-600">
-                <div className="flex justify-between items-center">
-                  <span className="text-nota text-slate-600 uppercase font-bold tracking-wider">Categoría</span>
-                  <span className={`text-nota font-bold px-3 py-1 rounded-xl border uppercase tracking-tight ${getCategoryStyles(selectedMovement.category)}`}>
-                    {selectedMovement.category}
-                  </span>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-150 p-4 rounded-xl space-y-1.5">
-                  <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block">Descripción</span>
-                  <p className="text-slate-800 font-bold leading-relaxed">{selectedMovement.description || 'Gasto general de caja registradora'}</p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Fecha / Hora</span>
-                    <span className="text-slate-700 text-[11px] font-bold">{new Date(selectedMovement.createdAt).toLocaleString('es-AR')}</span>
-                  </div>
-                  <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Usuario</span>
-                    <span className="text-slate-700 text-[11px] font-bold">{selectedMovement.user?.fullName || 'Desconocido'}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Terminal</span>
-                    <span className="text-slate-700 text-[11px] font-bold uppercase">{selectedMovement.session?.terminalName || 'Terminal Principal'}</span>
-                  </div>
-                  <div className="bg-slate-50/50 border border-slate-300 p-3 rounded-xl">
-                    <span className="text-nota text-slate-600 uppercase font-bold tracking-wider block mb-1">Medio de Pago</span>
-                    <span className="text-slate-700 text-[11px] font-bold">💵 Efectivo de Caja</span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-300 flex justify-between items-center">
-                  <span className="text-xs text-slate-700 font-bold uppercase tracking-wider">Total Egresado</span>
-                  <span className="text-2xl font-black text-rose-600 tracking-tight">{formatPrice(selectedMovement.amount)}</span>
-                </div>
-              </div>
-
-              <button onClick={() => setSelectedMovement(null)} className="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md active:scale-95 transition-all cursor-pointer">
-                Cerrar Detalle
-              </button>
-            </motion.div>
-          </motion.div>
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-medio font-semibold text-slate-900 dark:text-white leading-snug">{selectedMovement.description || 'Gasto general de caja'}</p>
+              <Chip tono={categoryTone(selectedMovement.category)} className="shrink-0">{selectedMovement.category}</Chip>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-cuerpo">
+              <div><dt className="text-chico text-slate-500">Fecha</dt><dd className="font-medium text-slate-800 dark:text-slate-100">{new Date(selectedMovement.createdAt).toLocaleString('es-AR')}</dd></div>
+              <div><dt className="text-chico text-slate-500">Registró</dt><dd className="font-medium text-slate-800 dark:text-slate-100">{selectedMovement.user?.fullName || 'Desconocido'}</dd></div>
+              <div><dt className="text-chico text-slate-500">Caja</dt><dd className="font-medium text-slate-800 dark:text-slate-100">{selectedMovement.session?.terminalName || 'Caja principal'}</dd></div>
+              <div><dt className="text-chico text-slate-500">Medio de pago</dt><dd className="font-medium text-slate-800 dark:text-slate-100">Efectivo de la caja</dd></div>
+            </dl>
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-between items-baseline">
+              <span className="text-cuerpo font-semibold text-slate-600">Total</span>
+              <Money value={selectedMovement.amount} className="text-titulo font-bold text-red-600" />
+            </div>
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
 
       {/* Expanded View for List on Mobile */}
       <AnimatePresence>

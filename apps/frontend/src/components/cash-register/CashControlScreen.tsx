@@ -13,7 +13,8 @@ import { cashClosingResult } from '../../utils/cashDifference';
 import { useAuthStore } from '../../stores/authStore';
 import { PageHeader, Panel, StatCard, Segmented, ui } from '../ui/Page';
 import { EmptyState } from '../ui/EmptyState';
-import { fieldClasses, Input, Select } from '../ui/Field';
+import { fieldClasses, Input, Select, TextArea, Field as UiField } from '../ui/Field';
+import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Table, Th, Tr, Td } from '../ui/Table';
 import { SkeletonTable } from '../ui/Skeleton';
@@ -833,37 +834,32 @@ export default function CashControlScreen() {
           }
         }
       `}</style>
-      <AnimatePresence>
+      {/* Detalle del arqueo (etapa 3: ventana común) */}
+      <Modal
+        open={!!(selectedSession && selectedSessionData)}
+        onClose={() => setSelectedSession(null)}
+        title="Detalle del arqueo"
+        description={selectedSession ? `Turno n.º ${selectedSession.id?.substring(0, 8).toUpperCase()}` : undefined}
+        icon={Wallet}
+        size="grande"
+        actions={selectedSession && selectedSessionData && <>
+          <Button icon={Printer} onClick={() => printReport()} className="mr-auto">Imprimir arqueo A4</Button>
+          <span className="text-chico font-semibold text-slate-500">Diferencia total</span>
+                  {(() => {
+                    const cashDiff = selectedSession.difference || 0;
+                    const cloverDiff = selectedSessionData.metadata.virtualClover - (selectedSessionData.summary.paymentBreakdown?.CLOVER || 0);
+                    const mpDiff = (selectedSessionData.metadata.virtualMP1 + selectedSessionData.metadata.virtualMP2) - (selectedSessionData.summary.paymentBreakdown?.MERCADOPAGO || 0);
+                    const totalDiff = cashDiff + cloverDiff + mpDiff;
+                    return (
+                      <span className={`text-xl font-extrabold ${totalDiff === 0 ? 'text-emerald-650' : totalDiff > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {totalDiff > 0 ? '+' : ''}{fmt(totalDiff)}
+                      </span>
+                    );
+                  })()}
+        </>}
+      >
         {selectedSession && selectedSessionData && (
-          <motion.div 
-            key="history-details-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSelectedSession(null)}
-            className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div 
-              initial={{ scale: 0.98, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.98, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
-            >
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-500 flex items-center justify-center">
-                    <Wallet className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">Detalles de Arqueo y Conciliación</h3>
-                    <p className="text-nota font-semibold text-slate-400 mt-0.5">Turno n.º {selectedSession.id?.substring(0, 8).toUpperCase()}</p>
-                  </div>
-                </div>
-                <button onClick={() => setSelectedSession(null)} className="p-2 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-rose-500 transition-all"><X className="w-5 h-5" /></button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar bg-slate-50/20">
+          <div className="space-y-6">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div className="bg-white border border-slate-200/60 p-4 rounded-xl shadow-sm">
                     <span className="text-nota font-semibold text-slate-500 block mb-1">Responsable</span>
@@ -1098,229 +1094,115 @@ export default function CashControlScreen() {
                     <p className="text-xs font-medium text-slate-600 italic">"{selectedSessionData.notesClean}"</p>
                   </div>
                 )}
-              </div>
-
-              <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-between items-center shrink-0">
-                <button 
-                  onClick={() => printReport()}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" /> Imprimir Arqueo A4
-                </button>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest mr-2">Desviación Total Conciliación:</span>
-                  {(() => {
-                    const cashDiff = selectedSession.difference || 0;
-                    const cloverDiff = selectedSessionData.metadata.virtualClover - (selectedSessionData.summary.paymentBreakdown?.CLOVER || 0);
-                    const mpDiff = (selectedSessionData.metadata.virtualMP1 + selectedSessionData.metadata.virtualMP2) - (selectedSessionData.summary.paymentBreakdown?.MERCADOPAGO || 0);
-                    const totalDiff = cashDiff + cloverDiff + mpDiff;
-                    return (
-                      <span className={`text-xl font-extrabold ${totalDiff === 0 ? 'text-emerald-650' : totalDiff > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {totalDiff > 0 ? '+' : ''}{fmt(totalDiff)}
-                      </span>
-                    );
-                  })()}
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
 
-      <AnimatePresence>
+      {/* Cerrar la caja de un turno abierto (etapa 3: ventana común) */}
+      <Modal
+        open={!!closingSession}
+        onClose={() => setClosingSession(null)}
+        title={`Cerrar caja ${closingSession?.terminalName || ''}`}
+        description={closingSession?.user?.fullName ? `Cajero: ${closingSession.user.fullName}` : undefined}
+        icon={Lock}
+        size="chico"
+        closeOnBackdrop={false}
+        confirmLabel="Confirmar cierre"
+        onConfirm={async () => {
+          if (!closingSession) return;
+          if (!window.confirm('¿Estás seguro de que deseas cerrar la caja?')) return;
+          try {
+            await api.post(`/cash/${closingSession.id}/close`, { clientId: getClientId(), closingAmountCounted: closingAmount, closingNotes });
+            toast.success(`Caja de ${closingSession.terminalName} cerrada con éxito`);
+            setClosingSession(null);
+            loadSessions();
+          } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Error al cerrar caja');
+          }
+        }}
+      >
         {closingSession && (
-          <motion.div 
-            key="closing-session-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setClosingSession(null)}
-            className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div 
-              initial={{ scale: 0.98, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.98, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 p-6 space-y-4 overflow-hidden"
-            >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                  <Lock className="w-5 h-5 text-rose-500" /> Cerrar Caja ({closingSession.terminalName})
-                </h3>
-                <button onClick={() => setClosingSession(null)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400"><X className="w-5 h-5" /></button>
-              </div>
-
-              <div>
-                <p className="text-xs text-slate-500 font-semibold mb-2">Cajero: <span className="font-bold text-slate-700">{closingSession.user?.fullName}</span></p>
-                <div className="p-3 bg-rose-50 border border-rose-150 rounded-xl mb-4 text-xs font-semibold text-rose-700">
-                  El monto esperado en caja según el sistema es de <span className="font-extrabold">{fmt(closingSession.expectedAmount || 0)}</span>.
-                </div>
-                
-                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Monto físico contado ($)</label>
-                <input 
-                  type="number" 
-                  value={closingAmount || ''} 
-                  onChange={(e) => setClosingAmount(Number(e.target.value))} 
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner" 
-                  placeholder="Contá el efectivo en caja..." 
-                  autoFocus 
-                />
-              </div>
-
-              <div>
-                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Observaciones / Notas de cierre</label>
-                <textarea 
-                  value={closingNotes} 
-                  onChange={(e) => setClosingNotes(e.target.value)} 
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner h-20 resize-none" 
-                  placeholder="Escribe alguna diferencia o comentario..." 
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button 
-                  onClick={async () => {
-                    if (!window.confirm("¿Estás seguro de que deseas cerrar la caja?")) {
-                      return;
-                    }
-                    try {
-                      await api.post(`/cash/${closingSession.id}/close`, { 
-                        clientId: getClientId(),
-                        closingAmountCounted: closingAmount, 
-                        closingNotes 
-                      });
-                      toast.success(`Caja de ${closingSession.terminalName} cerrada con éxito`);
-                      setClosingSession(null);
-                      loadSessions();
-                    } catch (err: any) {
-                      toast.error(err.response?.data?.message || 'Error al cerrar caja');
-                    }
-                  }}
-                  className="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-extrabold py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" /> Confirmar Cierre
-                </button>
-                <button onClick={() => setClosingSession(null)} className="px-5 py-3.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
-                  Cancelar
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+          <div className="space-y-4">
+            <p className="rounded-xl bg-rose-50 dark:bg-rose-500/10 px-3 py-2.5 text-cuerpo text-rose-800 dark:text-rose-300">
+              El sistema espera <b>{fmt(closingSession.expectedAmount || 0)}</b> en la caja.
+            </p>
+            <UiField label="Efectivo contado">
+              <Input type="number" inputMode="decimal" value={closingAmount || ''} onChange={(e) => setClosingAmount(Number(e.target.value))} placeholder="Contá el efectivo de la caja" autoFocus className="!text-grande font-bold" />
+            </UiField>
+            <UiField label="Notas del cierre" optional>
+              <TextArea value={closingNotes} onChange={(e) => setClosingNotes(e.target.value)} rows={3} placeholder="Alguna diferencia o comentario" />
+            </UiField>
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
 
-      <AnimatePresence>
+      {/* Contar un turno cerrado sin arqueo (etapa 3: ventana común) */}
+      <Modal
+        open={!!resolvingArqueo}
+        onClose={() => setResolvingArqueo(null)}
+        title={`Contar ${resolvingArqueo?.terminalName || ''}`}
+        description={resolvingArqueo?.user?.fullName ? `Cajero: ${resolvingArqueo.user.fullName}` : undefined}
+        icon={AlertCircle}
+        size="chico"
+        closeOnBackdrop={false}
+        confirmLabel="Confirmar arqueo"
+        onConfirm={async () => {
+          if (!resolvingArqueo) return;
+          try {
+            await api.post(`/cash/${resolvingArqueo.id}/arqueo`, { closingAmountCounted: arqueoAmount, closingNotes: arqueoNotes });
+            toast.success(`Arqueo de ${resolvingArqueo.terminalName} completado`);
+            setResolvingArqueo(null);
+            loadPendingArqueosAll();
+            loadSessions();
+          } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Error al completar el arqueo');
+          }
+        }}
+      >
         {resolvingArqueo && (
-          <motion.div
-            key="resolving-arqueo-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setResolvingArqueo(null)}
-            className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.98, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.98, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 p-6 space-y-4 overflow-hidden"
-            >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                  <AlertCircle className="w-5 h-5 text-amber-500" /> Resolver Arqueo ({resolvingArqueo.terminalName})
-                </h3>
-                <button onClick={() => setResolvingArqueo(null)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400"><X className="w-5 h-5" /></button>
-              </div>
-
-              <div>
-                <p className="text-xs text-slate-500 font-semibold mb-2">Cajero: <span className="font-bold text-slate-700">{resolvingArqueo.user?.fullName}</span></p>
-                <div className="p-3 bg-amber-50 border border-amber-150 rounded-xl mb-4 text-xs font-semibold text-amber-700">
-                  Este turno se cerró sin completar el conteo de caja. El monto esperado según el sistema es de <span className="font-extrabold">{fmt(resolvingArqueo.closingAmountExpected || 0)}</span>.
-                </div>
-
-                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Monto físico contado ($)</label>
-                <input
-                  type="number"
-                  value={arqueoAmount || ''}
-                  onChange={(e) => setArqueoAmount(Number(e.target.value))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all shadow-inner"
-                  placeholder="Contá el efectivo en caja..."
-                  autoFocus
-                />
-              </div>
-
-              <div>
-                <label className="block text-nota font-bold text-slate-400 uppercase tracking-wider mb-1.5">Observaciones / Notas de arqueo</label>
-                <textarea
-                  value={arqueoNotes}
-                  onChange={(e) => setArqueoNotes(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all shadow-inner h-20 resize-none"
-                  placeholder="Ej: turno cerrado sin arqueo por corte de luz, se contó después..."
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={async () => {
-                    try {
-                      await api.post(`/cash/${resolvingArqueo.id}/arqueo`, {
-                        closingAmountCounted: arqueoAmount,
-                        closingNotes: arqueoNotes
-                      });
-                      toast.success(`Arqueo de ${resolvingArqueo.terminalName} completado`);
-                      setResolvingArqueo(null);
-                      loadPendingArqueosAll();
-                      loadSessions();
-                    } catch (err: any) {
-                      toast.error(err.response?.data?.message || 'Error al completar el arqueo');
-                    }
-                  }}
-                  className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-extrabold py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" /> Confirmar Arqueo
-                </button>
-                <button onClick={() => setResolvingArqueo(null)} className="px-5 py-3.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer">
-                  Cancelar
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+          <div className="space-y-4">
+            <p className="rounded-xl bg-amber-50 dark:bg-amber-500/10 px-3 py-2.5 text-cuerpo text-amber-800 dark:text-amber-300">
+              Este turno se cerró sin contar la caja. El sistema esperaba <b>{fmt(resolvingArqueo.closingAmountExpected || 0)}</b>.
+            </p>
+            <UiField label="Efectivo contado">
+              <Input type="number" inputMode="decimal" value={arqueoAmount || ''} onChange={(e) => setArqueoAmount(Number(e.target.value))} placeholder="Contá el efectivo de la caja" autoFocus className="!text-grande font-bold" />
+            </UiField>
+            <UiField label="Notas del arqueo" optional>
+              <TextArea value={arqueoNotes} onChange={(e) => setArqueoNotes(e.target.value)} rows={3} placeholder="Ej: turno cerrado sin arqueo por corte de luz, se contó después" />
+            </UiField>
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
 
-      <AnimatePresence>
-        {monitoringSession && (
-          <motion.div 
-            key="monitoring-session-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setMonitoringSession(null)}
-            className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+      {/* Estado de una caja abierta, en vivo (etapa 3: ventana común) */}
+      <Modal
+        open={!!monitoringSession}
+        onClose={() => setMonitoringSession(null)}
+        title={`Caja ${monitoringSession?.terminalName || ''} en vivo`}
+        description={monitoringSession?.user?.fullName ? `Responsable: ${monitoringSession.user.fullName}` : undefined}
+        icon={TrendingUp}
+        actions={monitoringSession && <>
+          <Button
+            variant="discreto"
+            icon={XCircle}
+            className="mr-auto !text-red-600 hover:!bg-red-50"
+            onClick={() => {
+              const sessionToClose = monitoringSession;
+              setMonitoringSession(null);
+              setTimeout(() => {
+                setClosingSession(sessionToClose);
+                setClosingAmount(sessionToClose.expectedAmount || 0);
+                setClosingNotes('');
+              }, 200);
+            }}
           >
-            <motion.div 
-              initial={{ scale: 0.98, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.98, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]"
-            >
-              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-500 flex items-center justify-center shrink-0">
-                    <TrendingUp className="w-5 h-5 animate-pulse" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">Monitoreo en Tiempo Real</h3>
-                    <p className="text-nota font-bold text-slate-400 uppercase tracking-widest mt-0.5">{monitoringSession.terminalName} - Responsable: {monitoringSession.user?.fullName}</p>
-                  </div>
-                </div>
-                <button onClick={() => setMonitoringSession(null)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400"><X className="w-5 h-5" /></button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
+            Cerrar caja
+          </Button>
+          <Button onClick={() => setMonitoringSession(null)}>Entendido</Button>
+        </>}
+      >
+        {monitoringSession && (
+          <div className="space-y-6">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-gradient-to-br from-rose-50 to-rose-100/50 border border-rose-100 p-4 rounded-xl">
                     <span className="text-nota font-bold text-rose-500 uppercase tracking-wider block mb-1">Efectivo en Caja en Vivo</span>
@@ -1398,35 +1280,9 @@ export default function CashControlScreen() {
                     <p className="text-xs text-slate-400 py-4 text-center font-bold uppercase tracking-wider">No se registraron entradas ni salidas manuales</p>
                   )}
                 </div>
-              </div>
-
-              <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-between items-center shrink-0">
-                <button 
-                  onClick={() => {
-                    const sessionToClose = monitoringSession;
-                    setMonitoringSession(null);
-                    setTimeout(() => {
-                      setClosingSession(sessionToClose);
-                      setClosingAmount(sessionToClose.expectedAmount || 0);
-                      setClosingNotes('');
-                    }, 200);
-                  }}
-                  className="px-5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-600 font-extrabold text-xs uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
-                >
-                  <XCircle className="w-4.5 h-4.5 text-rose-500" /> Cerrar Caja
-                </button>
-                
-                <button 
-                  onClick={() => setMonitoringSession(null)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-750 font-bold text-xs uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer"
-                >
-                  Entendido
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
 
       {selectedSession && <XReportPrint session={selectedSession} />}
       <AnimatePresence>
