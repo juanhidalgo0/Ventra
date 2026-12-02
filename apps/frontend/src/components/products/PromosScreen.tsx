@@ -19,6 +19,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import { toast } from 'react-hot-toast';
 import PromotionModal from './PromotionModal';
+import { PageHeader, Segmented } from '../ui/Page';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Field';
 import { tradeListName } from '../../stores/businessStore';
 import { undoable } from '../../utils/undo';
 
@@ -71,56 +74,32 @@ export default function PromosScreen() {
 
   return (
     <div className="h-full flex flex-col gap-4 bg-slate-50/30 p-2 overflow-y-auto custom-scrollbar">
-      {/* Header Bar */}
-      <div className="card p-4 flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
-         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-            <button onClick={loadPromos} className="p-2 rounded-xl border border-gray-105 text-gray-400 hover:bg-slate-50 transition-all flex items-center justify-center gap-2 shrink-0">
-               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> 
-               <span className="text-nota font-bold">Actualizar</span>
-            </button>
-            <div className="hidden sm:block h-6 w-[1px] bg-slate-200" />
-            <div className="flex gap-1 bg-slate-50 p-1 rounded-xl border border-slate-300 overflow-x-auto whitespace-nowrap scrollbar-hide">
-               {[
-                 { key: 'ALL', label: 'Todos' },
-                 { key: 'NX_M', label: 'N x M' },
-                 { key: 'FIXED_COMBO', label: 'Combo fijo' },
-                 { key: 'DISCOUNT_PERCENT', label: 'Oferta %' }
-               ].map((type) => (
-                 <button
-                   key={type.key}
-                   onClick={() => setSelectedType(type.key)}
-                   className={`px-3 py-1.5 rounded-lg text-nota font-bold transition-all cursor-pointer ${selectedType === type.key ? 'bg-emerald-600 text-white shadow-md shadow-emerald-150' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-600'}`}
-                 >
-                   {type.label}
-                 </button>
-               ))}
-            </div>
-         </div>
-         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="relative group w-full sm:w-auto">
-               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-emerald-500 transition-colors" />
-               <input 
-                 type="text" 
-                 value={searchQuery}
-                 onChange={e => setSearchQuery(e.target.value)}
-                 placeholder="Buscar promoción..." 
-                 className="bg-slate-50 border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-nota font-bold outline-none focus:bg-white focus:border-emerald-250 transition-all w-full sm:w-64" 
-               />
-            </div>
-            {/* Lo más usado en gastronomía: media docena o docena de empanadas mezclando gustos */}
-            <button
-              onClick={() => setShowQtyPromo(true)}
-              className="px-5 py-2.5 bg-white border border-emerald-300 text-emerald-700 rounded-xl flex items-center justify-center gap-2 text-nota font-bold hover:bg-emerald-50 transition-all active:scale-95 cursor-pointer w-full sm:w-auto"
-            >
-              <Package className="w-4 h-4" /> Precio por cantidad (docena)
-            </button>
-            <button 
-              onClick={() => { setSelectedPromo(null); setShowModal(true); }}
-              className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl flex items-center justify-center gap-2 text-nota font-bold hover:bg-emerald-700 shadow-md shadow-emerald-100 transition-all active:scale-95 cursor-pointer w-full sm:w-auto"
-            >
-              <Plus className="w-4 h-4" /> Nueva promoción
-            </button>
-         </div>
+      {/* Encabezado y filtros (etapa 2 del rediseño: piezas comunes) */}
+      <PageHeader
+        className="px-1 pt-1"
+        title="Promociones"
+        description="Combos, 2x1, docenas y ofertas que la caja aplica sola."
+        actions={<>
+          <Button icon={RefreshCw} onClick={loadPromos} loading={loading}>Actualizar</Button>
+          {/* Lo más usado en gastronomía: media docena o docena de empanadas mezclando gustos */}
+          <Button icon={Package} onClick={() => setShowQtyPromo(true)}>Precio por cantidad (docena)</Button>
+          <Button variant="principal" icon={Plus} onClick={() => { setSelectedPromo(null); setShowModal(true); }}>Nueva promoción</Button>
+        </>}
+      />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Segmented
+          options={[
+            { id: 'ALL', label: 'Todos' },
+            { id: 'NX_M', label: 'N x M' },
+            { id: 'FIXED_COMBO', label: 'Combo fijo' },
+            { id: 'DISCOUNT_PERCENT', label: 'Oferta %' },
+          ]}
+          value={selectedType}
+          onChange={(v) => setSelectedType(v)}
+        />
+        <div className="w-full sm:w-72">
+          <Input icon={Search} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar promoción…" aria-label="Buscar promoción" />
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -161,7 +140,7 @@ export default function PromosScreen() {
                <div className="w-20 h-20 rounded-2xl bg-[#fff7ed] flex items-center justify-center mb-6">
                   <Tag className="w-10 h-10 text-orange-200" />
                </div>
-               <h4 className="text-[11px] font-bold text-slate-700 mb-2">No hay promociones creadas</h4>
+               <h4 className="text-nota font-bold text-slate-700 mb-2">No hay promociones creadas</h4>
                <p className="text-nota text-slate-600 font-bold max-w-[280px] mb-8">Comenzá creando tu primera promoción para aumentar tus ventas.</p>
                <button 
                 onClick={() => setShowModal(true)}
@@ -256,10 +235,10 @@ export default function PromosScreen() {
                        <div className="flex items-center gap-1.5 text-emerald-600 font-bold text-lg">
                           {promo.type === 'FIXED_COMBO' ? `$${promo.fixedPrice}` : promo.type === 'DISCOUNT_PERCENT' ? `-${promo.discountPercentage}%` : <TrendingUp className="w-5 h-5" />}
                           {promo.type === 'FIXED_COMBO' && Number(promo.tradeFixedPrice) > 0 && (
-                            <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">{tradeListName()} ${promo.tradeFixedPrice}</span>
+                            <span className="text-nota font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">{tradeListName()} ${promo.tradeFixedPrice}</span>
                           )}
                           {promo.type === 'DISCOUNT_PERCENT' && Number(promo.tradeDiscountPercentage) > 0 && (
-                            <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">{tradeListName()} -{promo.tradeDiscountPercentage}%</span>
+                            <span className="text-nota font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">{tradeListName()} -{promo.tradeDiscountPercentage}%</span>
                           )}
                        </div>
                        <div className="flex items-center gap-1 text-nota font-bold text-slate-600 tracking-tight">

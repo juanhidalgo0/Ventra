@@ -141,7 +141,7 @@ export default function WorkOrdersScreen() {
       {groups.map((g) => (
         <section key={g.title || 'todos'} className="space-y-2">
           {g.title && (
-            <h2 className={`flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.06em] ${g.title === 'Atrasados' ? 'text-red-600' : 'text-slate-500'}`}>
+            <h2 className={`flex items-center gap-2 text-chico font-bold uppercase tracking-[0.06em] ${g.title === 'Atrasados' ? 'text-red-600' : 'text-slate-500'}`}>
               {g.title === 'Atrasados' && <AlertTriangle className="w-3.5 h-3.5" />}{g.title}<span className="font-semibold text-slate-400">{g.items.length}</span>
             </h2>
           )}
@@ -225,8 +225,8 @@ export default function WorkOrdersScreen() {
 function MiniStat({ label, value, tone, small }: { label: string; value: any; tone: string; small?: boolean }) {
   return (
     <div className="rounded-2xl bg-white border border-slate-200 px-3 py-2.5 min-w-0">
-      <p className="text-[11.5px] font-medium text-slate-500 truncate">{label}</p>
-      <p className={`${small ? 'text-[15px] mt-1' : 'text-[20px]'} font-bold tabular-nums leading-tight truncate ${tone}`}>{value}</p>
+      <p className="text-chico font-medium text-slate-500 truncate">{label}</p>
+      <p className={`${small ? 'text-medio mt-1' : 'text-titulo'} font-bold tabular-nums leading-tight truncate ${tone}`}>{value}</p>
     </div>
   );
 }
@@ -241,25 +241,25 @@ function OrderCard({ o, onOpen, hidePrices }: { o: any; onOpen: () => void; hide
   return (
     <button onClick={onOpen} className="w-full text-left rounded-2xl bg-white border border-slate-200 px-3.5 py-3 cursor-pointer hover:border-slate-300 active:scale-[0.995] transition-[border-color,transform]">
       <div className="flex items-center gap-3">
-        <span className={`w-10 h-10 rounded-full flex items-center justify-center text-[15px] font-bold shrink-0 ${AVATAR_TONE[o.status]}`}>{initial}</span>
+        <span className={`w-10 h-10 rounded-full flex items-center justify-center text-medio font-bold shrink-0 ${AVATAR_TONE[o.status]}`}>{initial}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2 min-w-0">
-            <p className="text-[15px] font-semibold text-slate-900 truncate">{o.client?.name || 'Sin cliente'}</p>
+            <p className="text-medio font-semibold text-slate-900 truncate">{o.client?.name || 'Sin cliente'}</p>
           </div>
-          <p className="text-[13px] text-slate-500 truncate">{title}</p>
+          <p className="text-cuerpo text-slate-500 truncate">{title}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className={`text-[13px] font-semibold flex items-center justify-end gap-1 ${isLate ? 'text-red-600' : 'text-slate-700'}`}>
+          <p className={`text-cuerpo font-semibold flex items-center justify-end gap-1 ${isLate ? 'text-red-600' : 'text-slate-700'}`}>
             <Clock className="w-3.5 h-3.5" />{dueLabel(o.dueAt)}
           </p>
           {!hidePrices && (
-            <p className={`text-[13px] tabular-nums ${o.status === 'ENTREGADO' ? 'text-slate-400' : rest > 0 ? 'text-slate-900 font-semibold' : 'text-emerald-700 font-semibold'}`}>
+            <p className={`text-cuerpo tabular-nums ${o.status === 'ENTREGADO' ? 'text-slate-400' : rest > 0 ? 'text-slate-900 font-semibold' : 'text-emerald-700 font-semibold'}`}>
               {o.status === 'ENTREGADO' ? money(o.total) : rest > 0 ? money(rest) : 'Pagado'}
             </p>
           )}
         </div>
       </div>
-      <div className="mt-2 pl-[52px] flex items-center gap-1.5 text-[12px] min-w-0">
+      <div className="mt-2 pl-[52px] flex items-center gap-1.5 text-chico min-w-0">
         <span className={`font-semibold px-2 py-0.5 rounded-full shrink-0 ${STATUS_TONE[o.status]}`}>{STATUS_LABEL[o.status]}</span>
         {o.priority === 'ALTA' && o.status !== 'ENTREGADO' && <span className="font-bold px-2 py-0.5 rounded-full shrink-0 bg-red-50 text-red-700">Urgente</span>}
         {o.source === 'TIENDA' && <span className="font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 flex items-center gap-1 shrink-0"><Store className="w-3 h-3" /> Tienda</span>}
@@ -401,34 +401,34 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
     }
   };
 
-  const input = 'w-full h-11 px-3 rounded-xl bg-white border border-slate-300 text-[15px] outline-none focus:border-rose-500';
-  const label = 'block text-[12.5px] font-semibold text-slate-600 mb-1';
+  const input = 'w-full h-11 px-3 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500';
+  const label = 'block text-chico font-semibold text-slate-600 mb-1';
   return (
     <div className="h-full flex flex-col bg-slate-50">
       <div className={phone
         ? 'shrink-0 bg-rose-600 text-white px-3 pt-[calc(env(safe-area-inset-top)+0.6rem)] pb-3 flex items-center gap-2 rounded-b-[20px]'
         : 'sticky top-0 z-10 bg-white border-b border-slate-200 px-3 py-2.5 flex items-center gap-2'}>
         <button onClick={() => onExit(null)} className={`w-10 h-10 rounded-full flex items-center justify-center cursor-pointer ${phone ? 'active:bg-white/15' : 'hover:bg-slate-100'}`} aria-label="Volver"><ArrowLeft className={`w-5 h-5 ${phone ? 'text-white' : 'text-slate-700'}`} /></button>
-        <p className={`flex-1 font-bold ${phone ? 'text-[19px]' : 'text-[16px] text-slate-900'}`}>{initial.isNew ? 'Nuevo encargo' : `Encargo N° ${initial.number}`}</p>
+        <p className={`flex-1 font-bold ${phone ? 'text-[19px]' : 'text-grande text-slate-900'}`}>{initial.isNew ? 'Nuevo encargo' : `Encargo N° ${initial.number}`}</p>
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 py-4 space-y-4 pb-10">
           {/* Cliente */}
           <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5">
-            <p className="text-[15px] font-bold text-slate-900">Cliente</p>
+            <p className="text-medio font-bold text-slate-900">Cliente</p>
             {client ? (
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold text-slate-900 truncate">{client.name}</p>
-                  <p className="text-[12.5px] text-slate-500">{client.phone || 'Sin teléfono: no se le va a poder avisar por WhatsApp'}</p>
+                  <p className="text-medio font-semibold text-slate-900 truncate">{client.name}</p>
+                  <p className="text-chico text-slate-500">{client.phone || 'Sin teléfono: no se le va a poder avisar por WhatsApp'}</p>
                 </div>
-                {initial.isNew || !initial.deposit ? <button onClick={() => setClient(null)} className="text-[13px] font-semibold text-rose-700 cursor-pointer">Cambiar</button> : null}
+                {initial.isNew || !initial.deposit ? <button onClick={() => setClient(null)} className="text-cuerpo font-semibold text-rose-700 cursor-pointer">Cambiar</button> : null}
               </div>
             ) : newClient ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input className={input} placeholder="Nombre o empresa" value={clientName} onChange={(e) => setClientName(e.target.value)} autoFocus />
                 <input className={input} placeholder="WhatsApp (para avisarle)" inputMode="tel" value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
-                <button onClick={() => setNewClient(false)} className="text-left text-[13px] font-semibold text-slate-500 cursor-pointer">Buscar uno que ya está cargado</button>
+                <button onClick={() => setNewClient(false)} className="text-left text-cuerpo font-semibold text-slate-500 cursor-pointer">Buscar uno que ya está cargado</button>
               </div>
             ) : (
               <>
@@ -440,13 +440,13 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
                   <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
                     {foundClients.map((c) => (
                       <button key={c.id} onClick={() => { setClient(c); setClientQuery(''); }} className="w-full text-left px-3 py-2.5 hover:bg-slate-50 cursor-pointer">
-                        <span className="block text-[14.5px] font-semibold text-slate-900">{c.name}</span>
-                        <span className="block text-[12px] text-slate-500">{c.phone || 'Sin teléfono'}</span>
+                        <span className="block text-medio font-semibold text-slate-900">{c.name}</span>
+                        <span className="block text-chico text-slate-500">{c.phone || 'Sin teléfono'}</span>
                       </button>
                     ))}
                   </div>
                 )}
-                <button onClick={() => { setNewClient(true); setClientName(clientQuery); }} className="w-full h-11 rounded-xl border border-dashed border-slate-300 text-[14px] font-semibold text-slate-700 flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50">
+                <button onClick={() => { setNewClient(true); setClientName(clientQuery); }} className="w-full h-11 rounded-xl border border-dashed border-slate-300 text-medio font-semibold text-slate-700 flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50">
                   <Plus className="w-4 h-4" /> Cliente nuevo
                 </button>
               </>
@@ -455,23 +455,23 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
 
           {/* Trabajos */}
           <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
-            <p className="text-[15px] font-bold text-slate-900">Qué encargó</p>
+            <p className="text-medio font-bold text-slate-900">Qué encargó</p>
             {lines.map((l, i) => (
               <div key={i} className="rounded-xl border border-slate-200 p-3 space-y-2">
                 <div className="flex gap-2">
                   <input className={input} placeholder="Trabajo (ej.: Tarjetas personales)" value={l.description} onChange={(e) => set(i, 'description', e.target.value)} />
                   {lines.length > 1 && <button onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} className="w-11 h-11 shrink-0 rounded-xl border border-slate-200 flex items-center justify-center cursor-pointer" aria-label="Quitar"><Trash2 className="w-4 h-4 text-slate-500" /></button>}
                 </div>
-                <textarea className="w-full min-h-[60px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-[14px] outline-none focus:border-rose-500" placeholder="Detalle: medida, papel, color, terminación, archivo…" value={l.specs} onChange={(e) => set(i, 'specs', e.target.value)} />
+                <textarea className="w-full min-h-[60px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500" placeholder="Detalle: medida, papel, color, terminación, archivo…" value={l.specs} onChange={(e) => set(i, 'specs', e.target.value)} />
                 <div className="grid grid-cols-3 gap-2 items-end">
                   <div><label className={label}>Cantidad</label><input className={input} inputMode="decimal" value={l.quantity} onChange={(e) => set(i, 'quantity', e.target.value)} /></div>
                   <div><label className={label}>Precio c/u</label><input className={input} inputMode="decimal" placeholder="0" value={l.unitPrice} onChange={(e) => set(i, 'unitPrice', e.target.value)} /></div>
-                  <p className="text-right text-[15px] font-bold text-slate-900 tabular-nums pb-2.5">{money((parseAmount(l.quantity) || 0) * (parseAmount(l.unitPrice) || 0))}</p>
+                  <p className="text-right text-medio font-bold text-slate-900 tabular-nums pb-2.5">{money((parseAmount(l.quantity) || 0) * (parseAmount(l.unitPrice) || 0))}</p>
                 </div>
               </div>
             ))}
             <div className="flex flex-col sm:flex-row gap-2">
-              <button onClick={() => setLines((ls) => [...ls, blankLine()])} className="h-11 px-4 rounded-xl border border-slate-300 text-[14px] font-semibold text-slate-700 flex items-center justify-center gap-2 cursor-pointer"><Plus className="w-4 h-4" /> Otro trabajo</button>
+              <button onClick={() => setLines((ls) => [...ls, blankLine()])} className="h-11 px-4 rounded-xl border border-slate-300 text-medio font-semibold text-slate-700 flex items-center justify-center gap-2 cursor-pointer"><Plus className="w-4 h-4" /> Otro trabajo</button>
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input className={`${input} pl-9`} placeholder="O agregá un producto del catálogo" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} />
@@ -482,8 +482,8 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
                         setLines((ls) => [...ls.filter((x) => x.description || x.unitPrice), { productId: p.id, description: p.name, specs: '', quantity: '1', unitPrice: String(p.salePrice || 0) }]);
                         setProductQuery('');
                       }} className="w-full text-left px-3 py-2.5 hover:bg-slate-50 cursor-pointer flex justify-between gap-2">
-                        <span className="text-[14px] text-slate-800 truncate">{p.name}</span>
-                        <span className="text-[13px] text-slate-500 tabular-nums shrink-0">{money(p.salePrice)}</span>
+                        <span className="text-medio text-slate-800 truncate">{p.name}</span>
+                        <span className="text-cuerpo text-slate-500 tabular-nums shrink-0">{money(p.salePrice)}</span>
                       </button>
                     ))}
                   </div>
@@ -494,10 +494,10 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
 
           {/* Entrega y prioridad */}
           <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
-            <p className="text-[15px] font-bold text-slate-900">Para cuándo</p>
+            <p className="text-medio font-bold text-slate-900">Para cuándo</p>
             <div className="flex flex-wrap gap-2">
               {[['Hoy', 0], ['Mañana', 1], ['En 3 días', 3], ['En una semana', 7]].map(([l, d]) => (
-                <button key={l as string} onClick={() => setDueAt(atLocal(d as number))} className="h-9 px-3.5 rounded-full text-[13px] font-semibold border border-slate-200 bg-white text-slate-700 cursor-pointer hover:bg-slate-50">{l}</button>
+                <button key={l as string} onClick={() => setDueAt(atLocal(d as number))} className="h-9 px-3.5 rounded-full text-cuerpo font-semibold border border-slate-200 bg-white text-slate-700 cursor-pointer hover:bg-slate-50">{l}</button>
               ))}
             </div>
             <input type="datetime-local" className={input} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
@@ -505,18 +505,18 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
               <label className={label}>Prioridad</label>
               <div className="grid grid-cols-3 gap-2">
                 {['ALTA', 'MEDIA', 'BAJA'].map((p) => (
-                  <button key={p} onClick={() => setPriority(p)} className={`h-11 rounded-xl border-2 text-[14px] font-semibold cursor-pointer ${priority === p ? PRIORITY_TONE[p] + ' border-current' : 'border-slate-200 bg-white text-slate-600'}`}>{PRIORITY_LABEL[p]}</button>
+                  <button key={p} onClick={() => setPriority(p)} className={`h-11 rounded-xl border-2 text-medio font-semibold cursor-pointer ${priority === p ? PRIORITY_TONE[p] + ' border-current' : 'border-slate-200 bg-white text-slate-600'}`}>{PRIORITY_LABEL[p]}</button>
                 ))}
               </div>
             </div>
-            <textarea className="w-full min-h-[60px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-[14px] outline-none focus:border-rose-500" placeholder="Notas internas (opcional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea className="w-full min-h-[60px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500" placeholder="Notas internas (opcional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </section>
 
           {/* Seña */}
           <section className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5">
             <div className="flex items-center justify-between">
-              <p className="text-[15px] font-bold text-slate-900">Seña</p>
-              {initial.deposit > 0 && <p className="text-[13px] text-slate-600">Ya dejó {money(initial.deposit)}</p>}
+              <p className="text-medio font-bold text-slate-900">Seña</p>
+              {initial.deposit > 0 && <p className="text-cuerpo text-slate-600">Ya dejó {money(initial.deposit)}</p>}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <input className={input} inputMode="decimal" placeholder={initial.deposit > 0 ? 'Otro pago a cuenta' : 'Cuánto deja (opcional)'} value={deposit} onChange={(e) => setDeposit(e.target.value)} />
@@ -524,7 +524,7 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
                 {methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </div>
-            {total > 0 && <div className="flex justify-between gap-2 text-[14px] flex-wrap">
+            {total > 0 && <div className="flex justify-between gap-2 text-medio flex-wrap">
               <button onClick={() => setDeposit(String(Math.round(total * 0.5)))} className="text-rose-700 font-semibold cursor-pointer">Poner el 50% ({money(Math.round(total * 0.5))})</button>
               <span className="text-slate-600">Queda {money(Math.max(0, total - (initial.deposit || 0) - (parseAmount(deposit) || 0)))}</span>
             </div>}
@@ -533,15 +533,15 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
       </div>
       <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] text-slate-500">Total</p>
-          <p className="text-[20px] font-bold text-slate-900 tabular-nums">{money(total)}</p>
+          <p className="text-chico text-slate-500">Total</p>
+          <p className="text-titulo font-bold text-slate-900 tabular-nums">{money(total)}</p>
         </div>
         {canSaveAsQuote && (
-          <button onClick={startQuote} disabled={saving} className="h-12 px-4 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50 text-[14px] font-bold flex items-center gap-2 cursor-pointer">
+          <button onClick={startQuote} disabled={saving} className="h-12 px-4 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50 text-medio font-bold flex items-center gap-2 cursor-pointer">
             <FileText className="w-4 h-4" /> Presupuesto
           </button>
         )}
-        <button onClick={save} disabled={saving} className="h-12 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[15px] font-bold flex items-center gap-2 cursor-pointer">
+        <button onClick={save} disabled={saving} className="h-12 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-medio font-bold flex items-center gap-2 cursor-pointer">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Guardar encargo
         </button>
       </div>
@@ -550,7 +550,7 @@ function WorkOrderEditor({ initial, canQuote, onExit }: { initial: any; canQuote
         <Panel title="¿Hasta cuándo vale el presupuesto?" onClose={() => setAskValidity(false)}>
           <div className="grid grid-cols-2 gap-2 pt-1">
             {[3, 7, 15, 30].map((d) => (
-              <button key={d} disabled={saving} onClick={() => saveQuote(d)} className="h-12 rounded-xl border-2 border-slate-200 text-[14px] font-semibold text-slate-700 hover:border-rose-500 disabled:opacity-50 cursor-pointer">{d} días</button>
+              <button key={d} disabled={saving} onClick={() => saveQuote(d)} className="h-12 rounded-xl border-2 border-slate-200 text-medio font-semibold text-slate-700 hover:border-rose-500 disabled:opacity-50 cursor-pointer">{d} días</button>
             ))}
           </div>
         </Panel>
@@ -573,7 +573,7 @@ function Panel({ title, onClose, children, footer }: { title: string; onClose: (
       <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
       <div role="dialog" aria-modal="true" className="absolute inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-[560px] max-h-[92dvh] flex flex-col bg-white rounded-t-[26px] sm:rounded-2xl shadow-2xl">
         <div className="flex items-center justify-between px-5 pt-4 pb-2 shrink-0">
-          <h2 className="text-[17px] font-semibold text-slate-900">{title}</h2>
+          <h2 className="text-grande font-semibold text-slate-900">{title}</h2>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Cerrar"><X className="w-4 h-4 text-slate-500" /></button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-4">{children}</div>
@@ -661,7 +661,7 @@ function WorkOrderDetail({ id, onClose, onChanged, onEdit }: { id: string; onClo
   };
 
   const action = (Icon: any, label: string, onClick: () => void, tone = 'text-slate-800', disabled = false) => (
-    <button onClick={onClick} disabled={disabled || !!busy} className={`h-12 rounded-xl border border-slate-200 bg-white flex items-center justify-center gap-2 text-[14px] font-semibold cursor-pointer disabled:opacity-40 ${tone}`}>
+    <button onClick={onClick} disabled={disabled || !!busy} className={`h-12 rounded-xl border border-slate-200 bg-white flex items-center justify-center gap-2 text-medio font-semibold cursor-pointer disabled:opacity-40 ${tone}`}>
       <Icon className="w-4 h-4" /> {label}
     </button>
   );
@@ -670,21 +670,21 @@ function WorkOrderDetail({ id, onClose, onChanged, onEdit }: { id: string; onClo
     <>
       <Panel title={`Encargo N° ${o.number}`} onClose={onClose}
         footer={open && !production ? (
-          <button onClick={() => { setAmount(String(rest)); setMethod('CASH'); setMode('deliver'); }} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[15px] font-bold flex items-center justify-center gap-2 cursor-pointer">
+          <button onClick={() => { setAmount(String(rest)); setMethod('CASH'); setMode('deliver'); }} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-medio font-bold flex items-center justify-center gap-2 cursor-pointer">
             <PackageCheck className="w-4 h-4" /> Entregar{rest > 0 ? ` y cobrar ${money(rest)}` : ''}
           </button>
         ) : undefined}>
         <div className="space-y-4">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[17px] font-bold text-slate-900">{o.client?.name || 'Sin cliente'}</p>
-              {o.client?.phone && <p className="text-[13px] text-slate-600 flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> {o.client.phone}</p>}
+              <p className="text-grande font-bold text-slate-900">{o.client?.name || 'Sin cliente'}</p>
+              {o.client?.phone && <p className="text-cuerpo text-slate-600 flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> {o.client.phone}</p>}
             </div>
-            <span className={`text-[12px] font-semibold px-2.5 py-1 rounded-full border ${PRIORITY_TONE[o.priority]}`}>Prioridad {PRIORITY_LABEL[o.priority].toLowerCase()}</span>
+            <span className={`text-chico font-semibold px-2.5 py-1 rounded-full border ${PRIORITY_TONE[o.priority]}`}>Prioridad {PRIORITY_LABEL[o.priority].toLowerCase()}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-[13.5px]">
-            <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11.5px] text-slate-500">Entrada</p><p className="font-semibold text-slate-900">{new Date(o.receivedAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</p></div>
-            <div className={`rounded-xl px-3 py-2 ${late(o) ? 'bg-red-50' : 'bg-slate-50'}`}><p className="text-[11.5px] text-slate-500 flex items-center gap-1"><CalendarClock className="w-3 h-3" /> Entrega</p><p className={`font-semibold ${late(o) ? 'text-red-700' : 'text-slate-900'}`}>{dueLabel(o.dueAt)}{late(o) ? ' · atrasado' : ''}</p></div>
+          <div className="grid grid-cols-2 gap-2 text-cuerpo">
+            <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-chico text-slate-500">Entrada</p><p className="font-semibold text-slate-900">{new Date(o.receivedAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</p></div>
+            <div className={`rounded-xl px-3 py-2 ${late(o) ? 'bg-red-50' : 'bg-slate-50'}`}><p className="text-chico text-slate-500 flex items-center gap-1"><CalendarClock className="w-3 h-3" /> Entrega</p><p className={`font-semibold ${late(o) ? 'text-red-700' : 'text-slate-900'}`}>{dueLabel(o.dueAt)}{late(o) ? ' · atrasado' : ''}</p></div>
           </div>
 
           {o.status !== 'CANCELADO' && (() => {
@@ -700,37 +700,37 @@ function WorkOrderDetail({ id, onClose, onChanged, onEdit }: { id: string; onClo
                       className={`flex flex-col items-center gap-1.5 py-1 ${canTap ? 'cursor-pointer' : 'cursor-default'}`}>
                       <span className="relative w-full flex items-center justify-center">
                         {i > 0 && <span className={`absolute right-1/2 left-[-50%] top-1/2 h-0.5 -translate-y-1/2 ${i <= at ? 'bg-rose-600' : 'bg-slate-200'}`} />}
-                        <span className={`relative w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold ${done ? 'bg-rose-600 text-white' : current ? 'bg-rose-600 text-white ring-4 ring-rose-100' : 'bg-white border-2 border-slate-200 text-slate-400'}`}>
+                        <span className={`relative w-7 h-7 rounded-full flex items-center justify-center text-chico font-bold ${done ? 'bg-rose-600 text-white' : current ? 'bg-rose-600 text-white ring-4 ring-rose-100' : 'bg-white border-2 border-slate-200 text-slate-400'}`}>
                           {done ? <Check className="w-4 h-4" /> : i + 1}
                         </span>
                       </span>
-                      <span className={`text-[11.5px] font-semibold leading-tight text-center ${current ? 'text-slate-900' : done ? 'text-slate-600' : 'text-slate-400'}`}>{STATUS_LABEL[s]}</span>
+                      <span className={`text-chico font-semibold leading-tight text-center ${current ? 'text-slate-900' : done ? 'text-slate-600' : 'text-slate-400'}`}>{STATUS_LABEL[s]}</span>
                     </button>
                   );
                 })}
               </div>
             );
           })()}
-          {!open && o.deliveredAt && <p className="text-[12.5px] text-slate-500 -mt-1">Entregado el {new Date(o.deliveredAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}.</p>}
-          {o.status === 'CANCELADO' && <p className={`text-[13.5px] font-semibold px-3 py-2 rounded-xl ${STATUS_TONE[o.status]}`}>{STATUS_LABEL[o.status]}{o.deliveredAt ? ` el ${new Date(o.deliveredAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}` : ''}</p>}
+          {!open && o.deliveredAt && <p className="text-chico text-slate-500 -mt-1">Entregado el {new Date(o.deliveredAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}.</p>}
+          {o.status === 'CANCELADO' && <p className={`text-cuerpo font-semibold px-3 py-2 rounded-xl ${STATUS_TONE[o.status]}`}>{STATUS_LABEL[o.status]}{o.deliveredAt ? ` el ${new Date(o.deliveredAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}` : ''}</p>}
 
           <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100">
             {o.items.map((it: any) => (
               <div key={it.id} className="px-3.5 py-2.5 flex gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14.5px] font-semibold text-slate-900">{qty(it.quantity)} × {it.description}</p>
-                  {it.specs && <p className="text-[12.5px] text-slate-600 whitespace-pre-wrap">{it.specs}</p>}
+                  <p className="text-medio font-semibold text-slate-900">{qty(it.quantity)} × {it.description}</p>
+                  {it.specs && <p className="text-chico text-slate-600 whitespace-pre-wrap">{it.specs}</p>}
                 </div>
-                {!production && <p className="text-[14px] font-semibold text-slate-900 tabular-nums shrink-0">{money(it.total)}</p>}
+                {!production && <p className="text-medio font-semibold text-slate-900 tabular-nums shrink-0">{money(it.total)}</p>}
               </div>
             ))}
-            {!production && <div className="px-3.5 py-2.5 text-[14px] space-y-0.5">
+            {!production && <div className="px-3.5 py-2.5 text-medio space-y-0.5">
               <div className="flex justify-between"><span className="text-slate-600">Total</span><span className="font-bold tabular-nums">{money(o.total)}</span></div>
               <div className="flex justify-between"><span className="text-slate-600">Seña</span><span className="tabular-nums">{money(o.deposit)}</span></div>
               {open && <div className="flex justify-between"><span className="font-semibold text-slate-900">Falta pagar</span><span className="font-bold tabular-nums">{money(rest)}</span></div>}
             </div>}
           </div>
-          {o.notes && <p className="text-[13px] text-slate-600 whitespace-pre-wrap"><b>Notas:</b> {o.notes}</p>}
+          {o.notes && <p className="text-cuerpo text-slate-600 whitespace-pre-wrap"><b>Notas:</b> {o.notes}</p>}
 
           {!production && (
             <div className="grid grid-cols-2 gap-2">
@@ -742,25 +742,25 @@ function WorkOrderDetail({ id, onClose, onChanged, onEdit }: { id: string; onClo
           )}
           {/* Diseño corrige las notas y el detalle de cada trabajo (sin tocar precios) */}
           {open && role === 'DISENO' && <div className="grid">{action(FileText, 'Corregir notas y detalle', () => setNotesDraft({ notes: o.notes || '', specs: Object.fromEntries(o.items.map((it: any) => [it.id, it.specs || ''])) }))}</div>}
-          {!production && !wa && <p className="text-[12px] text-slate-500">Para avisar por WhatsApp, cargale el teléfono al cliente.</p>}
-          {!production && o.notifiedAt && <p className="text-[12px] text-slate-500">Avisado por WhatsApp el {new Date(o.notifiedAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}.</p>}
+          {!production && !wa && <p className="text-chico text-slate-500">Para avisar por WhatsApp, cargale el teléfono al cliente.</p>}
+          {!production && o.notifiedAt && <p className="text-chico text-slate-500">Avisado por WhatsApp el {new Date(o.notifiedAt).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}.</p>}
           {open && !production && (
             <button onClick={cancel} disabled={!!busy}
-              className="w-full h-10 text-[13.5px] font-semibold text-red-700 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"><Ban className="w-4 h-4" /> Cancelar encargo</button>
+              className="w-full h-10 text-cuerpo font-semibold text-red-700 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"><Ban className="w-4 h-4" /> Cancelar encargo</button>
           )}
 
           {/* Quién hizo cada cosa */}
           {o.history?.length > 0 && (
             <div className="pt-1">
-              <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-slate-500 flex items-center gap-1.5 mb-1.5"><History className="w-3.5 h-3.5" /> Movimientos</p>
+              <p className="text-chico font-bold uppercase tracking-[0.06em] text-slate-500 flex items-center gap-1.5 mb-1.5"><History className="w-3.5 h-3.5" /> Movimientos</p>
               <ol className="rounded-2xl border border-slate-200 divide-y divide-slate-100">
                 {o.history.slice().reverse().map((h: any, i: number) => (
-                  <li key={i} className="px-3.5 py-2 text-[13px] flex items-start gap-3">
+                  <li key={i} className="px-3.5 py-2 text-cuerpo flex items-start gap-3">
                     <span className="text-slate-500 tabular-nums shrink-0 w-[86px]">{new Date(h.at).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span>
                     <span className="min-w-0 flex-1 text-slate-800">
                       <b className="font-semibold">{h.who}</b> · {h.action === 'STATUS' && h.detail ? `Pasó a ${(STATUS_LABEL[h.detail] || h.detail).toLowerCase()}` : h.label}
                       {h.action !== 'STATUS' && h.detail && <span className="text-slate-500"> · {fmtDetail(h.detail)}</span>}
-                      {h.byOwner && <span className="ml-1 inline-flex items-center gap-1 text-[11.5px] font-semibold text-amber-700"><KeyRound className="w-3 h-3" /> con clave del dueño</span>}
+                      {h.byOwner && <span className="ml-1 inline-flex items-center gap-1 text-chico font-semibold text-amber-700"><KeyRound className="w-3 h-3" /> con clave del dueño</span>}
                     </span>
                   </li>
                 ))}
@@ -776,22 +776,22 @@ function WorkOrderDetail({ id, onClose, onChanged, onEdit }: { id: string; onClo
             <button disabled={!!busy} onClick={async () => {
               const ok = await run('notes', () => api.post(`/work-orders/${o.id}/notes`, notesDraft), 'Notas guardadas');
               if (ok) setNotesDraft(null);
-            }} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[15px] font-bold flex items-center justify-center gap-2 cursor-pointer">
+            }} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-medio font-bold flex items-center justify-center gap-2 cursor-pointer">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Guardar
             </button>
           }>
           <div className="space-y-3 pt-1">
             {o.items.map((it: any) => (
               <label key={it.id} className="block">
-                <span className="block text-[12.5px] font-semibold text-slate-600 mb-1">{qty(it.quantity)} × {it.description}</span>
+                <span className="block text-chico font-semibold text-slate-600 mb-1">{qty(it.quantity)} × {it.description}</span>
                 <textarea value={notesDraft.specs[it.id] || ''} onChange={(e) => setNotesDraft({ ...notesDraft, specs: { ...notesDraft.specs, [it.id]: e.target.value } })} rows={2}
-                  placeholder="Medidas, papel, terminación…" className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-[14.5px] outline-none focus:border-rose-500 resize-none" />
+                  placeholder="Medidas, papel, terminación…" className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500 resize-none" />
               </label>
             ))}
             <label className="block">
-              <span className="block text-[12.5px] font-semibold text-slate-600 mb-1">Notas del encargo</span>
+              <span className="block text-chico font-semibold text-slate-600 mb-1">Notas del encargo</span>
               <textarea value={notesDraft.notes} onChange={(e) => setNotesDraft({ ...notesDraft, notes: e.target.value })} rows={3}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-[14.5px] outline-none focus:border-rose-500 resize-none" />
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500 resize-none" />
             </label>
           </div>
         </Panel>
@@ -808,24 +808,24 @@ function WorkOrderDetail({ id, onClose, onChanged, onEdit }: { id: string; onClo
                 ? await run('pay', () => api.post(`/work-orders/${o.id}/collect`, { amount: parseAmount(amount), method, sessionId, key: `${Date.now()}` }), 'Seña cobrada')
                 : await run('pay', () => api.post(`/work-orders/${o.id}/deliver`, { sessionId, payments: rest > 0 ? [{ method, amount: rest }] : [] }), 'Encargo entregado');
               if (ok) setMode('');
-            }} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[15px] font-bold flex items-center justify-center gap-2 cursor-pointer">
+            }} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-medio font-bold flex items-center justify-center gap-2 cursor-pointer">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {mode === 'collect' ? 'Cobrar' : rest > 0 ? `Cobrar ${money(rest)} y entregar` : 'Entregar'}
             </button>
           }>
           <div className="space-y-3 pt-1">
             {mode === 'collect' ? (
               <>
-                <p className="text-[14px] text-slate-600">Falta pagar {money(rest)}.</p>
+                <p className="text-medio text-slate-600">Falta pagar {money(rest)}.</p>
                 <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Cuánto deja"
-                  className="w-full h-14 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-[22px] font-bold outline-none focus:border-rose-500" />
+                  className="w-full h-14 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-titulo font-bold outline-none focus:border-rose-500" />
               </>
             ) : (
-              <p className="text-[14px] text-slate-600">{rest > 0 ? `Se cobra el saldo de ${money(rest)}${o.deposit > 0 ? ` (la seña de ${money(o.deposit)} ya está descontada)` : ''}.` : 'Ya está todo pagado.'} Queda registrado como venta.</p>
+              <p className="text-medio text-slate-600">{rest > 0 ? `Se cobra el saldo de ${money(rest)}${o.deposit > 0 ? ` (la seña de ${money(o.deposit)} ya está descontada)` : ''}.` : 'Ya está todo pagado.'} Queda registrado como venta.</p>
             )}
             {(mode === 'collect' || rest > 0) && (
               <div className="grid grid-cols-2 gap-2">
                 {methods.filter((m) => mode === 'deliver' || m.id !== 'DEBT').filter((m) => m.id !== 'DEBT' || o.clientId).map((m) => (
-                  <button key={m.id} onClick={() => setMethod(m.id)} className={`h-11 rounded-xl border-2 text-[14px] font-semibold cursor-pointer ${method === m.id ? 'border-rose-600 bg-rose-50 text-rose-800' : 'border-slate-200 text-slate-700'}`}>{m.id === 'DEBT' ? 'Queda a cuenta' : m.name}</button>
+                  <button key={m.id} onClick={() => setMethod(m.id)} className={`h-11 rounded-xl border-2 text-medio font-semibold cursor-pointer ${method === m.id ? 'border-rose-600 bg-rose-50 text-rose-800' : 'border-slate-200 text-slate-700'}`}>{m.id === 'DEBT' ? 'Queda a cuenta' : m.name}</button>
                 ))}
               </div>
             )}
@@ -866,14 +866,14 @@ function useOwnerKey(): [(reason?: string) => Promise<string | null>, JSX.Elemen
   const panel = req ? (
     <Panel title="Lo autoriza el dueño" onClose={() => close(null)}
       footer={
-        <button disabled={!pass} onClick={() => close(pass)} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[15px] font-bold flex items-center justify-center gap-2 cursor-pointer">
+        <button disabled={!pass} onClick={() => close(pass)} className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-medio font-bold flex items-center justify-center gap-2 cursor-pointer">
           <KeyRound className="w-4 h-4" /> Autorizar
         </button>
       }>
       <form className="space-y-3 pt-1" onSubmit={(e) => { e.preventDefault(); if (pass) close(pass); }}>
-        <p className="text-[14px] text-slate-600">{req.reason || 'Hace falta la clave del administrador.'}</p>
+        <p className="text-medio text-slate-600">{req.reason || 'Hace falta la clave del administrador.'}</p>
         <input type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Clave del administrador"
-          className="w-full h-12 px-4 rounded-xl bg-white border border-slate-300 text-[16px] outline-none focus:border-rose-500" />
+          className="w-full h-12 px-4 rounded-xl bg-white border border-slate-300 text-grande outline-none focus:border-rose-500" />
       </form>
     </Panel>
   ) : null;

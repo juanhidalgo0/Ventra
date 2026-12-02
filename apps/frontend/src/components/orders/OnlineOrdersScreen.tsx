@@ -153,7 +153,7 @@ export default function OnlineOrdersScreen({ modal = false, onClose }: { modal?:
             <div className="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center"><ShoppingBag className="w-5 h-5" /></div>
             <div className="flex-1 min-w-0">
               <h1 className="text-lg font-bold text-slate-900 tracking-tight">Pedidos online</h1>
-              <p className="text-[13px] text-slate-500">Lo que piden tus clientes desde la tienda. Actualizá el estado y avisales por WhatsApp.</p>
+              <p className="text-cuerpo text-slate-500">Lo que piden tus clientes desde la tienda. Actualizá el estado y avisales por WhatsApp.</p>
             </div>
             {modal && (
               <button onClick={onClose} className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center shrink-0 cursor-pointer" aria-label="Cerrar">
@@ -166,7 +166,7 @@ export default function OnlineOrdersScreen({ modal = false, onClose }: { modal?:
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`shrink-0 h-9 px-4 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer ${tab === t.id ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                className={`shrink-0 h-9 px-4 rounded-full text-cuerpo font-semibold border transition-colors cursor-pointer ${tab === t.id ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
               >
                 {t.label}{t.count ? <span className={`ml-1.5 ${tab === t.id ? 'text-rose-100' : 'text-slate-400'}`}>{t.count}</span> : null}
               </button>
@@ -192,8 +192,8 @@ function Empty({ icon: Icon, title, text }: { icon: any; title: string; text: st
   return (
     <div className="flex flex-col items-center text-center px-8 py-16">
       <span className="w-14 h-14 rounded-2xl bg-rose-50 flex items-center justify-center"><Icon className="w-6 h-6 text-rose-600" /></span>
-      <p className="mt-4 text-[15px] font-semibold text-slate-800">{title}</p>
-      <p className="mt-1 text-[13px] text-slate-500 max-w-sm">{text}</p>
+      <p className="mt-4 text-medio font-semibold text-slate-800">{title}</p>
+      <p className="mt-1 text-cuerpo text-slate-500 max-w-sm">{text}</p>
     </div>
   );
 }
@@ -201,7 +201,7 @@ function Empty({ icon: Icon, title, text }: { icon: any; title: string; text: st
 function StageBadge({ stage }: { stage: OrderStage }) {
   const s = STAGES[stage];
   const Icon = s.icon;
-  return <span className={`inline-flex items-center gap-1 text-[11.5px] font-semibold px-2 py-1 rounded-full ${s.cls}`}><Icon className="w-3.5 h-3.5" />{s.label}</span>;
+  return <span className={`inline-flex items-center gap-1 text-chico font-semibold px-2 py-1 rounded-full ${s.cls}`}><Icon className="w-3.5 h-3.5" />{s.label}</span>;
 }
 
 function OrderCard({ order: o, onClick }: { order: StoreOrder; onClick: () => void }) {
@@ -214,15 +214,15 @@ function OrderCard({ order: o, onClick }: { order: StoreOrder; onClick: () => vo
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[15px] font-semibold text-slate-900 truncate">{o.customerName}</p>
-          <p className="text-[12px] text-slate-500">{when(o)}{o.orderCode ? ` · #${o.orderCode}` : ''}</p>
+          <p className="text-medio font-semibold text-slate-900 truncate">{o.customerName}</p>
+          <p className="text-chico text-slate-500">{when(o)}{o.orderCode ? ` · #${o.orderCode}` : ''}</p>
         </div>
         <StageBadge stage={stage} />
       </div>
-      <p className="mt-2 text-[13px] text-slate-600 line-clamp-2">{o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</p>
+      <p className="mt-2 text-cuerpo text-slate-600 line-clamp-2">{o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</p>
       <div className="mt-3 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[12.5px] text-slate-500"><DeliveryIcon className="w-4 h-4" />{deliveryText(o)}</span>
-        <span className="text-[16px] font-bold text-slate-900 tabular-nums">{money(o.total)}</span>
+        <span className="flex items-center gap-1.5 text-chico text-slate-500"><DeliveryIcon className="w-4 h-4" />{deliveryText(o)}</span>
+        <span className="text-grande font-bold text-slate-900 tabular-nums">{money(o.total)}</span>
       </div>
     </button>
   );
@@ -335,50 +335,50 @@ function OrderDetail({ order: o, storeId, onClose, onCharged }: { order: StoreOr
       <div className="relative w-full md:max-w-lg max-h-[92dvh] bg-white rounded-t-[26px] md:rounded-3xl shadow-2xl flex flex-col">
         <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 border-b border-slate-100">
           <div className="min-w-0">
-            <p className="text-[18px] font-bold text-slate-900 truncate">{o.customerName}</p>
-            <p className="text-[12.5px] text-slate-500">{when(o)}{o.orderCode ? ` · Pedido #${o.orderCode}` : ''}</p>
+            <p className="text-grande font-bold text-slate-900 truncate">{o.customerName}</p>
+            <p className="text-chico text-slate-500">{when(o)}{o.orderCode ? ` · Pedido #${o.orderCode}` : ''}</p>
             <div className="mt-2"><StageBadge stage={stage} /></div>
           </div>
           <button onClick={onClose} className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer" aria-label="Cerrar"><X className="w-4 h-4 text-slate-500" /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          <div className="rounded-2xl bg-slate-50 px-4 py-3 space-y-2 text-[13.5px]">
+          <div className="rounded-2xl bg-slate-50 px-4 py-3 space-y-2 text-cuerpo">
             {o.customerPhone && <p className="flex items-center gap-2 text-slate-700"><Phone className="w-4 h-4 text-slate-400" />{o.customerPhone}</p>}
             <p className="flex items-center gap-2 text-slate-700">{o.delivery === 'PICKUP' || !o.delivery ? <StoreIcon className="w-4 h-4 text-slate-400" /> : <Truck className="w-4 h-4 text-slate-400" />}{deliveryText(o)}</p>
             {o.address && <p className="flex items-start gap-2 text-slate-700"><MapPin className="w-4 h-4 text-slate-400 mt-0.5" />{o.address}</p>}
             {o.paymentMethod && <p className="flex items-center gap-2 text-slate-700"><CreditCard className="w-4 h-4 text-slate-400" />Paga con {o.paymentMethod}</p>}
             {o.customerNote && <p className="text-slate-600 italic">"{o.customerNote}"</p>}
-            {o.delivery === 'GODELIVERY' && <p className="text-[12.5px] text-amber-700">El envío lo cobra GoDelivery aparte: no está incluido en el total.</p>}
+            {o.delivery === 'GODELIVERY' && <p className="text-chico text-amber-700">El envío lo cobra GoDelivery aparte: no está incluido en el total.</p>}
           </div>
 
           <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100">
             {o.items.map((i, k) => (
-              <div key={k} className="flex justify-between gap-3 px-4 py-2.5 text-[13.5px]">
-                <span className="text-slate-800">{i.qty} × {i.name}{i.note && <span className="block text-[12.5px] text-amber-700 italic">“{i.note}”</span>}</span>
+              <div key={k} className="flex justify-between gap-3 px-4 py-2.5 text-cuerpo">
+                <span className="text-slate-800">{i.qty} × {i.name}{i.note && <span className="block text-chico text-amber-700 italic">“{i.note}”</span>}</span>
                 <span className="font-medium text-slate-800 tabular-nums shrink-0">{money(i.price * i.qty)}</span>
               </div>
             ))}
             {!!o.discount && (
-              <div className="flex justify-between px-4 py-2.5 text-[13.5px] text-emerald-700"><span>Promos</span><span className="tabular-nums">-{money(o.discount)}</span></div>
+              <div className="flex justify-between px-4 py-2.5 text-cuerpo text-emerald-700"><span>Promos</span><span className="tabular-nums">-{money(o.discount)}</span></div>
             )}
             {!!o.deliveryCost && (
-              <div className="flex justify-between px-4 py-2.5 text-[13.5px] text-slate-600"><span>Envío</span><span className="tabular-nums">{money(o.deliveryCost)}</span></div>
+              <div className="flex justify-between px-4 py-2.5 text-cuerpo text-slate-600"><span>Envío</span><span className="tabular-nums">{money(o.deliveryCost)}</span></div>
             )}
             {o.coupon && (
-              <div className={`flex justify-between px-4 py-2.5 text-[13.5px] ${o.couponProblem ? 'text-red-600' : 'text-emerald-700'}`}><span>Cupón <span className="font-mono font-semibold">{o.coupon.code}</span></span><span className="tabular-nums">-{money(o.coupon.discount)}</span></div>
+              <div className={`flex justify-between px-4 py-2.5 text-cuerpo ${o.couponProblem ? 'text-red-600' : 'text-emerald-700'}`}><span>Cupón <span className="font-mono font-semibold">{o.coupon.code}</span></span><span className="tabular-nums">-{money(o.coupon.discount)}</span></div>
             )}
-            <div className="flex justify-between px-4 py-3 text-[15px] font-bold text-slate-900"><span>Total</span><span className="tabular-nums">{money(o.total || subtotal)}</span></div>
+            <div className="flex justify-between px-4 py-3 text-medio font-bold text-slate-900"><span>Total</span><span className="tabular-nums">{money(o.total || subtotal)}</span></div>
           </div>
           {o.couponProblem && (
-            <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-[13px] text-red-800"><b>Revisá el cupón antes de cobrar:</b> {o.couponProblem}.</p>
+            <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-cuerpo text-red-800"><b>Revisá el cupón antes de cobrar:</b> {o.couponProblem}.</p>
           )}
           {o.priceProblem && (
-            <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-[13px] text-red-800"><b>Revisá los precios antes de cobrar:</b> {o.priceProblem}. Puede ser un cambio de precio reciente o un pedido alterado.</p>
+            <p className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-cuerpo text-red-800"><b>Revisá los precios antes de cobrar:</b> {o.priceProblem}. Puede ser un cambio de precio reciente o un pedido alterado.</p>
           )}
 
           {o.customerPhone && (
-            <a href={waLink(o.customerPhone, customerMessage(o, stage))} target="_blank" rel="noopener noreferrer" className="w-full h-11 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold text-[14px] flex items-center justify-center gap-2">
+            <a href={waLink(o.customerPhone, customerMessage(o, stage))} target="_blank" rel="noopener noreferrer" className="w-full h-11 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold text-medio flex items-center justify-center gap-2">
               <MessageCircle className="w-4 h-4" /> Escribirle por WhatsApp
             </a>
           )}
@@ -386,44 +386,44 @@ function OrderDetail({ order: o, storeId, onClose, onCharged }: { order: StoreOr
 
         <div className="px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] border-t border-slate-100 space-y-2">
           {(accepted || inReview) && (
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-[13px] text-emerald-900">
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-cuerpo text-emerald-900">
               {accepted
                 ? <><b>Ya está en tus Pedidos.</b> Sale en el reparto o se cobra desde ahí (el stock se descuenta en ese momento). Para cancelarlo, cancelalo en Pedidos.</>
                 : <><b>Lo están pasando a Pedidos</b> desde otro equipo.</>}
               {accepted && (
-                <button onClick={toPedidos} className="mt-2 w-full h-10 rounded-xl bg-white border border-emerald-300 text-emerald-800 font-semibold text-[13.5px] flex items-center justify-center gap-2 cursor-pointer">
+                <button onClick={toPedidos} className="mt-2 w-full h-10 rounded-xl bg-white border border-emerald-300 text-emerald-800 font-semibold text-cuerpo flex items-center justify-center gap-2 cursor-pointer">
                   <ClipboardList className="w-4 h-4" /> Ver en Pedidos
                 </button>
               )}
             </div>
           )}
           {reviewable && open && (
-            <button onClick={toPedidos} className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[15px] flex items-center justify-center gap-2 cursor-pointer">
+            <button onClick={toPedidos} className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-medio flex items-center justify-center gap-2 cursor-pointer">
               <ClipboardList className="w-4 h-4" /> Revisarlo en Pedidos
             </button>
           )}
           {hasCaja && workorders && open && !accepted && !inReview && (
-            <button onClick={toWorkOrder} className="w-full h-12 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[15px] flex items-center justify-center gap-2 cursor-pointer">
+            <button onClick={toWorkOrder} className="w-full h-12 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-medio flex items-center justify-center gap-2 cursor-pointer">
               <Printer className="w-4 h-4" /> Pasar a encargo
             </button>
           )}
           {hasCaja && open && !accepted && !inReview && (
-            <button onClick={chargeInPos} className="w-full h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[15px] flex items-center justify-center gap-2 cursor-pointer">
+            <button onClick={chargeInPos} className="w-full h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-medio flex items-center justify-center gap-2 cursor-pointer">
               <ShoppingCart className="w-4 h-4" /> Cobrar en la caja
             </button>
           )}
           {next && (
             <div className="flex gap-2">
-              <button disabled={!!busy} onClick={() => setStage(next.stage, true)} className="flex-1 h-11 rounded-xl bg-slate-900 text-white font-semibold text-[13.5px] disabled:opacity-50 cursor-pointer">
+              <button disabled={!!busy} onClick={() => setStage(next.stage, true)} className="flex-1 h-11 rounded-xl bg-slate-900 text-white font-semibold text-cuerpo disabled:opacity-50 cursor-pointer">
                 {next.label} y avisar
               </button>
-              <button disabled={!!busy} onClick={() => setStage(next.stage)} className="h-11 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-[13.5px] disabled:opacity-50 cursor-pointer" title="Sin avisar al cliente">
+              <button disabled={!!busy} onClick={() => setStage(next.stage)} className="h-11 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-cuerpo disabled:opacity-50 cursor-pointer" title="Sin avisar al cliente">
                 Solo marcar
               </button>
             </div>
           )}
           {open && !accepted && !inReview && (
-            <button disabled={!!busy} onClick={() => { if (window.confirm('¿Cancelar este pedido?')) setStage('CANCELLED', true); }} className="w-full h-10 text-[13px] font-semibold text-red-600 cursor-pointer">
+            <button disabled={!!busy} onClick={() => { if (window.confirm('¿Cancelar este pedido?')) setStage('CANCELLED', true); }} className="w-full h-10 text-cuerpo font-semibold text-red-600 cursor-pointer">
               Cancelar pedido
             </button>
           )}

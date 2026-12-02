@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { PageHeader } from '../ui/Page';
 import toast from 'react-hot-toast';
 import {
   CalendarDays, ChevronLeft, ChevronRight, Plus, Ban, Settings, Clock, User, Phone, MessageCircle, Check, X, Trash2,
@@ -160,7 +161,7 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
     <div className={`inline-flex p-1 rounded-xl ${mobile ? 'bg-white/15' : 'bg-slate-100'}`}>
       {([['agenda', 'Agenda', CalendarDays], ['config', 'Configurar', Settings]] as const).map(([id, text, Icon]) => (
         <button key={id} onClick={() => setTab(id)} data-tour={id === 'config' ? 'agenda-tab-config' : undefined}
-          className={`ag-press transition-colors h-9 px-3.5 rounded-lg text-[13.5px] font-semibold flex items-center gap-1.5 ${tab === id ? (mobile ? 'bg-white text-rose-700' : 'bg-white text-slate-900 shadow-sm') : (mobile ? 'text-white/85' : 'text-slate-500')}`}>
+          className={`ag-press transition-colors h-9 px-3.5 rounded-lg text-cuerpo font-semibold flex items-center gap-1.5 ${tab === id ? (mobile ? 'bg-white text-rose-700' : 'bg-white text-slate-900 shadow-sm') : (mobile ? 'text-white/85' : 'text-slate-500')}`}>
           <Icon className="w-4 h-4" /> {text}
         </button>
       ))}
@@ -168,12 +169,12 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   );
 
   const body = proKey ? (
-    !storeId || !config ? <div className="p-10 text-center text-[14px] text-slate-500">Cargando…</div>
+    !storeId || !config ? <div className="p-10 text-center text-medio text-slate-500">Cargando…</div>
       : !agenda.staff.length ? (
         <div className="p-6 max-w-md mx-auto text-center">
           <CalendarClock className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="mt-3 text-[16px] font-bold text-slate-900">Tu agenda no está disponible</p>
-          <p className="text-[13.5px] text-slate-500 mt-1">No te encontramos entre los profesionales del local. Pedile al dueño que revise tu acceso.</p>
+          <p className="mt-3 text-grande font-bold text-slate-900">Tu agenda no está disponible</p>
+          <p className="text-cuerpo text-slate-500 mt-1">No te encontramos entre los profesionales del local. Pedile al dueño que revise tu acceso.</p>
         </div>
       ) : (
         <>
@@ -184,7 +185,7 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   ) : !storeId ? (
     <PageSetup mobile={mobile} agendaOnly={agendaOnly} onSave={savePage} />
   ) : !config ? (
-    <div className="p-10 text-center text-[14px] text-slate-500">Cargando…</div>
+    <div className="p-10 text-center text-medio text-slate-500">Cargando…</div>
   ) : tab === 'agenda' ? (
     <DayView storeId={storeId} agenda={agenda} businessName={config.businessName} slug={config.subdomain} mobile={mobile} onConfigure={() => setTab('config')} />
   ) : (
@@ -211,12 +212,7 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
       <ProPermsCtx.Provider value={proPerms}>
       <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
         <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <p className="text-[12px] font-semibold tracking-[0.14em] text-rose-600">{(config?.businessName || 'TURNOS').toUpperCase()}</p>
-            <h1 className="text-[26px] font-bold text-slate-900 tracking-tight">{desk ? 'Agenda' : 'Mi agenda'}</h1>
-            {who && <p className="text-[13px] text-slate-500">{who}</p>}
-          </div>
-          <div className="flex items-center gap-2">{proActions}</div>
+          <PageHeader className="w-full" eyebrow={config?.businessName || 'Turnos'} title={desk ? 'Agenda' : 'Mi agenda'} description={who || undefined} actions={proActions} />
         </div>
         <div className="ag-fade">{body}</div>
       </div>
@@ -244,19 +240,15 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
       <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-[12px] font-semibold tracking-[0.14em] text-rose-600">TURNOS ONLINE</p>
-          <h1 className="text-[26px] font-bold text-slate-900 tracking-tight">Agenda</h1>
-          <p className="text-[13px] text-slate-500">{subtitle}</p>
-        </div>
+        <PageHeader eyebrow="Turnos online" title="Agenda" description={subtitle} />
         <div className="flex items-center gap-2">
           {canShare && (
-            <button data-tour="agenda-share" onClick={shareLink} className="ag-press h-10 px-4 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold flex items-center gap-2">
+            <button data-tour="agenda-share" onClick={shareLink} className="ag-press h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center gap-2">
               <Share2 className="w-4 h-4" /> Compartir mi link
             </button>
           )}
           {canPreview && (
-            <button data-tour="agenda-preview" onClick={preview} className="ag-press h-10 px-4 rounded-xl bg-white border border-slate-200 text-[13.5px] font-semibold text-slate-700 flex items-center gap-2">
+            <button data-tour="agenda-preview" onClick={preview} className="ag-press h-10 px-4 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-2">
               <Eye className="w-4 h-4" /> Ver como cliente
             </button>
           )}
@@ -371,8 +363,8 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       <div className={`${mobile ? 'px-4 py-6' : 'p-6 max-w-5xl mx-auto'}`}>
         <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center">
           <ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="mt-3 text-[16px] font-bold text-slate-900">Todavía no tenés servicios</p>
-          <p className="text-[13.5px] text-slate-500 mt-1 max-w-sm mx-auto">Pedile al dueño que te asigne los servicios que hacés (en la agenda, Configurar). Después vas a ver y cargar tus turnos acá.</p>
+          <p className="mt-3 text-grande font-bold text-slate-900">Todavía no tenés servicios</p>
+          <p className="text-cuerpo text-slate-500 mt-1 max-w-sm mx-auto">Pedile al dueño que te asigne los servicios que hacés (en la agenda, Configurar). Después vas a ver y cargar tus turnos acá.</p>
         </div>
       </div>
     );
@@ -383,9 +375,9 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         {agendaOnly && mobile && <GettingStartedCard mobile />}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center">
           <CalendarClock className="w-10 h-10 text-rose-500 mx-auto" />
-          <p className="mt-3 text-[16px] font-bold text-slate-900">Configurá tu agenda</p>
-          <p className="text-[13.5px] text-slate-500 mt-1 max-w-sm mx-auto">Cargá tus servicios (con duración y precio) y quiénes atienden, con sus horarios. Después activás los turnos online y tus clientes reservan desde {agendaOnly ? 'tu página' : 'tu tienda'}.</p>
-          <button onClick={onConfigure} className="mt-4 h-11 px-5 rounded-xl bg-rose-600 text-white text-[14px] font-semibold">Empezar</button>
+          <p className="mt-3 text-grande font-bold text-slate-900">Configurá tu agenda</p>
+          <p className="text-cuerpo text-slate-500 mt-1 max-w-sm mx-auto">Cargá tus servicios (con duración y precio) y quiénes atienden, con sus horarios. Después activás los turnos online y tus clientes reservan desde {agendaOnly ? 'tu página' : 'tu tienda'}.</p>
+          <button onClick={onConfigure} className="mt-4 h-11 px-5 rounded-xl bg-rose-600 text-white text-medio font-semibold">Empezar</button>
         </div>
       </div>
     );
@@ -397,7 +389,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       {!agenda.enabled && !proKey && (
         <button onClick={onConfigure} className="w-full text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3">
           <CalendarClock className="w-5 h-5 text-amber-700 shrink-0" />
-          <span className="flex-1 text-[13.5px] text-amber-900">Los turnos online están apagados: podés cargar turnos a mano, pero tus clientes todavía no pueden reservar. Tocá para activarlos.</span>
+          <span className="flex-1 text-cuerpo text-amber-900">Los turnos online están apagados: podés cargar turnos a mano, pero tus clientes todavía no pueden reservar. Tocá para activarlos.</span>
           <ChevronRight className="w-4 h-4 text-amber-700" />
         </button>
       )}
@@ -414,7 +406,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
           return (
             <button onClick={() => setReminding(true)} className="anim-rise ag-press w-full text-left bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center gap-3">
               <BellRing className="w-5 h-5 text-red-700 shrink-0" />
-              <span className="flex-1 text-[13.5px] text-red-900"><b>{failed === 1 ? 'A 1 cliente no le llegó' : `A ${failed} clientes no les llegó`} el recordatorio de mañana.</b> Tocá para mandarlo vos por WhatsApp.</span>
+              <span className="flex-1 text-cuerpo text-red-900"><b>{failed === 1 ? 'A 1 cliente no le llegó' : `A ${failed} clientes no les llegó`} el recordatorio de mañana.</b> Tocá para mandarlo vos por WhatsApp.</span>
               <ChevronRight className="w-4 h-4 text-red-700" />
             </button>
           );
@@ -422,7 +414,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         return (
           <button onClick={() => setReminding(true)} className="anim-rise ag-press w-full text-left bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-center gap-3">
             <BellRing className="w-5 h-5 text-sky-700 shrink-0" />
-            <span className="flex-1 text-[13.5px] text-sky-900">
+            <span className="flex-1 text-cuerpo text-sky-900">
               <b>Mañana tenés {list.length} turno{list.length === 1 ? '' : 's'}.</b> {left === list.length ? 'Mandales el recordatorio por WhatsApp' : `Faltan ${left} recordatorio${left === 1 ? '' : 's'}`}: así nadie se olvida.
             </span>
             <ChevronRight className="w-4 h-4 text-sky-700" />
@@ -431,7 +423,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       })()}
       {pending > 0 && (
         <button onClick={() => { const first = pendingList[0]; setDay(first.dateKey); setOpen(first); }}
-          className="anim-rise ag-press w-full text-left bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-[13.5px] text-amber-900 font-medium flex items-center gap-3">
+          className="anim-rise ag-press w-full text-left bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-cuerpo text-amber-900 font-medium flex items-center gap-3">
           <span className="flex-1">{pending === 1 ? 'Hay 1 turno por confirmar' : `Hay ${pending} turnos por confirmar`} · el próximo, {dayLabel(pendingList[0].dateKey, true).toLowerCase()} {hhmm(pendingList[0].startMin)}</span>
           <ChevronRight className="w-4 h-4 text-amber-700" />
         </button>
@@ -445,8 +437,8 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
             const n = countFor(k), on = k === day;
             return (
               <button key={k} onClick={() => setDay(k)} className={`ag-press transition-colors ${mobile ? 'h-16' : 'h-14'} min-w-0 rounded-xl flex flex-col items-center justify-center ${on ? 'bg-rose-600 text-white' : k === today ? 'bg-rose-50 text-rose-700' : 'text-slate-700 hover:bg-slate-50'}`}>
-                <span className="text-[11px] font-semibold uppercase opacity-80">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
-                <span className="text-[17px] font-bold leading-tight">{+k.slice(8)}</span>
+                <span className="text-nota font-semibold uppercase opacity-80">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
+                <span className="text-grande font-bold leading-tight">{+k.slice(8)}</span>
                 <span className={`text-nota font-semibold ${on ? 'text-white/85' : 'text-slate-400'}`}>{n ? (mobile ? n : `${n} turno${n === 1 ? '' : 's'}`) : '·'}</span>
               </button>
             );
@@ -457,8 +449,8 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <p className="text-[18px] font-bold text-slate-900">{view === 'week' ? `Semana del ${+monday.slice(8)}/${+monday.slice(5, 7)} al ${+weekDays[6].slice(8)}/${+weekDays[6].slice(5, 7)}` : dayLabel(day)}</p>
-          <p className="text-[12.5px] text-slate-500">
+          <p className="text-grande font-bold text-slate-900">{view === 'week' ? `Semana del ${+monday.slice(8)}/${+monday.slice(5, 7)} al ${+weekDays[6].slice(8)}/${+weekDays[6].slice(5, 7)}` : dayLabel(day)}</p>
+          <p className="text-chico text-slate-500">
             {visible.filter((b) => b.kind === 'booking').length} turnos
             {canCharge && dayCharged ? ` · cobrado ${money(dayCharged)}${dayIncome > dayCharged ? ` de ${money(dayIncome)}` : ''}` : dayIncome ? ` · ${money(dayIncome)}` : ''}
             {day !== today && <button onClick={() => setDay(today)} className="ml-2 font-semibold text-rose-700">Ir a hoy</button>}
@@ -467,11 +459,11 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         <div className="flex gap-2 flex-wrap">
           <div data-tour="agenda-view" className="inline-flex p-1 rounded-xl bg-slate-100">
             {([['day', 'Día'], ['week', 'Semana']] as const).map(([v, t]) => (
-              <button key={v} onClick={() => changeView(v)} className={`ag-press transition-colors h-8 px-3 rounded-lg text-[13px] font-semibold ${view === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>
+              <button key={v} onClick={() => changeView(v)} className={`ag-press transition-colors h-8 px-3 rounded-lg text-cuerpo font-semibold ${view === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>
             ))}
           </div>
-          <button data-tour="agenda-block" onClick={() => setBlocking(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-[13.5px] font-semibold text-slate-700 flex items-center gap-1.5"><Ban className="w-4 h-4" /> Bloquear</button>
-          <button data-tour="agenda-new" onClick={() => setCreating(true)} className="ag-press h-10 px-3.5 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Turno</button>
+          <button data-tour="agenda-block" onClick={() => setBlocking(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><Ban className="w-4 h-4" /> Bloquear</button>
+          <button data-tour="agenda-new" onClick={() => setCreating(true)} className="ag-press h-10 px-3.5 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Turno</button>
         </div>
       </div>
 
@@ -479,7 +471,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         <div data-tour="agenda-staff" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
           {[{ id: 'ALL', name: 'Todos', color: '#0f172a' }, ...staff.map((s) => staffById[s.id])].map((s) => (
             <button key={s.id} onClick={() => setStaffFilter(s.id)}
-              className={`ag-press transition-colors h-9 px-3.5 rounded-full text-[13px] font-semibold border shrink-0 flex items-center gap-1.5 ${staffFilter === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>
+              className={`ag-press transition-colors h-9 px-3.5 rounded-full text-cuerpo font-semibold border shrink-0 flex items-center gap-1.5 ${staffFilter === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>
               {s.id !== 'ALL' && <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />}{s.name}
             </button>
           ))}
@@ -505,8 +497,8 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         ) : visible.length === 0 ? (
           <div className="px-4 py-10 text-center ag-fade">
             <CalendarDays className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="mt-2 text-[13.5px] text-slate-400">No hay turnos {day === today ? 'hoy' : 'este día'}.</p>
-            <button onClick={() => setCreating(true)} className="mt-2 text-[13px] font-semibold text-rose-700">Cargar uno</button>
+            <p className="mt-2 text-cuerpo text-slate-400">No hay turnos {day === today ? 'hoy' : 'este día'}.</p>
+            <button onClick={() => setCreating(true)} className="mt-2 text-cuerpo font-semibold text-rose-700">Cargar uno</button>
           </div>
         ) : visible.map((b, i) => {
           const st = STATUS[b.status];
@@ -520,7 +512,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
             <div key={b.id}>
               {nowLine && (
                 <div className="flex items-center gap-2 px-4 py-1 ag-fade" aria-label="Ahora">
-                  <span className="text-[11px] font-bold text-rose-600 tabular-nums">{hhmm(nowMin)}</span>
+                  <span className="text-nota font-bold text-rose-600 tabular-nums">{hhmm(nowMin)}</span>
                   <span className="relative w-2 h-2 rounded-full bg-rose-600 ag-live" />
                   <span className="flex-1 h-px bg-rose-200" />
                 </div>
@@ -528,31 +520,31 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
               <button onClick={() => setOpen(b)} style={{ '--i': i } as React.CSSProperties}
                 className={`ag-item w-full flex items-stretch gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 active:bg-slate-100 ${flash.has(b.id) ? 'ag-flash' : ''} ${live ? 'bg-emerald-50/50' : ''}`}>
                 <span className={`w-14 shrink-0 transition-opacity ${past ? 'opacity-60' : ''}`}>
-                  <span className="block text-[15px] font-bold text-slate-900 tabular-nums">{hhmm(b.startMin)}</span>
-                  <span className="block text-[11.5px] text-slate-400 tabular-nums">{hhmm(b.endMin)}</span>
+                  <span className="block text-medio font-bold text-slate-900 tabular-nums">{hhmm(b.startMin)}</span>
+                  <span className="block text-chico text-slate-400 tabular-nums">{hhmm(b.endMin)}</span>
                 </span>
                 <span className="w-1 rounded-full shrink-0" style={{ background: color }} />
                 <span className={`flex-1 min-w-0 transition-opacity ${past ? 'opacity-60' : ''}`}>
                   {b.kind === 'block' ? (
                     <>
-                      <span className="block text-[14.5px] font-semibold text-slate-600">Bloqueado{b.reason ? ` · ${b.reason}` : ''}</span>
-                      <span className="block text-[12.5px] text-slate-400">{b.staffId === 'ALL' ? 'Todo el local' : b.staffName}</span>
+                      <span className="block text-medio font-semibold text-slate-600">Bloqueado{b.reason ? ` · ${b.reason}` : ''}</span>
+                      <span className="block text-chico text-slate-400">{b.staffId === 'ALL' ? 'Todo el local' : b.staffName}</span>
                     </>
                   ) : (
                     <>
-                      <span className="flex items-center gap-1.5 text-[14.5px] font-semibold text-slate-900 min-w-0">
+                      <span className="flex items-center gap-1.5 text-medio font-semibold text-slate-900 min-w-0">
                         {live && <span className="relative w-2 h-2 rounded-full bg-emerald-500 shrink-0 ag-live" aria-label="En curso" />}
                         <span className="truncate">{b.customerName}</span>
                       </span>
-                      <span className="block text-[12.5px] text-slate-500 truncate">{live ? 'En curso · ' : ''}{b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}{b.source === 'online' ? ' · online' : ''}</span>
-                      {(() => { const r = reminderInfo(b); return r && !past ? <span className={`flex items-center gap-1 text-[11.5px] font-semibold ${r.cls}`}><MessageCircle className="w-3 h-3" /> {r.text}</span> : null; })()}
+                      <span className="block text-chico text-slate-500 truncate">{live ? 'En curso · ' : ''}{b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}{b.source === 'online' ? ' · online' : ''}</span>
+                      {(() => { const r = reminderInfo(b); return r && !past ? <span className={`flex items-center gap-1 text-chico font-semibold ${r.cls}`}><MessageCircle className="w-3 h-3" /> {r.text}</span> : null; })()}
                     </>
                   )}
                 </span>
                 <span className="shrink-0 self-center">
                   {b.payment
-                    ? <span className="text-[11px] font-semibold px-2 py-1 rounded-full ring-1 ring-inset bg-emerald-50 text-emerald-700 ring-emerald-200 transition-colors">Cobrado</span>
-                    : <span className={`text-[11px] font-semibold px-2 py-1 rounded-full ring-1 ring-inset transition-colors ${st.cls}`}>{st.label}</span>}
+                    ? <span className="text-nota font-semibold px-2 py-1 rounded-full ring-1 ring-inset bg-emerald-50 text-emerald-700 ring-emerald-200 transition-colors">Cobrado</span>
+                    : <span className={`text-nota font-semibold px-2 py-1 rounded-full ring-1 ring-inset transition-colors ${st.cls}`}>{st.label}</span>}
                 </span>
               </button>
             </div>
@@ -560,7 +552,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         })}
       </div>
       )}
-      {view === 'day' && cancelled.length > 0 && <p className="text-[12.5px] text-slate-400 px-1">{cancelled.length} cancelado{cancelled.length === 1 ? '' : 's'} este día</p>}
+      {view === 'day' && cancelled.length > 0 && <p className="text-chico text-slate-400 px-1">{cancelled.length} cancelado{cancelled.length === 1 ? '' : 's'} este día</p>}
 
       {open && <BookingDetail storeId={storeId} agenda={agenda} slug={slug} booking={bookings.find((b) => b.id === open.id) || open} businessName={businessName} onClose={() => setOpen(null)} onMoved={(b) => setDay(b.dateKey)} />}
       {creating && <NewBooking storeId={storeId} agenda={agenda} initialDay={day} onClose={() => setCreating(false)} />}
@@ -627,10 +619,10 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
     return (
       <Modal title="Horario bloqueado" onClose={onClose}
         footer={proId && b.staffId === 'ALL' ? undefined : <button disabled={busy} onClick={async () => { setBusy(true); try { await deleteBooking(storeId, b.id); toast.success('Horario liberado'); onClose(); } catch { toast.error('No se pudo liberar'); setBusy(false); } }} className="w-full h-12 rounded-2xl bg-red-50 text-red-700 font-semibold flex items-center justify-center gap-2"><Trash2 className="w-4 h-4" /> Liberar horario</button>}>
-        <div className="space-y-2 text-[14px] text-slate-700">
+        <div className="space-y-2 text-medio text-slate-700">
           <p><b>{dayLabel(b.dateKey)}</b>, de {hhmm(b.startMin)} a {hhmm(b.endMin)}</p>
           <p>{b.staffId === 'ALL' ? 'Todo el local' : b.staffName}{b.reason ? ` · ${b.reason}` : ''}</p>
-          {proId && b.staffId === 'ALL' && <p className="text-[12.5px] text-slate-400">Lo bloqueó el local: solo el dueño lo puede liberar.</p>}
+          {proId && b.staffId === 'ALL' && <p className="text-chico text-slate-400">Lo bloqueó el local: solo el dueño lo puede liberar.</p>}
         </div>
       </Modal>
     );
@@ -649,57 +641,57 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
       footer={b.status !== 'CANCELLED' && b.status !== 'NO_SHOW' ? (
         b.payment ? (
           <div className="flex items-center gap-3">
-            <span className="flex-1 min-w-0 text-[14px] text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-4 h-4 shrink-0" /> Cobrado {money(b.payment.amount)} · {b.payment.method}</span>
-            {!proKey && <button disabled={busy} onClick={uncharge} className="h-10 px-3 rounded-xl bg-slate-100 text-slate-600 text-[13px] font-semibold shrink-0">Quitar cobro</button>}
+            <span className="flex-1 min-w-0 text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-4 h-4 shrink-0" /> Cobrado {money(b.payment.amount)} · {b.payment.method}</span>
+            {!proKey && <button disabled={busy} onClick={uncharge} className="h-10 px-3 rounded-xl bg-slate-100 text-slate-600 text-cuerpo font-semibold shrink-0">Quitar cobro</button>}
           </div>
         ) : paidInFull(b) ? (
           <div className="flex items-center gap-3">
-            <span className="flex-1 min-w-0 text-[14px] text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-4 h-4 shrink-0" /> Pagado online {money(depositPaid(b))} · Mercado Pago</span>
-            {b.status !== 'DONE' && <button disabled={busy} onClick={() => act('DONE', 'Marcado como atendido')} className="h-10 px-3 rounded-xl bg-sky-50 text-sky-800 text-[13px] font-semibold shrink-0">Atendido</button>}
+            <span className="flex-1 min-w-0 text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-4 h-4 shrink-0" /> Pagado online {money(depositPaid(b))} · Mercado Pago</span>
+            {b.status !== 'DONE' && <button disabled={busy} onClick={() => act('DONE', 'Marcado como atendido')} className="h-10 px-3 rounded-xl bg-sky-50 text-sky-800 text-cuerpo font-semibold shrink-0">Atendido</button>}
           </div>
         ) : canCharge ? (
-          <button onClick={() => setCharging(true)} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99]">
+          <button onClick={() => setCharging(true)} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99]">
             <Banknote className="w-5 h-5" /> Cobrar{b.price ? ` ${money(Math.max(0, b.price - depositPaid(b)))}` : ''}
           </button>
         ) : proKey ? undefined : (
-          <button onClick={chargeInCaja} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99]">
+          <button onClick={chargeInCaja} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99]">
             <ShoppingCart className="w-5 h-5" /> Cobrar en la caja{b.price ? ` ${money(Math.max(0, b.price - depositPaid(b)))}` : ''}
           </button>
         )
       ) : undefined}>
       <div className="space-y-4">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-[12px] font-semibold px-2.5 py-1 rounded-full ring-1 ring-inset ${st.cls}`}>{st.label}</span>
-          {b.code && <span className="text-[12px] font-mono font-semibold text-slate-500 bg-slate-100 rounded-md px-2 py-1">#{b.code}</span>}
-          <span className="text-[12px] text-slate-400">{b.source === 'online' ? 'Reservado desde la tienda' : 'Cargado a mano'}</span>
-          {b.cancelledBy === 'client' && b.status === 'CANCELLED' && <span className="text-[12px] font-semibold text-red-600">Lo canceló el cliente {b.cancelVia === 'whatsapp' ? 'desde el recordatorio de WhatsApp' : 'desde su link'}</span>}
-          {(() => { const r = reminderInfo(b); return r && b.status !== 'CANCELLED' ? <span className={`text-[12px] font-semibold flex items-center gap-1 ${r.cls}`}><MessageCircle className="w-3.5 h-3.5" /> {r.text}{b.reminder?.status === 'failed' && b.reminder.error ? ` (${b.reminder.error})` : ''}</span> : null; })()}
-          {(b.cancelledBy as string) === 'expired' && b.status === 'CANCELLED' && <span className="text-[12px] font-semibold text-slate-500">No pagó a tiempo</span>}
+          <span className={`text-chico font-semibold px-2.5 py-1 rounded-full ring-1 ring-inset ${st.cls}`}>{st.label}</span>
+          {b.code && <span className="text-chico font-mono font-semibold text-slate-500 bg-slate-100 rounded-md px-2 py-1">#{b.code}</span>}
+          <span className="text-chico text-slate-400">{b.source === 'online' ? 'Reservado desde la tienda' : 'Cargado a mano'}</span>
+          {b.cancelledBy === 'client' && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-red-600">Lo canceló el cliente {b.cancelVia === 'whatsapp' ? 'desde el recordatorio de WhatsApp' : 'desde su link'}</span>}
+          {(() => { const r = reminderInfo(b); return r && b.status !== 'CANCELLED' ? <span className={`text-chico font-semibold flex items-center gap-1 ${r.cls}`}><MessageCircle className="w-3.5 h-3.5" /> {r.text}{b.reminder?.status === 'failed' && b.reminder.error ? ` (${b.reminder.error})` : ''}</span> : null; })()}
+          {(b.cancelledBy as string) === 'expired' && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-slate-500">No pagó a tiempo</span>}
           {b.deposit && (depositPaid(b)
-            ? <span className="text-[12px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">{paidInFull(b) ? 'Pagado online' : 'Seña pagada'} {money(depositPaid(b))} · Mercado Pago</span>
-            : b.status === 'AWAITING_PAYMENT' ? <span className="text-[12px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700">Pago online de {money(b.deposit.amount)} sin pagar todavía</span> : null)}
-          {b.payAt === 'local' && !b.payment && <span className="text-[12px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">Paga en el local</span>}
-          {b.deposit?.refundNeeded && b.status === 'CANCELLED' && <span className="text-[12px] font-semibold text-red-600">{b.cancelledBy === 'client' ? `Pagó ${money(depositPaid(b))} por Mercado Pago y canceló: devolvéselo desde tu cuenta de Mercado Pago` : b.cancelledBy === 'owner' || !b.cancelledBy ? `Pagó ${money(depositPaid(b))} por Mercado Pago y lo cancelaste: devolvéselo o dale otro turno` : 'Pagó tarde y el horario ya estaba ocupado: reprogramalo o devolvele el pago'}</span>}
-          {!b.deposit?.refundNeeded && b.status === 'CANCELLED' && b.cancelledBy === 'client' && depositPaid(b) > 0 && <span className="text-[12px] font-semibold text-emerald-700">Canceló: la seña de {money(depositPaid(b))} queda para vos</span>}
-          {b.seriesId && <span className="text-[12px] font-semibold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700">Turno fijo</span>}
-          {b.movedFrom && <span className={`text-[12px] ${b.movedBy === 'client' ? 'font-semibold text-sky-700' : 'text-slate-400'}`}>{b.movedBy === 'client' ? 'El cliente lo cambió desde su link' : 'Reprogramado'} (antes {dayLabel(b.movedFrom.dateKey, true)} {hhmm(b.movedFrom.startMin)})</span>}
-          {b.cancelledBy === 'unpaid' && b.status === 'CANCELLED' && <span className="text-[12px] font-semibold text-slate-500">No completó el pago</span>}
+            ? <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">{paidInFull(b) ? 'Pagado online' : 'Seña pagada'} {money(depositPaid(b))} · Mercado Pago</span>
+            : b.status === 'AWAITING_PAYMENT' ? <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700">Pago online de {money(b.deposit.amount)} sin pagar todavía</span> : null)}
+          {b.payAt === 'local' && !b.payment && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">Paga en el local</span>}
+          {b.deposit?.refundNeeded && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-red-600">{b.cancelledBy === 'client' ? `Pagó ${money(depositPaid(b))} por Mercado Pago y canceló: devolvéselo desde tu cuenta de Mercado Pago` : b.cancelledBy === 'owner' || !b.cancelledBy ? `Pagó ${money(depositPaid(b))} por Mercado Pago y lo cancelaste: devolvéselo o dale otro turno` : 'Pagó tarde y el horario ya estaba ocupado: reprogramalo o devolvele el pago'}</span>}
+          {!b.deposit?.refundNeeded && b.status === 'CANCELLED' && b.cancelledBy === 'client' && depositPaid(b) > 0 && <span className="text-chico font-semibold text-emerald-700">Canceló: la seña de {money(depositPaid(b))} queda para vos</span>}
+          {b.seriesId && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700">Turno fijo</span>}
+          {b.movedFrom && <span className={`text-chico ${b.movedBy === 'client' ? 'font-semibold text-sky-700' : 'text-slate-400'}`}>{b.movedBy === 'client' ? 'El cliente lo cambió desde su link' : 'Reprogramado'} (antes {dayLabel(b.movedFrom.dateKey, true)} {hhmm(b.movedFrom.startMin)})</span>}
+          {b.cancelledBy === 'unpaid' && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-slate-500">No completó el pago</span>}
         </div>
-        <div className="rounded-2xl bg-slate-50 p-4 space-y-2.5 text-[14px] text-slate-700">
+        <div className="rounded-2xl bg-slate-50 p-4 space-y-2.5 text-medio text-slate-700">
           <p className="flex items-center gap-2.5"><CalendarDays className="w-4 h-4 text-slate-400" /> {dayLabel(b.dateKey)}, {hhmm(b.startMin)} a {hhmm(b.endMin)}</p>
           <p className="flex items-center gap-2.5"><ClipboardList className="w-4 h-4 text-slate-400" /> {b.serviceName}{b.price ? ` · ${money(b.price)}` : ''}</p>
           {b.staffName && <p className="flex items-center gap-2.5"><User className="w-4 h-4 text-slate-400" /> {b.staffName}</p>}
           {b.customerPhone && perms.phones && <p className="flex items-center gap-2.5"><Phone className="w-4 h-4 text-slate-400" /> <a className="text-rose-700 font-medium" href={`tel:${b.customerPhone}`}>{b.customerPhone}</a></p>}
           {b.customerEmail && perms.phones && <p className="flex items-center gap-2.5"><Mail className="w-4 h-4 text-slate-400" /> <a className="text-rose-700 font-medium break-all" href={`mailto:${b.customerEmail}`}>{b.customerEmail}</a></p>}
-          {b.customerNote && <p className="text-[13px] text-slate-500 whitespace-pre-line border-t border-slate-200 pt-2.5">“{b.customerNote}”</p>}
+          {b.customerNote && <p className="text-cuerpo text-slate-500 whitespace-pre-line border-t border-slate-200 pt-2.5">“{b.customerNote}”</p>}
         </div>
 
         {b.customerPhone && perms.phones && (
           <div>
             <p className={label}>Avisarle por WhatsApp</p>
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => wa('confirm')} className="h-11 rounded-xl bg-[#1FAF55] text-white text-[13.5px] font-semibold flex items-center justify-center gap-1.5"><MessageCircle className="w-4 h-4" /> Confirmación</button>
-              <button onClick={() => wa('remind')} className="h-11 rounded-xl bg-emerald-50 text-emerald-800 text-[13.5px] font-semibold flex items-center justify-center gap-1.5"><Clock className="w-4 h-4" /> Recordatorio</button>
+              <button onClick={() => wa('confirm')} className="h-11 rounded-xl bg-[#1FAF55] text-white text-cuerpo font-semibold flex items-center justify-center gap-1.5"><MessageCircle className="w-4 h-4" /> Confirmación</button>
+              <button onClick={() => wa('remind')} className="h-11 rounded-xl bg-emerald-50 text-emerald-800 text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Clock className="w-4 h-4" /> Recordatorio</button>
             </div>
           </div>
         )}
@@ -707,10 +699,10 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
         <div>
           <p className={label}>Estado</p>
           <div className="grid grid-cols-2 gap-2">
-            {b.status === 'AWAITING_PAYMENT' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado sin pago online')} className="h-11 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar sin pagar</button>}
-            {b.status === 'PENDING' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado')} className="h-11 rounded-xl bg-rose-600 text-white text-[13.5px] font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar</button>}
-            {b.status !== 'DONE' && b.status !== 'CANCELLED' && <button disabled={busy} onClick={() => act('DONE', 'Marcado como atendido')} className="h-11 rounded-xl bg-sky-50 text-sky-800 text-[13.5px] font-semibold">Atendido</button>}
-            {upcoming && <button disabled={busy} onClick={() => act('NO_SHOW', 'Marcado: no vino')} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-[13.5px] font-semibold">No vino</button>}
+            {b.status === 'AWAITING_PAYMENT' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado sin pago online')} className="h-11 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar sin pagar</button>}
+            {b.status === 'PENDING' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado')} className="h-11 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar</button>}
+            {b.status !== 'DONE' && b.status !== 'CANCELLED' && <button disabled={busy} onClick={() => act('DONE', 'Marcado como atendido')} className="h-11 rounded-xl bg-sky-50 text-sky-800 text-cuerpo font-semibold">Atendido</button>}
+            {upcoming && <button disabled={busy} onClick={() => act('NO_SHOW', 'Marcado: no vino')} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">No vino</button>}
             {upcoming && (
               <button disabled={busy} onClick={async () => {
                 if (!(await ask({ title: '¿Cancelar este turno?', message: depositPaid(b) ? `El horario queda libre. Pagó ${money(depositPaid(b))} online: devolvéselo desde tu cuenta de Mercado Pago.` : 'El horario queda libre para otro cliente.', confirmLabel: 'Cancelar turno', cancelLabel: 'Volver', danger: true }))) return;
@@ -723,11 +715,11 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
                   }
                 }
                 offerWa('cancel', b);
-              }} className="h-11 rounded-xl bg-red-50 text-red-700 text-[13.5px] font-semibold">Cancelar turno</button>
+              }} className="h-11 rounded-xl bg-red-50 text-red-700 text-cuerpo font-semibold">Cancelar turno</button>
             )}
-            {!upcoming && <button disabled={busy} onClick={reactivate} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-[13.5px] font-semibold">Volver a confirmado</button>}
+            {!upcoming && <button disabled={busy} onClick={reactivate} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">Volver a confirmado</button>}
             {!b.payment && b.status !== 'DONE' && (
-              <button disabled={busy} onClick={() => setMoving(true)} className="ag-press h-11 rounded-xl bg-slate-100 text-slate-700 text-[13.5px] font-semibold flex items-center justify-center gap-1.5"><CalendarClock className="w-4 h-4" /> Reprogramar</button>
+              <button disabled={busy} onClick={() => setMoving(true)} className="ag-press h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold flex items-center justify-center gap-1.5"><CalendarClock className="w-4 h-4" /> Reprogramar</button>
             )}
           </div>
         </div>
@@ -756,13 +748,13 @@ function ChargeSheet({ storeId, booking: b, onClose, onDone }: { storeId: string
   };
   return (
     <Modal title="Cobrar turno" onClose={onClose}
-      footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-[15px] font-semibold disabled:opacity-60">{busy ? 'Guardando…' : value > 0 ? `Cobrar ${money(value)}` : 'Guardar'}</button>}>
+      footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold disabled:opacity-60">{busy ? 'Guardando…' : value > 0 ? `Cobrar ${money(value)}` : 'Guardar'}</button>}>
       <div className="space-y-4">
-        <p className="text-[13.5px] text-slate-500">{b.customerName} · {b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}</p>
+        <p className="text-cuerpo text-slate-500">{b.customerName} · {b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}</p>
         <div>
           <label className={label}>Monto</label>
           <div className="flex items-center h-14 rounded-xl bg-slate-50 border border-slate-200 focus-within:border-rose-500 focus-within:bg-white px-3">
-            <span className="text-[20px] font-bold text-slate-400 mr-1">$</span>
+            <span className="text-titulo font-bold text-slate-400 mr-1">$</span>
             <input autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.,]/g, ''))} className="flex-1 min-w-0 bg-transparent text-[24px] font-bold text-slate-900 outline-none tabular-nums" />
           </div>
         </div>
@@ -770,7 +762,7 @@ function ChargeSheet({ storeId, booking: b, onClose, onDone }: { storeId: string
           <label className={label}>Medio de pago</label>
           <div className="grid grid-cols-2 gap-2">
             {PAY_METHODS.map((m) => (
-              <button key={m} onClick={() => setMethod(m)} className={`h-11 rounded-xl text-[13.5px] font-semibold border ${method === m ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-200'}`}>{m}</button>
+              <button key={m} onClick={() => setMethod(m)} className={`h-11 rounded-xl text-cuerpo font-semibold border ${method === m ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-200'}`}>{m}</button>
             ))}
           </div>
         </div>
@@ -818,8 +810,8 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
           <span />
           {days.map((k) => (
             <button key={k} onClick={() => onDay(k)} className={`ag-press py-2 text-center ${k === today ? 'text-rose-700' : 'text-slate-600'} hover:bg-slate-50`}>
-              <span className="block text-[11px] font-semibold uppercase">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
-              <span className={`inline-flex w-7 h-7 items-center justify-center rounded-full text-[14px] font-bold ${k === today ? 'bg-rose-600 text-white' : ''}`}>{+k.slice(8)}</span>
+              <span className="block text-nota font-semibold uppercase">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
+              <span className={`inline-flex w-7 h-7 items-center justify-center rounded-full text-medio font-bold ${k === today ? 'bg-rose-600 text-white' : ''}`}>{+k.slice(8)}</span>
             </button>
           ))}
         </div>
@@ -852,7 +844,7 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
                     <button key={b.id} onClick={() => onOpen(b)} style={{ '--i': i, top: top(b.startMin) + 1, height: h, left: `calc(${(l / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)`, background: `${color}1f`, borderLeft: `3px solid ${color}` } as React.CSSProperties}
                       className={`ag-item absolute rounded-md px-1.5 py-0.5 text-left overflow-hidden hover:brightness-95 transition ${faded ? 'opacity-60' : ''}`}
                       title={`${hhmm(b.startMin)} ${b.customerName} · ${b.serviceName}`}>
-                      <span className="block text-[11px] font-bold text-slate-900 truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
+                      <span className="block text-nota font-bold text-slate-900 truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
                       {h > 30 && <span className="block text-nota text-slate-600 truncate leading-tight">{b.serviceName}</span>}
                       {b.payment && h > 44 && <span className="block text-nota font-semibold text-emerald-700">Cobrado</span>}
                     </button>
@@ -886,18 +878,18 @@ function RemindersSheet({ storeId, businessName, slug, list, onClose }: { storeI
   return (
     <Modal title="Recordatorios de mañana" onClose={onClose}>
       <div className="space-y-3">
-        <p className="text-[13px] text-slate-500">Tocá cada uno: se abre WhatsApp con el mensaje listo y el link para que vea o cancele su turno. {done ? `Mandados: ${done} de ${list.length}.` : ''}</p>
+        <p className="text-cuerpo text-slate-500">Tocá cada uno: se abre WhatsApp con el mensaje listo y el link para que vea o cancele su turno. {done ? `Mandados: ${done} de ${list.length}.` : ''}</p>
         <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
           {list.map((b, i) => {
             const ok = !!b.remindedAt || sent.has(b.id);
             return (
               <div key={b.id} style={{ '--i': i } as React.CSSProperties} className="ag-item flex items-center gap-3 px-3.5 py-3">
-                <span className="w-12 shrink-0 text-[14px] font-bold text-slate-900 tabular-nums">{hhmm(b.startMin)}</span>
+                <span className="w-12 shrink-0 text-medio font-bold text-slate-900 tabular-nums">{hhmm(b.startMin)}</span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[14px] font-semibold text-slate-900 truncate">{b.customerName}</span>
-                  <span className="block text-[12px] text-slate-500 truncate">{b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}</span>
+                  <span className="block text-medio font-semibold text-slate-900 truncate">{b.customerName}</span>
+                  <span className="block text-chico text-slate-500 truncate">{b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}</span>
                 </span>
-                <button onClick={() => send(b)} className={`ag-press h-9 px-3 rounded-xl text-[12.5px] font-semibold flex items-center gap-1.5 shrink-0 transition-colors ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-[#1FAF55] text-white'}`}>
+                <button onClick={() => send(b)} className={`ag-press h-9 px-3 rounded-xl text-chico font-semibold flex items-center gap-1.5 shrink-0 transition-colors ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-[#1FAF55] text-white'}`}>
                   {ok ? <><Check className="w-4 h-4" /> Enviado</> : <><MessageCircle className="w-4 h-4" /> WhatsApp</>}
                 </button>
               </div>
@@ -948,13 +940,13 @@ function RescheduleSheet({ storeId, agenda, booking: b, onClose, onDone }: { sto
     <Modal title="Reprogramar turno" onClose={onClose}
       footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white font-semibold disabled:opacity-60">{busy ? 'Guardando…' : 'Mover turno'}</button>}>
       <div className="space-y-4">
-        <p className="text-[13.5px] text-slate-500">{b.customerName} · {b.serviceName} · ahora {dayLabel(b.dateKey, true).toLowerCase()} {hhmm(b.startMin)}</p>
+        <p className="text-cuerpo text-slate-500">{b.customerName} · {b.serviceName} · ahora {dayLabel(b.dateKey, true).toLowerCase()} {hhmm(b.startMin)}</p>
         {staffAll.length > 1 && (
           <div>
             <span className={label}>{cap1(AGENDA_WORDS[detectAgendaKind(agenda)].staffUno)}</span>
             <div className="flex flex-wrap gap-2">
               {staffAll.map((s) => (
-                <button key={s.id} onClick={() => { setStaffId(s.id); setStart(null); }} className={`ag-press h-9 px-3.5 rounded-full text-[13px] font-semibold border ${staffId === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{s.name}</button>
+                <button key={s.id} onClick={() => { setStaffId(s.id); setStart(null); }} className={`ag-press h-9 px-3.5 rounded-full text-cuerpo font-semibold border ${staffId === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{s.name}</button>
               ))}
             </div>
           </div>
@@ -967,13 +959,13 @@ function RescheduleSheet({ storeId, agenda, booking: b, onClose, onDone }: { sto
           ) : slots.length ? (
             <div key={`${staffId}-${day}`} className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
               {slots.map((t, i) => (
-                <button key={t} style={{ '--i': i } as React.CSSProperties} onClick={() => { setStart(t); setCustom(''); }} className={`ag-item ag-press transition-colors h-10 rounded-lg text-[13.5px] font-semibold tabular-nums border ${start === t && !custom ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>{hhmm(t)}</button>
+                <button key={t} style={{ '--i': i } as React.CSSProperties} onClick={() => { setStart(t); setCustom(''); }} className={`ag-item ag-press transition-colors h-10 rounded-lg text-cuerpo font-semibold tabular-nums border ${start === t && !custom ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>{hhmm(t)}</button>
               ))}
             </div>
-          ) : <p className="text-[13px] text-slate-400">No quedan horarios libres ese día.</p>}
-          <div className="mt-2 flex items-center gap-2 text-[12.5px] text-slate-500">
+          ) : <p className="text-cuerpo text-slate-400">No quedan horarios libres ese día.</p>}
+          <div className="mt-2 flex items-center gap-2 text-chico text-slate-500">
             Otro horario:
-            <input type="time" value={custom} onChange={(e) => setCustom(e.target.value)} className="h-9 px-2 rounded-lg border border-slate-200 text-[14px]" />
+            <input type="time" value={custom} onChange={(e) => setCustom(e.target.value)} className="h-9 px-2 rounded-lg border border-slate-200 text-medio" />
           </div>
         </div>
       </div>
@@ -989,7 +981,7 @@ function DayPicker({ value, onChange, days = 30 }: { value: string; onChange: (k
       {Array.from({ length: days }, (_, i) => addDays(today, i)).map((k) => (
         <button key={k} onClick={() => onChange(k)} className={`ag-press transition-colors w-14 h-14 shrink-0 rounded-xl flex flex-col items-center justify-center border ${k === value ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>
           <span className="text-nota font-semibold uppercase opacity-80">{i18nShort(k)}</span>
-          <span className="text-[16px] font-bold leading-tight">{+k.slice(8)}</span>
+          <span className="text-grande font-bold leading-tight">{+k.slice(8)}</span>
         </button>
       ))}
     </div>
@@ -1073,7 +1065,7 @@ function NewBooking({ storeId, agenda, initialDay, onClose }: { storeId: string;
             <span className={label}>{cap1(AGENDA_WORDS[detectAgendaKind(agenda)].staffUno)}</span>
             <div className="flex flex-wrap gap-2">
               {staffOk.map((s) => (
-                <button key={s.id} onClick={() => setStaffId(s.id)} className={`h-9 px-3.5 rounded-full text-[13px] font-semibold border ${staff?.id === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{s.name}</button>
+                <button key={s.id} onClick={() => setStaffId(s.id)} className={`h-9 px-3.5 rounded-full text-cuerpo font-semibold border ${staff?.id === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{s.name}</button>
               ))}
             </div>
           </div>
@@ -1089,13 +1081,13 @@ function NewBooking({ storeId, agenda, initialDay, onClose }: { storeId: string;
           ) : slots.length ? (
             <div key={`${serviceId}-${staff?.id}-${day}`} className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
               {slots.map((t, i) => (
-                <button key={t} style={{ '--i': i } as React.CSSProperties} onClick={() => { setStart(t); setCustom(''); }} className={`ag-item ag-press transition-colors h-10 rounded-lg text-[13.5px] font-semibold tabular-nums border ${start === t && !custom ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>{hhmm(t)}</button>
+                <button key={t} style={{ '--i': i } as React.CSSProperties} onClick={() => { setStart(t); setCustom(''); }} className={`ag-item ag-press transition-colors h-10 rounded-lg text-cuerpo font-semibold tabular-nums border ${start === t && !custom ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>{hhmm(t)}</button>
               ))}
             </div>
-          ) : <p className="text-[13px] text-slate-400">No quedan horarios libres ese día.</p>}
-          <div className="mt-2 flex items-center gap-2 text-[12.5px] text-slate-500">
+          ) : <p className="text-cuerpo text-slate-400">No quedan horarios libres ese día.</p>}
+          <div className="mt-2 flex items-center gap-2 text-chico text-slate-500">
             Otro horario:
-            <input type="time" value={custom} onChange={(e) => setCustom(e.target.value)} className="h-9 px-2 rounded-lg border border-slate-200 text-[14px]" />
+            <input type="time" value={custom} onChange={(e) => setCustom(e.target.value)} className="h-9 px-2 rounded-lg border border-slate-200 text-medio" />
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
@@ -1107,13 +1099,13 @@ function NewBooking({ storeId, agenda, initialDay, onClose }: { storeId: string;
           <span className={label}>Repetir</span>
           <div className="flex flex-wrap gap-1.5">
             {([[0, 'No se repite'], [1, 'Cada semana'], [2, 'Cada 2 semanas']] as const).map(([v, t]) => (
-              <button key={v} onClick={() => setEvery(v)} className={`ag-press h-9 px-3.5 rounded-full text-[13px] font-semibold border ${every === v ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{t}</button>
+              <button key={v} onClick={() => setEvery(v)} className={`ag-press h-9 px-3.5 rounded-full text-cuerpo font-semibold border ${every === v ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{t}</button>
             ))}
           </div>
           {every > 0 && (
-            <div className="mt-2 anim-rise flex items-center gap-2 text-[13px] text-slate-600 flex-wrap">
+            <div className="mt-2 anim-rise flex items-center gap-2 text-cuerpo text-slate-600 flex-wrap">
               Turno fijo, {DAY_NAMES[weekday(day)].toLowerCase()} {custom || (start != null ? hhmm(start) : '…')} hs,
-              <select className="h-9 px-2 rounded-lg border border-slate-200 bg-white text-[13.5px]" value={times} onChange={(e) => setTimes(Number(e.target.value))}>
+              <select className="h-9 px-2 rounded-lg border border-slate-200 bg-white text-cuerpo" value={times} onChange={(e) => setTimes(Number(e.target.value))}>
                 {[4, 8, 12, 16, 26].map((n) => <option key={n} value={n}>{n} veces</option>)}
               </select>
               <span className="text-slate-400">(hasta {dayLabel(addDays(day, every * 7 * (times - 1)), true)})</span>
@@ -1179,27 +1171,27 @@ function NewBlock({ storeId, agenda, initialDay, onClose }: { storeId: string; a
   return (
     <Modal title="Bloquear horario" onClose={onClose} footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-slate-900 text-white font-semibold disabled:opacity-60">Bloquear</button>}>
       <div className="space-y-4">
-        <p className="text-[13px] text-slate-500">Nadie va a poder reservar en ese horario (almuerzo, trámite, día libre).</p>
+        <p className="text-cuerpo text-slate-500">Nadie va a poder reservar en ese horario (almuerzo, trámite, día libre).</p>
         {!proId && <div>
           <span className={label}>Quién</span>
           <div className="flex flex-wrap gap-2">
             {[{ id: 'ALL', name: 'Todo el local' }, ...staff].map((s) => (
-              <button key={s.id} onClick={() => setStaffId(s.id)} className={`h-9 px-3.5 rounded-full text-[13px] font-semibold border ${staffId === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{s.name}</button>
+              <button key={s.id} onClick={() => setStaffId(s.id)} className={`h-9 px-3.5 rounded-full text-cuerpo font-semibold border ${staffId === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{s.name}</button>
             ))}
           </div>
         </div>}
         <div className="inline-flex p-1 rounded-xl bg-slate-100">
           {([[false, 'Un día'], [true, 'Varios días (vacaciones)']] as const).map(([v, t]) => (
-            <button key={String(v)} onClick={() => setSeveral(v)} className={`ag-press h-8 px-3 rounded-lg text-[13px] font-semibold ${several === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>
+            <button key={String(v)} onClick={() => setSeveral(v)} className={`ag-press h-8 px-3 rounded-lg text-cuerpo font-semibold ${several === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>
           ))}
         </div>
         <div><span className={label}>{several ? 'Desde' : 'Día'}</span><DayPicker value={day} onChange={(k) => { setDay(k); if (untilDay < k) setUntilDay(k); }} days={90} /></div>
         {several && <div><span className={label}>Hasta (inclusive)</span><DayPicker value={untilDay} onChange={setUntilDay} days={120} /></div>}
-        {!several && <label className="flex items-center gap-2 text-[14px] text-slate-700"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="w-4 h-4 accent-rose-600" /> Todo el día</label>}
+        {!several && <label className="flex items-center gap-2 text-medio text-slate-700"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="w-4 h-4 accent-rose-600" /> Todo el día</label>}
         {!allDay && !several && (
-          <div className="flex items-center gap-2 text-[13px] text-slate-500">
-            De <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 px-2 rounded-lg border border-slate-200 text-[14px]" />
-            a <input type="time" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 px-2 rounded-lg border border-slate-200 text-[14px]" />
+          <div className="flex items-center gap-2 text-cuerpo text-slate-500">
+            De <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 px-2 rounded-lg border border-slate-200 text-medio" />
+            a <input type="time" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 px-2 rounded-lg border border-slate-200 text-medio" />
           </div>
         )}
         <div><span className={label}>Motivo (opcional)</span><input className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Almuerzo" /></div>
@@ -1224,7 +1216,7 @@ function ProTools({ storeId, staff, slug, mobile }: { storeId: string; staff: Ag
       else { await navigator.clipboard.writeText(`${text} ${link}`); toast.success('Link copiado: pegalo en tu Instagram o WhatsApp'); }
     } catch (err: any) { if (err?.name !== 'AbortError') toast.error('No se pudo compartir'); }
   };
-  const chip = 'ag-press h-9 px-3.5 rounded-full bg-white border border-slate-200 text-[13px] font-semibold text-slate-700 flex items-center gap-1.5 shrink-0';
+  const chip = 'ag-press h-9 px-3.5 rounded-full bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5 shrink-0';
   return (
     <div className={`${mobile ? 'px-4 pt-4' : 'px-6 pt-4 max-w-5xl mx-auto'} flex gap-2 overflow-x-auto no-scrollbar`}>
       <button onClick={share} className={chip}><Share2 className="w-4 h-4 text-rose-600" /> Mi link de reservas</button>
@@ -1249,7 +1241,7 @@ function MyHoursSheet({ staff, onClose }: { staff: AgendaStaff; onClose: () => v
   };
   return (
     <Modal title="Mi horario" onClose={onClose} footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white font-semibold disabled:opacity-60">{busy ? 'Guardando…' : 'Guardar mi horario'}</button>}>
-      <p className="text-[13px] text-slate-500 mb-3">Los días y horas en que atendés. Para un día suelto o vacaciones, usá <b>Bloquear</b>.</p>
+      <p className="text-cuerpo text-slate-500 mb-3">Los días y horas en que atendés. Para un día suelto o vacaciones, usá <b>Bloquear</b>.</p>
       <HoursEditor hours={hours} onChange={setHours} />
     </Modal>
   );
@@ -1269,21 +1261,21 @@ function MyNumbersSheet({ storeId, staff, onClose }: { storeId: string; staff: A
   const rows: [string, string][] = [['Esta semana', monday], ['Este mes', monthFrom]];
   return (
     <Modal title="Mis números" onClose={onClose}>
-      {!list ? <p className="text-[13px] text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Cargando…</p> : (
+      {!list ? <p className="text-cuerpo text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Cargando…</p> : (
         <div className="space-y-3">
           {rows.map(([t, from]) => {
             const p = payoutFor(pay, list, from, today);
             return (
               <div key={t} className="rounded-2xl bg-slate-50 p-4">
-                <p className="text-[12.5px] font-semibold text-slate-500 uppercase tracking-wide">{t}</p>
-                <p className="mt-1 text-[14px] text-slate-700">{p.count} turno{p.count === 1 ? '' : 's'} atendido{p.count === 1 ? '' : 's'} · {money(p.revenue)}</p>
-                {pay?.mode === 'commission' && <p className="mt-1 text-[18px] font-bold text-emerald-700">Te toca {money(p.toStaff)} <span className="text-[12.5px] font-medium text-slate-500">({pay.pct}%)</span></p>}
-                {pay?.mode === 'chair' && <p className="mt-1 text-[14px] text-slate-700">Alquiler del sillón: <b>{money(p.rent)}</b> · te queda <b className="text-emerald-700">{money(p.toStaff)}</b></p>}
+                <p className="text-chico font-semibold text-slate-500 uppercase tracking-wide">{t}</p>
+                <p className="mt-1 text-medio text-slate-700">{p.count} turno{p.count === 1 ? '' : 's'} atendido{p.count === 1 ? '' : 's'} · {money(p.revenue)}</p>
+                {pay?.mode === 'commission' && <p className="mt-1 text-grande font-bold text-emerald-700">Te toca {money(p.toStaff)} <span className="text-chico font-medium text-slate-500">({pay.pct}%)</span></p>}
+                {pay?.mode === 'chair' && <p className="mt-1 text-medio text-slate-700">Alquiler del sillón: <b>{money(p.rent)}</b> · te queda <b className="text-emerald-700">{money(p.toStaff)}</b></p>}
               </div>
             );
           })}
-          {!pay && <p className="text-[12.5px] text-slate-400">El local todavía no cargó cómo cobrás (comisión o alquiler): por ahora ves lo que atendiste.</p>}
-          <p className="text-[11.5px] text-slate-400">Cuentan los turnos marcados como atendidos o cobrados, hasta hoy.</p>
+          {!pay && <p className="text-chico text-slate-400">El local todavía no cargó cómo cobrás (comisión o alquiler): por ahora ves lo que atendiste.</p>}
+          <p className="text-chico text-slate-400">Cuentan los turnos marcados como atendidos o cobrados, hasta hoy.</p>
         </div>
       )}
     </Modal>
@@ -1306,8 +1298,8 @@ function Card({ icon: Icon, title, hint, children, action, tour }: { icon: any; 
       <div className="flex items-start gap-3 mb-3">
         <span className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center shrink-0"><Icon className="w-[18px] h-[18px] text-rose-600" /></span>
         <div className="flex-1 min-w-0">
-          <p className="text-[15px] font-bold text-slate-900">{title}</p>
-          {hint && <p className="text-[12.5px] text-slate-500">{hint}</p>}
+          <p className="text-medio font-bold text-slate-900">{title}</p>
+          {hint && <p className="text-chico text-slate-500">{hint}</p>}
         </div>
         {action}
       </div>
@@ -1384,12 +1376,12 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
       <div>
         <label className={label}>Dirección de tu página</label>
         <div className={`flex items-center h-11 rounded-xl border border-slate-200 overflow-hidden ${fixedSlug ? 'bg-slate-100' : 'bg-slate-50 focus-within:border-rose-500 focus-within:bg-white'}`}>
-          <span className="pl-3 text-[13.5px] text-slate-400 shrink-0">{storeHost(slug)}/</span>
-          <input className="flex-1 min-w-0 h-full pr-3 bg-transparent text-[14.5px] outline-none disabled:text-slate-500" value={slug} disabled={fixedSlug}
+          <span className="pl-3 text-cuerpo text-slate-400 shrink-0">{storeHost(slug)}/</span>
+          <input className="flex-1 min-w-0 h-full pr-3 bg-transparent text-medio outline-none disabled:text-slate-500" value={slug} disabled={fixedSlug}
             onChange={(e) => { setSlugTouched(true); setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 40)); }} placeholder="estudio-norte" />
         </div>
         {!fixedSlug && slug.length >= 3 && slugState !== 'idle' && (
-          <p className={`mt-1.5 text-[12.5px] font-medium flex items-center gap-1.5 ${slugState === 'ok' ? 'text-emerald-600' : slugState === 'taken' ? 'text-red-600' : 'text-slate-400'}`}>
+          <p className={`mt-1.5 text-chico font-medium flex items-center gap-1.5 ${slugState === 'ok' ? 'text-emerald-600' : slugState === 'taken' ? 'text-red-600' : 'text-slate-400'}`}>
             {slugState === 'checking' && <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Verificando…</>}
             {slugState === 'ok' && <><Check className="w-3.5 h-3.5" /> Disponible</>}
             {slugState === 'taken' && <><X className="w-3.5 h-3.5" /> Ya la usa otro comercio</>}
@@ -1406,7 +1398,7 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
   if (embedded) {
     return (
       <Card tour="agenda-cfg-page" icon={Globe} title="Tu página de turnos" hint="Nombre, link y WhatsApp: cómo te encuentran tus clientes para reservar."
-        action={dirty ? <button onClick={submit} disabled={saving} className="h-9 px-3 rounded-xl bg-rose-600 text-white text-[13px] font-semibold disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar'}</button> : undefined}>
+        action={dirty ? <button onClick={submit} disabled={saving} className="h-9 px-3 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar'}</button> : undefined}>
         {fields}
       </Card>
     );
@@ -1416,14 +1408,14 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
     <div className={mobile ? 'px-4 py-5' : 'p-6 max-w-xl w-full mx-auto'}>
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
         <span className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center"><CalendarDays className="w-6 h-6 text-rose-600" /></span>
-        <h2 className="mt-3 text-[18px] font-bold text-slate-900">Armá tu página de turnos</h2>
-        <p className="mt-1 mb-4 text-[13.5px] text-slate-500 leading-relaxed">
+        <h2 className="mt-3 text-grande font-bold text-slate-900">Armá tu página de turnos</h2>
+        <p className="mt-1 mb-4 text-cuerpo text-slate-500 leading-relaxed">
           {agendaOnly
             ? 'Es el link que les pasás a tus clientes para que reserven solos. Después cargás tus servicios, tu equipo y los horarios.'
             : 'Tus clientes reservan desde tu tienda online. Si todavía no la armaste, empezá por estos datos; el resto lo completás en Tienda online.'}
         </p>
         {fields}
-        <button onClick={submit} disabled={saving} className="mt-5 w-full h-12 rounded-xl bg-rose-600 text-white text-[15px] font-semibold disabled:opacity-60 active:scale-[0.99]">
+        <button onClick={submit} disabled={saving} className="mt-5 w-full h-12 rounded-xl bg-rose-600 text-white text-medio font-semibold disabled:opacity-60 active:scale-[0.99]">
           {saving ? 'Creando…' : 'Crear mi página'}
         </button>
       </section>
@@ -1504,8 +1496,8 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
       {look}
       <section data-tour="agenda-cfg-online" className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-center gap-4">
         <div className="flex-1">
-          <p className="text-[15px] font-bold text-slate-900">Tomar turnos online</p>
-          <p className="text-[12.5px] text-slate-500">
+          <p className="text-medio font-bold text-slate-900">Tomar turnos online</p>
+          <p className="text-chico text-slate-500">
             {a.enabled
               ? `Tus clientes reservan desde ${page ? 'tu página' : 'la tienda'}${publicUrl ? ` (${publicUrl})` : ''}.`
               : page ? 'Apagado: tu página no toma reservas.' : 'Apagado: la tienda no muestra la reserva de turnos.'}
@@ -1520,29 +1512,29 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
             const on = (a.kind && AGENDA_TEMPLATES.some((t) => t.id === a.kind) ? a.kind : 'otro') === o.id;
             return (
               <button key={o.id} onClick={() => setA({ ...a, kind: o.id === 'otro' ? undefined : o.id })}
-                className={`ag-press transition-colors h-9 px-3.5 rounded-full text-[13px] font-semibold border ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`}>{o.label}</button>
+                className={`ag-press transition-colors h-9 px-3.5 rounded-full text-cuerpo font-semibold border ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`}>{o.label}</button>
             );
           })}
         </div>
       </Card>
 
       <Card tour="agenda-cfg-services" icon={ClipboardList} title="Servicios" hint="Lo que el cliente elige al reservar, con cuánto dura y cuánto sale."
-        action={<button onClick={() => setA({ ...a, services: [...a.services, { id: newId(), name: '', durationMin: 30, price: 0, active: true }] })} className="h-9 px-3 rounded-xl bg-rose-50 text-rose-700 text-[13px] font-semibold flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar</button>}>
+        action={<button onClick={() => setA({ ...a, services: [...a.services, { id: newId(), name: '', durationMin: 30, price: 0, active: true }] })} className="h-9 px-3 rounded-xl bg-rose-50 text-rose-700 text-cuerpo font-semibold flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar</button>}>
         {a.services.length === 0 ? (
           <div className="py-1">
-            <p className="text-[13px] text-slate-500 mb-2.5">Empezá con los servicios típicos de tu rubro y después los ajustás:</p>
+            <p className="text-cuerpo text-slate-500 mb-2.5">Empezá con los servicios típicos de tu rubro y después los ajustás:</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {templates.map((t) => (
-                <button key={t.id} onClick={() => applyTemplate(t)} className={`ag-press transition-colors h-12 rounded-xl border text-[14px] font-semibold text-slate-800 flex items-center justify-center gap-2 ${t.id === signupTemplate ? 'border-rose-400 bg-rose-50 ring-2 ring-rose-200' : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/50'}`}>
-                  <span className="text-[18px]">{t.emoji}</span> {t.title}
+                <button key={t.id} onClick={() => applyTemplate(t)} className={`ag-press transition-colors h-12 rounded-xl border text-medio font-semibold text-slate-800 flex items-center justify-center gap-2 ${t.id === signupTemplate ? 'border-rose-400 bg-rose-50 ring-2 ring-rose-200' : 'border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50/50'}`}>
+                  <span className="text-grande">{t.emoji}</span> {t.title}
                 </button>
               ))}
             </div>
-            <p className="text-[12px] text-slate-400 mt-2.5">¿Otro rubro? Tocá “Agregar” y cargalos a mano.</p>
+            <p className="text-chico text-slate-400 mt-2.5">¿Otro rubro? Tocá “Agregar” y cargalos a mano.</p>
           </div>
         ) : (
           <div className="space-y-3">
-            {missingPrices > 0 && <p className="text-[12.5px] font-medium text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Completá los precios: {missingPrices === 1 ? 'falta 1' : `faltan ${missingPrices}`}.</p>}
+            {missingPrices > 0 && <p className="text-chico font-medium text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Completá los precios: {missingPrices === 1 ? 'falta 1' : `faltan ${missingPrices}`}.</p>}
             {a.services.map((s, i) => (
               <div key={s.id} style={{ '--i': i } as React.CSSProperties} className={`ag-item rounded-xl border border-slate-200 p-3 ${s.active === false ? 'opacity-60' : ''}`}>
                 <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -1559,17 +1551,17 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
                 <input className={`${input} mt-2`} value={s.description || ''} onChange={(e) => setService(s.id, { description: e.target.value })} placeholder="Descripción corta (opcional)" />
                 {a.staff.length > 1 && (
                   <div className="mt-2">
-                    <p className="text-[12px] text-slate-500 mb-1">{s.staffIds?.length ? 'Lo hacen solo:' : 'Lo hacen todos. Si lo hacen solo algunos, tocalos:'}</p>
+                    <p className="text-chico text-slate-500 mb-1">{s.staffIds?.length ? 'Lo hacen solo:' : 'Lo hacen todos. Si lo hacen solo algunos, tocalos:'}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {a.staff.map((p) => {
                         const on = !!s.staffIds?.includes(p.id);
                         return <button key={p.id} onClick={() => setService(s.id, { staffIds: on ? (s.staffIds || []).filter((x) => x !== p.id) : [...(s.staffIds || []), p.id] })}
-                          className={`h-8 px-3 rounded-full text-[12.5px] font-semibold border ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{p.name || 'Sin nombre'}</button>;
+                          className={`h-8 px-3 rounded-full text-chico font-semibold border ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{p.name || 'Sin nombre'}</button>;
                       })}
                     </div>
                   </div>
                 )}
-                <label className="mt-2 flex items-center gap-2 text-[13px] text-slate-600"><input type="checkbox" className="w-4 h-4 accent-rose-600" checked={s.active !== false} onChange={(e) => setService(s.id, { active: e.target.checked })} /> Se puede reservar online</label>
+                <label className="mt-2 flex items-center gap-2 text-cuerpo text-slate-600"><input type="checkbox" className="w-4 h-4 accent-rose-600" checked={s.active !== false} onChange={(e) => setService(s.id, { active: e.target.checked })} /> Se puede reservar online</label>
               </div>
             ))}
           </div>
@@ -1577,18 +1569,18 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
       </Card>
 
       <Card tour="agenda-cfg-staff" icon={Users} title={words.staff.charAt(0).toUpperCase() + words.staff.slice(1)} hint={a.kind === 'deportes' ? 'Cada cancha con sus horarios: se reserva por separado.' : 'Quiénes atienden y en qué horarios. Cada uno tiene su propia agenda.'}
-        action={<button onClick={() => { const id = newId(); setA({ ...a, staff: [...a.staff, { id, name: '', color: STAFF_COLORS[a.staff.length % STAFF_COLORS.length], hours: baseHours(), active: true }] }); setEditingStaff(id); }} className="h-9 px-3 rounded-xl bg-rose-50 text-rose-700 text-[13px] font-semibold flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar</button>}>
-        {a.staff.length === 0 ? <p className="text-[13px] text-slate-400 py-2">Agregá a quienes atienden. Si trabajás solo/a, agregate a vos.</p> : (
+        action={<button onClick={() => { const id = newId(); setA({ ...a, staff: [...a.staff, { id, name: '', color: STAFF_COLORS[a.staff.length % STAFF_COLORS.length], hours: baseHours(), active: true }] }); setEditingStaff(id); }} className="h-9 px-3 rounded-xl bg-rose-50 text-rose-700 text-cuerpo font-semibold flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar</button>}>
+        {a.staff.length === 0 ? <p className="text-cuerpo text-slate-400 py-2">Agregá a quienes atienden. Si trabajás solo/a, agregate a vos.</p> : (
           <div className="space-y-3">
             {a.staff.map((p, i) => (
               <div key={p.id} style={{ '--i': i } as React.CSSProperties} className={`ag-item rounded-xl border border-slate-200 p-3 ${p.active === false ? 'opacity-60' : ''}`}>
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full shrink-0" style={{ background: p.color }} />
                   <input className={input} value={p.name} onChange={(e) => setStaff(p.id, { name: e.target.value })} placeholder="Nombre" />
-                  <button onClick={() => setEditingStaff(editingStaff === p.id ? null : p.id)} className="h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[13px] font-semibold text-slate-700 shrink-0">{editingStaff === p.id ? 'Listo' : 'Editar'}</button>
+                  <button onClick={() => setEditingStaff(editingStaff === p.id ? null : p.id)} className="h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-cuerpo font-semibold text-slate-700 shrink-0">{editingStaff === p.id ? 'Listo' : 'Editar'}</button>
                   <button onClick={async () => { if (await ask({ title: `¿Borrar a ${p.name || 'este profesional'}?`, message: 'Sus turnos ya cargados no se borran.', confirmLabel: 'Borrar', cancelLabel: 'Volver', danger: true })) setA((cur) => ({ ...cur, staff: cur.staff.filter((x) => x.id !== p.id), services: cur.services.map((s) => ({ ...s, staffIds: (s.staffIds || []).filter((x) => x !== p.id) })) })); }} className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0" aria-label="Borrar"><Trash2 className="w-4 h-4 text-slate-500" /></button>
                 </div>
-                <p className="text-[12px] text-slate-500 mt-1.5">{hoursSummary(p.hours)}</p>
+                <p className="text-chico text-slate-500 mt-1.5">{hoursSummary(p.hours)}</p>
                 {a.kind !== 'deportes' && (
                   <ProAccess storeId={storeId} staffId={p.id} staffName={(agenda.staff.find((x) => x.id === p.id)?.name || p.name || '').trim()}
                     saved={agenda.staff.some((x) => x.id === p.id && x.active !== false && !!x.name?.trim())}
@@ -1600,7 +1592,7 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
                       {STAFF_COLORS.map((c) => <button key={c} onClick={() => setStaff(p.id, { color: c })} className={`w-7 h-7 rounded-full ${p.color === c ? 'ring-2 ring-offset-2 ring-slate-900' : ''}`} style={{ background: c }} aria-label="Color" />)}
                     </div>
                     <HoursEditor hours={p.hours} onChange={(hours) => setStaff(p.id, { hours })} />
-                    <label className="mt-2 flex items-center gap-2 text-[13px] text-slate-600"><input type="checkbox" className="w-4 h-4 accent-rose-600" checked={p.active !== false} onChange={(e) => setStaff(p.id, { active: e.target.checked })} /> Atiende (desmarcalo si está de vacaciones)</label>
+                    <label className="mt-2 flex items-center gap-2 text-cuerpo text-slate-600"><input type="checkbox" className="w-4 h-4 accent-rose-600" checked={p.active !== false} onChange={(e) => setStaff(p.id, { active: e.target.checked })} /> Atiende (desmarcalo si está de vacaciones)</label>
                     {a.kind !== 'deportes' && agenda.staff.some((x) => x.id === p.id) && (
                       <StaffExtras storeId={storeId} staffId={p.id} staffName={(p.name || '').trim() || 'este profesional'} storeUrl={publicUrl}
                         priv={staffPriv[p.id]} hasAccess={!!pros.list?.some((x) => x.staffId === p.id && x.isActive)} />
@@ -1614,7 +1606,7 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         {a.kind !== 'deportes' && a.staff.length > 0 && (
           <>
             <DeskAccess storeId={storeId} links={pros.list || []} onChange={pros.reload} />
-            <button onClick={() => navigate('/agenda/liquidacion')} className="mt-3 ag-press w-full h-11 rounded-xl bg-slate-50 border border-slate-200 text-[13.5px] font-semibold text-slate-700 flex items-center justify-center gap-2">
+            <button onClick={() => navigate('/agenda/liquidacion')} className="mt-3 ag-press w-full h-11 rounded-xl bg-slate-50 border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center justify-center gap-2">
               <Wallet className="w-4 h-4" /> Ver la liquidación de cada uno
             </button>
           </>
@@ -1634,8 +1626,8 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         </div>
         <div className="mt-4 flex items-center gap-4">
           <div className="flex-1">
-            <p className="text-[14px] font-semibold text-slate-800">Confirmar automáticamente</p>
-            <p className="text-[12.5px] text-slate-500">{a.autoConfirm ? 'Los turnos reservados online quedan confirmados al instante.' : 'Los turnos online quedan “Por confirmar” hasta que los confirmes vos.'}</p>
+            <p className="text-medio font-semibold text-slate-800">Confirmar automáticamente</p>
+            <p className="text-chico text-slate-500">{a.autoConfirm ? 'Los turnos reservados online quedan confirmados al instante.' : 'Los turnos online quedan “Por confirmar” hasta que los confirmes vos.'}</p>
           </div>
           <Toggle on={a.autoConfirm} onChange={(v) => setA({ ...a, autoConfirm: v })} />
         </div>
@@ -1654,15 +1646,15 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         {COMING_SOON.emailReminders ? (
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <p className="text-[14px] font-semibold text-slate-800">Mandar recordatorio por email <ComingSoonBadge className="ml-1 align-middle" /></p>
-              <p className="text-[12.5px] text-slate-500">Muy pronto el cliente va a poder dejar su email al reservar y le va a llegar un recordatorio con el turno para su calendario, gratis.</p>
+              <p className="text-medio font-semibold text-slate-800">Mandar recordatorio por email <ComingSoonBadge className="ml-1 align-middle" /></p>
+              <p className="text-chico text-slate-500">Muy pronto el cliente va a poder dejar su email al reservar y le va a llegar un recordatorio con el turno para su calendario, gratis.</p>
             </div>
           </div>
         ) : (
         <div className="flex items-center gap-4">
           <div className="flex-1">
-            <p className="text-[14px] font-semibold text-slate-800">Mandar recordatorio por email <span className="ml-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5 align-middle">Gratis</span></p>
-            <p className="text-[12.5px] text-slate-500">
+            <p className="text-medio font-semibold text-slate-800">Mandar recordatorio por email <span className="ml-1 text-nota font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5 align-middle">Gratis</span></p>
+            <p className="text-chico text-slate-500">
               {a.emailReminders?.enabled === false
                 ? 'Apagado: la reserva online no pide email.'
                 : 'Al reservar online, el cliente puede dejar su email. Le llega un recordatorio con el link para ver o cancelar el turno y el turno para su calendario, a la misma hora que el de WhatsApp.'}
@@ -1739,19 +1731,19 @@ function OnlinePayment({ a, setA, mobile }: { a: AgendaConfig; setA: React.Dispa
   if (soon) {
     return (
       <div>
-        <p className="text-[14px] font-semibold text-slate-800">Cobrar al reservar <ComingSoonBadge className="ml-1 align-middle" /></p>
-        <p className="text-[12.5px] text-slate-500">Muy pronto: el cliente paga una seña o el turno completo al reservar y la plata entra directo a tu cuenta de Mercado Pago.</p>
+        <p className="text-medio font-semibold text-slate-800">Cobrar al reservar <ComingSoonBadge className="ml-1 align-middle" /></p>
+        <p className="text-chico text-slate-500">Muy pronto: el cliente paga una seña o el turno completo al reservar y la plata entra directo a tu cuenta de Mercado Pago.</p>
       </div>
     );
   }
-  if (!mp) return <p className="text-[13px] text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Revisando tu cuenta de Mercado Pago…</p>;
+  if (!mp) return <p className="text-cuerpo text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Revisando tu cuenta de Mercado Pago…</p>;
 
   const can = mp.connected && !mp.needsReconnect;
   if (!can) {
     return (
       <div className="space-y-3">
         {mp.needsReconnect && (
-          <p className="text-[12.5px] font-medium text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+          <p className="text-chico font-medium text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
             Tu Mercado Pago se desconectó{a.deposit?.enabled ? ': mientras tanto los turnos se reservan sin pagar' : ''}. Volvé a conectarlo.
           </p>
         )}
@@ -1759,41 +1751,41 @@ function OnlinePayment({ a, setA, mobile }: { a: AgendaConfig; setA: React.Dispa
           <>
             <ul className="space-y-1.5">
               {['Tus clientes pagan una seña o el turno completo al reservar.', 'La plata entra directo a tu cuenta de Mercado Pago. Ventra no la toca.', 'Si no paga en 10 minutos, el horario se libera solo.'].map((t) => (
-                <li key={t} className="flex gap-2 text-[13px] text-slate-600"><Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />{t}</li>
+                <li key={t} className="flex gap-2 text-cuerpo text-slate-600"><Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />{t}</li>
               ))}
             </ul>
-            <button onClick={connect} disabled={busy} className="ag-press w-full sm:w-auto h-12 px-5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
+            <button onClick={connect} disabled={busy} className="ag-press w-full sm:w-auto h-12 px-5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-medio font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Wallet className="w-5 h-5" />} {mp.needsReconnect ? 'Volver a conectar Mercado Pago' : 'Conectar mi Mercado Pago'}
             </button>
-            <p className="text-[12px] text-slate-500">Entrás a tu cuenta de Mercado Pago y tocás “Autorizar”. Tarda un minuto.</p>
+            <p className="text-chico text-slate-500">Entrás a tu cuenta de Mercado Pago y tocás “Autorizar”. Tarda un minuto.</p>
           </>
         ) : phone ? (
           <div className="rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/50 p-4 space-y-2.5">
-            <p className="text-[14px] font-bold text-slate-900 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin text-sky-600" /> Esperando que autorices…</p>
-            <ol className="text-[13px] text-slate-600 space-y-1 list-decimal pl-5">
+            <p className="text-medio font-bold text-slate-900 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin text-sky-600" /> Esperando que autorices…</p>
+            <ol className="text-cuerpo text-slate-600 space-y-1 list-decimal pl-5">
               <li>Entrá con tu cuenta de Mercado Pago (donde querés recibir la plata).</li>
               <li>Tocá <b>Autorizar</b>.</li>
               <li>Volvé a Ventra: esta pantalla se actualiza sola.</li>
             </ol>
-            <button onClick={() => openExternal(link.url)} className="ag-press w-full h-11 rounded-xl bg-sky-500 text-white text-[14px] font-semibold flex items-center justify-center gap-2">
+            <button onClick={() => openExternal(link.url)} className="ag-press w-full h-11 rounded-xl bg-sky-500 text-white text-medio font-semibold flex items-center justify-center gap-2">
               Abrir Mercado Pago <ExternalLink className="w-4 h-4" />
             </button>
-            <button onClick={() => setLink(null)} className="w-full h-9 text-[13px] font-semibold text-slate-500">Cancelar</button>
+            <button onClick={() => setLink(null)} className="w-full h-9 text-cuerpo font-semibold text-slate-500">Cancelar</button>
           </div>
         ) : (
           <div className="rounded-2xl border-2 border-dashed border-slate-300 p-4 flex flex-col sm:flex-row items-center gap-5">
             <img src={link.qr} alt="Código QR para conectar Mercado Pago" className="w-40 h-40 rounded-xl bg-white p-2 shrink-0" />
             <div className="space-y-2">
-              <p className="text-[14px] font-bold text-slate-900 flex items-center gap-2"><Smartphone className="w-4 h-4" /> Escaneá el código con tu celular</p>
-              <ol className="text-[13px] text-slate-600 space-y-1 list-decimal pl-5">
+              <p className="text-medio font-bold text-slate-900 flex items-center gap-2"><Smartphone className="w-4 h-4" /> Escaneá el código con tu celular</p>
+              <ol className="text-cuerpo text-slate-600 space-y-1 list-decimal pl-5">
                 <li>Apuntá la cámara del celular al código.</li>
                 <li>Entrá con tu cuenta de Mercado Pago (donde querés recibir la plata).</li>
                 <li>Tocá <b>Autorizar</b>. Esta pantalla se actualiza sola.</li>
               </ol>
-              <p className="text-[12px] text-slate-500 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Esperando la autorización…</p>
+              <p className="text-chico text-slate-500 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Esperando la autorización…</p>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
-                <button onClick={() => openExternal(link.url)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-sky-700 hover:underline">Prefiero hacerlo en esta computadora <ExternalLink className="w-3.5 h-3.5" /></button>
-                <button onClick={() => setLink(null)} className="text-[13px] font-semibold text-slate-500 hover:underline">Cancelar</button>
+                <button onClick={() => openExternal(link.url)} className="inline-flex items-center gap-1.5 text-cuerpo font-semibold text-sky-700 hover:underline">Prefiero hacerlo en esta computadora <ExternalLink className="w-3.5 h-3.5" /></button>
+                <button onClick={() => setLink(null)} className="text-cuerpo font-semibold text-slate-500 hover:underline">Cancelar</button>
               </div>
             </div>
           </div>
@@ -1811,18 +1803,18 @@ function OnlinePayment({ a, setA, mobile }: { a: AgendaConfig; setA: React.Dispa
   const example = a.services.find((s) => s.active !== false && s.name.trim() && Number(s.price) > 0);
   const exAmount = example ? depositFor(a, example) : 0;
   const noPrice = mode !== 'fixed' ? a.services.filter((s) => s.active !== false && s.name.trim() && !(Number(s.price) > 0)).length : 0;
-  const pill = (active: boolean) => `ag-press transition-colors h-10 px-3.5 rounded-xl text-[13px] font-semibold border ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`;
+  const pill = (active: boolean) => `ag-press transition-colors h-10 px-3.5 rounded-xl text-cuerpo font-semibold border ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700"><BadgeCheck className="w-4 h-4" /> Mercado Pago conectado{who ? ` · ${who}` : ''}</span>
-        <a href="#/settings?tab=integraciones" className="text-[12px] font-semibold text-slate-400 hover:text-slate-600">Cambiar de cuenta</a>
+        <span className="inline-flex items-center gap-1.5 text-cuerpo font-semibold text-emerald-700"><BadgeCheck className="w-4 h-4" /> Mercado Pago conectado{who ? ` · ${who}` : ''}</span>
+        <a href="#/settings?tab=integraciones" className="text-chico font-semibold text-slate-400 hover:text-slate-600">Cambiar de cuenta</a>
       </div>
       <div className="flex items-center gap-4">
         <div className="flex-1">
-          <p className="text-[14px] font-semibold text-slate-800">Cobrar al reservar</p>
-          <p className="text-[12.5px] text-slate-500">{on ? 'Prendido: al reservar online, el cliente paga con Mercado Pago y el turno se confirma solo.' : 'Apagado: los turnos se reservan sin pagar.'}</p>
+          <p className="text-medio font-semibold text-slate-800">Cobrar al reservar</p>
+          <p className="text-chico text-slate-500">{on ? 'Prendido: al reservar online, el cliente paga con Mercado Pago y el turno se confirma solo.' : 'Apagado: los turnos se reservan sin pagar.'}</p>
         </div>
         <Toggle on={on} onChange={(v) => setA({ ...a, deposit: v ? (d?.mode ? { ...d, enabled: true } : { enabled: true, mode: 'percent', value: 50 }) : { ...(d || { mode: 'full' }), enabled: false } })} />
       </div>
@@ -1852,20 +1844,20 @@ function OnlinePayment({ a, setA, mobile }: { a: AgendaConfig; setA: React.Dispa
                 onChange={(e) => setValue(Number(e.target.value.replace(/\D/g, '')) || 0)} /></div>
           )}
           {example && exAmount > 0 && (
-            <p className="text-[13px] text-slate-700 bg-slate-50 rounded-xl px-3 py-2.5">
+            <p className="text-cuerpo text-slate-700 bg-slate-50 rounded-xl px-3 py-2.5">
               Ejemplo: <b>{example.name}</b> ({money(Number(example.price))}) →{' '}
               {exAmount >= Number(example.price)
                 ? <>paga <b>{money(exAmount)}</b> al reservar{mode === 'full' ? ', o elige pagar en el local' : ''}.</>
                 : <>paga <b>{money(exAmount)}</b> al reservar y <b>{money(Number(example.price) - exAmount)}</b> en el local.</>}
             </p>
           )}
-          <ul className="space-y-1 text-[12.5px] text-slate-500">
+          <ul className="space-y-1 text-chico text-slate-500">
             <li>{mode === 'full' ? 'El cliente elige: pagar ahora con Mercado Pago o en el local.' : 'La seña es obligatoria para reservar online.'} El horario se le guarda 10 minutos mientras paga; si no paga, se libera solo.</li>
             <li>{mode === 'full'
               ? 'Si un cliente cancela un turno que ya pagó, Ventra te avisa y la devolución la hacés vos desde Mercado Pago.'
               : 'Si el cliente cancela, la seña no se devuelve: para eso es (se lo avisamos antes de pagar). Si cancelás vos, se la devolvés desde Mercado Pago.'}</li>
           </ul>
-          {noPrice > 0 && <p className="text-[12px] text-amber-700">{noPrice === 1 ? 'Un servicio no tiene precio y se reserva' : `${noPrice} servicios no tienen precio y se reservan`} sin pagar.</p>}
+          {noPrice > 0 && <p className="text-chico text-amber-700">{noPrice === 1 ? 'Un servicio no tiene precio y se reserva' : `${noPrice} servicios no tienen precio y se reservan`} sin pagar.</p>}
         </div>
       )}
     </div>
@@ -1889,15 +1881,15 @@ function WhatsAppReminders({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfi
     setBuying(true);
     try { openExternal(await buyReminderPack()); } catch (err: any) { toast.error(err.message || 'No se pudo iniciar el pago'); } finally { setBuying(false); }
   };
-  if (available === null) return <p className="text-[12.5px] text-slate-400">Cargando…</p>;
+  if (available === null) return <p className="text-chico text-slate-400">Cargando…</p>;
   if (available && !features.reminders) {
     // Plan Agenda / Tienda: recordatorio de un toque. Los automáticos vienen con Agenda Pro
     return (
       <div className="flex items-start gap-3">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 bg-rose-50 rounded-full px-2.5 py-1 shrink-0">Agenda Pro</span>
+        <span className="text-nota font-bold uppercase tracking-wider text-rose-700 bg-rose-50 rounded-full px-2.5 py-1 shrink-0">Agenda Pro</span>
         <div className="flex-1">
-          <p className="text-[13px] text-slate-500">Con tu plan, los recordatorios los mandás con un toque desde la agenda. Con <b className="text-slate-700">Ventra Agenda Pro</b> salen solos: a cada cliente le llega un WhatsApp con botones para confirmar o cancelar, y te avisamos lo que responde.</p>
-          <button onClick={() => openExternal('https://ventra.store/cuenta.html')} className="mt-2.5 h-9 px-3.5 rounded-xl bg-slate-900 text-white text-[13px] font-semibold">Ver Agenda Pro</button>
+          <p className="text-cuerpo text-slate-500">Con tu plan, los recordatorios los mandás con un toque desde la agenda. Con <b className="text-slate-700">Ventra Agenda Pro</b> salen solos: a cada cliente le llega un WhatsApp con botones para confirmar o cancelar, y te avisamos lo que responde.</p>
+          <button onClick={() => openExternal('https://ventra.store/cuenta.html')} className="mt-2.5 h-9 px-3.5 rounded-xl bg-slate-900 text-white text-cuerpo font-semibold">Ver Agenda Pro</button>
         </div>
       </div>
     );
@@ -1905,8 +1897,8 @@ function WhatsAppReminders({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfi
   if (!available) {
     return (
       <div className="flex items-start gap-3">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 rounded-full px-2.5 py-1 shrink-0">Muy pronto</span>
-        <p className="text-[13px] text-slate-500">Ventra le va a mandar a cada cliente un WhatsApp antes de su turno, con botones para confirmar o cancelar, sin que tengas que hacer nada. Mientras tanto, los mandás con un toque desde la agenda.</p>
+        <span className="text-nota font-bold uppercase tracking-wider text-sky-700 bg-sky-50 rounded-full px-2.5 py-1 shrink-0">Muy pronto</span>
+        <p className="text-cuerpo text-slate-500">Ventra le va a mandar a cada cliente un WhatsApp antes de su turno, con botones para confirmar o cancelar, sin que tengas que hacer nada. Mientras tanto, los mandás con un toque desde la agenda.</p>
       </div>
     );
   }
@@ -1914,8 +1906,8 @@ function WhatsAppReminders({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfi
     <div>
       <div className="flex items-center gap-4">
         <div className="flex-1">
-          <p className="text-[14px] font-semibold text-slate-800">Mandar recordatorios automáticos</p>
-          <p className="text-[12.5px] text-slate-500">
+          <p className="text-medio font-semibold text-slate-800">Mandar recordatorios automáticos</p>
+          <p className="text-chico text-slate-500">
             {r.enabled
               ? 'A cada cliente con WhatsApp le llega el recordatorio solo. Si toca "Confirmo" el turno queda confirmado; si toca "Necesito cambiarlo" se cancela y te avisamos.'
               : 'Ventra le manda a cada cliente un WhatsApp antes de su turno, con tu nombre y botones para confirmar o cancelar. Menos faltazos, sin que hagas nada.'}
@@ -1929,26 +1921,26 @@ function WhatsAppReminders({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfi
           <select className={input} value={r.when} onChange={(e) => set({ when: e.target.value as ReminderWhen })}>
             {REMINDER_WHEN.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
           </select>
-          <p className="mt-2 text-[12px] text-slate-500">Nunca de noche (entre las 22 y las 8 h) y no a quien reservó hace un rato. Sale del número de WhatsApp de Ventra; si el cliente escribe, le pasamos tu WhatsApp.</p>
+          <p className="mt-2 text-chico text-slate-500">Nunca de noche (entre las 22 y las 8 h) y no a quien reservó hace un rato. Sale del número de WhatsApp de Ventra; si el cliente escribe, le pasamos tu WhatsApp.</p>
         </div>
       )}
       {quota && quota.included > 0 && (
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-[13px] font-semibold text-slate-800">Recordatorios de este mes</p>
-            <p className={`text-[13px] font-bold tabular-nums ${quota.left === 0 ? 'text-red-600' : 'text-slate-700'}`}>Te quedan {quota.left}</p>
+            <p className="text-cuerpo font-semibold text-slate-800">Recordatorios de este mes</p>
+            <p className={`text-cuerpo font-bold tabular-nums ${quota.left === 0 ? 'text-red-600' : 'text-slate-700'}`}>Te quedan {quota.left}</p>
           </div>
           <div className="mt-2 h-2 rounded-full bg-slate-200 overflow-hidden">
             <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${Math.min(100, (Math.min(quota.used, quota.included) / quota.included) * 100)}%` }} />
           </div>
-          <p className="mt-1.5 text-[12px] text-slate-500 tabular-nums">
+          <p className="mt-1.5 text-chico text-slate-500 tabular-nums">
             {Math.min(quota.used, quota.included)} de {quota.included} del plan{quota.extra > 0 ? ` · ${quota.extra} de paquetes (no vencen)` : ''} · el 1° de cada mes se renuevan
           </p>
-          {quota.left === 0 && <p className="mt-2 text-[12.5px] font-medium text-red-700">Se terminaron: los recordatorios no salen solos hasta el mes que viene. Mandalos con un toque desde la agenda o sumá un paquete.</p>}
-          <button onClick={buy} disabled={buying} className="mt-3 h-10 w-full sm:w-auto px-4 rounded-xl bg-emerald-600 text-white text-[13.5px] font-semibold disabled:opacity-60">
+          {quota.left === 0 && <p className="mt-2 text-chico font-medium text-red-700">Se terminaron: los recordatorios no salen solos hasta el mes que viene. Mandalos con un toque desde la agenda o sumá un paquete.</p>}
+          <button onClick={buy} disabled={buying} className="mt-3 h-10 w-full sm:w-auto px-4 rounded-xl bg-emerald-600 text-white text-cuerpo font-semibold disabled:opacity-60">
             {buying ? 'Abriendo Mercado Pago…' : `Sumar ${REMINDER_PACK.qty} recordatorios · ${money(REMINDER_PACK.price)}`}
           </button>
-          <p className="mt-1.5 text-[11.5px] text-slate-400">Se pagan con Mercado Pago y se suman solos apenas se acredita el pago.</p>
+          <p className="mt-1.5 text-chico text-slate-400">Se pagan con Mercado Pago y se suman solos apenas se acredita el pago.</p>
         </div>
       )}
     </div>
@@ -1983,7 +1975,7 @@ function nextRange(ranges: { from: string; to: string }[]) {
 }
 
 function HoursEditor({ hours, onChange }: { hours: DayHours[]; onChange: (h: DayHours[]) => void }) {
-  const time = 'h-9 px-2 rounded-lg border border-slate-200 bg-white text-[13.5px] text-slate-800';
+  const time = 'h-9 px-2 rounded-lg border border-slate-200 bg-white text-cuerpo text-slate-800';
   const setDay = (idx: number, h: DayHours) => onChange(hours.map((x, i) => (i === idx ? h : x)));
   return (
     <div className="rounded-xl bg-slate-50 divide-y divide-slate-200/70">
@@ -1992,26 +1984,26 @@ function HoursEditor({ hours, onChange }: { hours: DayHours[]; onChange: (h: Day
         const ranges = dayRanges(h);
         return (
           <div key={idx} className="px-3 py-2.5 flex items-start gap-3">
-            <label className="w-24 shrink-0 flex items-center gap-2 pt-1.5 text-[13.5px] font-medium text-slate-700">
+            <label className="w-24 shrink-0 flex items-center gap-2 pt-1.5 text-cuerpo font-medium text-slate-700">
               <input type="checkbox" className="w-4 h-4 accent-rose-600" checked={h.open} onChange={(e) => setDay(idx, { ...h, open: e.target.checked })} /> {DAY_NAMES[idx].slice(0, 3)}
             </label>
             {h.open ? (
               <div className="flex-1 space-y-1.5">
                 {ranges.map((r, i) => (
-                  <div key={i} className="flex items-center gap-1.5 text-[12.5px] text-slate-500 flex-wrap">
+                  <div key={i} className="flex items-center gap-1.5 text-chico text-slate-500 flex-wrap">
                     <input type="time" className={time} value={r.from} onChange={(e) => setDay(idx, withRanges(h, ranges.map((x, j) => (j === i ? { ...x, from: e.target.value } : x))))} />
                     a
                     <input type="time" className={time} value={r.to} onChange={(e) => setDay(idx, withRanges(h, ranges.map((x, j) => (j === i ? { ...x, to: e.target.value } : x))))} />
                     {ranges.length > 1 && <button onClick={() => setDay(idx, withRanges(h, ranges.filter((_, j) => j !== i)))} className="font-semibold text-slate-400 px-1">Quitar</button>}
-                    {r.from && r.to && toMin(r.to) <= toMin(r.from) && <span className="w-full text-[11.5px] text-slate-400">Hasta la medianoche (lo que pasa de las 00 no se reserva)</span>}
+                    {r.from && r.to && toMin(r.to) <= toMin(r.from) && <span className="w-full text-chico text-slate-400">Hasta la medianoche (lo que pasa de las 00 no se reserva)</span>}
                   </div>
                 ))}
                 <div className="flex gap-3">
-                  {ranges.length < 3 && <button onClick={() => setDay(idx, withRanges(h, [...ranges, nextRange(ranges)]))} className="text-[12.5px] font-semibold text-rose-700">+ Turno</button>}
-                  {idx === 1 && <button onClick={() => onChange(hours.map((d, j) => (j === 0 ? d : { ...h, ranges: ranges.map((r) => ({ ...r })) })))} className="text-[12.5px] font-semibold text-slate-500">Copiar a lun–sáb</button>}
+                  {ranges.length < 3 && <button onClick={() => setDay(idx, withRanges(h, [...ranges, nextRange(ranges)]))} className="text-chico font-semibold text-rose-700">+ Turno</button>}
+                  {idx === 1 && <button onClick={() => onChange(hours.map((d, j) => (j === 0 ? d : { ...h, ranges: ranges.map((r) => ({ ...r })) })))} className="text-chico font-semibold text-slate-500">Copiar a lun–sáb</button>}
                 </div>
               </div>
-            ) : <span className="pt-1.5 text-[13px] text-slate-400">No atiende</span>}
+            ) : <span className="pt-1.5 text-cuerpo text-slate-400">No atiende</span>}
           </div>
         );
       })}

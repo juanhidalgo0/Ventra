@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../ui/Page';
 import { useClientPreview, demoShareInstead } from '../../services/clientPreview';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -79,8 +80,8 @@ export default function StoreHomeScreen() {
         <button onClick={() => navigate('/online-store')} className="w-full text-left bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 active:scale-[0.99]">
           <span className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center shrink-0"><Store className="w-6 h-6 text-rose-600" /></span>
           <span className="flex-1 min-w-0">
-            <span className="block text-[16px] font-bold text-slate-900">Armá tu tienda online</span>
-            <span className="block text-[13px] text-slate-500">Elegí el nombre, los colores y qué productos mostrar. En minutos está lista para compartir.</span>
+            <span className="block text-grande font-bold text-slate-900">Armá tu tienda online</span>
+            <span className="block text-cuerpo text-slate-500">Elegí el nombre, los colores y qué productos mostrar. En minutos está lista para compartir.</span>
           </span>
           <ChevronRight className="w-5 h-5 text-slate-400" />
         </button>
@@ -89,7 +90,7 @@ export default function StoreHomeScreen() {
       {config && !config.isPublished && (
         <button onClick={() => navigate('/online-store')} className="w-full text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
-          <span className="flex-1 text-[13.5px] text-amber-900">Tu tienda no está publicada: los clientes todavía no la ven. Tocá para publicarla.</span>
+          <span className="flex-1 text-cuerpo text-amber-900">Tu tienda no está publicada: los clientes todavía no la ven. Tocá para publicarla.</span>
           <ChevronRight className="w-4 h-4 text-amber-700" />
         </button>
       )}
@@ -103,24 +104,24 @@ export default function StoreHomeScreen() {
 
       <section>
         <div className="flex items-center justify-between mb-2 px-1">
-          <p className="text-[12.5px] font-semibold text-slate-500">Últimos pedidos</p>
-          <button onClick={() => navigate('/pedidos')} className="text-[12.5px] font-semibold text-rose-700">Ver todos</button>
+          <p className="text-chico font-semibold text-slate-500">Últimos pedidos</p>
+          <button onClick={() => navigate('/pedidos')} className="text-chico font-semibold text-rose-700">Ver todos</button>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
           {orders.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13.5px] text-slate-400">{storeId ? 'Todavía no llegaron pedidos. Compartí el link de tu tienda para recibir los primeros.' : 'Cuando tengas tu tienda, los pedidos van a aparecer acá.'}</p>
+            <p className="px-4 py-8 text-center text-cuerpo text-slate-400">{storeId ? 'Todavía no llegaron pedidos. Compartí el link de tu tienda para recibir los primeros.' : 'Cuando tengas tu tienda, los pedidos van a aparecer acá.'}</p>
           ) : orders.slice(0, 6).map((o: StoreOrder) => {
             const st = STAGE[(o.stage || 'NEW') as OrderStage];
             const d = toDate(o.createdAt);
             return (
               <button key={o.id} onClick={() => navigate('/pedidos')} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[14px] font-medium text-slate-800 truncate">{o.customerName || 'Cliente'}{o.orderCode ? ` · #${o.orderCode}` : ''}</span>
-                  <span className="block text-[12px] text-slate-500">{isToday(d) ? `Hoy ${hour(d)}` : d ? d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : ''} · {o.items?.length || 0} {o.items?.length === 1 ? 'producto' : 'productos'}</span>
+                  <span className="block text-medio font-medium text-slate-800 truncate">{o.customerName || 'Cliente'}{o.orderCode ? ` · #${o.orderCode}` : ''}</span>
+                  <span className="block text-chico text-slate-500">{isToday(d) ? `Hoy ${hour(d)}` : d ? d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : ''} · {o.items?.length || 0} {o.items?.length === 1 ? 'producto' : 'productos'}</span>
                 </span>
                 <span className="text-right shrink-0">
-                  <span className="block text-[14px] font-semibold text-slate-900 tabular-nums">{money(o.total || 0)}</span>
-                  <span className={`inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${st.cls}`}>{st.label}</span>
+                  <span className="block text-medio font-semibold text-slate-900 tabular-nums">{money(o.total || 0)}</span>
+                  <span className={`inline-block mt-0.5 text-nota font-semibold px-2 py-0.5 rounded-full ${st.cls}`}>{st.label}</span>
                 </span>
               </button>
             );
@@ -132,8 +133,8 @@ export default function StoreHomeScreen() {
         <button onClick={() => navigate('/stock-control')} className="w-full text-left bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3 active:scale-[0.99]">
           <span className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0"><Package className="w-5 h-5 text-amber-700" /></span>
           <span className="flex-1 min-w-0">
-            <span className="block text-[14px] font-semibold text-slate-900">{lowStock} {lowStock === 1 ? 'producto con stock bajo' : 'productos con stock bajo'}</span>
-            <span className="block text-[12.5px] text-slate-500">Reponelos para no perder ventas en la tienda.</span>
+            <span className="block text-medio font-semibold text-slate-900">{lowStock} {lowStock === 1 ? 'producto con stock bajo' : 'productos con stock bajo'}</span>
+            <span className="block text-chico text-slate-500">Reponelos para no perder ventas en la tienda.</span>
           </span>
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </button>
@@ -142,7 +143,7 @@ export default function StoreHomeScreen() {
       {storeId && <GettingStartedCard mobile={mobile} />}
 
       <section>
-        <p className="text-[12.5px] font-semibold text-slate-500 mb-2 px-1">Administrar</p>
+        <p className="text-chico font-semibold text-slate-500 mb-2 px-1">Administrar</p>
         <div className={`grid gap-3 ${mobile ? 'grid-cols-2' : 'grid-cols-4'}`}>
           <Shortcut icon={Settings} label="Configurar tienda" hint="Nombre, colores, envíos" onClick={() => navigate('/online-store')} />
           <Shortcut icon={Package} label="Productos" hint="Precios, fotos y stock" onClick={() => navigate('/products')} />
@@ -156,10 +157,10 @@ export default function StoreHomeScreen() {
 
   const actions = publicUrl ? (
     <div className="flex gap-2">
-      <button onClick={openStore} className={`h-10 px-4 rounded-xl text-[13.5px] font-semibold flex items-center gap-2 ${mobile ? 'bg-white/15 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}>
+      <button onClick={openStore} className={`h-10 px-4 rounded-xl text-cuerpo font-semibold flex items-center gap-2 ${mobile ? 'bg-white/15 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}>
         <Eye className="w-4 h-4" /> Ver como cliente
       </button>
-      <button onClick={share} className={`h-10 px-4 rounded-xl text-[13.5px] font-semibold flex items-center gap-2 ${mobile ? 'bg-white text-rose-700' : 'bg-rose-600 text-white'}`}>
+      <button onClick={share} className={`h-10 px-4 rounded-xl text-cuerpo font-semibold flex items-center gap-2 ${mobile ? 'bg-white text-rose-700' : 'bg-rose-600 text-white'}`}>
         <Share2 className="w-4 h-4" /> Compartir
       </button>
     </div>
@@ -176,12 +177,7 @@ export default function StoreHomeScreen() {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
       <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-[12px] font-semibold tracking-[0.14em] text-rose-600">VENTRA TIENDA</p>
-          <h1 className="text-[26px] font-bold text-slate-900 tracking-tight">{title}</h1>
-          <p className="text-[13px] text-slate-500">{status}{publicUrl ? ` · ${publicUrl}` : ''}</p>
-        </div>
-        {actions}
+        <PageHeader className="w-full" eyebrow="Ventra Tienda" title={title} description={`${status}${publicUrl ? ` · ${publicUrl}` : ''}`} actions={actions} />
       </div>
       {body}
     </div>
@@ -193,8 +189,8 @@ function Stat({ label, value, icon: Icon, tone = 'text-slate-900', onClick }: { 
   return (
     <Tag onClick={onClick} className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <Icon className="w-4 h-4 text-slate-400" />
-      <p className={`mt-2 text-[22px] font-bold tabular-nums tracking-tight ${tone}`}>{value}</p>
-      <p className="text-[12px] text-slate-500">{label}</p>
+      <p className={`mt-2 text-titulo font-bold tabular-nums tracking-tight ${tone}`}>{value}</p>
+      <p className="text-chico text-slate-500">{label}</p>
     </Tag>
   );
 }
@@ -203,8 +199,8 @@ function Shortcut({ icon: Icon, label, hint, onClick }: { icon: any; label: stri
   return (
     <button onClick={onClick} className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 active:scale-[0.99] hover:border-slate-300 transition-colors">
       <span className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center"><Icon className="w-[18px] h-[18px] text-rose-600" /></span>
-      <span className="mt-2.5 block text-[14px] font-semibold text-slate-900">{label}</span>
-      <span className="block text-[12px] text-slate-500">{hint}</span>
+      <span className="mt-2.5 block text-medio font-semibold text-slate-900">{label}</span>
+      <span className="block text-chico text-slate-500">{hint}</span>
     </button>
   );
 }

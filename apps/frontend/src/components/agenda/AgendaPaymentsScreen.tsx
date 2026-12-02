@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../ui/Page';
 import { ChevronLeft, ChevronRight, Banknote, Clock, Package } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
@@ -177,38 +178,38 @@ export default function AgendaPaymentsScreen() {
   };
 
   const body = !storeId ? (
-    <p className="p-10 text-center text-[14px] text-slate-500">Primero armá tu página de turnos en Agenda.</p>
+    <p className="p-10 text-center text-medio text-slate-500">Primero armá tu página de turnos en Agenda.</p>
   ) : (
     <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 max-w-5xl w-full mx-auto'} space-y-4`}>
       <div className="grid grid-cols-3 p-1 rounded-xl bg-slate-100">
         {([['day', 'Día'], ['week', 'Semana'], ['month', 'Mes']] as const).map(([id, text]) => (
-          <button key={id} onClick={() => { setPeriod(id); setAnchor(today); }} className={`h-9 rounded-lg text-[13.5px] font-semibold ${period === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{text}</button>
+          <button key={id} onClick={() => { setPeriod(id); setAnchor(today); }} className={`h-9 rounded-lg text-cuerpo font-semibold ${period === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{text}</button>
         ))}
       </div>
 
       <div className="flex items-center gap-2">
         <button onClick={() => setAnchor(shift(period, anchor, -1))} className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600" aria-label="Anterior"><ChevronLeft className="w-5 h-5" /></button>
         <div className="flex-1 text-center">
-          <p className="text-[15px] font-bold text-slate-900 first-letter:uppercase">{periodLabel(period, from, to, today)}</p>
-          {!isCurrent && <button onClick={() => setAnchor(today)} className="text-[12.5px] font-semibold text-rose-700">Volver a hoy</button>}
+          <p className="text-medio font-bold text-slate-900 first-letter:uppercase">{periodLabel(period, from, to, today)}</p>
+          {!isCurrent && <button onClick={() => setAnchor(today)} className="text-chico font-semibold text-rose-700">Volver a hoy</button>}
         </div>
         <button onClick={() => setAnchor(shift(period, anchor, 1))} className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600" aria-label="Siguiente"><ChevronRight className="w-5 h-5" /></button>
       </div>
 
       <section className="rounded-2xl bg-rose-600 text-white p-5">
-        <p className="text-[13px] font-medium text-white/80">Cobrado</p>
+        <p className="text-cuerpo font-medium text-white/80">Cobrado</p>
         <p className="text-[34px] font-bold tracking-tight tabular-nums leading-tight">{loading ? '…' : money(data.total)}</p>
-        <p className="text-[13px] text-white/80">{data.paid.length} turno{data.paid.length === 1 ? '' : 's'} cobrado{data.paid.length === 1 ? '' : 's'}{data.paid.length ? ` · promedio ${money(Math.round(data.total / data.paid.length))}` : ''}</p>
+        <p className="text-cuerpo text-white/80">{data.paid.length} turno{data.paid.length === 1 ? '' : 's'} cobrado{data.paid.length === 1 ? '' : 's'}{data.paid.length ? ` · promedio ${money(Math.round(data.total / data.paid.length))}` : ''}</p>
       </section>
 
       <div className={`grid gap-4 ${mobile ? '' : 'md:grid-cols-2'}`}>
         <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
-          <p className="text-[14px] font-bold text-slate-900 mb-3">Por medio de pago</p>
-          {data.methods.length === 0 ? <p className="text-[13px] text-slate-400">Todavía no hay cobros en este período.</p> : (
+          <p className="text-medio font-bold text-slate-900 mb-3">Por medio de pago</p>
+          {data.methods.length === 0 ? <p className="text-cuerpo text-slate-400">Todavía no hay cobros en este período.</p> : (
             <div className="space-y-3">
               {data.methods.map(([m, v]) => (
                 <div key={m}>
-                  <div className="flex justify-between text-[13.5px]"><span className="text-slate-700">{m}</span><span className="font-semibold text-slate-900 tabular-nums">{money(v)}</span></div>
+                  <div className="flex justify-between text-cuerpo"><span className="text-slate-700">{m}</span><span className="font-semibold text-slate-900 tabular-nums">{money(v)}</span></div>
                   <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-rose-500" style={{ width: `${data.total ? Math.max(3, (v / data.total) * 100) : 0}%` }} /></div>
                 </div>
               ))}
@@ -219,12 +220,12 @@ export default function AgendaPaymentsScreen() {
         {data.staff.length > 1 && (
           <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
             <div className="flex items-center justify-between mb-3">
-              <p className="text-[14px] font-bold text-slate-900">Por profesional</p>
-              <button onClick={() => navigate('/agenda/liquidacion')} className="text-[12.5px] font-semibold text-rose-700">Liquidación</button>
+              <p className="text-medio font-bold text-slate-900">Por profesional</p>
+              <button onClick={() => navigate('/agenda/liquidacion')} className="text-chico font-semibold text-rose-700">Liquidación</button>
             </div>
             <div className="space-y-2.5">
               {data.staff.map(([who, v]) => (
-                <div key={who} className="flex justify-between text-[13.5px]"><span className="text-slate-700">{who}</span><span className="font-semibold text-slate-900 tabular-nums">{money(v)}</span></div>
+                <div key={who} className="flex justify-between text-cuerpo"><span className="text-slate-700">{who}</span><span className="font-semibold text-slate-900 tabular-nums">{money(v)}</span></div>
               ))}
             </div>
           </section>
@@ -233,11 +234,11 @@ export default function AgendaPaymentsScreen() {
 
       {data.unpaid.length > 0 && (
         <section className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-          <p className="text-[14px] font-bold text-amber-900 flex items-center gap-2"><Clock className="w-4 h-4" /> Sin cobrar ({data.unpaid.length})</p>
-          <p className="text-[12.5px] text-amber-800 mt-0.5 mb-2">Turnos atendidos o ya pasados que no tienen cobro. Abrilos en Agenda para cobrarlos o marcar si no vinieron.</p>
+          <p className="text-medio font-bold text-amber-900 flex items-center gap-2"><Clock className="w-4 h-4" /> Sin cobrar ({data.unpaid.length})</p>
+          <p className="text-chico text-amber-800 mt-0.5 mb-2">Turnos atendidos o ya pasados que no tienen cobro. Abrilos en Agenda para cobrarlos o marcar si no vinieron.</p>
           <div className="divide-y divide-amber-200/70">
             {data.unpaid.slice(0, 20).map((b) => (
-              <div key={b.id} className="flex items-center gap-3 py-2 text-[13.5px]">
+              <div key={b.id} className="flex items-center gap-3 py-2 text-cuerpo">
                 <span className="w-24 shrink-0 text-amber-800 tabular-nums">{period === 'day' ? hhmm(b.startMin) : `${dayLabel(b.dateKey, true)}`}</span>
                 <span className="flex-1 min-w-0 truncate text-amber-950 font-medium">{b.customerName} · {b.serviceName}</span>
                 {b.price ? <span className="shrink-0 tabular-nums text-amber-900">{money(Math.max(0, b.price - depositPaid(b)))}</span> : null}
@@ -249,11 +250,11 @@ export default function AgendaPaymentsScreen() {
 
       {data.refunds.length > 0 && (
         <section className="bg-red-50 border border-red-200 rounded-2xl p-4">
-          <p className="text-[14px] font-bold text-red-900">Para devolver ({data.refunds.length})</p>
-          <p className="text-[12.5px] text-red-800 mt-0.5 mb-2">Pagaron online un turno que se canceló o que no se pudo dar. No suma en lo cobrado: devolvelo desde tu cuenta de Mercado Pago.</p>
+          <p className="text-medio font-bold text-red-900">Para devolver ({data.refunds.length})</p>
+          <p className="text-chico text-red-800 mt-0.5 mb-2">Pagaron online un turno que se canceló o que no se pudo dar. No suma en lo cobrado: devolvelo desde tu cuenta de Mercado Pago.</p>
           <div className="divide-y divide-red-200/70">
             {data.refunds.map(({ b, refund }) => (
-              <div key={b.id} className="flex items-center gap-3 py-2 text-[13.5px]">
+              <div key={b.id} className="flex items-center gap-3 py-2 text-cuerpo">
                 <span className="w-24 shrink-0 text-red-800 tabular-nums">{dayLabel(b.dateKey, true)}</span>
                 <span className="flex-1 min-w-0 truncate text-red-950 font-medium">{b.customerName} · {b.serviceName}</span>
                 <span className="shrink-0 tabular-nums text-red-900">{money(refund)}</span>
@@ -265,18 +266,18 @@ export default function AgendaPaymentsScreen() {
 
       {data.packs.length > 0 && (
         <section className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-          <p className="px-4 pt-4 pb-2 text-[14px] font-bold text-slate-900">Packs de consultas</p>
+          <p className="px-4 pt-4 pb-2 text-medio font-bold text-slate-900">Packs de consultas</p>
           <div className="divide-y divide-slate-100">
             {data.packs.map((k) => (
               <div key={k.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="w-9 h-9 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center shrink-0"><Package className="w-4 h-4" /></span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[14px] font-semibold text-slate-900 truncate">{k.patientName}</span>
-                  <span className="block text-[12.5px] text-slate-500 truncate">{dayLabel(k.dateKey, true)} · {k.concept}</span>
+                  <span className="block text-medio font-semibold text-slate-900 truncate">{k.patientName}</span>
+                  <span className="block text-chico text-slate-500 truncate">{dayLabel(k.dateKey, true)} · {k.concept}</span>
                 </span>
                 <span className="text-right shrink-0">
-                  <span className="block text-[14px] font-bold text-slate-900 tabular-nums">{money(k.amount)}</span>
-                  <span className="block text-[11.5px] text-slate-500">{k.method}</span>
+                  <span className="block text-medio font-bold text-slate-900 tabular-nums">{money(k.amount)}</span>
+                  <span className="block text-chico text-slate-500">{k.method}</span>
                 </span>
               </div>
             ))}
@@ -285,21 +286,21 @@ export default function AgendaPaymentsScreen() {
       )}
 
       <section className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-        <p className="px-4 pt-4 pb-2 text-[14px] font-bold text-slate-900">Cobros</p>
-        {loading ? <p className="px-4 pb-6 text-[13px] text-slate-400">Cargando…</p>
-          : data.paid.length === 0 ? <p className="px-4 pb-6 text-[13px] text-slate-400">Cuando cobres un turno desde la agenda, aparece acá.</p>
+        <p className="px-4 pt-4 pb-2 text-medio font-bold text-slate-900">Cobros</p>
+        {loading ? <p className="px-4 pb-6 text-cuerpo text-slate-400">Cargando…</p>
+          : data.paid.length === 0 ? <p className="px-4 pb-6 text-cuerpo text-slate-400">Cuando cobres un turno desde la agenda, aparece acá.</p>
           : (
             <div className="divide-y divide-slate-100">
               {[...data.paid].reverse().map(({ b, pay, online, amount }) => (
                 <div key={b.id} className="flex items-center gap-3 px-4 py-3">
                   <span className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><Banknote className="w-4 h-4" /></span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[14px] font-semibold text-slate-900 truncate">{b.customerName}</span>
-                    <span className="block text-[12.5px] text-slate-500 truncate">{period === 'day' ? hhmm(b.startMin) : dayLabel(b.dateKey, true)} · {b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}</span>
+                    <span className="block text-medio font-semibold text-slate-900 truncate">{b.customerName}</span>
+                    <span className="block text-chico text-slate-500 truncate">{period === 'day' ? hhmm(b.startMin) : dayLabel(b.dateKey, true)} · {b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}</span>
                   </span>
                   <span className="text-right shrink-0">
-                    <span className="block text-[14px] font-bold text-slate-900 tabular-nums">{money(amount)}</span>
-                    <span className="block text-[11.5px] text-slate-500">{[pay !== null ? b.payment?.method : '', online ? `${b.deposit?.full === false ? 'Seña' : 'Mercado Pago'} online ${money(online)}` : ''].filter(Boolean).join(' + ')}</span>
+                    <span className="block text-medio font-bold text-slate-900 tabular-nums">{money(amount)}</span>
+                    <span className="block text-chico text-slate-500">{[pay !== null ? b.payment?.method : '', online ? `${b.deposit?.full === false ? 'Seña' : 'Mercado Pago'} online ${money(online)}` : ''].filter(Boolean).join(' + ')}</span>
                   </span>
                 </div>
               ))}
@@ -320,14 +321,7 @@ export default function AgendaPaymentsScreen() {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
       <div className="max-w-5xl w-full mx-auto px-6 pt-6">
-        <p className="text-[12px] font-semibold tracking-[0.14em] text-rose-600">AGENDA</p>
-        <div className="flex items-end justify-between gap-3 flex-wrap">
-          <div>
-            <h1 className="text-[26px] font-bold text-slate-900 tracking-tight">Cobros</h1>
-            <p className="text-[13px] text-slate-500">{subtitle}</p>
-          </div>
-          <ExportButtons build={buildReport} disabled={loading} />
-        </div>
+        <PageHeader eyebrow="Agenda" title="Cobros" description={subtitle} actions={<ExportButtons build={buildReport} disabled={loading} />} />
       </div>
       {body}
     </div>

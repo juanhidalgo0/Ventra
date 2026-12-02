@@ -110,7 +110,7 @@ const same = (a: any, b: any) => JSON.stringify(a ?? null) === JSON.stringify(b 
 const money = (n: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(n || 0);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const inputBase = 'w-full h-11 bg-white border border-slate-300 rounded-xl px-3.5 text-[14px] text-slate-900 placeholder:text-slate-400 outline-none transition-shadow focus:border-rose-500 focus:ring-[3px] focus:ring-rose-500/15';
+const inputBase = 'w-full h-11 bg-white border border-slate-300 rounded-xl px-3.5 text-medio text-slate-900 placeholder:text-slate-400 outline-none transition-shadow focus:border-rose-500 focus:ring-[3px] focus:ring-rose-500/15';
 
 /** La venta a comercios es de la distribuidora (venta por bulto o preventa) */
 const wholesaleAvailable = () => hasFeature('bulk') || hasFeature('preorders');
@@ -133,13 +133,13 @@ function WholesaleSection({ config, update }: { config: StoreConfig; update: (p:
           <Field label="Aviso para los que entran sin link" hint="Opcional. Ej.: Hacemos reparto en Magdalena, Verónica y Bavio.">
             <input type="text" maxLength={140} value={w.note || ''} onChange={(e) => set({ note: e.target.value })} className={inputBase} placeholder="Repartimos en Magdalena, Verónica y Bavio" />
           </Field>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13.5px] text-slate-700 space-y-1.5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-cuerpo text-slate-700 space-y-1.5">
             <p className="font-semibold text-slate-900">Cómo funciona</p>
             <p>1. A cada cliente le mandás su link desde <b>Clientes</b>: el botón verde del link al lado del cliente (en el celular, <b>Mandarle su link de pedidos</b>). Entra con su nombre, dirección y su último pedido para repetirlo.</p>
             <p>2. El pedido llega a <b>Pedidos → Por revisar</b>. Lo aceptás (pasa a los pedidos para el reparto) o lo rechazás. Aceptado, la mercadería queda comprometida; el stock se descuenta cuando sale el reparto (o al cobrarlo en el mostrador) y lo que vuelve sin entregar se suma de nuevo al rendirlo.</p>
             <p>3. Los precios son los de cada producto: el del bulto, el de la unidad y la oferta por cantidad.</p>
           </div>
-          <div className="rounded-xl border border-slate-200 px-4 py-3 text-[13.5px] text-slate-700">
+          <div className="rounded-xl border border-slate-200 px-4 py-3 text-cuerpo text-slate-700">
             <p className="font-semibold text-slate-900 mb-1">Días de reparto que ve el cliente</p>
             {zones.length
               ? zones.map((z) => <p key={z}>{z}: {route[z].map((d) => dayName(d)).join(', ')}</p>)
@@ -163,7 +163,7 @@ export default function OnlineStoreScreen() {
       <div className="h-full flex flex-col items-center justify-center bg-slate-50 gap-3 p-6 text-center">
         <AlertCircle className="w-8 h-8 text-rose-500" />
         <p className="text-sm font-bold text-slate-800">No pudimos conectar con tu tienda online</p>
-        <p className="text-[13px] text-slate-500">Revisá la conexión a internet y volvé a entrar.</p>
+        <p className="text-cuerpo text-slate-500">Revisá la conexión a internet y volvé a entrar.</p>
       </div>
     );
   }
@@ -175,7 +175,7 @@ function FullLoader() {
   return (
     <div className="h-full flex flex-col items-center justify-center bg-slate-50 gap-3">
       <Loader2 className="w-6 h-6 text-rose-600 animate-spin" />
-      <p className="text-[13px] text-slate-500">Cargando tu tienda online…</p>
+      <p className="text-cuerpo text-slate-500">Cargando tu tienda online…</p>
     </div>
   );
 }
@@ -415,16 +415,16 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
               {config.logoUrl ? <img src={config.logoUrl} alt="" className="w-full h-full object-cover" /> : <Store className="w-6 h-6 text-white" />}
             </div>
             <div className="min-w-0">
-              <p className="text-[11.5px] font-semibold tracking-[0.14em] text-rose-600">TIENDA ONLINE</p>
-              <h1 className="text-[22px] font-bold text-slate-900 tracking-tight truncate">{config.businessName || 'Mi tienda'}</h1>
+              <p className="text-chico font-semibold tracking-[0.14em] text-rose-600">TIENDA ONLINE</p>
+              <h1 className="text-titulo font-bold text-slate-900 tracking-tight truncate">{config.businessName || 'Mi tienda'}</h1>
               {savedUrl ? (
                 <div data-tour="store-link" className="flex items-center gap-1 mt-0.5 min-w-0">
-                  <a href={savedUrl} onClick={(e) => { e.preventDefault(); openPublicPage(savedUrl, storeId, 'tienda'); }} className="text-[13px] text-slate-500 hover:text-rose-700 truncate">{savedUrl}</a>
+                  <a href={savedUrl} onClick={(e) => { e.preventDefault(); openPublicPage(savedUrl, storeId, 'tienda'); }} className="text-cuerpo text-slate-500 hover:text-rose-700 truncate">{savedUrl}</a>
                   <IconBtn title="Copiar enlace" onClick={() => { if (demoShareInstead(storeId, 'tienda')) return; navigator.clipboard?.writeText(savedUrl); toast.success('Enlace copiado: compartilo por WhatsApp o Instagram'); }}><Copy className="w-3.5 h-3.5" /></IconBtn>
                   <IconBtn title="Abrir la tienda" onClick={() => openPublicPage(savedUrl, storeId, 'tienda')}><ExternalLink className="w-3.5 h-3.5" /></IconBtn>
                 </div>
               ) : (
-                <button onClick={() => goTo('negocio')} className="text-[13px] font-semibold text-amber-700 hover:underline mt-0.5">Elegí la dirección web de tu tienda →</button>
+                <button onClick={() => goTo('negocio')} className="text-cuerpo font-semibold text-amber-700 hover:underline mt-0.5">Elegí la dirección web de tu tienda →</button>
               )}
             </div>
           </div>
@@ -433,7 +433,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
             data-tour="store-preview"
             type="button"
             onClick={() => useClientPreview.getState().show(storeId, 'tienda')}
-            className="ag-press flex items-center gap-2 px-4 h-12 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 text-[13.5px] font-semibold text-slate-700 shrink-0"
+            className="ag-press flex items-center gap-2 px-4 h-12 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 text-cuerpo font-semibold text-slate-700 shrink-0"
           >
             <Eye className="w-4 h-4" /> Ver como cliente
           </button>
@@ -446,8 +446,8 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
             className={`flex items-center gap-3 pl-4 pr-3 h-12 rounded-2xl border transition-colors disabled:opacity-60 shrink-0 ${config.isPublished ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}
           >
             <span className="text-left">
-              <span className={`block text-[13.5px] font-bold ${config.isPublished ? 'text-emerald-800' : 'text-slate-700'}`}>{config.isPublished ? 'Tienda visible' : 'Tienda oculta'}</span>
-              <span className={`block text-[11.5px] ${config.isPublished ? 'text-emerald-700' : 'text-slate-500'}`}>{config.isPublished ? 'Tus clientes pueden pedir' : 'Nadie la ve todavía'}</span>
+              <span className={`block text-cuerpo font-bold ${config.isPublished ? 'text-emerald-800' : 'text-slate-700'}`}>{config.isPublished ? 'Tienda visible' : 'Tienda oculta'}</span>
+              <span className={`block text-chico ${config.isPublished ? 'text-emerald-700' : 'text-slate-500'}`}>{config.isPublished ? 'Tus clientes pueden pedir' : 'Nadie la ve todavía'}</span>
             </span>
             <Switch on={!!config.isPublished} />
           </button>
@@ -467,11 +467,11 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                 key={s.id}
                 data-tour={`store-nav-${s.id}`}
                 onClick={() => goTo(s.id)}
-                className={`flex items-center gap-3 h-11 px-3.5 rounded-xl text-[14px] font-semibold whitespace-nowrap transition-colors ${active ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'}`}
+                className={`flex items-center gap-3 h-11 px-3.5 rounded-xl text-medio font-semibold whitespace-nowrap transition-colors ${active ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'}`}
               >
                 <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-rose-600' : 'text-slate-400'}`} />
                 <span className="flex-1 text-left">{s.label}</span>
-                {s.id === 'resumen' && pendingOrdersCount > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center">{pendingOrdersCount}</span>}
+                {s.id === 'resumen' && pendingOrdersCount > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-nota font-bold flex items-center justify-center">{pendingOrdersCount}</span>}
                 {pending && <span title="Cambios sin publicar" className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />}
                 {!pending && warn && <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />}
               </button>
@@ -503,11 +503,11 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                   </Field>
                   <Field label="Dirección web" hint="Es el link que vas a compartir.">
                     <div className="flex items-stretch h-11 rounded-xl overflow-hidden border border-slate-300 bg-white focus-within:border-rose-500 focus-within:ring-[3px] focus-within:ring-rose-500/15">
-                      <span className="bg-slate-50 px-3 flex items-center text-[13px] text-slate-500 border-r border-slate-200 select-none whitespace-nowrap">{storeHost(config?.subdomain)}/</span>
-                      <input type="text" value={config.subdomain} onChange={(e) => update({ subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} className="flex-1 min-w-0 px-3 text-[14px] text-slate-900 outline-none" placeholder="mi-negocio" />
+                      <span className="bg-slate-50 px-3 flex items-center text-cuerpo text-slate-500 border-r border-slate-200 select-none whitespace-nowrap">{storeHost(config?.subdomain)}/</span>
+                      <input type="text" value={config.subdomain} onChange={(e) => update({ subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} className="flex-1 min-w-0 px-3 text-medio text-slate-900 outline-none" placeholder="mi-negocio" />
                     </div>
                     {config.subdomain && (
-                      <p className={`text-[12.5px] font-medium mt-1.5 flex items-center gap-1.5 ${subdomainStatus === 'available' ? 'text-emerald-600' : subdomainStatus === 'taken' ? 'text-rose-600' : 'text-slate-400'}`}>
+                      <p className={`text-chico font-medium mt-1.5 flex items-center gap-1.5 ${subdomainStatus === 'available' ? 'text-emerald-600' : subdomainStatus === 'taken' ? 'text-rose-600' : 'text-slate-400'}`}>
                         {subdomainStatus === 'checking' && <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Verificando…</>}
                         {subdomainStatus === 'available' && <><CheckCircle2 className="w-3.5 h-3.5" /> Disponible</>}
                         {subdomainStatus === 'taken' && <><AlertCircle className="w-3.5 h-3.5" /> Ya la usa otra tienda</>}
@@ -527,7 +527,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                         <button key={r.id} type="button" onClick={() => update({ rubro: r.id })}
                           className={`p-3.5 rounded-xl border flex flex-col items-center gap-2 text-center transition-colors ${active ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-500' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                           <Icon className={`w-5 h-5 ${active ? 'text-rose-600' : 'text-slate-400'}`} />
-                          <span className={`text-[12.5px] font-semibold leading-tight ${active ? 'text-rose-800' : 'text-slate-600'}`}>{r.label}</span>
+                          <span className={`text-chico font-semibold leading-tight ${active ? 'text-rose-800' : 'text-slate-600'}`}>{r.label}</span>
                         </button>
                       );
                     })}
@@ -557,10 +557,10 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                       return (
                         <button key={ch.id} type="button" onClick={() => update({ orderChannel: ch.id })}
                           className={`text-left rounded-xl border p-4 transition-colors ${on ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-500' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
-                          <span className="flex items-center gap-2 text-[14px] font-bold text-slate-800">
+                          <span className="flex items-center gap-2 text-medio font-bold text-slate-800">
                             {on ? <CheckCircle2 className="w-4 h-4 text-rose-600" /> : <Circle className="w-4 h-4 text-slate-300" />}{ch.title}
                           </span>
-                          <span className="block text-[12.5px] text-slate-500 mt-1 leading-snug">{ch.text}</span>
+                          <span className="block text-chico text-slate-500 mt-1 leading-snug">{ch.text}</span>
                         </button>
                       );
                     })}
@@ -588,7 +588,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
           {tab === 'apariencia' && (
             <Card title="Apariencia" text="Colores, logo y portada: que la tienda se vea como tu negocio.">
               {hasAgenda && (
-                <p className="flex items-start gap-2.5 rounded-xl bg-sky-50 border border-sky-100 px-3.5 py-2.5 text-[13px] text-sky-900 -mt-1">
+                <p className="flex items-start gap-2.5 rounded-xl bg-sky-50 border border-sky-100 px-3.5 py-2.5 text-cuerpo text-sky-900 -mt-1">
                   <CalendarDays className="w-4 h-4 mt-0.5 shrink-0 text-sky-600" />
                   <span>Es la misma página donde te reservan turnos: el logo, los colores, la portada y los horarios también se cambian desde <b>Agenda → Configurar → Mi página</b>, y lo que cambies en un lado se ve en el otro.</span>
                 </p>
@@ -656,7 +656,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                       return (
                         <button key={m} type="button"
                           onClick={() => update({ paymentMethods: selected ? (config.paymentMethods || []).filter((x) => x !== m) : [...(config.paymentMethods || []), m] })}
-                          className={`flex items-center gap-1.5 h-9 px-3.5 rounded-full border text-[13px] font-semibold transition-colors ${selected ? 'border-rose-500 bg-rose-50 text-rose-800' : 'border-slate-300 text-slate-600 hover:border-slate-400'}`}>
+                          className={`flex items-center gap-1.5 h-9 px-3.5 rounded-full border text-cuerpo font-semibold transition-colors ${selected ? 'border-rose-500 bg-rose-50 text-rose-800' : 'border-slate-300 text-slate-600 hover:border-slate-400'}`}>
                           {selected ? <Check className="w-3.5 h-3.5" /> : <Wallet className="w-3.5 h-3.5" />} {m}
                         </button>
                       );
@@ -703,7 +703,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
           >
             <div data-tour="store-save" role="status" className="flex items-center gap-4 pl-4 pr-2 py-2 rounded-2xl bg-slate-900 text-white shadow-[0_12px_40px_-8px_rgba(15,23,42,0.45)]">
               {publishing ? (
-                <span className="flex items-center gap-2.5 text-[13.5px] font-semibold py-2 pr-3"><Loader2 className="w-4 h-4 animate-spin" />{publishing}</span>
+                <span className="flex items-center gap-2.5 text-cuerpo font-semibold py-2 pr-3"><Loader2 className="w-4 h-4 animate-spin" />{publishing}</span>
               ) : (
                 <>
                   <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -711,15 +711,15 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[13.5px] font-bold">{config.isPublished ? 'Tenés cambios sin publicar' : 'Tenés cambios sin guardar'}</span>
-                    <span className="block text-[12px] text-slate-300 truncate">{changesSummary(dirtySections, catalogDirty, diff, catalogChanges, !!config.isPublished)}</span>
+                    <span className="block text-cuerpo font-bold">{config.isPublished ? 'Tenés cambios sin publicar' : 'Tenés cambios sin guardar'}</span>
+                    <span className="block text-chico text-slate-300 truncate">{changesSummary(dirtySections, catalogDirty, diff, catalogChanges, !!config.isPublished)}</span>
                   </span>
                   {dirtyKeys.size > 0 && (
-                    <button onClick={discard} className="h-9 px-3 rounded-xl text-[13px] font-semibold text-slate-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5 shrink-0">
+                    <button onClick={discard} className="h-9 px-3 rounded-xl text-cuerpo font-semibold text-slate-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5 shrink-0">
                       <Undo2 className="w-4 h-4" /> Descartar
                     </button>
                   )}
-                  <button onClick={() => publishAll()} title="Ctrl+S" className="h-10 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-[13.5px] font-bold flex items-center gap-2 shrink-0">
+                  <button onClick={() => publishAll()} title="Ctrl+S" className="h-10 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-cuerpo font-bold flex items-center gap-2 shrink-0">
                     <UploadCloud className="w-4 h-4" /> {config.isPublished ? 'Publicar cambios' : 'Guardar'}
                   </button>
                 </>
@@ -789,8 +789,8 @@ function SummarySection({ config, savedUrl, publishedCount, markedCount, orders,
               <button key={s.label} onClick={s.go} disabled={s.done} className="w-full flex items-center gap-3.5 px-1 py-3 text-left disabled:cursor-default group">
                 {s.done ? <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" /> : <Circle className="w-5 h-5 text-slate-300 shrink-0" />}
                 <span className="flex-1 min-w-0">
-                  <span className={`block text-[14px] font-semibold ${s.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{s.label}</span>
-                  {!s.done && <span className="block text-[12.5px] text-slate-500">{s.hint}</span>}
+                  <span className={`block text-medio font-semibold ${s.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{s.label}</span>
+                  {!s.done && <span className="block text-chico text-slate-500">{s.hint}</span>}
                 </span>
                 {!s.done && <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500" />}
               </button>
@@ -808,26 +808,26 @@ function SummarySection({ config, savedUrl, publishedCount, markedCount, orders,
       <Card
         title="Últimos pedidos"
         text={savedUrl ? 'Los pedidos se atienden en Pedidos online.' : 'Cuando tengas tu tienda, los pedidos aparecen acá.'}
-        action={orders.length > 0 ? <button onClick={onOrders} className="h-9 px-3.5 rounded-xl border border-slate-300 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">Ver pedidos <ChevronRight className="w-4 h-4" /></button> : undefined}
+        action={orders.length > 0 ? <button onClick={onOrders} className="h-9 px-3.5 rounded-xl border border-slate-300 text-cuerpo font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">Ver pedidos <ChevronRight className="w-4 h-4" /></button> : undefined}
       >
         {orders.length === 0 ? (
           <div className="py-8 flex flex-col items-center gap-2 text-center">
             <ShoppingBag className="w-7 h-7 text-slate-300" />
-            <p className="text-[13.5px] font-semibold text-slate-500">Todavía no llegó ningún pedido</p>
+            <p className="text-cuerpo font-semibold text-slate-500">Todavía no llegó ningún pedido</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100 -my-2">
             {orders.slice(0, 6).map((o) => (
               <div key={o.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-semibold text-slate-800 truncate">{o.customerName || 'Cliente'}{o.orderCode ? <span className="text-slate-400 font-medium"> · #{o.orderCode}</span> : null}</p>
-                  <p className="text-[12.5px] text-slate-500 truncate">
+                  <p className="text-medio font-semibold text-slate-800 truncate">{o.customerName || 'Cliente'}{o.orderCode ? <span className="text-slate-400 font-medium"> · #{o.orderCode}</span> : null}</p>
+                  <p className="text-chico text-slate-500 truncate">
                     {plural(o.items?.length || 0, 'producto', 'productos')}
                     {o.delivery ? ` · ${o.delivery === 'REPARTO' ? 'Reparto' : o.delivery === 'DELIVERY' ? 'Envío' : o.delivery === 'GODELIVERY' ? 'GoDelivery' : o.delivery === 'TABLE' ? 'Mesa' : 'Retira'}` : ''}
                     {o.paymentMethod ? ` · ${o.paymentMethod}` : ''}
                   </p>
                 </div>
-                <span className="text-[14px] font-bold text-slate-800 tabular-nums">{money(o.total || 0)}</span>
+                <span className="text-medio font-bold text-slate-800 tabular-nums">{money(o.total || 0)}</span>
                 <StageBadge stage={o.stage} />
               </div>
             ))}
@@ -842,7 +842,7 @@ function StageBadge({ stage }: { stage?: string }) {
   const s = stage || 'NEW';
   const label = ({ NEW: 'Nuevo', PREPARING: 'Preparando', READY: 'Listo', DELIVERED: 'Entregado', CANCELLED: 'Cancelado' } as Record<string, string>)[s] || s;
   const tone = s === 'NEW' ? 'bg-rose-50 text-rose-700 ring-rose-200' : s === 'CANCELLED' ? 'bg-slate-100 text-slate-500 ring-slate-200' : s === 'DELIVERED' ? 'bg-slate-50 text-slate-600 ring-slate-200' : 'bg-amber-50 text-amber-700 ring-amber-200';
-  return <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ring-1 shrink-0 ${tone}`}>{label}</span>;
+  return <span className={`text-nota font-bold px-2 py-0.5 rounded-full ring-1 shrink-0 ${tone}`}>{label}</span>;
 }
 
 // ─── Productos ───────────────────────────────────────────────────
@@ -904,15 +904,15 @@ function ProductsSection({ products, isLoading, diff, publishedCount, pendingTog
         title="Productos en la tienda"
         text={isLoading ? 'Cargando tus productos…' : `${markedCount} de ${products.length} productos marcados para vender online${publishedCount !== null ? ` · ${publishedCount} publicados ahora` : ''}.`}
         action={!isLoading && products.length > 0 && (
-          <button onClick={bulk} disabled={bulkBusy || filtered.length === 0} className="h-9 px-3.5 rounded-xl border border-slate-300 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap">
+          <button onClick={bulk} disabled={bulkBusy || filtered.length === 0} className="h-9 px-3.5 rounded-xl border border-slate-300 text-cuerpo font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap">
             {allOn ? (narrowed ? 'Ocultar estos' : 'Ocultar todos') : (narrowed ? 'Mostrar estos' : 'Mostrar todos')}
           </button>
         )}
       >
         {!isLoading && markedCount === 0 && products.length > 0 && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200">
-            <p className="flex-1 text-[13.5px] text-amber-900"><b>Todavía no elegiste productos.</b> Mostrá todo tu inventario de una vez, o activá uno por uno en la lista.</p>
-            <button onClick={async () => { setBulkBusy(true); await onSetMany(products.map((p) => p.id), true); setBulkBusy(false); }} disabled={bulkBusy} className="h-9 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[13px] font-bold disabled:opacity-60 whitespace-nowrap">
+            <p className="flex-1 text-cuerpo text-amber-900"><b>Todavía no elegiste productos.</b> Mostrá todo tu inventario de una vez, o activá uno por uno en la lista.</p>
+            <button onClick={async () => { setBulkBusy(true); await onSetMany(products.map((p) => p.id), true); setBulkBusy(false); }} disabled={bulkBusy} className="h-9 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-cuerpo font-bold disabled:opacity-60 whitespace-nowrap">
               Mostrar todos ({products.length})
             </button>
           </div>
@@ -930,15 +930,15 @@ function ProductsSection({ products, isLoading, diff, publishedCount, pendingTog
         </div>
         <div className="flex flex-wrap gap-1.5">
           {([['ALL', 'Todos'], ['ON', 'En la tienda'], ['OFF', 'No se muestran'], ['PENDING', `Sin publicar${pendingCount ? ` (${pendingCount})` : ''}`]] as const).map(([id, label]) => (
-            <button key={id} onClick={() => setShow(id)} className={`h-8 px-3 rounded-full text-[12.5px] font-semibold transition-colors ${show === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{label}</button>
+            <button key={id} onClick={() => setShow(id)} className={`h-8 px-3 rounded-full text-chico font-semibold transition-colors ${show === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{label}</button>
           ))}
         </div>
 
         <div className="rounded-xl border border-slate-200 overflow-hidden">
           {isLoading ? (
-            <div className="p-10 flex items-center justify-center text-slate-400 gap-2 text-[13px] font-semibold"><Loader2 className="w-4 h-4 animate-spin" /> Cargando productos…</div>
+            <div className="p-10 flex items-center justify-center text-slate-400 gap-2 text-cuerpo font-semibold"><Loader2 className="w-4 h-4 animate-spin" /> Cargando productos…</div>
           ) : filtered.length === 0 ? (
-            <div className="p-10 text-center text-slate-400 text-[13px] font-semibold">Sin resultados</div>
+            <div className="p-10 text-center text-slate-400 text-cuerpo font-semibold">Sin resultados</div>
           ) : (
             <div className="max-h-[520px] overflow-y-auto custom-scrollbar divide-y divide-slate-100">
               {filtered.slice(0, visibleRows).map((p) => {
@@ -949,13 +949,13 @@ function ProductsSection({ products, isLoading, diff, publishedCount, pendingTog
                       {p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" className="w-full h-full object-cover" /> : <ImageIcon className="w-4 h-4 text-slate-300" />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold text-slate-800 truncate">{p.name}</p>
-                      <p className="text-[12px] text-slate-400 truncate">{p.category?.name || 'Sin categoría'}{p.brand?.name ? ` · ${p.brand.name}` : ''}</p>
+                      <p className="text-cuerpo font-semibold text-slate-800 truncate">{p.name}</p>
+                      <p className="text-chico text-slate-400 truncate">{p.category?.name || 'Sin categoría'}{p.brand?.name ? ` · ${p.brand.name}` : ''}</p>
                     </div>
                     {st === 'added' && <Pill tone="emerald">Se agrega</Pill>}
                     {st === 'changed' && <Pill tone="amber">Cambió</Pill>}
                     {st === 'removed' && <Pill tone="slate">Se quita</Pill>}
-                    <span className="w-24 text-right text-[13.5px] font-bold text-slate-700 tabular-nums">{money(p.salePrice)}</span>
+                    <span className="w-24 text-right text-cuerpo font-bold text-slate-700 tabular-nums">{money(p.salePrice)}</span>
                     <button onClick={() => onToggle(p)} disabled={pendingToggles.has(p.id)} className="disabled:opacity-50" aria-label={p.showOnline ? 'Ocultar de la tienda' : 'Mostrar en la tienda'}>
                       <Switch on={!!p.showOnline} small />
                     </button>
@@ -963,14 +963,14 @@ function ProductsSection({ products, isLoading, diff, publishedCount, pendingTog
                 );
               })}
               {filtered.length > visibleRows && (
-                <button onClick={() => setVisibleRows((n) => n + 200)} className="w-full py-3 text-[13px] font-semibold text-slate-600 hover:bg-slate-50">
+                <button onClick={() => setVisibleRows((n) => n + 200)} className="w-full py-3 text-cuerpo font-semibold text-slate-600 hover:bg-slate-50">
                   Mostrar más ({filtered.length - visibleRows} restantes)
                 </button>
               )}
             </div>
           )}
         </div>
-        <p className="text-[12.5px] text-slate-500">Los cambios de precio, stock y fotos que hagas en el sistema también se marcan acá y se publican con <b>Publicar cambios</b>.</p>
+        <p className="text-chico text-slate-500">Los cambios de precio, stock y fotos que hagas en el sistema también se marcan acá y se publican con <b>Publicar cambios</b>.</p>
       </Card>
 
       <Card title="Stock" text="Qué pasa con los productos que se quedan sin stock.">
@@ -989,8 +989,8 @@ function Card({ title, text, action, children }: { title: string; text?: string;
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <header className="px-6 pt-5 pb-4 flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[16px] font-bold text-slate-900 tracking-tight">{title}</h2>
-          {text && <p className="text-[13px] text-slate-500 mt-0.5">{text}</p>}
+          <h2 className="text-grande font-bold text-slate-900 tracking-tight">{title}</h2>
+          {text && <p className="text-cuerpo text-slate-500 mt-0.5">{text}</p>}
         </div>
         {action}
       </header>
@@ -1002,8 +1002,8 @@ function Card({ title, text, action, children }: { title: string; text?: string;
 function Field({ label, hint, children }: { label: React.ReactNode; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="block text-[13px] font-semibold text-slate-800">{label}</label>
-      {hint && <p className="text-[12px] text-slate-500 mt-0.5">{hint}</p>}
+      <label className="block text-cuerpo font-semibold text-slate-800">{label}</label>
+      {hint && <p className="text-chico text-slate-500 mt-0.5">{hint}</p>}
       <div className="mt-2">{children}</div>
     </div>
   );
@@ -1028,14 +1028,14 @@ function IconBtn({ title, onClick, children }: { title: string; onClick: () => v
 
 function Pill({ tone, children }: { tone: 'emerald' | 'amber' | 'slate'; children: React.ReactNode }) {
   const cls = tone === 'emerald' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : tone === 'amber' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-slate-100 text-slate-600 ring-slate-200';
-  return <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ring-1 shrink-0 ${cls}`}>{children}</span>;
+  return <span className={`text-nota font-bold px-2 py-0.5 rounded-full ring-1 shrink-0 ${cls}`}>{children}</span>;
 }
 
 function Stat({ label, value, tone = 'text-slate-900', onClick }: { label: string; value: string; tone?: string; onClick?: () => void }) {
   return (
     <button onClick={onClick} className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 transition-colors">
       <p className={`text-[26px] font-bold tabular-nums tracking-tight ${tone}`}>{value}</p>
-      <p className="text-[12.5px] text-slate-500">{label}</p>
+      <p className="text-chico text-slate-500">{label}</p>
     </button>
   );
 }
@@ -1045,8 +1045,8 @@ function ToggleCard({ title, text, on, onChange }: { title: string; text: string
     <button type="button" onClick={() => onChange(!on)} aria-pressed={on}
       className={`w-full flex items-center justify-between gap-4 p-4 rounded-xl border text-left transition-colors ${on ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
       <span>
-        <span className="block text-[14px] font-bold text-slate-800">{title}</span>
-        <span className="block text-[12.5px] text-slate-500 mt-0.5">{text}</span>
+        <span className="block text-medio font-bold text-slate-800">{title}</span>
+        <span className="block text-chico text-slate-500 mt-0.5">{text}</span>
       </span>
       <Switch on={on} />
     </button>
@@ -1056,7 +1056,7 @@ function ToggleCard({ title, text, on, onChange }: { title: string; text: string
 function MoneyField({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <div className="relative flex items-center">
-      <span className="absolute left-3.5 text-[14px] font-semibold text-slate-400">$</span>
+      <span className="absolute left-3.5 text-medio font-semibold text-slate-400">$</span>
       <input type="text" inputMode="numeric" value={value ? String(value) : ''} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '')) || 0)} className={`${inputBase} pl-8`} placeholder="0" />
     </div>
   );

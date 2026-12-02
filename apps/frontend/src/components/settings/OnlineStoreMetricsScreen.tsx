@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../ui/Page';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { AlertCircle, ChevronDown, Loader2, RefreshCw, ShoppingBag } from 'lucide-react';
@@ -193,16 +194,12 @@ export default function OnlineStoreMetricsScreen() {
       <div className="max-w-6xl mx-auto px-6 py-6 space-y-5">
         {/* Encabezado */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div>
-            <p className="text-[11.5px] font-semibold tracking-[0.14em] text-rose-600">TIENDA ONLINE</p>
-            <h1 className="text-[24px] font-bold text-slate-900 tracking-tight">Métricas y ventas</h1>
-            <p className="text-[13px] text-slate-500">Lo que vendiste por tu tienda online, según los pedidos que recibiste.</p>
-          </div>
+          <PageHeader eyebrow="Tienda online" title="Métricas y ventas" description="Lo que vendiste por tu tienda online, según los pedidos que recibiste." />
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex bg-white border border-slate-200 rounded-xl p-1">
               {PERIODS.map((p) => (
                 <button key={p.id} onClick={() => setPeriod(p.id)}
-                  className={`h-8 px-3 rounded-lg text-[13px] font-semibold transition-colors ${period === p.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                  className={`h-8 px-3 rounded-lg text-cuerpo font-semibold transition-colors ${period === p.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                   {p.label}
                 </button>
               ))}
@@ -214,7 +211,7 @@ export default function OnlineStoreMetricsScreen() {
           </div>
         </div>
         {period === 'custom' && (
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 text-cuerpo text-slate-600">
             Desde <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-slate-800" />
             hasta <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-slate-800" />
           </div>
@@ -223,11 +220,11 @@ export default function OnlineStoreMetricsScreen() {
         {error ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-10 flex flex-col items-center gap-2 text-center">
             <AlertCircle className="w-7 h-7 text-rose-500" />
-            <p className="text-[14px] font-semibold text-slate-700">{error}</p>
-            <button onClick={load} className="mt-2 h-10 px-4 rounded-xl bg-rose-600 text-white text-[13.5px] font-bold">Reintentar</button>
+            <p className="text-medio font-semibold text-slate-700">{error}</p>
+            <button onClick={load} className="mt-2 h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-bold">Reintentar</button>
           </div>
         ) : orders === null ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-16 flex items-center justify-center gap-2 text-slate-400 text-[13.5px] font-semibold">
+          <div className="bg-white rounded-2xl border border-slate-200 p-16 flex items-center justify-center gap-2 text-slate-400 text-cuerpo font-semibold">
             <Loader2 className="w-5 h-5 animate-spin" /> Cargando pedidos…
           </div>
         ) : (
@@ -250,9 +247,9 @@ export default function OnlineStoreMetricsScreen() {
             {stats.count === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-12 flex flex-col items-center gap-2 text-center">
                 <ShoppingBag className="w-8 h-8 text-slate-300" />
-                <p className="text-[14.5px] font-semibold text-slate-700">No hubo pedidos en este período</p>
-                <p className="text-[13px] text-slate-500">Probá con otro rango de fechas, o compartí el link de tu tienda para recibir pedidos.</p>
-                <button onClick={() => navigate('/online-store')} className="mt-2 h-10 px-4 rounded-xl border border-slate-300 text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">Ir a mi tienda</button>
+                <p className="text-medio font-semibold text-slate-700">No hubo pedidos en este período</p>
+                <p className="text-cuerpo text-slate-500">Probá con otro rango de fechas, o compartí el link de tu tienda para recibir pedidos.</p>
+                <button onClick={() => navigate('/online-store')} className="mt-2 h-10 px-4 rounded-xl border border-slate-300 text-cuerpo font-semibold text-slate-700 hover:bg-slate-50">Ir a mi tienda</button>
               </div>
             ) : (
               <>
@@ -277,16 +274,16 @@ export default function OnlineStoreMetricsScreen() {
                     <div className="divide-y divide-slate-100 -my-2">
                       {stats.top.map((p, i) => (
                         <div key={i} className="flex items-center gap-3 py-2.5">
-                          <span className="w-6 text-[12.5px] font-bold text-slate-400 tabular-nums">{i + 1}</span>
+                          <span className="w-6 text-chico font-bold text-slate-400 tabular-nums">{i + 1}</span>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13.5px] font-semibold text-slate-800 truncate">{p.name}</p>
+                            <p className="text-cuerpo font-semibold text-slate-800 truncate">{p.name}</p>
                             <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                               <div className="h-full rounded-full bg-rose-500" style={{ width: `${(p.total / (stats.top[0]?.total || 1)) * 100}%` }} />
                             </div>
                           </div>
                           <span className="text-right shrink-0">
-                            <span className="block text-[13.5px] font-bold text-slate-800 tabular-nums">{money(p.total)}</span>
-                            <span className="block text-[11.5px] text-slate-500">{plural(p.qty, 'unidad', 'unidades')}</span>
+                            <span className="block text-cuerpo font-bold text-slate-800 tabular-nums">{money(p.total)}</span>
+                            <span className="block text-chico text-slate-500">{plural(p.qty, 'unidad', 'unidades')}</span>
                           </span>
                         </div>
                       ))}
@@ -298,7 +295,7 @@ export default function OnlineStoreMetricsScreen() {
                   </div>
                 </div>
 
-                <Card title="Pedidos del período" action={<button onClick={() => navigate('/pedidos')} className="h-9 px-3.5 rounded-xl border border-slate-300 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Atender pedidos</button>}>
+                <Card title="Pedidos del período" action={<button onClick={() => navigate('/pedidos')} className="h-9 px-3.5 rounded-xl border border-slate-300 text-cuerpo font-semibold text-slate-700 hover:bg-slate-50">Atender pedidos</button>}>
                   <div className="divide-y divide-slate-100 -my-2">
                     {(orders || []).slice(0, 100).map((o) => {
                       const d = orderDate(o);
@@ -307,16 +304,16 @@ export default function OnlineStoreMetricsScreen() {
                         <div key={o.id}>
                           <button onClick={() => setOpen(isOpen ? null : o.id)} className="w-full flex items-center gap-3 py-3 text-left">
                             <div className="flex-1 min-w-0">
-                              <p className="text-[14px] font-semibold text-slate-800 truncate">
+                              <p className="text-medio font-semibold text-slate-800 truncate">
                                 {o.customerName || 'Cliente'}{o.orderCode ? <span className="text-slate-400 font-medium"> · #{o.orderCode}</span> : null}
                               </p>
-                              <p className="text-[12.5px] text-slate-500 truncate">
+                              <p className="text-chico text-slate-500 truncate">
                                 {d ? d.toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
                                 {o.delivery ? ` · ${DELIVERY[o.delivery] || o.delivery}` : ''}{o.paymentMethod ? ` · ${o.paymentMethod}` : ''}
                               </p>
                             </div>
-                            <span className={`text-[14px] font-bold tabular-nums ${o.stage === 'CANCELLED' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{money(o.total)}</span>
-                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ring-1 ${o.stage === 'CANCELLED' ? 'bg-slate-100 text-slate-500 ring-slate-200' : !o.stage || o.stage === 'NEW' ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-slate-50 text-slate-600 ring-slate-200'}`}>
+                            <span className={`text-medio font-bold tabular-nums ${o.stage === 'CANCELLED' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{money(o.total)}</span>
+                            <span className={`text-nota font-bold px-2 py-0.5 rounded-full ring-1 ${o.stage === 'CANCELLED' ? 'bg-slate-100 text-slate-500 ring-slate-200' : !o.stage || o.stage === 'NEW' ? 'bg-rose-50 text-rose-700 ring-rose-200' : 'bg-slate-50 text-slate-600 ring-slate-200'}`}>
                               {STAGE[o.stage || 'NEW']}
                             </span>
                             <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -324,14 +321,14 @@ export default function OnlineStoreMetricsScreen() {
                           {isOpen && (
                             <div className="mb-3 rounded-xl bg-slate-50 border border-slate-200 divide-y divide-slate-200/70">
                               {(o.items || []).map((i, k) => (
-                                <div key={k} className="flex items-center gap-3 px-4 py-2 text-[13px]">
+                                <div key={k} className="flex items-center gap-3 px-4 py-2 text-cuerpo">
                                   <span className="w-8 text-slate-500 tabular-nums">{i.qty}×</span>
                                   <span className="flex-1 min-w-0 truncate text-slate-700">{(i as any).title || i.name}</span>
                                   <span className="font-semibold text-slate-700 tabular-nums">{money((Number(i.price) || 0) * (Number(i.qty) || 0))}</span>
                                 </div>
                               ))}
                               {(Number(o.deliveryCost) > 0 || Number(o.discount) > 0) && (
-                                <div className="px-4 py-2 text-[12.5px] text-slate-500 flex flex-wrap gap-x-4">
+                                <div className="px-4 py-2 text-chico text-slate-500 flex flex-wrap gap-x-4">
                                   {Number(o.deliveryCost) > 0 && <span>Envío {money(Number(o.deliveryCost))}</span>}
                                   {Number(o.discount) > 0 && <span>Descuento −{money(Number(o.discount))}</span>}
                                 </div>
@@ -342,7 +339,7 @@ export default function OnlineStoreMetricsScreen() {
                       );
                     })}
                   </div>
-                  {(orders || []).length > 100 && <p className="text-[12.5px] text-slate-500">Se muestran los 100 más recientes.</p>}
+                  {(orders || []).length > 100 && <p className="text-chico text-slate-500">Se muestran los 100 más recientes.</p>}
                 </Card>
               </>
             )}
@@ -357,7 +354,7 @@ function Card({ title, action, children }: { title: string; action?: React.React
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <header className="px-5 pt-4 pb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-bold text-slate-900 tracking-tight">{title}</h2>
+        <h2 className="text-medio font-bold text-slate-900 tracking-tight">{title}</h2>
         {action}
       </header>
       <div className="px-5 pb-5">{children}</div>
@@ -368,9 +365,9 @@ function Card({ title, action, children }: { title: string; action?: React.React
 function Kpi({ label, value, hint, strong }: { label: string; value: string; hint?: string; strong?: boolean }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <p className="text-[12.5px] text-slate-500">{label}</p>
+      <p className="text-chico text-slate-500">{label}</p>
       <p className={`mt-1 text-[24px] font-bold tabular-nums tracking-tight ${strong ? 'text-rose-700' : 'text-slate-900'}`}>{value}</p>
-      {hint && <p className="text-[11.5px] text-slate-400 mt-0.5">{hint}</p>}
+      {hint && <p className="text-chico text-slate-400 mt-0.5">{hint}</p>}
     </div>
   );
 }
@@ -382,7 +379,7 @@ function Breakdown({ rows, total }: { rows: [string, { count: number; total: num
         const pct = total ? Math.round((v.total / total) * 100) : 0;
         return (
           <div key={label}>
-            <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <div className="flex items-baseline justify-between gap-3 text-cuerpo">
               <span className="font-semibold text-slate-700 truncate">{label}</span>
               <span className="text-slate-500 tabular-nums shrink-0">{plural(v.count, 'pedido', 'pedidos')} · {pct}%</span>
             </div>
