@@ -920,6 +920,9 @@ export class ProductsService {
         }
       }
     }
+    // Costo o precio cambiados a mano: el margen se mide desde acá (se olvida el costo de antes de una oferta)
+    const changed = (k: 'costPrice' | 'salePrice') => updateData[k] !== undefined && Math.abs(Number(updateData[k]) - Number((existing as any)[k])) > 0.009;
+    if (existing.marginCost != null && (changed('costPrice') || changed('salePrice'))) updateData.marginCost = null;
 
     if (productIdFromImageLink(updateData.imageUrl)) {
       // La lista manda la foto como enlace: si vuelve el de este mismo producto, no cambió

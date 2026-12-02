@@ -119,7 +119,7 @@ interface PurchaseItem {
   /** EAN de la boleta para el producto que no tenía código de barras: se guarda al confirmar la compra */
   setBarcode?: string;
   /** Costo y precio de venta que tenía el producto: si cambia el costo, la venta mantiene ese margen */
-  base?: { costPrice: number; salePrice: number };
+  base?: { costPrice: number; salePrice: number; marginCost?: number | null };
   /** El precio de venta lo escribieron a mano: cambiar el redondeo no lo toca */
   priceManual?: boolean;
   /** El renglón de la boleta (código y nombre del proveedor): el sistema lo aprende al confirmar */
@@ -137,6 +137,10 @@ interface PurchaseItem {
 }
 
 /** Costo del renglón después de los descuentos en cascada del proveedor. */
+/** Costo contra el que se mide el margen: el de antes de una oferta si el precio quedó igual (products.margin_cost) */
+const marginBase = (p: { costPrice?: any; marginCost?: any } | null | undefined) => (Number(p?.marginCost) > 0 ? Number(p!.marginCost) : Number(p?.costPrice) || 0);
+const formatMoney = (n: number) => `$ ${(Math.round(n * 100) / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+
 const netCostOf = (item: { cost: any; discount1?: any; discount2?: any; discount3?: any }) => {
   const c = parseFloat(item.cost as any) || 0;
   const d = (v: any) => 1 - (parseFloat(v as any) || 0) / 100;
@@ -387,7 +391,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
           margin: item.product ? Math.round(((item.product.salePrice - (cost * 1.21)) / (cost * 1.21)) * 100) : 0,
           salePrice: item.product?.salePrice || 0,
           trackExpiry: Boolean(item.product?.trackExpiry),
-          base: item.product ? { costPrice: item.product.costPrice || 0, salePrice: item.product.salePrice || 0 } : undefined,
+          base: item.product ? { costPrice: item.product.costPrice || 0, salePrice: item.product.salePrice || 0, marginCost: item.product.marginCost ?? null } : undefined,
         };
       });
       setItems(loadedItems);
@@ -742,7 +746,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
         salePrice: initSale,
         ivaRate: row.ivaRate,
         trackExpiry: Boolean(product.trackExpiry),
-        base: { costPrice: product.costPrice || 0, salePrice: product.salePrice || 0 },
+        base: { costPrice: product.costPrice || 0, salePrice: product.salePrice || 0, marginCost: product.marginCost ?? null },
       }]);
     }
     setProductSearch('');
@@ -844,9 +848,21 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
   /** El precio de venta que mantiene el margen del producto con el costo nuevo (redondeado según Compras) */
   const keepMarginPrice = (product: any, netCost: number, step: number = readPurchaseAuto().round, mul: number = ivaMul()) => {
     const auto = readPurchaseAuto();
-    const base = netCost * mul;
-    if (!auto.keepMargin || !(product.costPrice > 0) || !(base > 0) || Math.abs(base - product.costPrice) < 0.01) return product.salePrice;
-    return roundPriceUp(product.salePrice * (base / product.costPrice), step);
+    const cost = netCost * mul;
+    const ref = marginBase(product);
+    // Si el costo baja (una oferta) el precio de venta queda igual; para bajarlo está "Bajarlo a $ X" en el renglón
+    if (!auto.keepMargin || !(ref > 0) || !(cost > 0) || cost <= ref + 0.01) return product.salePrice;
+    return roundPriceUp(product.salePrice * (cost / ref), step);
+  };
+  /** El precio que mantiene el margen aunque el costo haya bajado (lo que ofrece "Bajarlo a $ X") */
+  const lowerPriceFor = (it: PurchaseItem): { pct: number; price: number } | null => {
+    const product: any = it.base;
+    if (it.isNew || it.stockOnly || it.gift || !product) return null;
+    const ref = marginBase(product);
+    const cost = restockCost(netCostOf(it), Number(it.quantity) || 0, it.freeUnits) * ivaMul(it);
+    if (!(ref > 0) || !(cost > 0) || cost >= ref - 0.01) return null;
+    const price = roundPriceUp(product.salePrice * (cost / ref), readPurchaseAuto().round);
+    return price < product.salePrice - 0.01 ? { pct: Math.round((1 - cost / ref) * 100), price } : null;
   };
 
   /** Redondeo de los precios de venta (el mismo ajuste que usan las boletas del celular y la carga sola) */
@@ -1073,7 +1089,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
           salePrice: sale,
           margin: base > 0 ? Math.round(((sale - base) / base) * 100) : 0,
           trackExpiry: Boolean(item.product.trackExpiry),
-          base: { costPrice: item.product.costPrice || 0, salePrice: item.product.salePrice || 0 },
+          base: { costPrice: item.product.costPrice || 0, salePrice: item.product.salePrice || 0, marginCost: item.product.marginCost ?? null },
           source: { code: item.sku || undefined, name: item.name },
         });
         if (item.doubtful) doubtful.push(`${item.product.name}: ${(item.reasons || []).join(', ')}`);
@@ -1288,7 +1304,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
       salePrice: sale,
       margin: base > 0 ? Math.round(((sale - base) / base) * 100) : 0,
       trackExpiry: Boolean(product.trackExpiry),
-      base: { costPrice: product.costPrice || 0, salePrice: product.salePrice || 0 },
+      base: { costPrice: product.costPrice || 0, salePrice: product.salePrice || 0, marginCost: product.marginCost ?? null },
       source: { code: unmatched.sku || undefined, name: unmatched.name },
       setBarcode: !product.barcode && unmatched.barcode ? unmatched.barcode : undefined,
     };
@@ -2502,7 +2518,31 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                        {item.handQuantity === 0 ? 'Sacar: no vino (anotado a mano)' : `Usar ${String(item.handQuantity).replace('.', ',')} (lo anotado a mano)`}
                      </button>
                    )}
-                   {item.info?.length ? <p className="text-chico text-emerald-700 mt-0.5">{item.info.join(' · ')}</p> : null}
+                   {item.info?.some((t) => !t.startsWith('el costo bajó')) ? <p className="text-chico text-emerald-700 mt-0.5">{item.info.filter((t) => !t.startsWith('el costo bajó')).join(' · ')}</p> : null}
+                   {(() => {
+                     // Oferta: el costo bajó y el precio de venta queda igual (la ganancia sale con el costo real).
+                     // Si lo quiere bajar, un toque.
+                     const low = lowerPriceFor(item);
+                     if (!low) return null;
+                     const kept = Math.abs(Number(item.salePrice) - (item.base?.salePrice || 0)) < 0.01;
+                     return (
+                       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-chico text-sky-800">
+                         <span>El costo bajó {low.pct}%{kept ? ': el precio de venta queda igual' : ''}</span>
+                         {kept ? (
+                           <button type="button" onClick={() => updateItem(rowId(item), 'salePrice', low.price)}
+                             className="h-6 px-2 rounded-full border border-sky-300 bg-sky-50 font-semibold hover:bg-sky-100 cursor-pointer"
+                             title="Bajar el precio de venta para mantener el margen de siempre">
+                             Bajarlo a {formatMoney(low.price)}
+                           </button>
+                         ) : (
+                           <button type="button" onClick={() => updateItem(rowId(item), 'salePrice', item.base?.salePrice)}
+                             className="h-6 px-2 rounded-full border border-slate-300 bg-white font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                             Dejarlo en {formatMoney(item.base?.salePrice || 0)}
+                           </button>
+                         )}
+                       </p>
+                     );
+                   })()}
                    {!item.isNew && (item.stockOnly || item.info?.some((t) => t.startsWith('boleta del'))) && (
                      <label className="mt-1 inline-flex items-center gap-1.5 text-chico text-slate-600 cursor-pointer">
                        <input type="checkbox" checked={!!item.stockOnly} onChange={(e) => toggleStockOnly(item, e.target.checked)} className="w-3.5 h-3.5 accent-amber-600" />

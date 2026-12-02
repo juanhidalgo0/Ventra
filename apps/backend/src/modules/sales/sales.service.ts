@@ -451,13 +451,11 @@ export class SalesService {
       if (/^\d+$/.test(searchVal)) {
         where.saleNumber = parseInt(searchVal);
       } else {
-        where.items = {
-          some: {
-            productName: {
-              contains: searchVal
-            }
-          }
-        };
+        // Por producto o por el nombre del cliente (para reimprimirle el ticket a alguien que lo perdió)
+        where.OR = [
+          { items: { some: { productName: { contains: searchVal } } } },
+          { client: { name: { contains: params.search.trim() } } },
+        ];
       }
     }
     try {

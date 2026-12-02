@@ -27,6 +27,7 @@ import { useOwnerAccess } from '../../utils/managerAccess';
 import api from '../../services/api';
 import { toast } from 'react-hot-toast';
 import { undoable } from '../../utils/undo';
+import { useConfirm } from '../common/ConfirmDialog';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
 import { PageHeader, StatCard, Panel } from '../ui/Page';
@@ -107,6 +108,37 @@ export default function SuppliersScreen() {
   useEffect(() => {
     loadData();
   }, [filterType, startDate, endDate]);
+
+  // Pagos del proveedor elegido (van en "Movimientos de cuenta", con Anular)
+  const [confirmBox, confirmDialog] = useConfirm();
+  const [payments, setPayments] = useState<any[]>([]);
+  const [paymentsTick, setPaymentsTick] = useState(0);
+  useEffect(() => {
+    if (!selectedSupplier?.id) { setPayments([]); return; }
+    let alive = true;
+    api.get(`/suppliers/${selectedSupplier.id}/payments`).then((r) => { if (alive) setPayments(Array.isArray(r.data) ? r.data : []); }).catch(() => { if (alive) setPayments([]); });
+    return () => { alive = false; };
+  }, [selectedSupplier?.id, paymentsTick]);
+
+  const cancelPayment = async (p: any) => {
+    if (!selectedSupplier) return;
+    const fromCash = !!p.cashMovementId;
+    const ok = await confirmBox({
+      title: '¿Anular este pago?',
+      message: `$ ${Math.round(p.amount).toLocaleString('es-AR')} a ${selectedSupplier.name}. Lo que le debés vuelve a subir${fromCash ? ' y se borra la salida de plata de la caja' : ''}.`,
+      confirmLabel: 'Anular pago',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/suppliers/${selectedSupplier.id}/payments/${p.id}`);
+      toast.success('Pago anulado');
+      setPaymentsTick((n) => n + 1);
+      loadData();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'No se pudo anular el pago');
+    }
+  };
 
   const getFilterParams = () => {
     const params: any = {};
@@ -190,6 +222,7 @@ export default function SuppliersScreen() {
     try {
       await api.post(`/suppliers/${selectedSupplier.id}/payments`, { ...paymentData, cashSource: isCashMethod(paymentData.method) ? cashSource : null });
       toast.success('Pago registrado correctamente');
+      setPaymentsTick((n) => n + 1);
       setShowPaymentModal(false);
       setPaymentData({ amount: 0, method: 'Efectivo', reference: '', notes: '' });
       loadData();
@@ -266,6 +299,7 @@ export default function SuppliersScreen() {
 
   return (
     <div className="h-full flex flex-col gap-4 p-2 md:p-6 overflow-y-auto custom-scrollbar">
+      {confirmDialog}
       <PageHeader
         className="px-2"
         title="Proveedores"
@@ -424,24 +458,51 @@ export default function SuppliersScreen() {
 
                    <div>
                       <h4 className="text-medio font-semibold text-slate-900 dark:text-white mb-2">Movimientos de cuenta</h4>
-                      {purchases.filter(p => p.supplierId === selectedSupplier.id).length === 0 ? (
-                        <div className="rounded-2xl border border-slate-200 dark:border-slate-800">
-                          <EmptyState compacto dibujo="lista" title="Sin compras a este proveedor" description="Las compras y los pagos que registres aparecen acá." />
-                        </div>
-                      ) : (
-                        <Table>
-                          <thead><tr><Th>Fecha</Th><Th>Concepto</Th><Th align="right">Monto</Th></tr></thead>
-                          <tbody>
-                            {purchases.filter(p => p.supplierId === selectedSupplier.id).map(p => (
-                              <Tr key={p.id}>
-                                <Td className="text-slate-500">{new Date(p.createdAt).toLocaleDateString('es-AR')}</Td>
-                                <Td><span className="inline-flex items-center gap-1.5">Compra {p.invoiceNumber ? `N.º ${p.invoiceNumber}` : `#${p.id.slice(0, 8)}`}<FiscalBadge fiscal={p.fiscal} /></span></Td>
-                                <Td align="right"><Money value={p.total} className="font-semibold" /></Td>
-                              </Tr>
-                            ))}
-                          </tbody>
-                        </Table>
-                      )}
+                      {(() => {
+                        // Compras y pagos juntos, lo más nuevo arriba
+                        const rows = [
+                          ...purchases.filter(p => p.supplierId === selectedSupplier.id).map((p) => ({ kind: 'buy' as const, at: new Date(p.createdAt).getTime(), p })),
+                          ...payments.map((p) => ({ kind: 'pay' as const, at: new Date(p.createdAt).getTime(), p })),
+                        ].sort((a, b) => b.at - a.at);
+                        if (!rows.length) return (
+                          <div className="rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <EmptyState compacto dibujo="lista" title="Sin compras a este proveedor" description="Las compras y los pagos que registres aparecen acá." />
+                          </div>
+                        );
+                        return (
+                          <Table>
+                            <thead><tr><Th>Fecha</Th><Th>Concepto</Th><Th align="right">Monto</Th>{isOwner && <Th />}</tr></thead>
+                            <tbody>
+                              {rows.map(({ kind, p }) => kind === 'buy' ? (
+                                <Tr key={p.id}>
+                                  <Td className="text-slate-500">{new Date(p.createdAt).toLocaleDateString('es-AR')}</Td>
+                                  <Td><span className="inline-flex items-center gap-1.5">Compra {p.invoiceNumber ? `N.º ${p.invoiceNumber}` : `#${p.id.slice(0, 8)}`}<FiscalBadge fiscal={p.fiscal} /></span></Td>
+                                  <Td align="right"><Money value={p.total} className="font-semibold" /></Td>
+                                  {isOwner && <Td />}
+                                </Tr>
+                              ) : (
+                                <Tr key={`pay-${p.id}`}>
+                                  <Td className="text-slate-500">{new Date(p.createdAt).toLocaleDateString('es-AR')}</Td>
+                                  <Td>
+                                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">{p.method === 'SALDO' ? 'Saldo anterior' : 'Pago'}</span>
+                                    <span className="text-slate-500">{[p.method && p.method !== 'SALDO' ? ` · ${p.method}` : '', p.reference ? ` · ${p.reference}` : ''].join('')}</span>
+                                  </Td>
+                                  <Td align="right"><Money value={-p.amount} className="font-semibold text-emerald-700 dark:text-emerald-400" negativoRojo={false} /></Td>
+                                  {isOwner && (
+                                    <Td align="right">
+                                      {p.method !== 'SALDO' && (
+                                        <button type="button" onClick={() => cancelPayment(p)} className="text-chico font-semibold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer" title="Anular este pago: la deuda vuelve a subir">
+                                          Anular
+                                        </button>
+                                      )}
+                                    </Td>
+                                  )}
+                                </Tr>
+                              ))}
+                            </tbody>
+                          </Table>
+                        );
+                      })()}
                    </div>
                 </div>
               ) : (

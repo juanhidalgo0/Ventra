@@ -236,7 +236,29 @@ export class SuppliersService {
     return this.prisma.supplier.delete({ where: { id } });
   }
 
-  async addPayment(data: { supplierId: string; userId: string; amount: number; method: string; reference?: string; notes?: string }) {
-    return (this.prisma as any).supplierPayment.create({ data });
+  async addPayment(data: { supplierId: string; userId: string; amount: number; method: string; reference?: string; notes?: string }, cashMovementId?: string | null) {
+    const pay = await (this.prisma as any).supplierPayment.create({ data });
+    // Unido a su salida de caja: borrar el gasto en Tesorería anula el pago (y al revés)
+    if (cashMovementId) await this.prisma.$executeRawUnsafe(`UPDATE supplier_payments SET cash_movement_id = ? WHERE id = ?`, cashMovementId, pay.id);
+    return { ...pay, cashMovementId: cashMovementId || null };
+  }
+
+  /** Pagos al proveedor, el más nuevo primero (para la cuenta del proveedor) */
+  async payments(supplierId: string) {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT id, amount, method, reference, notes, created_at AS createdAt, cash_movement_id AS cashMovementId FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at DESC`,
+      supplierId,
+    );
+    return rows.map((r) => ({ ...r, amount: Number(r.amount) || 0, createdAt: new Date(typeof r.createdAt === 'number' || /^\d+$/.test(String(r.createdAt)) ? Number(r.createdAt) : r.createdAt).toISOString() }));
+  }
+
+  async payment(supplierId: string, paymentId: string): Promise<{ id: string; cashMovementId: string | null }> {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(`SELECT id, cash_movement_id AS cashMovementId FROM supplier_payments WHERE id = ? AND supplier_id = ?`, paymentId, supplierId);
+    if (!rows.length) throw new NotFoundException('Pago no encontrado');
+    return { id: rows[0].id, cashMovementId: rows[0].cashMovementId || null };
+  }
+
+  async deletePayment(paymentId: string) {
+    await (this.prisma as any).supplierPayment.deleteMany({ where: { id: paymentId } });
   }
 }

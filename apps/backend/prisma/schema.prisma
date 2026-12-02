@@ -262,6 +262,7 @@ model Product {
   salesChannel     String? @map("sales_channel")
   packPrice        Float?  @map("pack_price") // Distribuidora: precio del bulto entero de unitsPerPack unidades
   packDiscount     Float?  @map("pack_discount") // Distribuidora: % de descuento del bulto sobre la lista de cada cliente (en vez de packPrice)
+  marginCost       Float?  @map("margin_cost") // Compras: costo con el que se calculó el precio de venta si una oferta bajó el costo y el precio quedó igual
   equivalents      String?
   taxRate          Float   @default(0) @map("tax_rate")
   listPrice        Float?  @map("list_price") // Precio de lista del proveedor, sin IVA

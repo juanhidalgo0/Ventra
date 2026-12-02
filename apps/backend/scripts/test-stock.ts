@@ -940,6 +940,76 @@ async function main() {
     assert.strictEqual((await cash.paySources(cajero.id, 'CASHIER')).fund, null, 'la cajera no ve la caja del mes');
   });
 
+  await t('anular un pago a proveedor: desde Tesorería o desde Proveedores vuelve la deuda y la plata', async () => {
+    const { SuppliersController } = require('../src/modules/suppliers/suppliers.controller');
+    const { SuppliersService } = require('../src/modules/suppliers/suppliers.service');
+    const svc = new SuppliersService(prisma);
+    const supCtrl = new SuppliersController(svc, cash);
+    const dueno = { user: { sub: admin.id, role: 'ADMIN' } };
+    const prov = await prisma.supplier.create({ data: { name: 'Analia Prueba' } });
+    const compra: any = await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'OWED', manualTotal: 2597000, items: [] });
+    const deuda = async () => (await svc.debts()).get(prov.id)?.debt ?? 0;
+    assert.strictEqual(await deuda(), 2597000);
+    const caja: any = (await prisma.cashRegisterSession.findFirst({ where: { userId: admin.id, status: 'OPEN' } })) || await cash.open(admin.id, { terminalName: 'Caja anular', openingAmount: 2000000 });
+    try {
+
+    // Pago de $1 M del cajón y se borra el gasto en Tesorería (el caso del audio)
+    const p1: any = await supCtrl.addPayment(prov.id, { amount: 1000000, method: 'Efectivo', cashSource: { source: 'SESSION', sessionId: caja.id } }, dueno);
+    assert.ok(p1.cashMovementId, 'el pago queda unido a su salida de caja');
+    assert.strictEqual(await deuda(), 1597000);
+    await cash.deleteCashMovement(p1.cashMovementId, admin.id, 'ADMIN');
+    assert.strictEqual(await deuda(), 2597000, 'borrar el gasto en Tesorería anula el pago');
+
+    // Anular desde Proveedores: se van el pago y el gasto
+    const p2: any = await supCtrl.addPayment(prov.id, { amount: 500000, method: 'Efectivo', cashSource: { source: 'SESSION', sessionId: caja.id } }, dueno);
+    assert.strictEqual((await svc.payments(prov.id)).length, 1);
+    await assert.rejects(() => supCtrl.removePayment(prov.id, p2.id, { user: { sub: cajero.id, role: 'CASHIER' } }), /Solo el dueño/);
+    await supCtrl.removePayment(prov.id, p2.id, dueno);
+    assert.strictEqual(await deuda(), 2597000);
+    assert.strictEqual(await prisma.cashMovement.count({ where: { id: p2.cashMovementId } }), 0, 'el gasto también se borra');
+
+    // Pago viejo sin caja unida (como el que quedó suelto): se anula igual
+    const viejo = await (prisma as any).supplierPayment.create({ data: { supplierId: prov.id, userId: admin.id, amount: 1000000, method: 'Efectivo' } });
+    assert.strictEqual(await deuda(), 1597000);
+    await supCtrl.removePayment(prov.id, viejo.id, dueno);
+    assert.strictEqual(await deuda(), 2597000);
+    } finally {
+      // Que esta deuda no se mezcle con las pruebas que suman todas las deudas
+      await (prisma as any).supplierPayment.deleteMany({ where: { supplierId: prov.id } });
+      await (prisma as any).purchase.update({ where: { id: compra.id }, data: { status: 'CANCELLED' } });
+    }
+  });
+
+  await t('boleta con costo más bajo (oferta): el costo baja, el precio no, y la compra siguiente no salta', async () => {
+    const { keepMarginSale, marginCostAfter } = require('../src/modules/purchases/purchases.service');
+    const prov = await prisma.supplier.create({ data: { name: 'Oferta SA' } });
+    // Costo con IVA 1.000, precio 1.400
+    const p = await prisma.product.create({ data: { name: 'CAPSULAS OFERTA', costPrice: 1000, salePrice: 1400, stock: 0 } });
+    const dato = async () => (await prisma.product.findUnique({ where: { id: p.id } })) as any;
+    // Oferta: 800 con IVA (661,157 sin IVA)
+    await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'PAID', items: [{ productId: p.id, quantity: 10, cost: 800 / 1.21 }] });
+    let x = await dato();
+    assert.ok(Math.abs(x.costPrice - 800) < 0.01, 'el costo queda en lo que se pagó');
+    assert.strictEqual(x.salePrice, 1400, 'el precio de venta no baja solo');
+    assert.ok(Math.abs(x.marginCost - 1000) < 0.01, 'recuerda el costo de antes de la oferta');
+    // Vuelve a 1.000: el precio sigue en 1.400 (antes saltaba a 1.750)
+    await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'PAID', items: [{ productId: p.id, quantity: 10, cost: 1000 / 1.21 }] });
+    x = await dato();
+    assert.strictEqual(x.salePrice, 1400, 'sin salto por la oferta anterior');
+    assert.strictEqual(x.marginCost, null);
+    // Aumento real a 1.100: +10 %
+    await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'PAID', items: [{ productId: p.id, quantity: 10, cost: 1100 / 1.21 }] });
+    assert.strictEqual((await dato()).salePrice, 1540);
+    // Si el dueño eligió bajarlo ("Bajarlo a $ X"), el margen se mide desde el costo nuevo
+    const prod = { costPrice: 1000, salePrice: 1400, marginCost: null };
+    assert.strictEqual(keepMarginSale(prod, 800, 1120, 10), 1120);
+    assert.strictEqual(marginCostAfter(prod, 800, 1120), null);
+    assert.strictEqual(marginCostAfter(prod, 800, 1400), 1000);
+    // Dos ofertas seguidas: se mide siempre contra el costo normal
+    assert.strictEqual(marginCostAfter({ costPrice: 800, salePrice: 1400, marginCost: 1000 }, 700, 1400), 1000);
+    assert.strictEqual(keepMarginSale({ costPrice: 800, salePrice: 1400, marginCost: 1000 }, 1200, undefined, 10), 1680);
+  });
+
   await t('certificado propio: la clave se guarda cifrada y se abre para firmar', async () => {
     const forge = require('node-forge');
     const { FiscalService } = require('../src/modules/fiscal/fiscal.service');

@@ -609,8 +609,11 @@ export class CashRegisterService {
     this.assertCanEditMovements(session, userId, role);
 
     const deleted = await this.prisma.cashMovement.delete({ where: { id } });
+    // Si era la plata de un pago a proveedor, el pago se anula también y la deuda vuelve
+    // (antes quedaba el pago descontando la deuda sin la salida de plata)
+    const supplierPayments = await this.prisma.$executeRawUnsafe(`DELETE FROM supplier_payments WHERE cash_movement_id = ?`, id).catch(() => 0);
     await this.recalculateSessionSummary(session.id);
-    return deleted;
+    return { ...deleted, supplierPaymentsRemoved: Number(supplierPayments) || 0 };
   }
 
   async updateCashMovement(id: string, userId: string, data: { type?: string; amount?: number; description?: string }, role?: string) {

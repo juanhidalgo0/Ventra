@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
-import { X, ShoppingBag, RefreshCw, Clock, ArrowRight, User, CornerDownRight, Receipt, History, Search, Calendar } from 'lucide-react';
+import { X, ShoppingBag, RefreshCw, Clock, ArrowRight, User, CornerDownRight, Receipt, History, Search, Calendar, Printer } from 'lucide-react';
+import { reprintSaleTicket } from '../../utils/reprintSale';
 
 export default function HistorialModal({ sessionId, onClose }: { sessionId?: string; onClose: () => void }) {
   const [sales, setSales] = useState<any[]>([]);
@@ -120,7 +121,8 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
       const s = searchTerm.toLowerCase();
       const matchesTicket = sale.saleNumber.toString().includes(s);
       const matchesProduct = sale.items?.some((item: any) => item.productName.toLowerCase().includes(s));
-      if (!matchesTicket && !matchesProduct) return false;
+      const matchesClient = String(sale.client?.name || '').toLowerCase().includes(s);
+      if (!matchesTicket && !matchesProduct && !matchesClient) return false;
     }
 
     // 5. Filter by Date
@@ -205,7 +207,7 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
                   <Search className="absolute left-3 w-4 h-4 text-slate-400 pointer-events-none" />
                   <input 
                     type="text" 
-                    placeholder="Buscar por Ticket # o Producto..." 
+                    placeholder="Buscar por ticket #, cliente o producto..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-slate-900 dark:focus:border-white outline-none transition-all"
@@ -282,6 +284,7 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
                         <div className="text-left">
                           <p className={`text-xs font-bold leading-tight ${selectedSale?.id === sale.id ? 'text-white dark:text-slate-900' : 'text-slate-900 dark:text-white'}`}>
                             {new Date(sale.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} - {new Date(sale.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {sale.client?.name && <span className="font-semibold"> · {sale.client.name}</span>}
                           </p>
                           <p className={`text-[9.5px] font-bold uppercase mt-1 ${selectedSale?.id === sale.id ? 'text-slate-300 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'}`}>
                             {sale.paymentMethodSummary === 'MIXED' ? 'Pago Mixto' : sale.paymentMethodSummary === 'CASH' ? 'Efectivo' : sale.paymentMethodSummary}
@@ -369,6 +372,14 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
                       </div>
                     ))}
                   </div>
+                  {/* El cliente perdió el ticket: se vuelve a imprimir (con la factura si se facturó) */}
+                  <button
+                    type="button"
+                    onClick={() => reprintSaleTicket(selectedSale)}
+                    className="mt-3 w-full h-10 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Printer className="w-4 h-4" /> Imprimir ticket
+                  </button>
                 </div>
               </div>
             )}

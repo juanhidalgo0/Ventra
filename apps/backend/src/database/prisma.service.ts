@@ -344,6 +344,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             if (!productColumns.some(c => c.name === 'pack_discount')) {
               await this.$executeRawUnsafe(`ALTER TABLE products ADD COLUMN pack_discount REAL DEFAULT NULL;`);
             }
+            // Compras: el costo con el que se calculó el precio de venta cuando una oferta bajó el costo y
+            // el precio quedó igual. La compra siguiente mantiene el margen contra este costo (sin saltos)
+            if (!productColumns.some(c => c.name === 'margin_cost')) {
+              await this.$executeRawUnsafe(`ALTER TABLE products ADD COLUMN margin_cost REAL DEFAULT NULL;`);
+            }
             // Dónde se vende el producto: mostrador, reparto (mayorista) o los dos (null)
             if (!productColumns.some(c => c.name === 'sales_channel')) {
               await this.$executeRawUnsafe(`ALTER TABLE products ADD COLUMN sales_channel TEXT DEFAULT NULL;`);
@@ -404,6 +409,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             if (!supplierCols.some((c) => c.name === 'scan_auto')) await this.$executeRawUnsafe(`ALTER TABLE suppliers ADD COLUMN scan_auto INTEGER DEFAULT 0;`);
             if (!supplierCols.some((c) => c.name === 'scan_streak')) await this.$executeRawUnsafe(`ALTER TABLE suppliers ADD COLUMN scan_streak INTEGER DEFAULT 0;`);
             if (!supplierCols.some((c) => c.name === 'scan_auto_declined')) await this.$executeRawUnsafe(`ALTER TABLE suppliers ADD COLUMN scan_auto_declined INTEGER DEFAULT 0;`);
+            // Pago a proveedor ↔ su salida de caja: borrar uno anula el otro (antes borrar el gasto en
+            // Tesorería dejaba el pago descontando la deuda)
+            const payCols: any[] = await this.$queryRawUnsafe(`PRAGMA table_info(supplier_payments)`);
+            if (!payCols.some((c) => c.name === 'cash_movement_id')) await this.$executeRawUnsafe(`ALTER TABLE supplier_payments ADD COLUMN cash_movement_id TEXT DEFAULT NULL;`);
             const purchaseCols: any[] = await this.$queryRawUnsafe(`PRAGMA table_info(purchases)`);
             if (!purchaseCols.some((c) => c.name === 'draft')) await this.$executeRawUnsafe(`ALTER TABLE purchases ADD COLUMN draft TEXT DEFAULT NULL;`);
             // Fecha de la boleta (AAAA-MM-DD): una boleta más vieja que la última compra no pisa costos ni precios

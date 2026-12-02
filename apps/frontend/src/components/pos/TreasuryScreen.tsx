@@ -66,7 +66,16 @@ export default function TreasuryScreen() {
   const isCurrentMonth = month.getFullYear() === new Date().getFullYear() && month.getMonth() === new Date().getMonth();
 
   const remove = async (m: any) => {
-    const ok = await confirm({ title: '¿Eliminar este movimiento?', message: `${KIND_LABEL[m.type] || m.type} de ${money(m.amount)}. La caja vuelve a calcular su efectivo.`, confirmLabel: 'Eliminar', danger: true });
+    // Pago a proveedor: al borrar la salida de plata también se anula el pago y la deuda vuelve
+    const supplierPay = String(m.description || '').startsWith('PAGO PROVEEDOR:');
+    const ok = await confirm({
+      title: supplierPay ? '¿Anular este pago a proveedor?' : '¿Eliminar este movimiento?',
+      message: supplierPay
+        ? `${money(m.amount)} a ${String(m.description).replace(/^PAGO PROVEEDOR:\s*/, '').split(' | ')[0].split(' · ')[0]}. La caja vuelve a calcular su efectivo y lo que le debés al proveedor vuelve a subir.`
+        : `${KIND_LABEL[m.type] || m.type} de ${money(m.amount)}. La caja vuelve a calcular su efectivo.`,
+      confirmLabel: supplierPay ? 'Anular pago' : 'Eliminar',
+      danger: true,
+    });
     if (!ok) return;
     undoable({
       message: 'Movimiento borrado',

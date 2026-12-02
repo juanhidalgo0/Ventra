@@ -25,11 +25,29 @@ const fmtDate = (d: any) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d
  * compra o, si no vino ninguno, el que mantiene su margen (sube o baja en la misma proporción
  * que el costo). Si el costo no cambió o no tenía costo, queda el que tenía.
  */
-export function keepMarginSale(product: { costPrice: number; salePrice: number }, newCost: number, chosen: number | undefined, round = 10) {
+export function keepMarginSale(product: { costPrice: number; salePrice: number; marginCost?: number | null }, newCost: number, chosen: number | undefined, round = 10) {
   if (chosen && chosen > 0) return chosen;
-  if (!(product.costPrice > 0) || !(newCost > 0) || Math.abs(newCost - product.costPrice) < 0.01) return product.salePrice;
-  const v = product.salePrice * (newCost / product.costPrice);
+  const base = marginBaseOf(product);
+  if (!(base > 0) || !(newCost > 0) || Math.abs(newCost - base) < 0.01) return product.salePrice;
+  // Costo más bajo (una oferta): el precio de venta no baja solo. La ganancia sale con el costo real.
+  if (newCost < base) return product.salePrice;
+  const v = product.salePrice * (newCost / base);
   return round ? Math.ceil(v / round - 1e-9) * round : Math.round(v * 100) / 100;
+}
+
+/** El costo contra el que se mide el margen: el de antes de la oferta si el precio quedó igual, o el actual */
+export function marginBaseOf(product: { costPrice: number; marginCost?: number | null }) {
+  return Number(product.marginCost) > 0 ? Number(product.marginCost) : Number(product.costPrice) || 0;
+}
+
+/**
+ * marginCost después de la compra: si el costo bajó y el precio de venta no bajó, se recuerda el costo de
+ * antes (así la compra siguiente a precio normal no hace saltar el precio: 1.400 × 1.000 / 800 = 1.750).
+ * Si se bajó el precio (a mano o con "Bajarlo") o el costo volvió a su nivel, el margen se mide contra el costo nuevo.
+ */
+export function marginCostAfter(product: { costPrice: number; salePrice: number; marginCost?: number | null }, newCost: number, newSale: number): number | null {
+  const base = marginBaseOf(product);
+  return base > 0 && newCost > 0 && newCost < base - 0.01 && newSale >= product.salePrice - 0.01 ? Math.round(base * 100) / 100 : null;
 }
 
 /**
@@ -95,7 +113,7 @@ export function scaledPrices(product: { salePrice: number; packPrice?: number | 
 export interface UndoRow {
   id: string;
   created: boolean;
-  before: { costPrice: number; salePrice: number; packPrice: number | null; wholesalePrice: number | null; tradePrice: number | null; isActive: boolean; supplierId: string | null };
+  before: { costPrice: number; salePrice: number; marginCost?: number | null; packPrice: number | null; wholesalePrice: number | null; tradePrice: number | null; isActive: boolean; supplierId: string | null };
   after: { costPrice: number; salePrice: number };
   barcodeSet?: string;
 }
@@ -104,7 +122,7 @@ export function noteUndo(rows: Map<string, UndoRow>, product: any, created: bool
   if (prev) { prev.after = { costPrice: update.costPrice, salePrice: update.salePrice }; if (barcodeSet) prev.barcodeSet = barcodeSet; return; }
   rows.set(product.id, {
     id: product.id, created,
-    before: { costPrice: product.costPrice, salePrice: product.salePrice, packPrice: product.packPrice ?? null, wholesalePrice: product.wholesalePrice ?? null, tradePrice: product.tradePrice ?? null, isActive: !!product.isActive, supplierId: product.supplierId ?? null },
+    before: { costPrice: product.costPrice, salePrice: product.salePrice, marginCost: product.marginCost ?? null, packPrice: product.packPrice ?? null, wholesalePrice: product.wholesalePrice ?? null, tradePrice: product.tradePrice ?? null, isActive: !!product.isActive, supplierId: product.supplierId ?? null },
     after: { costPrice: update.costPrice, salePrice: update.salePrice },
     ...(barcodeSet ? { barcodeSet } : {}),
   });
@@ -661,6 +679,7 @@ export class PurchasesService {
         } : {
           costPrice: restockCost, // Store unit cost with IVA
           salePrice: updatedSalePrice,
+          marginCost: marginCostAfter(product, restockCost, updatedSalePrice),
           ...scaledPrices(product, updatedSalePrice, priceRound),
           // Sin proveedor asignado: queda el de esta compra (agrupa el pedido sugerido)
           ...(product.supplierId ? {} : { supplierId: data.supplierId }),
@@ -1176,11 +1195,14 @@ export class PurchasesService {
       const handPrice = parseArgentineNumber(it.handPrice);
       const handOk = handPrice > 0 && handPrice > costWithIva * 0.8 && handPrice < costWithIva * 20;
       const suggestedSalePrice = p && (stockOnly || gift) ? p.salePrice : handOk ? handPrice : p
-        ? (p.costPrice > 0 && settings.keepMargin ? roundUp(p.salePrice * (costWithIva / p.costPrice)) : p.salePrice)
+        ? (marginBaseOf(p) > 0 && settings.keepMargin && costWithIva > marginBaseOf(p) + 0.01 ? roundUp(p.salePrice * (costWithIva / marginBaseOf(p))) : p.salePrice)
         : gift ? 0 : roundUp(costWithIva * (1 + settings.margin / 100));
       const reasons: string[] = [];
       // Lo que conviene saber de este renglón pero no frena nada (regalo, boleta vieja)
       const info: string[] = [];
+      if (p && !stockOnly && !gift && !handOk && costWithIva > 0 && costWithIva < marginBaseOf(p) - 0.01) {
+        info.push(`el costo bajó ${Math.round((1 - costWithIva / marginBaseOf(p)) * 100)}%: el precio de venta queda igual`);
+      }
       const money = (n: number) => `$ ${(Math.round(n * 100) / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
       const qtyTxt = (n: number) => (Math.round(n * 1000) / 1000).toLocaleString('es-AR');
       if (gift) {
@@ -1245,7 +1267,7 @@ export class PurchasesService {
         packFixed,
         candidates: p ? [] : candidates[i],
         product: p ? {
-          id: p.id, barcode: p.barcode, sku: p.sku, name: p.name, costPrice: p.costPrice, salePrice: p.salePrice,
+          id: p.id, barcode: p.barcode, sku: p.sku, name: p.name, costPrice: p.costPrice, salePrice: p.salePrice, marginCost: p.marginCost ?? null,
           unit: p.unit, presentationType: p.presentationType, unitsPerPack: p.unitsPerPack, trackExpiry: p.trackExpiry,
         } : null,
       };
@@ -1659,7 +1681,7 @@ export class PurchasesService {
         const unitCostWithIva = (isPack ? it.cost / (product.unitsPerPack || 1) : it.cost) * 1.21;
         if (!(unitCostWithIva > 0)) continue;
         const sale = keepMarginSale(product, unitCostWithIva, it.salePrice, priceRound);
-        await tx.product.update({ where: { id: product.id }, data: { costPrice: unitCostWithIva, salePrice: sale, ...scaledPrices(product, sale, priceRound) } });
+        await tx.product.update({ where: { id: product.id }, data: { costPrice: unitCostWithIva, salePrice: sale, marginCost: marginCostAfter(product, unitCostWithIva, sale), ...scaledPrices(product, sale, priceRound) } });
         await (tx as any).purchaseItem.updateMany({ where: { purchaseId: remitoId, productId: product.id }, data: { cost: it.cost * 1.21, total: it.quantity * it.cost * 1.21 } });
       }
       await tx.purchase.update({ where: { id: remitoId }, data: {
@@ -2033,6 +2055,7 @@ export class PurchasesService {
           const updateData: any = noPrice ? { ...(product.supplierId ? {} : { supplierId: data.supplierId }), isActive: true } : {
             costPrice: restockCost,
             salePrice: updatedSalePrice,
+            marginCost: marginCostAfter(product, restockCost, updatedSalePrice),
             ...scaledPrices(product, updatedSalePrice, priceRound),
             ...(product.supplierId ? {} : { supplierId: data.supplierId }),
             isActive: true
@@ -2172,7 +2195,7 @@ export class PurchasesService {
           if (!sold && !(p.stock > 0)) { data.isActive = false; report.hidden++; } else report.keptNew.push(p.name);
         } else if (near(p.costPrice, row.after.costPrice) && near(p.salePrice, row.after.salePrice)) {
           Object.assign(data, {
-            costPrice: row.before.costPrice, salePrice: row.before.salePrice,
+            costPrice: row.before.costPrice, salePrice: row.before.salePrice, ...(row.before.marginCost !== undefined ? { marginCost: row.before.marginCost } : {}),
             packPrice: row.before.packPrice, wholesalePrice: row.before.wholesalePrice, tradePrice: row.before.tradePrice,
             isActive: row.before.isActive, supplierId: row.before.supplierId,
           });

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Request, Query } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Request, Query, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CashRegisterService } from '../cash-register/cash-register.service';
 import { SuppliersService } from './suppliers.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -38,7 +38,29 @@ export class SuppliersController {
     const { cashSource, userId: _u, ...rest } = data || {};
     // Primero sale la plata (si la caja no sirve, no queda un pago anotado sin descontar)
     const supplier = await this.suppliersService.findOne(id).catch(() => null);
-    await this.cash.payOut(req.user.sub, req.user.role, cashSource, Number(rest.amount), `${(supplier as any)?.name || 'Proveedor'}${rest.reference ? ` · ${rest.reference}` : ''}`);
-    return this.suppliersService.addPayment({ ...rest, amount: Number(rest.amount), supplierId: id, userId: req.user.sub });
+    const movement: any = await this.cash.payOut(req.user.sub, req.user.role, cashSource, Number(rest.amount), `${(supplier as any)?.name || 'Proveedor'}${rest.reference ? ` · ${rest.reference}` : ''}`);
+    return this.suppliersService.addPayment({ ...rest, amount: Number(rest.amount), supplierId: id, userId: req.user.sub }, movement?.id);
+  }
+
+  @Get(':id/payments')
+  payments(@Param('id') id: string) {
+    return this.suppliersService.payments(id);
+  }
+
+  /**
+   * Anular un pago: vuelve la deuda y, si la plata salió de una caja, se borra también ese gasto
+   * (con las mismas reglas que borrarlo desde Tesorería). Solo el dueño.
+   */
+  @Delete(':id/payments/:paymentId')
+  async removePayment(@Param('id') id: string, @Param('paymentId') paymentId: string, @Request() req: any) {
+    if (req.user.role !== 'ADMIN') throw new ForbiddenException('Solo el dueño puede anular pagos a proveedores');
+    const pay = await this.suppliersService.payment(id, paymentId);
+    if (pay.cashMovementId) {
+      await this.cash.deleteCashMovement(pay.cashMovementId, req.user.sub, req.user.role).catch((e: any) => {
+        if (!(e instanceof NotFoundException)) throw e; // el gasto ya no estaba: se anula solo el pago
+      });
+    }
+    await this.suppliersService.deletePayment(paymentId);
+    return { ok: true };
   }
 }

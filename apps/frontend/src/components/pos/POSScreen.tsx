@@ -12,7 +12,7 @@ import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/on
 import { useAutoTour } from '../common/tour/GuidedTour';
 import { useWorkRole } from '../../services/workRole';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { usePOSStore, packOf, tradeUnitOf, type CartItem , WALK_IN_TRADE } from '../../stores/posStore';
+import { usePOSStore, packOf, packForClient, tradeUnitOf, type CartItem , WALK_IN_TRADE } from '../../stores/posStore';
 import { useAuthStore } from '../../stores/authStore';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -336,7 +336,9 @@ export default function POSScreen() {
   const canSubstitute = useFeature('substitutes');
   const isHardwareStore = useFeature('fractional');
   const useVariants = useFeature('variants');
-  // Distribuidora: lo que tiene bulto entra al ticket por bulto (en el renglón se pasa a unidades)
+  // Distribuidora: tocar la tarjeta o escanear suma la UNIDAD (el precio que muestra la tarjeta y lo
+  // que trae el código de barras); el bulto tiene su botón en la tarjeta y el renglón se puede pasar
+  // de uno a otro. Antes todo entraba por bulto aunque la tarjeta dijera el precio de la unidad.
   const sellsByPack = useFeature('bulk');
   // Distribuidora: la venta va a nombre del cliente (sale en la nota de venta y el remito)
   const usesDelivery = useFeature('delivery');
@@ -350,10 +352,14 @@ export default function POSScreen() {
   // Carnicería y fiambrería: etiquetas de la balanza con el código del producto (PLU) adentro
   const scaleLabelsOn = useFeature('scaleLabels');
   const pluIndex = useMemo(() => (scaleLabelsOn ? buildPluIndex(cachedProducts) : null), [scaleLabelsOn, cachedProducts]);
-  const addItem = (product: any, qty = 1) => {
+  const addItem = (product: any, qty = 1) => addToCart(product, undefined, qty);
+  /** Botón "Bulto" de la tarjeta (distribuidora) */
+  const addPack = (product: any) => {
+    if (isCartBusy) return;
     const pack = product?.allowCustomPrice ? null : packOf(product, hasFeature('bulk'));
-    if (pack) usePOSStore.getState().addPackToCart(product, pack, qty);
-    else addToCart(product, undefined, qty);
+    if (pack) usePOSStore.getState().addPackToCart(product, pack, 1);
+    else addToCart(product, undefined, 1);
+    focusSearch();
   };
   // Gastronomía: carta con pestañas grandes, tarjetas sin código ni stock y tipo de pedido (ver gastro.tsx)
   const gastro = useBusinessStore((s) => s.profiles.includes('GASTRONOMIA'));
@@ -2078,6 +2084,23 @@ export default function POSScreen() {
 
     return { text: `Quedan ${formatted}`, dot: 'bg-amber-500', tone: 'text-amber-700 dark:text-amber-400' };
   };
+  // Distribuidora: el stock se ve siempre (al tomar un pedido hay que saber si alcanza), con los bultos
+  const stockBadgeOf = (product: any) => {
+    const low = formatStockBadge(product.stock, product.unlimitedStock, product.pieceSize, product.unit);
+    if (!sellsByPack || product.unlimitedStock || low) return low;
+    const num = Number(product.stock) || 0;
+    const size = Math.round(Number(product.unitsPerPack) || 1);
+    const packs = size > 1 && num >= size ? ` · ${Math.floor(num / size).toLocaleString('es-AR')} b.` : '';
+    return num < 0
+      ? { text: `Stock ${Math.round(num).toLocaleString('es-AR')}`, dot: 'bg-red-500', tone: 'text-red-600 dark:text-red-400' }
+      : { text: `Stock ${Math.round(num).toLocaleString('es-AR')}${packs}`, dot: 'bg-emerald-500', tone: 'text-slate-700 dark:text-slate-200' };
+  };
+  /** Bulto con el precio de este cliente, para el botón de la tarjeta (null si no tiene bulto) */
+  const cardPack = (product: any) => {
+    if (!sellsByPack || product?.allowCustomPrice || product?._isVariantGroup) return null;
+    const pack = packOf(product, true);
+    return pack ? packForClient(pack, product, selectedClient) : null;
+  };
 
   const cleanSearchQuery = searchQuery.trim().toLowerCase();
   const cleanSearchQueryNorm = cleanSearchQuery.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/g, 'n');
@@ -2772,7 +2795,28 @@ export default function POSScreen() {
 
                     {!showPromosOnly && displayedProducts.map((product, index) => {
                       const navIndex = getVisibleCombos().length + index;
-                      const stockBadge = formatStockBadge(product.stock, product.unlimitedStock, product.pieceSize, product.unit);
+                      const stockBadge = stockBadgeOf(product);
+                      const pack = cardPack(product);
+                      // Botón del bulto: <span> porque está dentro del botón de la tarjeta
+                      const packBtn = (compact: boolean) => pack && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); addPack(product); }}
+                          onKeyDown={(e) => {
+                            if (e.key !== 'Enter' && e.key !== ' ') return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            addPack(product);
+                          }}
+                          title={`Sumar un bulto de ${pack.size} (${formatPrice(pack.price)})`}
+                          className={`shrink-0 inline-flex flex-col items-end justify-center rounded-lg border border-teal-700/40 dark:border-teal-500/50 bg-teal-50 hover:bg-teal-700 hover:text-white dark:bg-teal-950/50 dark:hover:bg-teal-600 text-teal-800 dark:text-teal-200 leading-none cursor-pointer transition-colors ${compact ? 'h-7 px-2' : 'h-9 px-2'}`}
+                        >
+                          <span className="text-[10px] font-semibold">+ Bulto ×{pack.size}</span>
+                          <span className={`${compact ? 'text-[11px]' : 'text-[12.5px]'} font-bold tabular-nums mt-0.5`}>{formatPrice(pack.price)}</span>
+                        </span>
+                      );
                       if (productViewMode === 'grid') {
                         return (
                           <button
@@ -2848,11 +2892,12 @@ export default function POSScreen() {
 
                             {/* Bottom: Price & Add Button */}
                             <div className="mt-auto pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-                              <span className="text-[22px] leading-none tabular-nums font-bold text-slate-900 dark:text-white tracking-[-0.02em]" title={cardTitle(product)}>
+                              <span className={`${pack ? 'text-[19px]' : 'text-[22px]'} leading-none tabular-nums font-bold text-slate-900 dark:text-white tracking-[-0.02em] min-w-0`} title={pack ? `Precio por unidad: tocá la tarjeta para sumar una unidad${cardTitle(product) ? ` · ${cardTitle(product)}` : ''}` : cardTitle(product)}>
                                 {formatPrice(cardPrice(product))}
+                                {pack && <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-normal mt-0.5">la unidad</span>}
                               </span>
 
-                              <div className="flex items-center gap-1.5">
+                              {pack ? packBtn(false) : <div className="flex items-center gap-1.5">
                                 {/* No puede ser <button>: está dentro del botón de la tarjeta */}
                                 {canSubstitute && product.stock <= 0 && !product.unlimitedStock && (
                                   <span
@@ -2877,7 +2922,7 @@ export default function POSScreen() {
                                 <div className="pos-plus w-8 h-8 bg-teal-700 text-white dark:bg-teal-600 dark:text-white group-hover:bg-rose-600 group-hover:text-white dark:group-hover:bg-rose-600 dark:group-hover:text-white rounded-lg flex items-center justify-center transition-colors active:scale-90 shrink-0 shadow-sm">
                                   <Plus className="w-4 h-4 stroke-[2.8]" />
                                 </div>
-                              </div>
+                              </div>}
                             </div>
                           </button>
                         );
@@ -2971,8 +3016,10 @@ export default function POSScreen() {
                                   <Shuffle className="w-3.5 h-3.5 stroke-[2.5]" />
                                 </span>
                               )}
-                              <span className="text-[15px] font-bold text-slate-900 dark:text-white tracking-[-0.02em]" title={cardTitle(product)}>
+                              {packBtn(true)}
+                              <span className="text-[15px] font-bold text-slate-900 dark:text-white tracking-[-0.02em]" title={pack ? 'Precio por unidad' : cardTitle(product)}>
                                 {formatPrice(cardPrice(product))}
+                                {pack && <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 ml-1">c/u</span>}
                               </span>
                               <div className="pos-plus w-7 h-7 bg-teal-700 text-white dark:bg-teal-600 dark:text-white group-hover:bg-rose-600 group-hover:text-white dark:group-hover:bg-rose-600 dark:group-hover:text-white rounded-lg flex items-center justify-center transition-colors active:scale-90 shrink-0 shadow-2xs">
                                 <Plus className="w-3.5 h-3.5 stroke-[2.8]" />

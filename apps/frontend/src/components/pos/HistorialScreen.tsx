@@ -19,8 +19,10 @@ import {
   ArrowRightLeft,
   FileText,
   User,
-  Download
+  Download,
+  Printer,
 } from 'lucide-react';
+import { reprintSaleTicket } from '../../utils/reprintSale';
 import { useAuthStore } from '../../stores/authStore';
 import { hasFeature } from '../../stores/businessStore';
 import SalesNotePreview from './SalesNotePreview';
@@ -570,6 +572,12 @@ export default function HistorialScreen() {
                                   {/* Cancel action */}
                                   {sale.status === 'COMPLETED' && (
                                     <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-300/40">
+                                      <button
+                                        onClick={() => reprintSaleTicket(sale)}
+                                        className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-nota font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
+                                      >
+                                        <Printer className="w-3.5 h-3.5" /> Imprimir ticket
+                                      </button>
                                       {usesDelivery && (
                                         <button
                                           onClick={() => setNoteSale(sale)}
