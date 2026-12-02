@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Ventra Admin — propuesta</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+:root{--bg:#F6F7F9;--surface:#fff;--line:#E7E9ED;--line2:#F0F2F5;--ink:#0B1220;--ink2:#3A4352;--muted:#6B7484;--faint:#9AA2AF;
+--brand:#0E6E52;--brand2:#17925F;--brand-50:#EAF7F1;--lime:#93AE25;--up:#15803D;--up-bg:#ECFDF3;--down:#C2410C;--down-bg:#FFF4ED;--violet:#7C3AED}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:960px;background:var(--bg);font-family:Inter,sans-serif;color:var(--ink);display:flex;overflow:hidden;
+ font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased;white-space:nowrap}
+.num{font-family:"Plus Jakarta Sans",Inter,sans-serif;letter-spacing:-.02em}
+svg.lucide{width:16px;height:16px;stroke-width:2}
+kbd{font-family:"JetBrains Mono";font-size:10.5px;font-weight:600;color:var(--muted);background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+
+/* sidebar */
+.side{width:252px;background:#0B1220;color:#C9CFD8;display:flex;flex-direction:column;padding:14px 12px}
+.ws{display:flex;align-items:center;gap:10px;padding:8px;border-radius:11px;background:#151D2C;border:1px solid #1F2939}
+.logo{width:32px;height:32px;border-radius:9px;background:var(--brand2);display:grid;place-items:center;color:#fff;font:800 15px "Plus Jakarta Sans"}
+.ws b{color:#fff;font-size:13.5px;font-weight:650;display:block}.ws small{font-size:11.5px;color:#8B95A5}
+.ws svg{margin-left:auto;color:#6B7484;width:15px}
+.sk{margin:12px 0 6px;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;background:#151D2C;font-size:13px;color:#8B95A5}
+.sk kbd{margin-left:auto;background:#0B1220;border-color:#2A3446;color:#8B95A5}
+.grp{font-size:11px;font-weight:600;color:#5E6878;text-transform:uppercase;letter-spacing:.06em;margin:14px 10px 6px}
+.it{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:13.5px;font-weight:500;color:#AEB6C2}
+.it svg{width:17px;height:17px;color:#6B7484}
+.it.on{background:#1A2333;color:#fff}.it.on svg{color:#34AC7E}
+.it .b{margin-left:auto;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#1F2939;color:#C9CFD8}
+.it .b.g{background:#0E6E52;color:#fff}
+.plan{margin-top:auto;padding:12px;border-radius:12px;background:linear-gradient(160deg,#0E6E52,#08362A);color:#fff}
+.plan b{font-size:13px;display:flex;align-items:center;gap:6px}.plan small{font-size:11.5px;color:#9EDDC3;display:block;margin-top:3px}
+.plan .bar{height:5px;border-radius:9px;background:rgba(255,255,255,.18);margin-top:10px}.plan .bar i{display:block;height:100%;width:62%;border-radius:9px;background:#67C7A0}
+.me{display:flex;align-items:center;gap:10px;margin-top:12px;padding:6px 4px}
+.av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#34AC7E,#0B5A43);display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.me b{color:#fff;font-size:13px;display:block}.me small{font-size:11.5px;color:#8B95A5}
+
+/* main */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:60px;display:flex;align-items:center;gap:10px;padding:0 28px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.7)}
+.crumb{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}.crumb b{color:var(--ink);font-weight:600}
+.sp{flex:1}
+.ask{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid #E9D5FF;background:linear-gradient(90deg,#FAF5FF,#F5F3FF);color:#6D28D9;font-size:13px;font-weight:600;width:300px}
+.ask span{color:#8B5CF6;font-weight:500;opacity:.8}
+.ib{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);background:#fff;position:relative}
+.ib i.n{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:#EF4444;border:2px solid #fff}
+.primary{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;background:var(--brand);color:#fff;font-size:13px;font-weight:600;box-shadow:0 6px 14px -6px rgba(14,110,82,.6)}
+.primary kbd{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.25);color:#fff}
+
+.content{padding:24px 28px;display:flex;flex-direction:column;gap:16px;min-height:0}
+.head{display:flex;align-items:flex-end}
+.head h1{font:700 26px "Plus Jakarta Sans";letter-spacing:-.02em}
+.head p{font-size:13.5px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:8px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--up);background:var(--up-bg);padding:2px 8px;border-radius:999px}
+.live:before{content:"";width:6px;height:6px;border-radius:50%;background:#16A34A}
+.seg{display:flex;padding:3px;border-radius:10px;background:#EDEFF2;margin-left:auto}
+.seg span{font-size:12.5px;font-weight:600;color:var(--muted);padding:6px 12px;border-radius:7px}
+.seg span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.ghost{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;color:var(--ink2);margin-left:8px}
+.ghost svg{width:15px;height:15px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi{padding:16px 18px 12px;position:relative;overflow:hidden}
+.kpi .l{font-size:12.5px;color:var(--muted);font-weight:500;display:flex;align-items:center;gap:7px}
+.kpi .l svg{width:15px;height:15px}
+.kpi .v{font-size:28px;font-weight:800;margin-top:8px}
+.kpi .v small{font-size:16px;color:var(--faint);font-weight:700;margin-right:2px}
+.kpi .d{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--muted)}
+.delta{font-weight:700;font-size:11.5px;padding:2px 7px;border-radius:999px;display:inline-flex;gap:3px;align-items:center}
+.delta svg{width:12px;height:12px;stroke-width:2.6}
+.delta.up{color:var(--up);background:var(--up-bg)}.delta.dn{color:var(--down);background:var(--down-bg)}
+.kpi svg.spark{position:absolute;right:14px;top:16px;width:96px;height:34px}
+
+.row{display:grid;gap:14px}
+.r1{grid-template-columns:1fr 372px}
+.ch{padding:18px 20px 12px}
+.ct{display:flex;align-items:center;gap:10px}
+.ct h3{font-size:14.5px;font-weight:650}
+.ct .lg{margin-left:auto;display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.ct .lg span{display:flex;align-items:center;gap:6px}.ct .lg i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.big{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.big b{font-size:22px;font-weight:800}
+
+.ai{padding:18px 18px 14px;background:linear-gradient(180deg,#FBFAFF,#fff 40%);border-color:#ECE7FB}
+.ai h3{font-size:14.5px;font-weight:650;display:flex;align-items:center;gap:8px}
+.ai h3 .vt{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#8B5CF6,#6D28D9);display:grid;place-items:center;color:#fff}
+.ai h3 .vt svg{width:14px;height:14px}
+.ai h3 small{margin-left:auto;font-size:11.5px;color:var(--faint);font-weight:500}
+.ins{display:flex;gap:11px;padding:12px 0;border-bottom:1px solid var(--line2);white-space:normal}
+.ins:last-child{border:0;padding-bottom:2px}
+.ins .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
+.ins .ic svg{width:15px;height:15px}
+.ins b{font-size:13px;font-weight:600;display:block;line-height:1.35}
+.ins p{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+.ins .a{display:inline-flex;align-items:center;gap:5px;margin-top:7px;font-size:12px;font-weight:600;color:var(--brand);border:1px solid var(--line);padding:4px 9px;border-radius:8px;background:#fff}
+.ins .a svg{width:13px;height:13px}
+
+.r2{grid-template-columns:1.35fr 1fr 1fr}
+.tb{padding:16px 0 6px}
+.tb .ct{padding:0 18px 10px}
+.tb .ct a{margin-left:auto;font-size:12.5px;color:var(--brand);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:600;text-align:left;padding:7px 18px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);background:#FAFBFC}
+td{padding:8.5px 18px;border-bottom:1px solid var(--line2);color:var(--ink2)}
+tr:last-child td{border:0}
+td.r,th.r{text-align:right}
+td b{color:var(--ink);font-weight:650}
+.mono{font-family:"JetBrains Mono";font-size:11.5px;color:var(--muted)}
+.tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
+.t-ef{background:#ECFDF3;color:#15803D}.t-qr{background:#EFF6FF;color:#1D4ED8}.t-db{background:#F5F3FF;color:#6D28D9}.t-cc{background:#FEF7DC;color:#8C660C}
+.pad{padding:16px 18px}
+.prod{display:flex;align-items:center;gap:10px;padding:7px 0}
+.prod img{width:34px;height:34px;border-radius:9px;object-fit:cover}
+.prod .t{flex:1;min-width:0}.prod .t b{font-size:13px;font-weight:600;display:block}
+.prod .t .bar{height:5px;border-radius:9px;background:#EEF0F3;margin-top:5px}.prod .t .bar i{display:block;height:100%;border-radius:9px;background:var(--brand2)}
+.prod .q{text-align:right;font-size:12px;color:var(--muted)}.prod .q b{display:block;font-size:13px;color:var(--ink)}
+.stack{display:flex;height:12px;border-radius:999px;overflow:hidden;gap:3px;margin:14px 0 14px}
+.legend .li{display:flex;align-items:center;gap:9px;padding:6.5px 0;font-size:13px;color:var(--ink2);border-bottom:1px solid var(--line2)}
+.legend .li:last-child{border:0}
+.legend i{width:10px;height:10px;border-radius:3px}
+.legend .li span{margin-left:auto;font-weight:650;color:var(--ink)}
+.legend .li em{font-style:normal;color:var(--faint);width:40px;text-align:right;font-size:12px}
+.reg{margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--bg);display:flex;align-items:center;gap:10px;font-size:12.5px}
+.reg b{font-size:13px}.reg small{color:var(--muted);display:block;font-size:11.5px}
+.reg .dot{width:8px;height:8px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 3px #DCFCE7}
+.reg .amt{margin-left:auto;font-weight:700}
+</style></head><body>
+<aside class="side">
+  <div class="ws"><div class="logo">V</div><div><b>Kiosco Los Primos</b><small>2 comercios · Plan Full</small></div><i data-lucide="chevrons-up-down"></i></div>
+  <div class="sk"><i data-lucide="search" style="width:15px"></i>Buscar…<kbd>Ctrl K</kbd></div>
+  <div class="it on"><i data-lucide="layout-dashboard"></i>Inicio</div>
+  <div class="it"><i data-lucide="scan-barcode"></i>Ir a la caja <span class="b">F12</span></div>
+  <div class="grp">Negocio</div>
+  <div class="it"><i data-lucide="package"></i>Productos</div>
+  <div class="it"><i data-lucide="boxes"></i>Stock <span class="b">4</span></div>
+  <div class="it"><i data-lucide="users"></i>Clientes</div>
+  <div class="it"><i data-lucide="truck"></i>Proveedores</div>
+  <div class="it"><i data-lucide="file-scan"></i>Boletas <span class="b g">2 nuevas</span></div>
+  <div class="grp">Dinero</div>
+  <div class="it"><i data-lucide="vault"></i>Caja y tesorería</div>
+  <div class="it"><i data-lucide="receipt-text"></i>Ventas</div>
+  <div class="it"><i data-lucide="wallet"></i>Gastos</div>
+  <div class="it"><i data-lucide="landmark"></i>Facturación ARCA</div>
+  <div class="grp">Crecer</div>
+  <div class="it"><i data-lucide="store"></i>Tienda online <span class="b">3</span></div>
+  <div class="it"><i data-lucide="bar-chart-3"></i>Reportes</div>
+  <div class="it"><i data-lucide="settings"></i>Configuración</div>
+  <div class="plan"><b><i data-lucide="sparkles" style="width:14px"></i>Plan Full</b><small>Renueva el 14/12 · IA 186 de 300</small><div class="bar"><i></i></div></div>
+  <div class="me"><div class="av">J</div><div><b>Juan</b><small>Dueño</small></div><i data-lucide="log-out" style="margin-left:auto;color:#6B7484;width:15px"></i></div>
+</aside>
+
+<div class="main">
+  <div class="top">
+    <div class="crumb">Kiosco Los Primos <i data-lucide="chevron-right" style="width:14px"></i><b>Inicio</b></div>
+    <div class="sp"></div>
+    <div class="ask"><i data-lucide="sparkles"></i>Preguntale a Ventri <span>“¿qué repongo?”</span></div>
+    <div class="ib"><i data-lucide="circle-help"></i></div>
+    <div class="ib"><i data-lucide="bell"></i><i class="n"></i></div>
+    <div class="primary"><i data-lucide="scan-barcode" style="width:15px"></i>Abrir caja <kbd>F12</kbd></div>
+  </div>
+
+  <div class="content">
+    <div class="head">
+      <div><h1>Buenas tardes, Juan</h1><p>Martes 2 de diciembre · <span class="live">Caja 1 abierta · Martina</span></p></div>
+      <div class="seg"><span>Hoy</span><span>7 días</span><span class="on">Este mes</span><span>Año</span></div>
+      <div class="ghost"><i data-lucide="git-compare"></i>vs. noviembre</div>
+      <div class="ghost"><i data-lucide="download"></i>Exportar</div>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi"><div class="l"><i data-lucide="trending-up" style="color:#0E6E52"></i>Ventas</div><div class="v num"><small>$</small>2.618.100</div>
+        <div class="d"><span class="delta up"><i data-lucide="arrow-up-right"></i>12,4%</span>vs. mes anterior</div>
+        <svg class="spark" viewBox="0 0 96 34"><defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#17925F" stop-opacity=".25"/><stop offset="1" stop-color="#17925F" stop-opacity="0"/></linearGradient></defs><path d="M0 28 L12 24 L24 26 L36 18 L48 20 L60 12 L72 15 L84 7 L96 4 L96 34 L0 34Z" fill="url(#g1)"/><path d="M0 28 L12 24 L24 26 L36 18 L48 20 L60 12 L72 15 L84 7 L96 4" fill="none" stroke="#17925F" stroke-width="2" stroke-linejoin="round"/></svg></div>
+      <div class="card kpi"><div class="l"><i data-lucide="piggy-bank" style="color:#0E6E52"></i>Ganancia neta</div><div class="v num"><small>$</small>770.090</div>
+        <div class="d"><span class="delta up"><i data-lucide="arrow-up-right"></i>8,1%</span>margen 29%</div>
+        <svg class="spark" viewBox="0 0 96 34"><path d="M0 26 L12 27 L24 22 L36 23 L48 17 L60 19 L72 13 L84 12 L96 8" fill="none" stroke="#17925F" stroke-width="2" stroke-linejoin="round"/></svg></div>
+      <div class="card kpi"><div class="l"><i data-lucide="receipt" style="color:#6B7484"></i>Ticket promedio</div><div class="v num"><small>$</small>10.069</div>
+        <div class="d"><span class="delta dn"><i data-lucide="arrow-down-right"></i>2,3%</span>260 ventas</div>
+        <svg class="spark" viewBox="0 0 96 34"><path d="M0 10 L12 12 L24 9 L36 14 L48 13 L60 18 L72 16 L84 20 L96 19" fill="none" stroke="#EA580C" stroke-width="2" stroke-linejoin="round"/></svg></div>
+      <div class="card kpi"><div class="l"><i data-lucide="users" style="color:#6B7484"></i>Clientes que volvieron</div><div class="v num">184</div>
+        <div class="d"><span class="delta up"><i data-lucide="arrow-up-right"></i>5,0%</span>41 nuevos</div>
+        <svg class="spark" viewBox="0 0 96 34"><path d="M0 24 L12 22 L24 23 L36 19 L48 20 L60 16 L72 17 L84 13 L96 12" fill="none" stroke="#17925F" stroke-width="2" stroke-linejoin="round"/></svg></div>
+    </div>
+
+    <div class="row r1">
+      <div class="card ch">
+        <div class="ct"><h3>Ventas por día</h3><div class="lg"><span><i style="background:#17925F"></i>Diciembre</span><span><i style="background:#D5DAE1"></i>Noviembre</span><span><i style="background:#93AE25;height:3px;border-radius:2px"></i>Ganancia</span></div></div>
+        <div class="big"><b class="num">$ 175.850</b><span style="font-size:12.5px;color:var(--muted)">promedio diario</span><span class="delta up"><i data-lucide="arrow-up-right"></i>$ 19.400</span></div>
+        <svg id="chart" width="100%" height="290" viewBox="0 0 760 290"></svg>
+      </div>
+      <div class="card ai">
+        <h3><span class="vt"><i data-lucide="sparkles"></i></span>Ventri te avisa<small>hace 5 min</small></h3>
+        <div class="ins"><div class="ic" style="background:#FFF4ED;color:#C2410C"><i data-lucide="package-x"></i></div><div><b>La Coca-Cola 2,25 L se termina el jueves</b><p>Vendés 14 por día y te quedan 42. Coca FEMSA entrega los martes.</p><span class="a"><i data-lucide="send"></i>Armar pedido</span></div></div>
+        <div class="ins"><div class="ic" style="background:#EFF6FF;color:#1D4ED8"><i data-lucide="clock-4"></i></div><div><b>De 18 a 20 h vendés el 34% del día</b><p>Los martes la fila supera 6 personas. Sumá una segunda caja.</p><span class="a"><i data-lucide="calendar-plus"></i>Ver turnos</span></div></div>
+        <div class="ins"><div class="ic" style="background:#FEF7DC;color:#8C660C"><i data-lucide="hand-coins"></i></div><div><b>3 clientes deben hace más de 30 días</b><p>$ 48.300 en total. El más viejo: Don Raúl, 41 días.</p><span class="a"><i data-lucide="message-circle"></i>Recordar por WhatsApp</span></div></div>
+      </div>
+    </div>
+
+    <div class="row r2">
+      <div class="card tb">
+        <div class="ct"><h3>Últimas ventas</h3><a>Ver todas →</a></div>
+        <table><tr><th>Hora</th><th>Ticket</th><th>Cajero</th><th>Medio</th><th class="r">Total</th></tr>
+        <tr><td>17:26</td><td class="mono">#000247</td><td>Martina</td><td><span class="tag t-ef">Efectivo</span></td><td class="r"><b>$ 16.500</b></td></tr>
+        <tr><td>17:19</td><td class="mono">#000246</td><td>Martina</td><td><span class="tag t-qr">QR MP</span></td><td class="r"><b>$ 4.300</b></td></tr>
+        <tr><td>17:12</td><td class="mono">#000245</td><td>Martina</td><td><span class="tag t-cc">A cuenta</span></td><td class="r"><b>$ 9.850</b></td></tr>
+        <tr><td>17:04</td><td class="mono">#000244</td><td>Martina</td><td><span class="tag t-db">Débito</span></td><td class="r"><b>$ 22.100</b></td></tr>
+        <tr><td>16:58</td><td class="mono">#000243</td><td>Martina</td><td><span class="tag t-ef">Efectivo</span></td><td class="r"><b>$ 1.900</b></td></tr>
+        </table>
+      </div>
+      <div class="card pad">
+        <div class="ct"><h3>Más vendidos</h3><span style="margin-left:auto;font-size:12px;color:var(--faint)">unidades</span></div>
+        <div id="top" style="margin-top:6px"></div>
+      </div>
+      <div class="card pad">
+        <div class="ct"><h3>Cómo te pagan</h3></div>
+        <div class="stack"><i style="flex:46;background:#17925F"></i><i style="flex:27;background:#3B82F6"></i><i style="flex:17;background:#8B5CF6"></i><i style="flex:10;background:#EDBE24"></i></div>
+        <div class="legend">
+          <div class="li"><i style="background:#17925F"></i>Efectivo<span class="num">$ 1.204.300</span><em>46%</em></div>
+          <div class="li"><i style="background:#3B82F6"></i>QR Mercado Pago<span class="num">$ 706.900</span><em>27%</em></div>
+          <div class="li"><i style="background:#8B5CF6"></i>Débito / crédito<span class="num">$ 445.100</span><em>17%</em></div>
+          <div class="li"><i style="background:#EDBE24"></i>Cuenta corriente<span class="num">$ 261.800</span><em>10%</em></div>
+        </div>
+        <div class="reg"><span class="dot"></span><div><b>Caja 1 · abierta</b><small>Martina desde 14:00</small></div><span class="amt num">$ 184.250</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const M='../../apps/frontend/public/practica/marcas/';
+document.getElementById('top').innerHTML=[['coca225','Coca-Cola 2,25 L',412,100],['guaymallen','Alfajor Guaymallén',388,94],['playadito','Yerba Playadito 1 kg',201,49],['quilmes','Cerveza Quilmes 1 L',176,43]]
+ .map(([i,n,q,w])=>`<div class="prod"><img src="${M+i}.webp"><div class="t"><b>${n}</b><div class="bar"><i style="width:${w}%"></i></div></div><div class="q"><b>${q}</b></div></div>`).join('');
+// chart
+const cur=[118,142,131,165,190,158,205,176,149,188,214,197,229,241,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+const prev=[120,128,110,150,170,149,160,152,140,166,175,168,180,190,172,158,184,199,170,163,201,210,188,176,205,231,250,262,214,190];
+const W=760,H=290,T0=44,bot=26,maxV=280,n=30,bw=(W-48)/n;
+const y=v=>T0+(H-T0-bot)*(1-v/maxV);
+let s='';
+[0,70,140,210,280].forEach(v=>{s+=`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#F0F2F5"/>`;s+=`<text x="${W}" y="${y(v)-4}" text-anchor="end" font-size="10.5" fill="#9AA2AF" font-family="Inter">${v?'$'+v+'k':''}</text>`});
+prev.forEach((v,i)=>{s+=`<rect x="${i*bw+4}" y="${y(v)}" width="${bw/2-4}" height="${H-bot-y(v)}" rx="3" fill="#E3E7EC"/>`});
+cur.forEach((v,i)=>{if(v)s+=`<rect x="${i*bw+bw/2}" y="${y(v)}" width="${bw/2-4}" height="${H-bot-y(v)}" rx="3" fill="${i==13?'#0E6E52':'#34AC7E'}"/>`});
+const pts=cur.slice(0,14).map((v,i)=>[i*bw+bw/2,y(v*0.3)]);
+s+=`<path d="M${pts.map(p=>p.join(' ')).join(' L')}" fill="none" stroke="#93AE25" stroke-width="2.2" stroke-linejoin="round"/>`;
+pts.forEach((p,i)=>{if(i==13)s+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#fff" stroke="#93AE25" stroke-width="2"/>`});
+[1,5,10,15,20,25,30].forEach(d=>s+=`<text x="${(d-1)*bw+bw/2}" y="${H-8}" text-anchor="middle" font-size="10.5" fill="#9AA2AF" font-family="Inter">${d} dic</text>`);
+const tx=13*bw+bw/2;
+s+=`<g transform="translate(${tx+14},${T0-40})"><rect width="160" height="58" rx="10" fill="#0B1220"/><text x="12" y="20" font-size="11" fill="#9AA2AF" font-family="Inter">Hoy, martes 2</text><text x="12" y="41" font-size="15" font-weight="800" fill="#fff" font-family="Plus Jakarta Sans">$ 241.300</text><text x="104" y="41" font-size="11" font-weight="700" fill="#67C7A0" font-family="Inter">+27%</text></g>`;
+document.getElementById('chart').innerHTML=s;
+lucide.createIcons();
+</script>
+</body></html>

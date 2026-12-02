@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Ventra Admin v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+:root{--bg:#F4F6F8;--surface:#fff;--line:#E5E8EC;--line2:#EEF1F4;--ink:#0F172A;--ink2:#334155;--muted:#64748B;--faint:#94A3B8;
+--brand:#0E6E52;--brand2:#17925F;--brand-50:#EAF7F1;--lime:#93AE25;--up:#15803D;--up-bg:#ECFDF3}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1366px;height:860px;background:var(--bg);font-family:"Plus Jakarta Sans",sans-serif;color:var(--ink);display:flex;overflow:hidden;-webkit-font-smoothing:antialiased;white-space:nowrap}
+svg.lucide{width:16px;height:16px;stroke-width:2;flex:none}
+kbd{font-family:"IBM Plex Mono";font-size:10.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
+
+.side{width:256px;background:linear-gradient(180deg,#0B4F3B 0%,#083B2D 55%,#062E23 100%);color:#CDEEE0;display:flex;flex-direction:column;padding:16px 14px}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 4px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.lg{width:38px;height:38px;border-radius:11px;background:#fff;color:var(--brand);display:grid;place-items:center;font-weight:800;font-size:18px;box-shadow:0 4px 12px -4px rgba(0,0,0,.4)}
+.brand b{color:#fff;font-size:16px;display:block}.brand small{font-size:12px;color:#86CBAE}
+.pos{margin-top:14px;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#fff;color:var(--brand);font-weight:700;font-size:14px;box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
+.pos kbd{margin-left:auto;color:var(--brand);border-color:#CDEEE0}
+.it{display:flex;align-items:center;gap:11px;padding:8px 12px;border-radius:10px;font-size:14px;font-weight:500;color:#C3E3D5;margin-top:2px}
+.it svg{width:17px;height:17px;color:#7FC4A6}
+.it .ch{margin-left:auto;display:flex;color:#5FA98A;height:16px;line-height:0}.it .ch svg{width:15px;height:15px}
+.it.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 #67C7A0}
+.it.on svg{color:#9EDDC3}
+.it .b{margin-left:auto;font-size:11px;font-weight:700;background:#F6D34E;color:#5A4212;border-radius:999px;padding:1px 7px}
+.g{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#5FA98A;margin:14px 12px 4px}
+.foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 24px}
+.srch{display:flex;align-items:center;gap:10px;width:290px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13.5px;color:var(--faint);background:#FAFBFC}
+.srch kbd{margin-left:auto}
+.sp{flex:1}
+.pill{display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid}
+.pill.ai{background:#F5F3FF;border-color:#DDD6FE;color:#6D28D9}
+.pill.pp{background:#F7FAE8;border-color:#DDEA97;color:#46531A}
+.pp .tr{width:62px;height:6px;border-radius:9px;background:#EDF4C8}.pp .tr i{display:block;width:25%;height:100%;border-radius:9px;background:var(--lime)}
+.pill.hl{background:#fff;border-color:var(--line);color:var(--ink2)}
+.bell{position:relative;width:36px;height:36px;display:grid;place-items:center;color:var(--ink2)}
+.bell span{position:absolute;top:2px;right:2px;font-size:10px;font-weight:700;background:var(--brand2);color:#fff;border-radius:999px;padding:0 5px;border:2px solid #fff}
+.usr{display:flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid var(--line);text-align:right}
+.usr b{font-size:13.5px;display:block}.usr small{font-size:11.5px;color:var(--muted)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
+
+.content{padding:22px 24px;display:flex;flex-direction:column;gap:16px}
+.hd{display:flex;align-items:center;gap:10px}
+.hd h1{font-size:26px;font-weight:800;letter-spacing:-.02em}.hd p{font-size:13.5px;color:var(--muted);margin-top:2px}
+.seg{margin-left:auto;display:flex;background:#fff;border:1px solid var(--line);border-radius:11px;padding:3px}
+.seg span{padding:6px 14px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--muted)}.seg span.on{background:var(--brand);color:#fff}
+.sel{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;font-size:14px;font-weight:600}
+.sel svg{width:15px;color:var(--faint)}
+.btn{display:flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.btn svg{width:16px}
+
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.k{padding:16px 18px}
+.k .t{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--ink2);font-weight:500}
+.k .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+.k .v{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-top:6px}
+.k .v small{font-size:17px;margin-right:2px}
+.k .s{font-size:12.5px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:7px}
+.dl{font-size:11.5px;font-weight:700;color:var(--up);background:var(--up-bg);padding:1px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:2px}
+.dl svg{width:12px;height:12px;stroke-width:2.6}
+
+.r1{display:grid;grid-template-columns:1fr 262px;gap:14px}
+.ch{padding:18px 20px 8px}
+.ch .h{display:flex;align-items:center}.ch h3{font-size:15px;font-weight:700}
+.leg{margin-left:auto;display:flex;gap:16px;font-size:12.5px;color:var(--muted)}.leg span{display:flex;align-items:center;gap:6px}.leg i{width:9px;height:9px;border-radius:50%}
+.rf{padding:18px 20px}
+.rf h3{font-size:15px;font-weight:700;margin-bottom:6px}
+.rf .x{padding:10px 0;border-bottom:1px solid var(--line2)}.rf .x:last-child{border:0;padding-bottom:0}
+.rf .x small{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.rf .x small svg{width:14px;height:14px}
+.rf .x b{font-size:21px;font-weight:800;letter-spacing:-.02em;display:block;margin-top:3px}
+
+.r2{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.lst{padding:16px 20px}
+.lst h3{font-size:15px;font-weight:700;margin-bottom:6px}
+.li{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13.5px;color:var(--ink2);border-bottom:1px solid var(--line2)}
+.li:last-child{border:0}
+.li svg{width:15px;color:var(--faint)}
+.li b{margin-left:auto;color:var(--ink);font-weight:700}
+.li .rk{width:22px;height:22px;border-radius:7px;background:#F1F5F9;font-size:11.5px;font-weight:700;display:grid;place-items:center;color:var(--muted)}
+.li img{width:28px;height:28px;border-radius:8px;object-fit:cover}
+.li .av2{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:#fff}
+</style></head><body>
+<aside class="side">
+  <div class="brand"><div class="lg">V</div><div><b>Ventra</b><small>Kiosco Los Primos</small></div></div>
+  <div class="pos"><i data-lucide="shopping-bag"></i>Punto de Venta<kbd>F12</kbd></div>
+  <div style="height:8px"></div>
+  <div class="it on"><i data-lucide="layout-grid"></i>Dashboard</div>
+  <div class="g">Gestión</div>
+  <div class="it"><i data-lucide="box"></i>Productos<span class="ch"><i data-lucide="chevron-down"></i></span></div>
+  <div class="it"><i data-lucide="wallet"></i>Caja &amp; Tesorería<span class="ch"><i data-lucide="chevron-down"></i></span></div>
+  <div class="it"><i data-lucide="users"></i>Clientes</div>
+  <div class="it"><i data-lucide="truck"></i>Proveedores</div>
+  <div class="it"><i data-lucide="receipt"></i>Gastos</div>
+  <div class="g">Ventas</div>
+  <div class="it"><i data-lucide="history"></i>Historial de Ventas</div>
+  <div class="it"><i data-lucide="shield"></i>Control de anulaciones<span class="b">2</span></div>
+  <div class="g">Pedidos y turnos</div>
+  <div class="it"><i data-lucide="calendar-days"></i>Agenda de turnos</div>
+  <div class="g">Análisis</div>
+  <div class="it"><i data-lucide="bar-chart-3"></i>Reportes</div>
+  <div class="it"><i data-lucide="users-round"></i>División de ganancias</div>
+  <div class="foot"><div class="it"><i data-lucide="settings"></i>Configuración</div></div>
+</aside>
+
+<div class="main">
+  <div class="top">
+    <div class="srch"><i data-lucide="search"></i>Buscar pantallas y acciones...<kbd>Ctrl K</kbd></div>
+    <div class="sp"></div>
+    <div class="pill ai"><i data-lucide="sparkles"></i>Preguntale a tu negocio</div>
+    <div class="pill pp"><i data-lucide="rocket"></i>Primeros pasos 2/8<span class="tr"><i></i></span></div>
+    <div class="pill hl"><i data-lucide="graduation-cap"></i>Ayuda</div>
+    <div class="bell"><i data-lucide="bell"></i><span>6</span></div>
+    <div class="usr"><div><b>ADMIN</b><small>Administrador</small></div><div class="av">A</div></div>
+  </div>
+
+  <div class="content">
+    <div class="hd">
+      <div><h1>Dashboard</h1><p>Noviembre 2026</p></div>
+      <div class="seg"><span class="on">Mes</span><span>Día</span><span>Rango</span></div>
+      <div class="sel">Noviembre<i data-lucide="chevron-down"></i></div>
+      <div class="sel">2026<i data-lucide="chevron-down"></i></div>
+      <div class="btn"><i data-lucide="download"></i>Excel</div>
+      <div class="btn"><i data-lucide="file-text"></i>PDF consolidado</div>
+    </div>
+
+    <div class="kpis">
+      <div class="card k"><div class="t">Ventas del mes<span class="ic" style="background:#EAF7F1;color:#0E6E52"><i data-lucide="trending-up"></i></span></div>
+        <div class="v"><small>$</small>2.618.100</div><div class="s"><span class="dl"><i data-lucide="arrow-up-right"></i>12%</span>Ganancia neta $ 770.090</div></div>
+      <div class="card k"><div class="t">Transacciones<span class="ic" style="background:#EFF6FF;color:#2563EB"><i data-lucide="shopping-cart"></i></span></div>
+        <div class="v">260</div><div class="s"><span class="dl"><i data-lucide="arrow-up-right"></i>8%</span>Ticket promedio $ 10.069</div></div>
+      <div class="card k"><div class="t">Productos<span class="ic" style="background:#F5F3FF;color:#7C3AED"><i data-lucide="package"></i></span></div>
+        <div class="v">1.284</div><div class="s">1.270 activos</div></div>
+      <div class="card k"><div class="t">Alertas de stock<span class="ic" style="background:#FEF7DC;color:#B5870A"><i data-lucide="alert-triangle"></i></span></div>
+        <div class="v">4</div><div class="s" style="color:#8C660C;font-weight:600">Ver productos por reponer →</div></div>
+    </div>
+
+    <div class="r1">
+      <div class="card ch">
+        <div class="h"><h3>Ingresos y ganancia</h3><div class="leg"><span><i style="background:#0E6E52"></i>Ingresos</span><span><i style="background:#93AE25"></i>Ganancia neta</span></div></div>
+        <svg id="chart" width="100%" height="250" viewBox="0 0 780 250"></svg>
+      </div>
+      <div class="card rf"><h3>Resumen financiero</h3>
+        <div class="x"><small><i data-lucide="arrow-up-right" style="color:#15803D"></i>Ganancia bruta</small><b>$ 2.618.100</b></div>
+        <div class="x"><small><i data-lucide="arrow-down-right" style="color:#DC2626"></i>Egresos operativos</small><b>$ 0</b></div>
+        <div class="x"><small><i data-lucide="dollar-sign" style="color:#0E6E52"></i>Ganancia neta</small><b style="color:#0E6E52">$ 770.090</b></div>
+        <div class="x"><small><i data-lucide="pie-chart"></i>Rendimiento neto</small><b>29%</b></div>
+      </div>
+    </div>
+
+    <div class="r2">
+      <div class="card lst"><h3>Resumen del mes</h3>
+        <div class="li"><i data-lucide="banknote"></i>Efectivo del mes<b>$ 1.563.950</b></div>
+        <div class="li"><i data-lucide="qr-code"></i>QR y transferencias<b>$ 706.900</b></div>
+        <div class="li"><i data-lucide="credit-card"></i>Tarjetas<b>$ 347.250</b></div>
+      </div>
+      <div class="card lst"><h3>Mejores clientes</h3>
+        <div class="li"><span class="av2" style="background:#2563EB">RG</span>Raúl González<b>$ 184.300</b></div>
+        <div class="li"><span class="av2" style="background:#7C3AED">ML</span>María López<b>$ 142.900</b></div>
+        <div class="li"><span class="av2" style="background:#0E7A55">CP</span>Carlos Pérez<b>$ 98.450</b></div>
+      </div>
+      <div class="card lst"><h3>Productos más vendidos</h3>
+        <div class="li"><span class="rk">1</span><img src="../../apps/frontend/public/practica/marcas/coca225.webp">COCA-COLA 2,25 L<b>$ 1.277.200</b></div>
+        <div class="li"><span class="rk">2</span><img src="../../apps/frontend/public/practica/marcas/guaymallen.webp">ALFAJOR GUAYMALLÉN<b>$ 174.600</b></div>
+        <div class="li"><span class="rk">3</span><img src="../../apps/frontend/public/practica/marcas/playadito.webp">YERBA PLAYADITO 1 KG<b>$ 1.045.200</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const inc=[110,135,158,150,182,128,140,165,240,182,130,158,205,300,320,350,372,340,310];
+const W=780,H=250,T0=12,B=30,L=46,max=380;
+const x=i=>L+(W-L-8)*i/(inc.length-1), y=v=>T0+(H-T0-B)*(1-v/max);
+const sm=a=>a.map((v,i)=>[x(i),y(v)]).reduce((d,p,i,arr)=>{if(!i)return `M${p[0]} ${p[1]}`;const q=arr[i-1],cx=(q[0]+p[0])/2;return d+` C${cx} ${q[1]},${cx} ${p[1]},${p[0]} ${p[1]}`},'');
+let s=`<defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#17925F" stop-opacity=".22"/><stop offset="1" stop-color="#17925F" stop-opacity="0"/></linearGradient>
+<linearGradient id="gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#93AE25" stop-opacity=".18"/><stop offset="1" stop-color="#93AE25" stop-opacity="0"/></linearGradient></defs>`;
+[0,95,190,285,380].forEach(v=>{s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#EEF1F4" ${v?'stroke-dasharray="3 4"':''}/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#94A3B8" font-family="Plus Jakarta Sans">$${v}k</text>`});
+const net=inc.map(v=>v*.3);
+s+=`<path d="${sm(inc)} L${x(inc.length-1)} ${y(0)} L${x(0)} ${y(0)}Z" fill="url(#ga)"/><path d="${sm(inc)}" fill="none" stroke="#0E6E52" stroke-width="2.5"/>`;
+s+=`<path d="${sm(net)} L${x(net.length-1)} ${y(0)} L${x(0)} ${y(0)}Z" fill="url(#gb)"/><path d="${sm(net)}" fill="none" stroke="#93AE25" stroke-width="2.5"/>`;
+[0,3,6,9,12,15,18].forEach(i=>s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="#94A3B8" font-family="Plus Jakarta Sans">${Math.round(i*29/18)+1} nov</text>`);
+const hi=8;s+=`<line x1="${x(hi)}" x2="${x(hi)}" y1="${T0}" y2="${y(0)}" stroke="#CBD5E1" stroke-dasharray="3 3"/><circle cx="${x(hi)}" cy="${y(inc[hi])}" r="5" fill="#fff" stroke="#0E6E52" stroke-width="2.5"/><circle cx="${x(hi)}" cy="${y(net[hi])}" r="5" fill="#fff" stroke="#93AE25" stroke-width="2.5"/>`;
+s+=`<g transform="translate(${x(hi)+14},${y(inc[hi])-10})"><rect width="172" height="72" rx="11" fill="#fff" stroke="#E5E8EC"/><text x="14" y="22" font-size="12" font-weight="700" fill="#0F172A" font-family="Plus Jakarta Sans">Domingo 17 nov</text>
+<circle cx="18" cy="40" r="4" fill="#0E6E52"/><text x="28" y="44" font-size="12" fill="#64748B" font-family="Plus Jakarta Sans">Ingresos</text><text x="158" y="44" text-anchor="end" font-size="12" font-weight="700" fill="#0F172A" font-family="Plus Jakarta Sans">$ 240.300</text>
+<circle cx="18" cy="58" r="4" fill="#93AE25"/><text x="28" y="62" font-size="12" fill="#64748B" font-family="Plus Jakarta Sans">Ganancia</text><text x="158" y="62" text-anchor="end" font-size="12" font-weight="700" fill="#0F172A" font-family="Plus Jakarta Sans">$ 72.090</text></g>`;
+document.getElementById('chart').innerHTML=s;
+lucide.createIcons();
+</script></body></html>
