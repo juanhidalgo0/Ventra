@@ -14,6 +14,18 @@ export class ClientsService {
     });
   }
 
+  /** Usuarios activos que pueden tener clientes: primero los vendedores, después el resto */
+  async sellers() {
+    const users = await this.prisma.user.findMany({
+      where: { isActive: true },
+      select: { id: true, fullName: true, username: true, workRole: true, role: true },
+    });
+    const rank = (u: any) => (u.workRole === 'VENDEDOR' ? 0 : u.workRole === 'MOSTRADOR' ? 1 : u.role === 'ADMIN' ? 3 : 2);
+    return users
+      .map((u: any) => ({ id: u.id, name: u.fullName || u.username, workRole: u.workRole || null }))
+      .sort((a, b) => rank(users.find((u) => u.id === a.id)) - rank(users.find((u) => u.id === b.id)) || a.name.localeCompare(b.name));
+  }
+
   async findOne(id: string) {
     const client = await this.prisma.client.findUnique({
       where: { id },
@@ -101,6 +113,11 @@ export class ClientsService {
     if (rest.discounts !== undefined) {
       if (canSetBalance) rest.discounts = normalizeDiscounts(rest.discounts);
       else delete rest.discounts;
+    }
+    // El vendedor del cliente decide de quién es la comisión: lo asigna solo el administrador
+    if (rest.sellerId !== undefined) {
+      if (canSetBalance) rest.sellerId = rest.sellerId ? String(rest.sellerId).slice(0, 64) : null;
+      else delete rest.sellerId;
     }
     return canSetBalance && balance !== undefined ? { ...rest, balance } : rest;
   }

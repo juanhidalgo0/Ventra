@@ -32,6 +32,8 @@ export interface ContactRow {
   paymentDays: number | null;
   /** Clientes: se les factura todo junto a fin de mes */
   monthlyInvoice: boolean;
+  /** Clientes: nombre del vendedor como lo escribe el otro sistema (se busca en Usuarios) */
+  seller: string | null;
 }
 
 /** Consonantes del nombre de la columna: "Código", "Codigo" y "C�digo" dan "cdg" */
@@ -46,6 +48,8 @@ const FIELDS: Record<string, string[]> = {
   email: ['email', 'mail', 'correo', 'correoelectronico'],
   address: ['domicilio', 'direccion', 'calle'],
   locality: ['localidad', 'ciudad', 'pueblo'],
+  zone: ['zona', 'ruta', 'recorrido'],
+  seller: ['vendedor', 'preventista', 'corredor', 'viajante'],
   mobile: ['telefonocelular', 'celular', 'whatsapp', 'movil'],
   phone: ['telefonofijo', 'telefono', 'tel'],
   contact: ['contacto', 'personadecontacto'],
@@ -143,11 +147,13 @@ export function parseContacts(buffer: Buffer, kind: ContactKind): { rows: Contac
       phone: get(r, 'mobile') || get(r, 'phone') || null,
       email: email && (emailCount.get(email) || 0) <= 2 && /@/.test(email) ? email : null,
       address: get(r, 'address') || null,
-      locality: get(r, 'locality') || null,
+      // En Ventra la zona del reparto es la localidad: la columna Zona sirve si no hay Localidad
+      locality: get(r, 'locality') || get(r, 'zone') || null,
       priceList: /mayor|gremio|comercio/i.test(get(r, 'priceList')) ? 'TRADE' : 'RETAIL',
       balance: Math.round(num(col.balance === undefined ? 0 : r[col.balance]) * 100) / 100,
       paymentDays: days > 0 && days < 366 ? Math.round(days) : null,
       monthlyInvoice: /una vez al mes|fin de mes|mensual/i.test(notes),
+      seller: kind === 'clients' ? get(r, 'seller') || null : null,
     });
   }
 

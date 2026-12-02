@@ -10,6 +10,10 @@ export class ClientsController {
   @Get()
   findAll() { return this.clientsService.findAll(); }
 
+  /** Los que pueden ser vendedor de un cliente (para elegirlo y para filtrar): sin claves ni permisos */
+  @Get('sellers')
+  sellers() { return this.clientsService.sellers(); }
+
   /** Resumen de cuenta: saldo anterior, cada venta a cuenta y cada pago con el saldo que dejó, y el saldo final */
   @Get(':id/statement')
   statement(@Param('id') id: string, @Query('from') from?: string, @Query('to') to?: string) { return this.clientsService.statement(id, { from, to }); }

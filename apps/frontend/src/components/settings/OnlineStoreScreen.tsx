@@ -12,6 +12,7 @@ import {
   Store,
   MapPin,
   Instagram,
+  Facebook,
   CheckCircle2,
   AlertCircle,
   ExternalLink,
@@ -82,7 +83,7 @@ const RUBROS = [
 
 /** Los datos que se editan en esta pantalla. Se guardan solo estos (lo demás, como los pausados desde el celular, no se pisa). */
 const EDIT_KEYS = [
-  'businessName', 'subdomain', 'description', 'rubro', 'whatsappNumber', 'instagram', 'address', 'orderChannel',
+  'businessName', 'subdomain', 'description', 'rubro', 'whatsappNumber', 'instagram', 'facebook', 'address', 'orderChannel',
   'primaryColor', 'secondaryColor', 'logoUrl', 'bannerUrl', 'announcement',
   'pickupEnabled', 'deliveryEnabled', 'goDeliveryEnabled', 'deliveryCost', 'freeDeliveryFrom', 'deliveryZone',
   'deliveryEta', 'pickupEta', 'minOrder', 'transferAlias', 'paymentMethods',
@@ -94,7 +95,7 @@ type SectionId = 'resumen' | 'negocio' | 'productos' | 'apariencia' | 'entregas'
 
 const SECTIONS: { id: SectionId; label: string; icon: any; keys: EditKey[] }[] = [
   { id: 'resumen', label: 'Resumen', icon: LayoutDashboard, keys: [] },
-  { id: 'negocio', label: 'Datos del negocio', icon: Store, keys: ['businessName', 'subdomain', 'description', 'rubro', 'whatsappNumber', 'instagram', 'address', 'orderChannel'] },
+  { id: 'negocio', label: 'Datos del negocio', icon: Store, keys: ['businessName', 'subdomain', 'description', 'rubro', 'whatsappNumber', 'instagram', 'facebook', 'address', 'orderChannel'] },
   { id: 'productos', label: 'Productos', icon: Package, keys: ['showOutOfStock', 'alwaysInStock'] },
   { id: 'apariencia', label: 'Apariencia', icon: Palette, keys: ['primaryColor', 'secondaryColor', 'logoUrl', 'bannerUrl', 'announcement'] },
   { id: 'entregas', label: 'Entregas y pagos', icon: Truck, keys: ['pickupEnabled', 'deliveryEnabled', 'goDeliveryEnabled', 'deliveryCost', 'freeDeliveryFrom', 'deliveryZone', 'deliveryEta', 'pickupEta', 'minOrder', 'transferAlias', 'paymentMethods'] },
@@ -535,12 +536,15 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
               </Card>
 
               <Card title="Contacto y pedidos" text="Dónde te llegan los pedidos y cómo te encuentran.">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <Field label="WhatsApp del negocio" hint="Con código de país y área, sin espacios.">
                     <IconInput icon={Phone} iconClass="text-emerald-600" value={config.whatsappNumber} onChange={(v) => update({ whatsappNumber: v.replace(/\D/g, '') })} placeholder="5491123456789" />
                   </Field>
                   <Field label="Instagram" hint="Opcional.">
                     <IconInput icon={Instagram} value={config.instagram || ''} onChange={(v) => update({ instagram: v })} placeholder="@mi_negocio" />
+                  </Field>
+                  <Field label="Facebook" hint="Opcional. El nombre de la página o el link.">
+                    <IconInput icon={Facebook} value={config.facebook || ''} onChange={(v) => update({ facebook: v })} placeholder="mi.negocio" />
                   </Field>
                   <Field label="Dirección" hint="Opcional. Se muestra en la tienda.">
                     <IconInput icon={MapPin} value={config.address || ''} onChange={(v) => update({ address: v })} placeholder="Av. Siempreviva 742" />

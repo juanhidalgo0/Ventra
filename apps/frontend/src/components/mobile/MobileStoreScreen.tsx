@@ -431,7 +431,7 @@ function InfoSheet({ open, config, storeId, onClose, onSave }: { open: boolean; 
   }, [f.subdomain, open]);
   const { busy, run } = useSaving(async () => {
     if (slugState === 'taken') { toast.error('Esa dirección ya la usa otra tienda'); throw new Error('taken'); }
-    await onSave({ businessName: f.businessName, rubro: f.rubro, subdomain: f.subdomain, description: f.description, whatsappNumber: f.whatsappNumber, instagram: f.instagram, address: f.address, announcement: f.announcement });
+    await onSave({ businessName: f.businessName, rubro: f.rubro, subdomain: f.subdomain, description: f.description, whatsappNumber: f.whatsappNumber, instagram: f.instagram, facebook: f.facebook, address: f.address, announcement: f.announcement });
   });
   return (
     <Sheet open={open} onClose={onClose} title="Datos de la tienda" footer={<PrimaryButton onClick={run} loading={busy}>Guardar</PrimaryButton>}>
@@ -456,6 +456,7 @@ function InfoSheet({ open, config, storeId, onClose, onSave }: { open: boolean; 
         </Field>
         <Field label="Aviso destacado (opcional)"><input className={input} maxLength={90} value={f.announcement || ''} onChange={(e) => setF({ ...f, announcement: e.target.value })} placeholder="Envío gratis desde $30.000" /></Field>
         <Field label="Instagram (opcional)"><input className={input} value={f.instagram || ''} onChange={(e) => setF({ ...f, instagram: e.target.value })} placeholder="@mi_negocio" /></Field>
+        <Field label="Facebook (opcional)"><input className={input} value={f.facebook || ''} onChange={(e) => setF({ ...f, facebook: e.target.value })} placeholder="mi.negocio o el link de la página" /></Field>
         <Field label="Dirección del local (opcional)"><input className={input} value={f.address || ''} onChange={(e) => setF({ ...f, address: e.target.value })} placeholder="Av. San Martín 1234" /></Field>
       </div>
     </Sheet>

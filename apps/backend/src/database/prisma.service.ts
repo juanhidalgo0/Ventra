@@ -807,6 +807,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             if (!clientColumns.some(c => c.name === 'addresses')) await this.$executeRawUnsafe(`ALTER TABLE clients ADD COLUMN addresses TEXT DEFAULT NULL;`);
             // Descuentos propios del cliente (10% en una categoría, marca o producto), JSON
             if (!clientColumns.some(c => c.name === 'discounts')) await this.$executeRawUnsafe(`ALTER TABLE clients ADD COLUMN discounts TEXT DEFAULT NULL;`);
+            // Vendedor del cliente (comisiones de la distribuidora)
+            if (!clientColumns.some(c => c.name === 'seller_id')) await this.$executeRawUnsafe(`ALTER TABLE clients ADD COLUMN seller_id TEXT DEFAULT NULL;`);
             if (!clientColumns.some(c => c.name === 'locality')) {
               await this.$executeRawUnsafe(`ALTER TABLE clients ADD COLUMN locality TEXT DEFAULT NULL;`);
             }

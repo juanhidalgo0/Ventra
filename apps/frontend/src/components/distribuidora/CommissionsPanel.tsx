@@ -14,9 +14,10 @@ const parse = (v: string) => Number(String(v).replace(/\./g, '').replace(',', '.
 const SOURCE_LABEL: Record<string, string> = { FUND: 'de la caja del mes', SESSION: 'de una caja', TRANSFER: 'por transferencia' };
 
 /**
- * Comisiones de los vendedores, mes por mes: cuánto le corresponde a cada uno (su % de lo que
- * el cliente recibió en los repartos rendidos ese mes), lo que ya se le pagó y lo que falta.
- * Solo el dueño. Cada vendedor puede tener su % o usar el general.
+ * Comisiones mes por mes: cuánto le corresponde a cada uno (su % de lo que vendió: preventa entregada
+ * en los repartos rendidos ese mes + lo cobrado en el mostrador), lo que ya se le pagó y lo que falta.
+ * Cada venta es del vendedor del cliente; sin vendedor, de quien tomó el pedido o lo cobró.
+ * Solo el dueño. Cada uno puede tener su % o usar el general.
  */
 export default function CommissionsPanel() {
   const usesFund = useFeature('monthfund');
@@ -60,7 +61,7 @@ export default function CommissionsPanel() {
     const label = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
     const sellers: any[] = data.sellers || [];
     return {
-      title: 'Comisiones de vendedores',
+      title: 'Comisiones',
       subtitle: `${label.charAt(0).toUpperCase() + label.slice(1)} · comisión general ${data.generalPct ?? general ?? 0}%`,
       fileName: `Comisiones ${label}`,
       summary: [
@@ -71,9 +72,9 @@ export default function CommissionsPanel() {
       tables: [
         {
           title: 'Vendedores',
-          columns: [{ header: 'Vendedor' }, { header: 'Pedidos entregados', type: 'int' }, { header: 'Entregado', type: 'money' }, { header: 'Comisión %', type: 'percent' }, { header: 'Corresponde', type: 'money' }, { header: 'Pagado', type: 'money' }, { header: 'Falta', type: 'money' }],
-          rows: sellers.map((x) => [x.name, x.orders, x.delivered, x.ownPct ?? data.generalPct ?? null, x.commission, x.commission - x.owed, x.owed]),
-          totals: ['Total', sellers.reduce((t, x) => t + (x.orders || 0), 0), sellers.reduce((t, x) => t + (x.delivered || 0), 0), null, data.totals.commission, data.totals.paid, data.totals.owed],
+          columns: [{ header: 'Vendedor' }, { header: 'Pedidos entregados', type: 'int' }, { header: 'Preventa', type: 'money' }, { header: 'Ventas mostrador', type: 'int' }, { header: 'Mostrador', type: 'money' }, { header: 'Comisión %', type: 'percent' }, { header: 'Corresponde', type: 'money' }, { header: 'Pagado', type: 'money' }, { header: 'Falta', type: 'money' }],
+          rows: sellers.map((x) => [x.name, x.orders, x.delivered, x.counterSales || 0, x.counter || 0, x.pct ?? x.ownPct ?? data.generalPct ?? null, x.commission, x.commission - x.owed, x.owed]),
+          totals: ['Total', sellers.reduce((t, x) => t + (x.orders || 0), 0), sellers.reduce((t, x) => t + (x.delivered || 0), 0), sellers.reduce((t, x) => t + (x.counterSales || 0), 0), sellers.reduce((t, x) => t + (x.counter || 0), 0), null, data.totals.commission, data.totals.paid, data.totals.owed],
           emptyText: 'No hay vendedores',
         },
         {
@@ -83,7 +84,7 @@ export default function CommissionsPanel() {
           emptyText: 'Sin pagos en el mes',
         },
       ],
-      notes: ['Cuenta lo que el cliente recibió en los repartos rendidos en el mes: lo rechazado no suma.'],
+      notes: ['Cada venta es del vendedor del cliente, le haya vendido quien le haya vendido. Si el cliente no tiene vendedor (o es Consumidor final), de quien tomó el pedido o lo cobró en la caja.', 'Preventa: lo que el cliente recibió en los repartos rendidos en el mes (lo rechazado no suma). Mostrador: lo cobrado en la caja en el mes (las devoluciones restan).'],
     };
   };
   const card = 'rounded-2xl bg-white border border-slate-200';
@@ -102,9 +103,9 @@ export default function CommissionsPanel() {
         <div className="flex items-center gap-1.5">
           <input id="comision-general" inputMode="decimal" value={general} onChange={(e) => saveGeneral(e.target.value)} placeholder="0"
             className="w-20 h-10 px-3 rounded-xl border border-slate-300 text-[15px] text-right outline-none focus:border-rose-500" />
-          <span className="text-[14px] text-slate-600">% de lo entregado</span>
+          <span className="text-[14px] text-slate-600">% de lo vendido</span>
         </div>
-        <p className="w-full text-[12.5px] text-slate-500">Vale para los vendedores que no tienen un % propio. Cuenta lo que el cliente recibió en los repartos rendidos en el mes: lo rechazado no suma.</p>
+        <p className="w-full text-[12.5px] text-slate-500">Vale para los que no tienen un % propio. Cada venta es del <b>vendedor del cliente</b> (se elige en Clientes), le haya vendido quien le haya vendido. Si el cliente no tiene vendedor o es Consumidor final, es de quien tomó el pedido o lo cobró en la caja. Preventa: lo entregado en los repartos rendidos en el mes. Mostrador: lo cobrado en el mes.</p>
       </div>
 
       {data === null ? (
@@ -123,7 +124,7 @@ export default function CommissionsPanel() {
           </div>
 
           {data.sellers.length === 0 ? (
-            <p className="text-center text-[14px] text-slate-500 py-10">No hay vendedores. Ponele el trabajo "Vendedor" a cada uno en Usuarios.</p>
+            <p className="text-center text-[14px] text-slate-500 py-10">No hay vendedores. Ponele el trabajo "Vendedor" o "Mostrador" a cada uno en Usuarios.</p>
           ) : (
             <div className={`${card} divide-y divide-slate-100`}>
               {data.sellers.map((s: any) => (
@@ -131,7 +132,12 @@ export default function CommissionsPanel() {
                   <div className="flex items-start gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-[15px] font-semibold text-slate-900 truncate">{s.name}</p>
-                      <p className="text-[12.5px] text-slate-500">{s.orders} {s.orders === 1 ? 'pedido entregado' : 'pedidos entregados'} · {money(s.delivered)}</p>
+                      <p className="text-[12.5px] text-slate-500">
+                        {[
+                          (s.orders > 0 || !(s.counterSales > 0)) && `Preventa: ${s.orders} ${s.orders === 1 ? 'pedido' : 'pedidos'} · ${money(s.delivered)}`,
+                          s.counterSales > 0 && `Mostrador: ${s.counterSales} ${s.counterSales === 1 ? 'venta' : 'ventas'} · ${money(s.counter)}`,
+                        ].filter(Boolean).join('  ·  ')}
+                      </p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-[16px] font-bold text-slate-900 tabular-nums">{money(s.commission)}</p>

@@ -11,11 +11,15 @@ export const GENERAL_PCT_KEY = 'seller_commission_pct';
 export type CommissionSource = 'FUND' | 'SESSION' | 'TRANSFER';
 
 /**
- * Comisiones de los vendedores de la preventa.
+ * Comisiones de los vendedores (preventa) y de los que atienden el mostrador.
  *
- * - Cada vendedor cobra un % de lo que el cliente recibió (lo rechazado no cuenta). Si el dueño
- *   no le puso un % propio, vale el general de Informes.
- * - Cuenta para el mes en que se rindió el reparto: ahí se sabe qué se entregó.
+ * - Cada venta es de UNA persona: del vendedor asignado al cliente (Clientes → Vendedor), le haya
+ *   vendido quien le haya vendido. Si el cliente no tiene vendedor o es Consumidor final: de quien
+ *   tomó el pedido, o de quien lo cobró en la caja.
+ * - Preventa: un % de lo que el cliente recibió (lo rechazado no cuenta), en el mes en que se rindió
+ *   el reparto. Mostrador: el total de las ventas cobradas en el mes (las devoluciones restan).
+ * - Si el dueño no le puso un % propio, vale el general de Informes. El dueño (ADMIN) no aparece
+ *   salvo que tenga un % propio.
  * - Los pagos quedan anotados por vendedor y mes (se puede pagar en partes). El efectivo sale de la
  *   caja del mes o de una caja abierta como gasto "Sueldos / Adelantos"; la transferencia solo se anota.
  */
@@ -43,27 +47,58 @@ export class CommissionsService {
     });
     const payments: any[] = await this.db.sellerCommissionPayment.findMany({ where: { month: key }, orderBy: { createdAt: 'asc' } });
 
-    const bySeller = new Map<string, { delivered: number; orders: number }>();
+    // Ventas del mostrador del mes (cobradas en la caja). Las que son de un pedido que salió en un
+    // reparto no: esas cuentan arriba, cuando se rinde (ahí se sabe qué se entregó).
+    const sales: any[] = await this.db.sale.findMany({
+      where: { status: 'COMPLETED', createdAt: { gte: from, lt: to } },
+      select: { id: true, userId: true, clientId: true, total: true },
+      take: 200000,
+    });
+    const fromOrders: any[] = sales.length ? await this.db.preOrder.findMany({
+      where: { saleId: { in: sales.map((s) => s.id) } }, select: { saleId: true, userId: true, runId: true },
+    }) : [];
+    const orderOfSale = new Map(fromOrders.map((o) => [String(o.saleId), o]));
+
+    // De quién es cada venta: del vendedor del cliente; si el cliente no tiene (o es Consumidor
+    // final), de quien tomó el pedido, o de quien lo atendió en la caja
+    const clientIds = [...new Set([...orders.map((o) => o.clientId), ...sales.map((s) => s.clientId)].filter(Boolean))];
+    const clients: any[] = clientIds.length ? await this.db.client.findMany({ where: { id: { in: clientIds } }, select: { id: true, sellerId: true } }) : [];
+    const sellerOf = new Map(clients.filter((c) => c.sellerId).map((c) => [String(c.id), String(c.sellerId)]));
+
+    const bySeller = new Map<string, { delivered: number; orders: number; counter: number; counterSales: number }>();
+    const add = (userId: string) => {
+      const s = bySeller.get(userId) || { delivered: 0, orders: 0, counter: 0, counterSales: 0 };
+      bySeller.set(userId, s);
+      return s;
+    };
     for (const o of orders) {
       const got = round2(deliveredLines(o).reduce((s: number, it: any) => s + it.quantity * it.unitPrice, 0));
-      const s = bySeller.get(o.userId) || { delivered: 0, orders: 0 };
+      const s = add((o.clientId && sellerOf.get(String(o.clientId))) || o.userId);
       s.delivered += got; s.orders++;
-      bySeller.set(o.userId, s);
     }
-    // Los vendedores aparecen aunque este mes no hayan vendido (para ponerles su %)
+    for (const sale of sales) {
+      const order = orderOfSale.get(String(sale.id));
+      if (order?.runId) continue;
+      const s = add((sale.clientId && sellerOf.get(String(sale.clientId))) || order?.userId || sale.userId);
+      s.counter += Number(sale.total) || 0; s.counterSales++;
+    }
+    // Los vendedores y los de mostrador aparecen aunque este mes no hayan vendido (para ponerles su %).
+    // El dueño (ADMIN) no cobra comisión salvo que se le ponga un % propio.
     const users: any[] = await this.db.user.findMany({
-      where: { OR: [{ id: { in: [...bySeller.keys(), ...payments.map((p) => p.userId)] } }, { workRole: 'VENDEDOR', isActive: true }] },
-      select: { id: true, fullName: true, username: true, workRole: true, commissionPct: true },
+      where: { OR: [{ id: { in: [...bySeller.keys(), ...payments.map((p) => p.userId)] } }, { workRole: { in: ['VENDEDOR', 'MOSTRADOR'] }, isActive: true }] },
+      select: { id: true, fullName: true, username: true, role: true, workRole: true, commissionPct: true },
     });
-    const sellers = users.map((u) => {
-      const s = bySeller.get(u.id) || { delivered: 0, orders: 0 };
+    const sellers = users.filter((u) => u.role !== 'ADMIN' || u.commissionPct != null || payments.some((p) => p.userId === u.id)).map((u) => {
+      const s = bySeller.get(u.id) || { delivered: 0, orders: 0, counter: 0, counterSales: 0 };
       const pct = u.commissionPct ?? general;
-      const commission = round2(s.delivered * pct / 100);
+      s.delivered = round2(s.delivered); s.counter = round2(s.counter);
+      const base = round2(s.delivered + s.counter);
+      const commission = round2(Math.max(0, base) * pct / 100);
       const paidList = payments.filter((p) => p.userId === u.id);
       const paid = round2(paidList.reduce((t, p) => t + p.amount, 0));
       return {
         userId: u.id, name: u.fullName || u.username, workRole: u.workRole,
-        orders: s.orders, delivered: round2(s.delivered),
+        orders: s.orders, delivered: s.delivered, counterSales: s.counterSales, counter: s.counter, base,
         pct, ownPct: u.commissionPct ?? null, commission, paid, owed: round2(Math.max(0, commission - paid)),
         payments: paidList.map((p) => ({ id: p.id, amount: p.amount, source: p.source, notes: p.notes, by: p.createdBy, at: p.createdAt })),
       };

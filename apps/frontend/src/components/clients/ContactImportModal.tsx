@@ -13,6 +13,8 @@ interface Summary {
   trade: number;
   problems: string[];
   sample: { name: string; cuit: string | null; dni: string | null; locality: string | null; priceList: string; balance: number; existing: boolean }[];
+  /** Columna Vendedor: a qué usuario va cada nombre (null = no hay un usuario así) */
+  sellers?: { name: string; userName: string | null; clients: number }[];
 }
 
 const money = (n: number) => `$${Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
@@ -107,6 +109,14 @@ export default function ContactImportModal({ kind, onClose, onDone }: { kind: 'c
               )}
               {kind === 'clients' && hasTradeList() && s.trade > 0 && (
                 <p className="text-[12.5px] text-slate-600">{s.trade} con lista <b>{tradeListName()}</b>; el resto, minorista.</p>
+              )}
+              {kind === 'clients' && (s.sellers || []).length > 0 && (
+                <div className="text-[12.5px] text-slate-600 space-y-0.5">
+                  <p className="font-bold text-slate-700">Vendedores</p>
+                  {s.sellers!.map((x) => (
+                    <p key={x.name}>{x.name} ({x.clients}) → {x.userName ? <b>{x.userName}</b> : <span className="text-amber-700">no está en Usuarios, quedan sin vendedor</span>}</p>
+                  ))}
+                </div>
               )}
               <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
                 {s.sample.map((r, i) => (

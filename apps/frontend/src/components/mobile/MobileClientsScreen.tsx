@@ -1,5 +1,6 @@
 import { useOwnerAccess } from '../../utils/managerAccess';
 import ClientDiscountsEditor from '../clients/ClientDiscountsEditor';
+import { useClientSellers, sellerName } from '../../services/clientSellers';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search, X, UserPlus, Users, Phone, MessageCircle, ArrowDownRight, ArrowUpRight, HandCoins, Pencil, MapPin, Link2, Receipt, FileText } from 'lucide-react';
@@ -33,6 +34,9 @@ export default function MobileClientsScreen() {
   // Zona (localidad) del cliente: '' = todas
   const [zone, setZone] = useState('');
   const [notice, setNotice] = useState(false);
+  // Cartera de cada vendedor (distribuidora): '' = todos, 'none' = sin vendedor
+  const sellers = useClientSellers(hasFeature('delivery'));
+  const [seller, setSeller] = useState('');
   // El aviso va a todos los de la zona, deban o no
   const zoneClients = useMemo(() => (clients || []).filter((c: any) => zone && (c.locality || '').trim() === zone), [clients, zone]);
   const localities = useMemo(() => Array.from(new Set((clients || []).map((c: any) => (c.locality || '').trim()).filter(Boolean))).sort() as string[], [clients]);
@@ -52,9 +56,10 @@ export default function MobileClientsScreen() {
     return (clients || [])
       .filter((c) => (filter === 'DEBT' ? c.balance > 0.5 : true))
       .filter((c) => !zone || (c.locality || '').trim() === zone)
+      .filter((c) => !seller || (seller === 'none' ? !c.sellerId : c.sellerId === seller))
       .filter((c) => !t || `${c.name} ${c.dni || ''} ${c.phone || ''}`.toLowerCase().includes(t))
       .sort((a, b) => (filter === 'DEBT' ? b.balance - a.balance : a.name.localeCompare(b.name, 'es')));
-  }, [clients, search, filter, zone]);
+  }, [clients, search, filter, zone, seller]);
 
   /** Saldos de los clientes (con el filtro y la búsqueda) en Excel o PDF */
   const buildReport = (): Report | null => {
@@ -119,6 +124,14 @@ export default function MobileClientsScreen() {
             className="mt-2.5 w-full h-10 px-3 rounded-xl bg-white/10 ring-1 ring-inset ring-white/20 text-[13.5px] font-semibold text-white outline-none">
             <option value="" className="text-slate-900">Todas las zonas</option>
             {localities.map((l) => <option key={l} value={l} className="text-slate-900">{l}</option>)}
+          </select>
+        )}
+        {sellers.length > 0 && (clients || []).some((c: any) => c.sellerId) && (
+          <select value={seller} onChange={(e) => setSeller(e.target.value)} aria-label="Vendedor"
+            className="mt-2 w-full h-10 px-3 rounded-xl bg-white/10 ring-1 ring-inset ring-white/20 text-[13.5px] font-semibold text-white outline-none">
+            <option value="" className="text-slate-900">Todos los vendedores</option>
+            {sellers.filter((u) => (clients || []).some((c: any) => c.sellerId === u.id)).map((u) => <option key={u.id} value={u.id} className="text-slate-900">{u.name}</option>)}
+            <option value="none" className="text-slate-900">Sin vendedor</option>
           </select>
         )}
         {zone && (
@@ -320,7 +333,7 @@ const IVA_OPTIONS: [string, string][] = [
   ['MONOTRIBUTO', 'Monotributo'],
   ['EXENTO', 'Exento'],
 ];
-const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[], priceList: 'RETAIL', discounts: [] as any[] };
+const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[], priceList: 'RETAIL', discounts: [] as any[], sellerId: '' };
 
 /**
  * Crear o corregir un cliente. En la distribuidora también la localidad (la zona del reparto),
@@ -331,6 +344,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
   const [busy, setBusy] = useState(false);
   const ownerAccess = useOwnerAccess();
   const delivery = hasFeature('delivery');
+  const sellers = useClientSellers(open && delivery);
   const [invoicing, setInvoicing] = useState(false);
   useEffect(() => { if (open) api.get('/fiscal/config').then((r) => setInvoicing(!!r.data?.enabled)).catch(() => {}); }, [open]);
   const fiscal = delivery || invoicing;
@@ -344,6 +358,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
       addresses: parseClientAddresses(editing.addresses),
       priceList: editing.priceList || 'RETAIL',
       discounts: editing.discounts ?? [],
+      sellerId: editing.sellerId || '',
     } : EMPTY);
   }, [open, editing]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
@@ -361,6 +376,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
     if (delivery) Object.assign(body, { locality: form.locality.trim() || undefined });
     if (hasTradeList()) body.priceList = form.priceList;
     if (ownerAccess) body.discounts = form.discounts;
+    if (ownerAccess && delivery) body.sellerId = form.sellerId || null;
     if (fiscal) Object.assign(body, { cuit: form.cuit.replace(/\D/g, '') || undefined, ivaCondition: form.ivaCondition, ...(invoicing ? { monthlyInvoice: !!form.monthlyInvoice } : {}), addresses: form.addresses });
     try {
       if (editing) {
@@ -405,6 +421,17 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
               <label className={label}>Localidad (la zona del reparto)</label>
               <input className={input} list="mobile-client-localities" placeholder="Ej.: Verónica" value={form.locality} onChange={set('locality')} />
               <datalist id="mobile-client-localities">{localities.map((l) => <option key={l} value={l} />)}</datalist>
+            </div>}
+            {delivery && <div>
+              <label className={label}>Vendedor (se lleva la comisión de lo que compre)</label>
+              {ownerAccess ? (
+                <select className={input} value={form.sellerId} onChange={set('sellerId')}>
+                  <option value="">Sin vendedor: de quien lo atiende</option>
+                  {sellers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              ) : (
+                <p className="h-12 px-3.5 rounded-xl bg-slate-100 text-[15px] text-slate-600 flex items-center">{sellerName(sellers, form.sellerId) || 'Sin vendedor'}</p>
+              )}
             </div>}
             <div className="grid grid-cols-2 gap-2">
               <div>

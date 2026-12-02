@@ -468,6 +468,34 @@ async function main() {
     await prisma.storeSetting.delete({ where: { id: 'seller_commission_pct' } });
   });
 
+  await t('comisiones: la venta es del vendedor del cliente; sin vendedor, de quien tomó el pedido o lo cobró', async () => {
+    const comm = new CommissionsService(prisma, cash);
+    const p = await nuevo('CIF', 100);
+    const gabi = await prisma.user.create({ data: { username: 'GABI1', passwordHash: 'x', fullName: 'Gabriel Calle', role: 'CASHIER', workRole: 'VENDEDOR', commissionPct: 5 } as any });
+    const mari = await prisma.user.create({ data: { username: 'MARI1', passwordHash: 'x', fullName: 'Mariana Mostrador', role: 'CASHIER', workRole: 'MOSTRADOR', commissionPct: 2 } as any });
+    const deGabi = await prisma.client.create({ data: { name: 'Almacén de Gabi', sellerId: gabi.id } as any });
+    const suelto = await prisma.client.create({ data: { name: 'Almacén sin vendedor' } });
+    const base = async (id: string) => (await comm.month()).sellers.find((x: any) => x.userId === id) || { counter: 0, delivered: 0, counterSales: 0 };
+    const g0 = await base(gabi.id), m0 = await base(mari.id);
+
+    // Mariana le vende en el mostrador a un cliente de Gabriel: es de Gabriel
+    await crear({ sessionId: session.id, clientId: deGabi.id, items: [{ productId: p.id, quantity: 3, price: 1000 }], payments: [{ method: 'CASH', amount: 3000 }] }, mari.id);
+    // A un cliente sin vendedor y a Consumidor final: de Mariana
+    await crear({ sessionId: session.id, clientId: suelto.id, items: [{ productId: p.id, quantity: 2, price: 1000 }], payments: [{ method: 'CASH', amount: 2000 }] }, mari.id);
+    await crear({ sessionId: session.id, items: [{ productId: p.id, quantity: 1, price: 1000 }], payments: [{ method: 'CASH', amount: 1000 }] }, mari.id);
+    // Pedido que tomó Gabriel a un cliente sin vendedor, cobrado por Mariana en la caja: de Gabriel (lo tomó él)
+    const order = await (prisma as any).preOrder.create({ data: { id: 'po-com-caja', orderNumber: 940001, clientId: suelto.id, userId: gabi.id, total: 4000, items: { create: [{ productId: p.id, productName: 'CIF', quantity: 4, unitPrice: 1000, total: 4000 }] } } });
+    await crear({ sessionId: session.id, orderId: order.id, clientId: suelto.id, items: [{ productId: p.id, quantity: 4, price: 1000 }], payments: [{ method: 'CASH', amount: 4000 }] }, mari.id);
+
+    const g = await base(gabi.id), m = await base(mari.id);
+    assert.strictEqual(g.counter - g0.counter, 7000, 'cliente suyo (3000) + pedido que tomó él (4000)');
+    assert.strictEqual(m.counter - m0.counter, 3000, 'sin vendedor (2000) + Consumidor final (1000)');
+    assert.strictEqual((g as any).commission, Math.round(((g as any).base) * 5) / 100);
+    assert.strictEqual((m as any).pct, 2, 'mostrador con su % propio');
+    const list = (await comm.month()).sellers;
+    assert.ok(!list.some((x: any) => x.userId === admin.id), 'el dueño no aparece sin un % propio');
+  });
+
   await t('reparto: sale con venta a cuenta y el número del pedido; la rendición cobra, devuelve y reprograma', async () => {
     const p = await nuevo('QUILMES', 100);
     const cli = await prisma.client.create({ data: { name: 'Almacén Rendición' } });

@@ -150,7 +150,9 @@
   .card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px}
   .price{font:800 17px 'Plus Jakarta Sans',sans-serif;letter-spacing:-.02em}
   .price small{font:600 11.5px 'Inter';color:var(--ink-3)}
-  .ws-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--brand-soft);color:var(--brand-ink)}
+  .price .was{display:block;font:600 11.5px 'Inter';color:var(--ink-3);text-decoration:line-through;letter-spacing:0}
+  /* Va dentro de la tarjeta del encabezado (grid): ocupa todo el ancho, no la columna del logo */
+  .ws-bar{grid-column:1/-1;min-width:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--brand-soft);color:var(--brand-ink)}
   .ws-txt{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px;font-size:13.5px}
   .ws-txt b{font-size:15px}
   .ws-may{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--brand-ink);color:#fff;font:700 11px Inter;vertical-align:2px}
@@ -162,6 +164,9 @@
   .pk-offer{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--line-2);font-size:13px;color:var(--ink-2);display:flex;gap:6px;align-items:center}
   .pk-avail{margin-top:10px;font-size:13px;font-weight:600;color:var(--ink-2)}
   .ws-tag{display:block;margin-top:2px;font-size:11.5px;font-weight:600;color:var(--brand-ink)}
+  /* Descuento propio del cliente con link: etiqueta sobre la foto (el pie de la tarjeta queda igual que en las demás) */
+  .tag-client{position:absolute;top:10px;right:10px;background:var(--brand);color:#fff;font:800 11.5px Inter;padding:4px 8px;border-radius:8px;z-index:1}
+  .card.noimg .tag-client,.food .tag-client{position:static;display:inline-block;align-self:flex-start;margin-bottom:5px}
   .pk-offer.on{background:var(--brand-soft);color:var(--brand-ink);font-weight:600}
   .add{width:38px;height:38px;border-radius:12px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;transition:transform .15s}
   .add:active{transform:scale(.9)}
@@ -515,7 +520,13 @@
   .f-desc{margin:2px 0 0;font-size:13.5px;color:var(--ink-2)}
   .f-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:16px}
   .f-actions .btn{height:48px;width:100%}
+  /* Tres botones (WhatsApp, Instagram, Facebook): WhatsApp a lo ancho y las dos redes parejas abajo, nada suelto */
+  .f-actions:has(> :nth-child(3):last-child){grid-template-columns:1fr 1fr}
+  .f-actions:has(> :nth-child(3):last-child) > :first-child{grid-column:1/-1}
   .btn-ig{background:linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF);color:#fff}
+  .btn-fb{background:#1877F2;color:#fff}
+  .hero-actions .btn-social{width:44px;padding:0;justify-content:center;flex:0 0 auto}
+  .hero-actions:has(.btn-social) .btn-wa{flex:1 1 auto}
   .f-addr{display:flex;gap:8px;align-items:flex-start;margin-top:14px;color:var(--ink-2);text-decoration:none;font-size:13.5px}
   .f-addr svg.i{width:18px;height:18px;margin-top:1px;color:var(--brand)}
   .f-addr span{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
@@ -562,6 +573,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></symbol>
+  <symbol id="i-fb" viewBox="0 0 24 24"><path d="M15.5 3H13a4 4 0 0 0-4 4v3H7v3.5h2V21h3.5v-7.5H15l.5-3.5h-3V7.5a1 1 0 0 1 1-1h2Z"/></symbol>
   <symbol id="i-ig" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/></symbol>
   <symbol id="i-wa" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12Z"/><path d="M9 9.5c.3 1.6 1.9 3.9 4.4 4.9l1.2-1.2 1.7.8c-.2 1-1 1.8-2.1 1.8-3.4 0-6.7-3.3-6.7-6.7 0-1.1.8-1.9 1.8-2.1l.8 1.7Z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
@@ -1319,7 +1331,7 @@ function render(){
     + '<div class="hero-actions">'
     +   '<button class="btn btn-brand btn-book" data-act="book-open">'+ic('clock')+'Reservar turno</button>'
     +   waBtn(c,'btn-soft','WhatsApp')
-    +   '<button class="btn btn-ghost" data-act="share">'+ic('share')+'Compartir</button>'
+    +   shareAndSocial(c)
     + '</div>':'')
     + (bo?'':'<div class="hero-meta">'
     +   (st&&!kitchenClosed()?'<span class="chip '+(st.open?'open':'closed')+'"><span class="dot"></span>'+esc(st.text)+'</span>':'')
@@ -1332,7 +1344,7 @@ function render(){
     + '<div class="hero-actions">'
     +   (agendaOn()?'<button class="btn btn-brand btn-book" data-act="book-open">'+ic('clock')+'Reservar turno</button>':'')
     +   (c.whatsappNumber?'<a class="btn btn-wa" href="https://wa.me/'+esc(String(c.whatsappNumber).replace(/\D/g,''))+'" target="_blank" rel="noopener">'+ic('wa')+'Consultar</a>':'')
-    +   '<button class="btn btn-ghost" data-act="share">'+ic('share')+'Compartir</button>'
+    +   shareAndSocial(c)
     + '</div>')
     + promoStripHtml()
     + wsBarHtml()
@@ -1398,6 +1410,7 @@ function productCard(p){
   var tag=out?'<span class="tag-out">'+(p.paused?'No disponible hoy':'Agotado')+'</span>':'';
   return '<article class="card'+(out?' out':'')+(noImg?' noimg':'')+'" id="p-'+esc(p.id)+'">'
     + (S.food?'':tag)
+    + (p.clientPct&&!out?'<span class="tag-client" title="Tu descuento">-'+p.clientPct+'%</span>':'')
     + (noImg||S.food?'':'<div class="card-img" data-act="product" data-id="'+esc(p.id)+'">'+imgOrPh(p.imageUrl,p.name)+'</div>')
     + '<div class="card-body">'
     +   (S.food?tag:'')
@@ -1421,7 +1434,9 @@ function priceHtml(p){
   if(pk) return '<span class="price">'+money(pk.price)+'<small> bulto x'+pk.size+'</small></span>'+tag;
   return priceHtmlBase(p)+tag;
 }
-function priceHtmlBase(p){ return '<span class="price">'+(p.isGroup&&p.fromPrice?'<small class="from">desde</small>':'')+money(p.price)+'<small>'+unitLabel(p.unit)+'</small></span>'; }
+/* Cliente con su link: el precio de la lista común tachado arriba del suyo (mayorista o con su descuento) */
+function wasHtml(p){ return S.client&&!p.isGroup&&Number(p.retailPrice)>Number(p.price)+0.005?'<s class="was">'+money(p.retailPrice)+'</s>':''; }
+function priceHtmlBase(p){ return '<span class="price">'+wasHtml(p)+(p.isGroup&&p.fromPrice?'<small class="from">desde</small>':'')+money(p.price)+'<small>'+unitLabel(p.unit)+'</small></span>'; }
 function buyControl(id,qty,out){
   if(out) return '';
   // Con opciones (o en la carta, para poder aclarar) se elige en la ficha
@@ -1503,13 +1518,36 @@ function ventraLink(medium){
   var kind=AG().kind, path=!AG().enabled?'/tienda-online':BEAUTY_KINDS[kind]?'/peluquerias':'/turnos';
   return 'https://ventra.store'+path+'?utm_source=tienda&utm_medium='+medium+'&utm_campaign='+encodeURIComponent((S.cfg&&S.cfg.subdomain)||'');
 }
+/* Compartir + redes en una sola fila: con Instagram o Facebook, Compartir también pasa a ícono (mismo tamaño) */
+function shareAndSocial(c){
+  var soc=socialIcons(c);
+  if(!soc) return '<button class="btn btn-ghost" data-act="share">'+ic('share')+'Compartir</button>';
+  return '<button class="btn btn-ghost btn-social" data-act="share" aria-label="Compartir" title="Compartir">'+ic('share')+'</button>'+soc;
+}
+/* Instagram y Facebook del comercio: íconos redondos al lado de Compartir (y botones grandes en el pie) */
+function socialIcons(c){
+  var ig=(c.instagram||'').replace(/^@/,'').trim(), fb=fbUrl(c.facebook);
+  return (ig?'<a class="btn btn-ghost btn-social" href="https://instagram.com/'+encodeURIComponent(ig)+'" target="_blank" rel="noopener" aria-label="Instagram de '+esc(c.businessName)+'" title="Instagram">'+ic('ig')+'</a>':'')
+    +(fb?'<a class="btn btn-ghost btn-social" href="'+esc(fb)+'" target="_blank" rel="noopener" aria-label="Facebook de '+esc(c.businessName)+'" title="Facebook">'+ic('fb')+'</a>':'');
+}
+/* Facebook: "mi.negocio", "@mi.negocio" o el link entero (facebook.com/…, fb.com/…, m.facebook.com/…) */
+function fbUrl(v){
+  var s=String(v||'').trim().replace(/^@/,'');
+  if(!s) return '';
+  var m=s.match(/^(?:https?:\/\/)?(?:www\.|m\.|web\.)?(?:facebook|fb)\.com\/(.+)$/i);
+  if(m) return 'https://www.facebook.com/'+m[1].replace(/[\s"'<>]/g,'');
+  if(/^[A-Za-z0-9.\-]{2,80}$/.test(s)) return 'https://www.facebook.com/'+s;
+  return '';
+}
 function footerHtml(){
   var c=S.cfg, st=openStatus(c.hours), bo=bookOnly();
   var ig=(c.instagram||'').replace(/^@/,'').trim();
   var wa=String(c.whatsappNumber||'').replace(/\D/g,'');
+  var fb=fbUrl(c.facebook);
   // Solo turnos: el logo, el nombre y WhatsApp ya están en la portada, abajo no se repiten
   var actions=(wa&&!bo?'<a class="btn btn-wa" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">'+ic('wa')+'WhatsApp</a>':'')
-    +(ig?'<a class="btn '+(bo?'btn-ghost':'btn-ig')+'" href="https://instagram.com/'+encodeURIComponent(ig)+'" target="_blank" rel="noopener">'+ic('ig')+(bo?'@'+esc(ig):'Instagram')+'</a>':'');
+    +(ig?'<a class="btn '+(bo?'btn-ghost':'btn-ig')+'" href="https://instagram.com/'+encodeURIComponent(ig)+'" target="_blank" rel="noopener">'+ic('ig')+(bo?'@'+esc(ig):'Instagram')+'</a>':'')
+    +(fb?'<a class="btn '+(bo?'btn-ghost':'btn-fb')+'" href="'+esc(fb)+'" target="_blank" rel="noopener">'+ic('fb')+'Facebook</a>':'');
   var addr=c.address?'<a class="f-addr"'+(bo?' style="margin-top:0"':'')+' href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(c.address)+'" target="_blank" rel="noopener">'+ic('pin')+'<span>'+esc(c.address)+'</span></a>':'';
   var info=bo
     ? (addr||actions?'<div>'+addr+(actions?'<div class="f-actions"'+(addr?'':' style="margin-top:0"')+'>'+actions+'</div>':'')+'</div>':'')
@@ -1626,7 +1664,7 @@ function renderProductSheet(id){
     +'<div class="sheet-body">'+(S.food&&!(sel.imageUrl||p.imageUrl)?'':'<div class="pd-img">'+imgOrPh(sel.imageUrl||p.imageUrl,p.name)+'</div>')
     +(p.brand&&!S.food?'<div class="card-brand" style="margin-top:14px">'+esc(p.brand)+'</div>':'')
     +'<h2 class="pd-name display" style="'+(p.brand&&!S.food?'margin-top:2px':'')+'">'+esc(p.name)+'</h2>'
-    +'<div class="pd-price">'+money(sel.price)+'<small style="font:600 13px Inter;color:var(--ink-3)"> '+unitLabel(p.unit)+'</small></div>'
+    +'<div class="pd-price">'+(S.client&&Number(sel.retailPrice)>Number(sel.price)+0.005?'<s style="display:block;font:600 13px Inter;color:var(--ink-3)">'+money(sel.retailPrice)+'</s>':'')+money(sel.price)+'<small style="font:600 13px Inter;color:var(--ink-3)"> '+unitLabel(p.unit)+'</small>'+(sel.clientPct?' <span class="ws-tag">Tu descuento '+sel.clientPct+'%</span>':'')+'</div>'
     +(p.description?'<p class="pd-desc">'+esc(p.description)+'</p>':'')
     +opts+half+extras
     +(S.food&&!out?'<div class="pd-note field"><label for="pdNote">Aclaración (opcional)</label><textarea id="pdNote" maxlength="140" placeholder="Ej: sin aceitunas, bien cocida">'+esc(note)+'</textarea></div>':'')
@@ -1670,7 +1708,9 @@ function renderCartSheet(){
 function renderCheckout(){
   var c=S.cfg, el=$('#cartSheet'), sub=itemsTotal(), dc=deliveryCost(), saved={};
   try{ saved=JSON.parse(localStorage.getItem('ventra_customer')||'{}'); }catch(e){}
-  if(!S.payment) S.payment=c.paymentMethods[0];
+  // Nada elegido de entrada (así nadie manda "Efectivo" sin querer); con un solo medio, ese
+  if(!S.payment && c.paymentMethods.length===1) S.payment=c.paymentMethods[0];
+  if(S.payment && c.paymentMethods.indexOf(S.payment)<0) S.payment=null;
   var modes=[], w=WS();
   if(w){
     if(S.client) saved={name:S.client.name,phone:S.client.phone||saved.phone,address:S.client.address||saved.address};
@@ -1687,10 +1727,15 @@ function renderCheckout(){
   if(c.deliveryEnabled && !w) modes.push({v:'DELIVERY',t:'Envío a domicilio',s:c.deliveryCost>0?money(c.deliveryCost):'Sin cargo'});
   if(c.goDeliveryEnabled && !w) modes.push({v:'GODELIVERY',t:'Envío con GoDelivery',s:'Lo cobra GoDelivery'});
   if(w && S.delivery!=='PICKUP') S.delivery='REPARTO';
+  var known=!!(w && S.client && !S.editClientData && String(saved.name||'').trim() && String(saved.phone||'').replace(/\D/g,'').length>=6);
   var h='<div class="grab"></div><div class="sheet-head"><button class="sheet-close" data-act="back-cart" aria-label="Volver">'+ic('back')+'</button><h3 class="display">Tus datos</h3><button class="sheet-close" data-act="close" aria-label="Cerrar">'+ic('x')+'</button></div>'
     +'<div class="sheet-body">'
+    // Cliente con su link y con sus datos cargados en el comercio: no se le piden de nuevo, se le muestran
+    // (los campos quedan ocultos con sus datos, y con "Cambiar" los puede corregir para este pedido)
+    +(known?'<div class="note" style="background:var(--brand-soft);color:var(--brand-ink);display:flex;gap:10px;align-items:flex-start;margin-bottom:12px"><span style="flex:1;min-width:0"><b>Pedido de '+esc(saved.name)+'</b><br>'+esc(saved.phone)+(S.delivery==='REPARTO'&&saved.address?' · '+esc(saved.address)+(S.client.locality?', '+esc(S.client.locality):''):'')+'</span><button class="btn btn-soft" style="height:32px;padding:0 10px;flex-shrink:0" data-act="edit-client-data">Cambiar</button></div><div style="display:none">':'')
     +'<div class="field" id="f-name"><label for="cName">'+(w?'Nombre del comercio':'Nombre y apellido')+'</label><input id="cName" autocomplete="name" value="'+esc(saved.name||'')+'" placeholder="'+(w?'Almacén Don José':'Juana Pérez')+'"><div class="err">Escribí tu nombre.</div></div>'
-    +'<div class="field" id="f-phone"><label for="cPhone">Teléfono</label><input id="cPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí un teléfono para que te contacten.</div></div>';
+    +'<div class="field" id="f-phone"><label for="cPhone">Teléfono</label><input id="cPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí un teléfono para que te contacten.</div></div>'
+    +(known?'</div>':'');
   if(S.table){ modes=[]; S.delivery='TABLE'; h+='<div class="note" style="background:var(--brand-soft);color:var(--brand-ink)">Te lo llevamos a la Mesa '+esc(S.table)+'.</div>'; }
   if(modes.length>1){
     h+='<div class="field"><label>¿Cómo lo recibís?</label><div class="seg"'+(modes.length>2?' style="grid-template-columns:1fr"':'')+'>'
@@ -1702,7 +1747,7 @@ function renderCheckout(){
   }
   if(S.delivery==='REPARTO'){
     var locs=Object.keys((w&&w.routeDays)||{}).sort();
-    h+='<div class="field" id="f-addr"><label for="cAddr">Dirección de entrega</label><input id="cAddr" autocomplete="street-address" value="'+esc(saved.address||'')+'" placeholder="Calle y número"><div class="err">Escribí la dirección.</div></div>';
+    h+='<div class="field" id="f-addr"'+(known&&saved.address?' style="display:none"':'')+'><label for="cAddr">Dirección de entrega</label><input id="cAddr" autocomplete="street-address" value="'+esc(saved.address||'')+'" placeholder="Calle y número"><div class="err">Escribí la dirección.</div></div>';
     if(!(S.client&&S.client.locality) && locs.length){
       h+='<div class="field" id="f-loc"><label>Localidad</label><div class="pills">'+locs.map(function(l){ return '<button class="pill'+(S.wsLoc===l?' on':'')+'" data-act="ws-loc" data-v="'+esc(l)+'">'+esc(l)+'</button>'; }).join('')+'</div><div class="err">Elegí tu localidad.</div></div>';
     }
@@ -1714,11 +1759,11 @@ function renderCheckout(){
   } else if(c.address && c.pickupEnabled && !S.table){
     h+='<div class="note" style="background:var(--line-2);color:var(--ink-2)">Retirás en '+esc(c.address)+'</div>';
   }
-  h+='<div class="field"><label>¿Cómo pagás?</label><div class="pills">'
+  h+='<div class="field" id="f-pay"><label>¿Cómo pagás?</label><div class="pills">'
     + c.paymentMethods.map(function(m){ return '<button class="pill'+(S.payment===m?' on':'')+'" data-act="pay" data-v="'+esc(m)+'">'+esc(m)+'</button>'; }).join('')
     +'</div>'
     +(S.payment==='Transferencia'&&c.transferAlias?'<div class="alias"><span>Alias: <b>'+esc(c.transferAlias)+'</b></span><button class="btn btn-soft" style="height:34px;padding:0 10px" data-act="copy-alias">'+ic('copy')+'Copiar</button></div>':'')
-    +'</div>'
+    +'<div class="err">Elegí cómo vas a pagar.</div></div>'
     +'<div class="field"><label for="cNote">Aclaraciones (opcional)</label><textarea id="cNote" placeholder="Ej: tocar timbre 2B, sin cebolla, pago con $20.000…"></textarea></div>'
     +'<p style="font-size:11.5px;line-height:1.45;color:var(--ink-3);margin:6px 0 0">Tus datos los recibe '+esc(S.cfg.businessName)+' solo para tu pedido. <a href="https://ventra.store/privacidad.html#clientes" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Privacidad</a></p>'
     +'</div>'
@@ -1762,7 +1807,9 @@ async function sendOrder(btn){
   var locEl=$('#f-loc');
   if(S.delivery==='REPARTO' && locEl){ locEl.classList.toggle('invalid',!S.wsLoc); if(!S.wsLoc) ok=false; }
   if(S.delivery==='REPARTO' && clientLoc() && addr.toLowerCase().indexOf(clientLoc().toLowerCase())<0) addr=addr+', '+clientLoc();
-  if(!ok){ toast('Revisá los datos marcados'); return; }
+  var payEl=$('#f-pay');
+  if(payEl){ payEl.classList.toggle('invalid',!S.payment); if(!S.payment) ok=false; }
+  if(!ok){ toast(!S.payment&&payEl?'Elegí cómo vas a pagar':'Revisá los datos marcados'); if(payEl&&!S.payment) payEl.scrollIntoView({block:'center',behavior:'smooth'}); return; }
   try{ localStorage.setItem('ventra_customer',JSON.stringify({name:name,phone:phone,address:addr||undefined})); }catch(e){}
 
   var items=cartItems().map(function(x){
@@ -2516,6 +2563,7 @@ document.addEventListener('click',function(e){
       setQty(kk,S.pdPacks||0,true); setQty(pp.id,S.pdUnits||0,true);
       closeSheets(); toast(S.pdPacks||S.pdUnits?(had?'Pedido actualizado':'Agregado al pedido'):'Sacado del pedido'); break;
     case 'ws-repeat': repeatLast(); break;
+    case 'edit-client-data': snapshotForm(); S.editClientData=true; renderCartSheet(); restoreForm(); break;
     case 'ws-loc': snapshotForm(); S.wsLoc=t.getAttribute('data-v'); renderCartSheet(); restoreForm(); break;
     case 'pd-add':
       var shown=S.byId[S.openProduct], target=shown.isGroup?S.pdOpt:S.openProduct, nEl2=$('#pdNote');

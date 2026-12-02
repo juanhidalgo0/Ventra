@@ -18,6 +18,8 @@ export interface ImportSummary {
   trade: number;
   problems: string[];
   sample: { name: string; cuit: string | null; dni: string | null; locality: string | null; priceList: string; balance: number; existing: boolean }[];
+  /** Columna Vendedor: cada nombre, a qué usuario de Ventra se asigna (null = no está) y cuántos clientes */
+  sellers: { name: string; userName: string | null; clients: number }[];
 }
 
 /**
@@ -56,8 +58,41 @@ export class ContactImportService {
     return (r: ContactRow) => (r.cuit && byCuit.get(r.cuit)) || (r.dni && byDni.get(r.dni)) || byName.get(norm(r.name)) || null;
   }
 
+  /**
+   * El vendedor de la planilla ("GABRIEL", "Gabriel Pérez") en Usuarios: por nombre completo o
+   * usuario, o por el primer nombre si hay uno solo así. Sin coincidencia queda sin vendedor.
+   */
+  private async sellerMatcher() {
+    const users = await this.prisma.user.findMany({ where: { isActive: true }, select: { id: true, fullName: true, username: true } });
+    const full = new Map<string, any>();
+    const first = new Map<string, any[]>();
+    for (const u of users) {
+      for (const k of [norm(u.fullName || ''), norm(u.username || '')]) if (k) full.set(k, u);
+      const f = norm(String(u.fullName || '').split(/\s+/)[0] || '');
+      if (f) first.set(f, [...(first.get(f) || []), u]);
+    }
+    return (name: string | null): { id: string; name: string } | null => {
+      if (!name) return null;
+      const k = norm(name);
+      const u = full.get(k) || ((first.get(k) || []).length === 1 ? first.get(k)![0] : null)
+        || ((first.get(norm(name.split(/\s+/)[0] || '')) || []).length === 1 ? first.get(norm(name.split(/\s+/)[0]))![0] : null);
+      return u ? { id: u.id, name: u.fullName || u.username } : null;
+    };
+  }
+
   async preview(buffer: Buffer, kind: ContactKind): Promise<ImportSummary> {
     const { rows, problems } = this.parse(buffer, kind);
+    const sellerOf = await this.sellerMatcher();
+    const sellerCount = new Map<string, { name: string; userName: string | null; clients: number }>();
+    for (const r of rows) {
+      if (!r.seller) continue;
+      const k = norm(r.seller);
+      const x = sellerCount.get(k) || { name: r.seller, userName: sellerOf(r.seller)?.name || null, clients: 0 };
+      x.clients++;
+      sellerCount.set(k, x);
+    }
+    const sellers = [...sellerCount.values()].sort((a, b) => b.clients - a.clients);
+    for (const x of sellers) if (!x.userName) problems.push(`Vendedor "${x.name}" (${x.clients} clientes): no hay un usuario con ese nombre, quedan sin vendedor. Crealo en Usuarios y volvé a importar.`);
     const find = this.matcher(await this.existing(kind));
     const isNew = rows.map((r) => !find(r));
     const news = rows.filter((_, i) => isNew[i]);
@@ -71,6 +106,7 @@ export class ContactImportService {
       trade: rows.filter((r) => r.priceList === 'TRADE').length,
       problems: problems.slice(0, 50),
       sample: rows.slice(0, 8).map((r, i) => ({ name: r.name, cuit: r.cuit, dni: r.dni, locality: r.locality, priceList: r.priceList, balance: r.balance, existing: !isNew[i] })),
+      sellers,
     };
   }
 
@@ -79,6 +115,8 @@ export class ContactImportService {
     const summary = await this.preview(buffer, kind);
     const { rows } = this.parse(buffer, kind);
     const find = this.matcher(await this.existing(kind));
+    const sellerOf = await this.sellerMatcher();
+    for (const r of rows) (r as any).sellerId = sellerOf(r.seller)?.id || null;
     let created = 0, updated = 0;
     const failed: string[] = [];
     for (const r of rows) {
@@ -107,6 +145,7 @@ export class ContactImportService {
       ...(r.address ? { address: r.address } : {}),
       ...(r.locality ? { locality: r.locality } : {}),
       ...(r.monthlyInvoice ? { monthlyInvoice: true } : {}),
+      ...((r as any).sellerId ? { sellerId: (r as any).sellerId } : {}),
     };
     return d;
   }

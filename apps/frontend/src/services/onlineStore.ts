@@ -119,6 +119,8 @@ export interface StoreConfig {
   bannerUrl?: string;
   address?: string;
   instagram?: string;
+  /** Página de Facebook: el nombre (mi.negocio) o el link entero */
+  facebook?: string;
   isPublished: boolean;
   /** Frase corta bajo el nombre ("Todo para tu casa, envíos en el día") */
   description?: string;
@@ -185,6 +187,7 @@ const DEFAULT_CONFIG: Omit<StoreConfig, 'storeId'> = {
   bannerUrl: '',
   address: '',
   instagram: '',
+  facebook: '',
   isPublished: false,
   description: '',
   announcement: '',

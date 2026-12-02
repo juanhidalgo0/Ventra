@@ -503,6 +503,8 @@ model Client {
   tradeDiscountPercentage Float? @map("trade_discount_percentage")
   // Descuentos propios: JSON [{ id, kind: CATEGORY|BRAND|PRODUCT, ref, label, pct }] (ver client-discounts.ts)
   discounts String?
+  // Vendedor del cliente (users.id): lo que compre, por preventa o en el mostrador, le suma la comisión a él
+  sellerId  String?  @map("seller_id")
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
