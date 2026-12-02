@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { PRODUCT_WITHOUT_IMAGE } from '../../database/product-select';
 import { closeMonthFund, depositToMonthFund, ensureMonthFund, readMonthFund } from './month-fund';
+import { heldBlockForSession, heldBlockForZ, reportHeldTickets, type HeldReport } from './held-tickets';
 
 @Injectable()
 export class CashRegisterService {
@@ -148,6 +149,9 @@ export class CashRegisterService {
     const session = await this.prisma.cashRegisterSession.findUnique({ where: { id: sessionId } });
     if (!session) throw new NotFoundException('Sesión de caja no encontrada');
     if (session.status !== 'OPEN') throw new BadRequestException('Esta caja ya está cerrada');
+    // Con un ticket en espera el cierre sale mal (venta sin cobrar o cobrada en el turno siguiente)
+    const held = await heldBlockForSession(this.prisma, session);
+    if (held) throw new BadRequestException(held);
 
     // In shared-terminal environment, any logged-in cashier or administrator can close the session
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
@@ -749,7 +753,14 @@ export class CashRegisterService {
     };
   }
 
+  /** Cada caja avisa cuántos tickets tiene en espera (ver held-tickets.ts) */
+  reportHeldTickets(data: HeldReport) {
+    return reportHeldTickets(this.prisma, data);
+  }
+
   async generateZReport(userId: string, clientId?: string) {
+    const held = await heldBlockForZ(this.prisma);
+    if (held) throw new BadRequestException(held);
     const summaryData = await this.getPendingZReportSummary();
     if (!summaryData) {
       throw new BadRequestException('No hay turnos pendientes de liquidar (Reportes X huérfanos).');

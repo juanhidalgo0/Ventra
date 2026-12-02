@@ -23,6 +23,12 @@ export class CashRegisterController {
     return this.cashService.open(req.user.sub, dto);
   }
 
+  /** Tickets en espera de esta caja: con alguno, no se cierra el turno ni se genera el Z */
+  @Post('held-tickets')
+  reportHeld(@Body() dto: { clientId: string; sessionId?: string | null; terminal?: string | null; count: number; names?: string[] }) {
+    return this.cashService.reportHeldTickets(dto);
+  }
+
   @Post(':sessionId/close')
   close(@Param('sessionId') sessionId: string, @Request() req, @Body() dto: { closingAmountCounted?: number; closingNotes?: string; clientId?: string }) {
     return this.cashService.close(sessionId, req.user.sub, dto);

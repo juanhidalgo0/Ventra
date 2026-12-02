@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import api from '../../services/api';
 import { Calendar, Monitor, User, Clock, Banknote, Smartphone, CreditCard, X, ChevronRight, FileOutput, ArrowRightLeft, Landmark, ShieldCheck, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { localHeldBlock } from '../../services/heldTickets';
 import CierreDiaModal from '../cash-register/CierreDiaModal';
 import { useOpeningFloat } from '../../utils/openingFloat';
 import { useBlindClose, useBlindZ } from '../../utils/blindClose';
@@ -338,6 +339,9 @@ export default function CajaInfoModal({ sessionId, onClose, onTriggerClose, onTr
               <div className="grid grid-cols-2 sm:flex items-stretch sm:items-center gap-2.5 w-full md:w-auto">
                 <button
                   onClick={() => {
+                    // Con un ticket en espera no se cierra (el servidor también lo frena)
+                    const held = localHeldBlock('X');
+                    if (held) { toast.error(held, { duration: 7000 }); return; }
                     setIsZAction(false);
                     setShowConfirmClose(true);
                   }}
@@ -352,6 +356,9 @@ export default function CajaInfoModal({ sessionId, onClose, onTriggerClose, onTr
 
                 <button
                   onClick={() => {
+                    // Con un ticket en espera no se cierra (el servidor también lo frena)
+                    const held = localHeldBlock('Z');
+                    if (held) { toast.error(held, { duration: 7000 }); return; }
                     setIsZAction(true);
                     setShowConfirmClose(true);
                   }}

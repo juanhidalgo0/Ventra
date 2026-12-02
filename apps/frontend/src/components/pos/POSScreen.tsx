@@ -1,4 +1,5 @@
 import { clientPctFor, withClientPct } from '../../services/clientDiscounts';
+import { reportHeldTickets, localHeldBlock } from '../../services/heldTickets';
 import { useState, useEffect, useLayoutEffect, useRef, useTransition, useMemo } from 'react';
 import { startProductDrag } from './dragToCart';
 import { HeaderIcon, IconCaja, IconCuentas, IconHistorial, IconGastos, IconProveedores, IconLista, IconPedidos, IconPresupuesto, IconAcopio } from './HeaderIcons';
@@ -432,6 +433,12 @@ export default function POSScreen() {
   useEffect(() => {
     setTrailContext({ sessionId: currentSession?.id || null, terminal: currentSession?.terminalName || terminalName, practice: currentSession?.id === PRACTICE_SESSION_ID });
   }, [currentSession?.id, currentSession?.terminalName, terminalName]);
+
+  // Los tickets en espera de esta caja van al servidor: con alguno no se cierra el turno ni el Z (en la práctica, no)
+  useEffect(() => {
+    if (currentSession?.id === PRACTICE_SESSION_ID) return;
+    reportHeldTickets(currentSession?.id || null, currentSession?.terminalName || terminalName);
+  }, [heldCarts, currentSession?.id, currentSession?.terminalName, terminalName]);
 
   useEffect(() => {
     api.get('/clients').then(res => setPosClients(res.data || [])).catch(() => {});
@@ -1367,6 +1374,8 @@ export default function POSScreen() {
   const [askConfirm, confirmDialog] = useConfirm();
   // Genera el Cierre Z y muestra el cartel para imprimirlo (al salir de él se cierra la sesión)
   const generateZNow = async () => {
+    const heldMsg = localHeldBlock('Z');
+    if (heldMsg) { toast.error(heldMsg, { duration: 7000 }); return; }
     const release = holdLogout();
     try {
       const res = await api.post('/cash/z-report/generate', { clientId: getClientId() });
@@ -1410,6 +1419,8 @@ export default function POSScreen() {
   // Cierre Z sin abrir la caja: cuando el último turno hizo un X por error, el Z junta
   // todo lo cerrado desde el último Z sin tener que abrir (y cerrar) una caja vacía
   const makeZWithoutOpening = async (pending: any) => {
+    const heldMsg = localHeldBlock('Z');
+    if (heldMsg) { toast.error(heldMsg, { duration: 7000 }); focusSearch(); return; }
     const uncounted = (pending?.sessions || []).filter((s: any) => s.closingAmountCounted === null);
     if (uncounted.length > 0) {
       const mine = pendingArqueos.find((a: any) => uncounted.some((s: any) => s.id === a.id));
@@ -1438,6 +1449,9 @@ export default function POSScreen() {
   };
 
   const handleInstantClose = async (sessionId: string, doZ: boolean = false) => {
+    // Con un ticket en espera no se cierra: quedaría una venta sin cobrar o cobrada en el turno siguiente
+    const heldMsg = localHeldBlock(doZ ? 'Z' : 'X');
+    if (heldMsg) { toast.error(heldMsg, { duration: 7000 }); focusSearch(); return; }
     try {
       await api.post(`/cash/${sessionId}/close`, { clientId: getClientId() });
       toast.success('✅ Caja cerrada correctamente. Arqueo pendiente.');
