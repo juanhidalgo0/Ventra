@@ -221,7 +221,7 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
       title="Lista de precios del proveedor"
       description="Subí la lista nueva: Ventra encuentra cada producto y te muestra cuánto cambia"
       icon={FileSpreadsheet}
-      size="mediano"
+      size="enorme"
       closeOnBackdrop={false}
       bodyClassName="!p-0 flex flex-col min-h-0"
     >

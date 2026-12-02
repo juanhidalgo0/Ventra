@@ -146,7 +146,7 @@ export default function ShelfLabelModal({ onClose, initialProductIds, initialOff
       title="Etiquetas de góndola"
       description="Precio grande, precio por litro o kilo y, si querés, la foto y el código"
       icon={Tag}
-      size="mediano"
+      size="enorme"
       closeOnBackdrop={false}
       bodyClassName="!p-0 flex flex-col min-h-0"
     >
