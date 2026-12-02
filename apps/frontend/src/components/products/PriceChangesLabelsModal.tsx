@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { X, Tags, Loader2, ArrowRight } from 'lucide-react';
 import api from '../../services/api';
 import BarcodeLabelModal from './BarcodeLabelModal';
@@ -53,18 +54,16 @@ export default function PriceChangesLabelsModal({ onClose, initialDays = 1 }: { 
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-rose-100 text-rose-700 rounded-xl"><Tags className="w-5 h-5" /></div>
-            <div>
-              <h2 className="text-base font-bold text-slate-800">Etiquetas de los precios que cambiaron</h2>
-              <p className="text-xs text-slate-500">Para cambiar las de la góndola después de una boleta o una lista de precios</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"><X className="w-5 h-5" /></button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Etiquetas de los precios que cambiaron"
+      description="Para cambiar las de la góndola después de una boleta o una lista de precios"
+      icon={Tags}
+      size="grande"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0"
+    >
         <div className="px-6 pt-3 flex flex-wrap items-center gap-1.5 shrink-0">
           {PERIODS.map((p) => (
             <button key={p.days} onClick={() => setDays(p.days)} className={`px-3 py-1.5 rounded-full text-[12px] font-semibold ${days === p.days ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{p.label}</button>
@@ -105,7 +104,6 @@ export default function PriceChangesLabelsModal({ onClose, initialDays = 1 }: { 
               className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold disabled:opacity-50">Etiquetas de góndola</button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

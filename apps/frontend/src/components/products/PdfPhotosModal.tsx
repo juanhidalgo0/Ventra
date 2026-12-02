@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { X, FileText, Loader2, Check, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -70,18 +71,16 @@ export default function PdfPhotosModal({ onClose, onSaved }: { onClose: () => vo
   };
 
   return (
-    <div className="fixed inset-0 z-[120] bg-slate-900/50 flex items-center justify-center p-3" onClick={onClose}>
-      <div className="w-full max-w-5xl max-h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-          <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-rose-600" />
-            <div>
-              <h3 className="text-base font-bold text-slate-800">Fotos desde un catálogo PDF</h3>
-              <p className="text-[12px] text-slate-500">Cada foto va al producto cuyo código está escrito al lado (código interno o de barras)</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4 text-slate-500" /></button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Fotos desde un catálogo PDF"
+      description="Cada foto va al producto cuyo código está escrito al lado (código interno o de barras)"
+      icon={FileText}
+      size="enorme"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0"
+    >
 
         {!res ? (
           <div className="p-8 flex flex-col items-center text-center gap-3">
@@ -132,7 +131,6 @@ export default function PdfPhotosModal({ onClose, onSaved }: { onClose: () => vo
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

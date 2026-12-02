@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import toast from 'react-hot-toast';
 import { X, Loader2, Copy, Check } from 'lucide-react';
 import api from '../../services/api';
@@ -60,13 +61,14 @@ export default function DuplicatesModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[230] bg-black/45 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white w-full max-w-2xl max-h-[85vh] rounded-2xl shadow-xl border border-slate-300 flex flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-slate-200">
-          <Copy className="w-5 h-5 text-rose-500" />
-          <h3 className="flex-1 text-[15px] font-bold text-slate-800">Productos repetidos</h3>
-          <button onClick={onClose} aria-label="Cerrar" className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Productos repetidos"
+      icon={Copy}
+      size="grande"
+      bodyClassName="!p-0 flex flex-col min-h-0"
+    >
         <p className="px-5 pt-3 text-[12.5px] text-slate-600">El mismo producto cargado dos veces: elegí cuál queda y juntalos. Nada se borra y se puede separar después.</p>
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {!groups ? (
@@ -92,7 +94,6 @@ export default function DuplicatesModal({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

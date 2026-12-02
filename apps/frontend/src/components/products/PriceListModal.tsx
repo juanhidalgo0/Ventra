@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { X, FileSpreadsheet, Upload, Loader2, AlertTriangle, Sparkles, ArrowRight, Search, Link2 } from 'lucide-react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
@@ -43,27 +44,27 @@ function MissingRow({ r, onPick }: { r: ListRow; onPick: (p: Prod) => void }) {
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <div className="px-3 py-2.5 text-[12.5px]">
+    <div className="px-3 py-2.5 text-chico">
       <div className="flex items-center justify-between gap-3">
         <span className="text-slate-700 truncate">{r.code ? <span className="text-slate-400 mr-1.5">{r.code}</span> : null}{r.name}</span>
         <span className="shrink-0 flex items-center gap-2">
           <span className="tabular-nums text-slate-500">{money(r.price)}</span>
-          <button type="button" onClick={() => setSearching((v) => !v)} className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+          <button type="button" onClick={() => setSearching((v) => !v)} className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-nota font-semibold text-slate-600 hover:bg-slate-50">
             <Search className="w-3 h-3" /> Buscar el mío
           </button>
         </span>
       </div>
       {!!r.candidates?.length && (
         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-          <span className="text-[11px] text-slate-500">¿Es alguno de estos?</span>
+          <span className="text-nota text-slate-500">¿Es alguno de estos?</span>
           {r.candidates.map((c) => (
-            <button key={c.id} type="button" onClick={() => onPick(c)} className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100">{c.name}</button>
+            <button key={c.id} type="button" onClick={() => onPick(c)} className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-nota font-semibold text-emerald-800 hover:bg-emerald-100">{c.name}</button>
           ))}
         </div>
       )}
       {searching && (
         <div className="mt-2">
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o código de tu producto" className="w-full h-8 px-2.5 rounded-lg border border-slate-300 text-[12.5px] outline-none focus:border-rose-500" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o código de tu producto" className="w-full h-8 px-2.5 rounded-lg border border-slate-300 text-chico outline-none focus:border-rose-500" />
           {results.length > 0 && (
             <div className="mt-1 rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-48 overflow-y-auto">
               {results.map((p) => (
@@ -211,31 +212,29 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
     }
   };
 
-  const chip = (active: boolean) => `px-2.5 py-1.5 rounded-lg border text-[11.5px] font-bold transition-colors ${active ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`;
+  const chip = (active: boolean) => `px-2.5 py-1.5 rounded-lg border text-chico font-bold transition-colors ${active ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className={`bg-white rounded-2xl w-full ${rows ? 'max-w-5xl' : 'max-w-lg'} shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]`}>
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-rose-100 text-rose-700 rounded-xl"><FileSpreadsheet className="w-5 h-5" /></div>
-            <div>
-              <h2 className="text-base font-bold text-slate-800">Lista de precios del proveedor</h2>
-              <p className="text-xs text-slate-500">Subí la lista nueva: Ventra encuentra cada producto y te muestra cuánto cambia</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"><X className="w-5 h-5" /></button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Lista de precios del proveedor"
+      description="Subí la lista nueva: Ventra encuentra cada producto y te muestra cuánto cambia"
+      icon={FileSpreadsheet}
+      size="mediano"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0"
+    >
 
         {!rows ? (
           <div className="p-6 space-y-4 overflow-y-auto">
             <div>
-              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Proveedor (opcional)</label>
+              <label className="text-nota font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Proveedor (opcional)</label>
               <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm">
                 <option value="">Sin elegir</option>
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
-              <p className="text-[11px] text-slate-500 mt-1">Ayuda a encontrar los productos de ese proveedor y se lo asigna a los que no tienen.</p>
+              <p className="text-nota text-slate-500 mt-1">Ayuda a encontrar los productos de ese proveedor y se lo asigna a los que no tienen.</p>
             </div>
             <input ref={inputRef} type="file" multiple accept=".pdf,.xlsx,.xls,.csv,image/*" className="hidden"
               onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 6))} />
@@ -243,7 +242,7 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
               className="w-full rounded-xl border-2 border-dashed border-slate-300 hover:border-rose-400 bg-slate-50 px-4 py-6 text-center">
               <Upload className="w-6 h-6 text-rose-600 mx-auto mb-2" />
               <span className="block text-sm font-semibold text-slate-800">{files.length ? files.map((f) => f.name).join(', ') : 'Elegir la lista'}</span>
-              <span className="block text-[11.5px] text-slate-500 mt-1">PDF, Excel o CSV. También fotos de la lista impresa (hasta 6).</span>
+              <span className="block text-chico text-slate-500 mt-1">PDF, Excel o CSV. También fotos de la lista impresa (hasta 6).</span>
             </button>
             <button onClick={read} disabled={reading || !files.length}
               className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2">
@@ -255,32 +254,32 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
             <div className="px-6 py-3 border-b border-slate-200 space-y-2.5 shrink-0">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11.5px] font-semibold text-slate-600">Los precios de la lista</span>
+                  <span className="text-chico font-semibold text-slate-600">Los precios de la lista</span>
                   <button className={chip(ivaMode === 'incluido')} onClick={() => setIvaMode('incluido')}>tienen IVA</button>
                   <button className={chip(ivaMode === 'sumar')} onClick={() => setIvaMode('sumar')}>son sin IVA: sumarlo</button>
                   <button className={chip(ivaMode === 'sin')} onClick={() => setIvaMode('sin')}>son sin IVA: dejarlos así</button>
                 </div>
-                <label className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-600">
+                <label className="flex items-center gap-1.5 text-chico font-semibold text-slate-600">
                   Descuento del proveedor
                   <input value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" className="w-14 h-8 px-2 rounded-lg border border-slate-300 text-sm text-right" />%
                 </label>
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11.5px] font-semibold text-slate-600">Precio de venta</span>
+                  <span className="text-chico font-semibold text-slate-600">Precio de venta</span>
                   <button className={chip(keepMargin)} onClick={() => setKeepMargin(true)}>mantener el margen</button>
                   <button className={chip(!keepMargin)} onClick={() => setKeepMargin(false)}>no tocarlo</button>
                 </div>
                 {keepMargin && (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11.5px] font-semibold text-slate-600">Redondear</span>
+                    <span className="text-chico font-semibold text-slate-600">Redondear</span>
                     {[0, 10, 50, 100, 1000].map((n) => <button key={n} className={chip(round === n)} onClick={() => setRound(n)}>{n ? `a $ ${n.toLocaleString('es-AR')}` : 'no'}</button>)}
                   </div>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11.5px] font-semibold text-slate-600">Proveedor</span>
-                <select value={supplierId} onChange={(e) => chooseSupplier(e.target.value)} className={`h-8 px-2 rounded-lg border text-[12.5px] bg-white ${supplierId ? 'border-slate-300' : 'border-amber-400'}`}>
+                <span className="text-chico font-semibold text-slate-600">Proveedor</span>
+                <select value={supplierId} onChange={(e) => chooseSupplier(e.target.value)} className={`h-8 px-2 rounded-lg border text-chico bg-white ${supplierId ? 'border-slate-300' : 'border-amber-400'}`}>
                   <option value="">Sin elegir</option>
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
@@ -292,32 +291,32 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
                       await chooseSupplier(data.id);
                       setSupplierGuess('');
                     } catch { toast.error('No se pudo crear el proveedor'); }
-                  }} className="px-2 py-1 rounded-md bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-800">
+                  }} className="px-2 py-1 rounded-md bg-amber-50 border border-amber-300 text-nota font-bold text-amber-800">
                     Crear proveedor «{supplierGuess}»
                   </button>
                 )}
-                {!supplierId && <span className="text-[11px] text-amber-700">Elegilo para que Ventra recuerde los productos de este proveedor.</span>}
+                {!supplierId && <span className="text-nota text-amber-700">Elegilo para que Ventra recuerde los productos de este proveedor.</span>}
               </div>
-              {info?.truncated && <p className="text-[11.5px] text-amber-700">La lista es muy larga: se leyeron los primeros 5.000 renglones.</p>}
+              {info?.truncated && <p className="text-chico text-amber-700">La lista es muy larga: se leyeron los primeros 5.000 renglones.</p>}
             </div>
 
             <div className="px-6 pt-3 flex gap-1.5 shrink-0">
               {([['cambian', `Encontrados (${changing.length})`], ['revisar', `Para revisar (${review.length})`], ['faltan', `Sin encontrar (${missing.length})`]] as const).map(([id, label]) => (
-                <button key={id} onClick={() => setTab(id)} className={`px-3 py-1.5 rounded-full text-[12px] font-semibold ${tab === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{label}</button>
+                <button key={id} onClick={() => setTab(id)} className={`px-3 py-1.5 rounded-full text-chico font-semibold ${tab === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{label}</button>
               ))}
               {tab !== 'faltan' && list.length > 0 && (
                 <button onClick={() => { const all = list.every((r) => checked[r.i]); setChecked((c) => { const n = { ...c }; list.forEach((r) => { n[r.i] = !all; }); return n; }); }}
-                  className="ml-auto text-[12px] font-semibold text-rose-700">{list.every((r) => checked[r.i]) ? 'Desmarcar todos' : 'Marcar todos'}</button>
+                  className="ml-auto text-chico font-semibold text-rose-700">{list.every((r) => checked[r.i]) ? 'Desmarcar todos' : 'Marcar todos'}</button>
               )}
             </div>
-            {tab === 'revisar' && review.length > 0 && <p className="px-6 pt-2 text-[11.5px] text-amber-700">Cambian mucho o no es seguro que sea el mismo producto: fijate antes de marcarlos. Si el precio es del bulto, tocá "por bulto".</p>}
+            {tab === 'revisar' && review.length > 0 && <p className="px-6 pt-2 text-chico text-amber-700">Cambian mucho o no es seguro que sea el mismo producto: fijate antes de marcarlos. Si el precio es del bulto, tocá "por bulto".</p>}
 
             <div className="flex-1 overflow-y-auto px-6 py-3">
               {list.length === 0 ? (
                 <p className="text-center text-sm text-slate-500 py-10">{tab === 'faltan' ? 'Se encontraron todos los productos de la lista.' : 'No hay productos acá.'}</p>
               ) : tab === 'faltan' ? (
                 <div className="space-y-2">
-                  <p className="text-[11.5px] text-slate-600">
+                  <p className="text-chico text-slate-600">
                     Si lo tenés con otro nombre, tocá el tuyo (o "Buscar el mío"): pasa a Encontrados y Ventra lo recuerda para las próximas listas y boletas de este proveedor. Los que no vendés, dejalos.
                   </p>
                   <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
@@ -332,8 +331,8 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
                       <label key={r.i} className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-slate-50">
                         <input type="checkbox" checked={!!checked[r.i]} onChange={(e) => setChecked((x) => ({ ...x, [r.i]: e.target.checked }))} className="w-4 h-4 accent-rose-600 shrink-0" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-[13px] font-semibold text-slate-800 truncate">{r.product!.name}</p>
-                          <p className="text-[11.5px] text-slate-500 truncate">
+                          <p className="text-cuerpo font-semibold text-slate-800 truncate">{r.product!.name}</p>
+                          <p className="text-chico text-slate-500 truncate">
                             En la lista: {r.name}
                             <span className={`ml-1.5 inline-flex items-center gap-0.5 ${r.by === 'ia' ? 'text-violet-700' : 'text-slate-400'}`}>
                               {r.by === 'ia' && <Sparkles className="w-3 h-3" />}· {BY_LABEL[r.by || ''] || ''}
@@ -343,24 +342,24 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
                         {r.product!.unitsPerPack > 1 && (
                           <button type="button" onClick={(e) => { e.preventDefault(); togglePerPack(r.i); }}
                             title={`El bulto trae ${r.product!.unitsPerPack} unidades`}
-                            className={`shrink-0 px-2 py-1 rounded-md text-[11px] font-bold border ${r.perPack ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-slate-200 text-slate-500'}`}>
+                            className={`shrink-0 px-2 py-1 rounded-md text-nota font-bold border ${r.perPack ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-slate-200 text-slate-500'}`}>
                             {r.perPack ? `por bulto (÷${r.product!.unitsPerPack})` : 'por unidad'}
                           </button>
                         )}
                         <div className="w-44 shrink-0 text-right">
-                          <p className="text-[11px] text-slate-400">Costo</p>
-                          <p className="text-[12.5px] tabular-nums text-slate-700">
+                          <p className="text-nota text-slate-400">Costo</p>
+                          <p className="text-chico tabular-nums text-slate-700">
                             {c ? <>{money(c.oldCost)} <ArrowRight className="inline w-3 h-3 text-slate-400" /> <b>{money(c.newCost)}</b></> : '…'}
                           </p>
                           {c && c.changePct !== null && (
-                            <p className={`text-[11px] font-bold tabular-nums ${suspicious(c) ? 'text-amber-700' : c.changePct > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                            <p className={`text-nota font-bold tabular-nums ${suspicious(c) ? 'text-amber-700' : c.changePct > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                               {suspicious(c) && <AlertTriangle className="inline w-3 h-3 mr-0.5" />}{c.changePct > 0 ? '+' : ''}{c.changePct.toLocaleString('es-AR')}%
                             </p>
                           )}
                         </div>
                         <div className="w-40 shrink-0 text-right">
-                          <p className="text-[11px] text-slate-400">Venta</p>
-                          <p className="text-[12.5px] tabular-nums text-slate-700">
+                          <p className="text-nota text-slate-400">Venta</p>
+                          <p className="text-chico tabular-nums text-slate-700">
                             {!c ? '…' : c.saleUnchanged ? <span className="text-slate-500">{money(c.oldSale)} (igual)</span> : <>{money(c.oldSale)} <ArrowRight className="inline w-3 h-3 text-slate-400" /> <b>{money(c.newSale)}</b></>}
                           </p>
                         </div>
@@ -372,7 +371,7 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
             </div>
 
             <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
-              <p className="text-[12px] text-slate-600">
+              <p className="text-chico text-slate-600">
                 {matched.length} de {rows.length} productos encontrados{info?.aiMatched ? ` (${info.aiMatched} con IA)` : ''} · <b>{selected.length} marcados</b>
               </p>
               <div className="flex gap-2">
@@ -385,7 +384,6 @@ export default function PriceListModal({ onClose, onSuccess, onPrintLabels }: { 
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

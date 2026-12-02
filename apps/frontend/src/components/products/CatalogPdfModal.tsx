@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { BookOpen, Printer, X, Check } from 'lucide-react';
 import { usePOSStore, packOf, packForClient, tradeUnitOf } from '../../stores/posStore';
 import api from '../../services/api';
@@ -166,25 +167,22 @@ export default function CatalogPdfModal({ onClose }: { onClose: () => void }) {
   };
   const pages = (doc.match(/class="page"/g) || []).length;
 
-  const chip = (on: boolean) => `px-3 py-1.5 rounded-lg text-[12.5px] font-semibold border cursor-pointer ${on ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`;
+  const chip = (on: boolean) => `px-3 py-1.5 rounded-lg text-chico font-semibold border cursor-pointer ${on ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`;
   return (
-    <div className="fixed inset-0 z-[120] bg-slate-900/50 flex items-center justify-center p-3" onClick={onClose}>
-      <div className="w-full max-w-6xl h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-teal-700" />
-            <div>
-              <h3 className="text-base font-bold text-slate-800">Catálogo en PDF</h3>
-              <p className="text-[12px] text-slate-500">Para mandar por WhatsApp a los clientes que no usan la tienda online</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4 text-slate-500" /></button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Catálogo en PDF"
+      description="Para mandar por WhatsApp a los clientes que no usan la tienda online"
+      icon={BookOpen}
+      size="enorme"
+      bodyClassName="!p-0 flex flex-col min-h-0"
+    >
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
           <div className="md:w-80 shrink-0 border-b md:border-b-0 md:border-r border-slate-200 p-4 space-y-4 overflow-y-auto">
             {tradeList && (
               <div>
-                <p className="text-[12px] font-bold text-slate-600 mb-1.5">Precios</p>
+                <p className="text-chico font-bold text-slate-600 mb-1.5">Precios</p>
                 <div className="flex flex-wrap gap-1.5">
                   <button className={chip(prefs.prices === 'RETAIL')} onClick={() => set({ prices: 'RETAIL' })}>Minorista</button>
                   <button className={chip(prefs.prices === 'TRADE')} onClick={() => set({ prices: 'TRADE' })}>{tradeName}</button>
@@ -193,25 +191,25 @@ export default function CatalogPdfModal({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <div>
-              <p className="text-[12px] font-bold text-slate-600 mb-1.5">Título</p>
+              <p className="text-chico font-bold text-slate-600 mb-1.5">Título</p>
               <input value={prefs.title} onChange={(e) => set({ title: e.target.value.slice(0, 60) })} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" placeholder="Catálogo" />
-              <input value={prefs.note} onChange={(e) => set({ note: e.target.value.slice(0, 160) })} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-slate-300 text-[12.5px]" placeholder="Aclaración (opcional): pedido mínimo, días de reparto…" />
+              <input value={prefs.note} onChange={(e) => set({ note: e.target.value.slice(0, 160) })} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-slate-300 text-chico" placeholder="Aclaración (opcional): pedido mínimo, días de reparto…" />
             </div>
             <div>
-              <p className="text-[12px] font-bold text-slate-600 mb-1.5">Formato</p>
+              <p className="text-chico font-bold text-slate-600 mb-1.5">Formato</p>
               <div className="flex flex-wrap gap-1.5">
                 <button className={chip(prefs.showImages)} onClick={() => set({ showImages: true })}>Con fotos</button>
                 <button className={chip(!prefs.showImages)} onClick={() => set({ showImages: false })}>Lista sin fotos</button>
               </div>
-              <p className="text-[11.5px] text-slate-500 mt-1">{prefs.showImages ? '15 productos por hoja, en tarjetas.' : 'Hasta 80 productos por hoja: más liviano para WhatsApp.'}</p>
+              <p className="text-chico text-slate-500 mt-1">{prefs.showImages ? '15 productos por hoja, en tarjetas.' : 'Hasta 80 productos por hoja: más liviano para WhatsApp.'}</p>
             </div>
             <div className="space-y-1.5">
-              <label className="flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer"><input type="checkbox" checked={prefs.showCodes} onChange={(e) => set({ showCodes: e.target.checked })} className="accent-teal-700" /> Con código</label>
-              <label className="flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer"><input type="checkbox" checked={prefs.onlyStock} onChange={(e) => set({ onlyStock: e.target.checked })} className="accent-teal-700" /> Solo lo que tiene stock</label>
-              <label className="flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer"><input type="checkbox" checked={prefs.onlyOffers} onChange={(e) => set({ onlyOffers: e.target.checked })} className="accent-teal-700" /> Solo productos en oferta</label>
+              <label className="flex items-center gap-2 text-cuerpo text-slate-700 cursor-pointer"><input type="checkbox" checked={prefs.showCodes} onChange={(e) => set({ showCodes: e.target.checked })} className="accent-teal-700" /> Con código</label>
+              <label className="flex items-center gap-2 text-cuerpo text-slate-700 cursor-pointer"><input type="checkbox" checked={prefs.onlyStock} onChange={(e) => set({ onlyStock: e.target.checked })} className="accent-teal-700" /> Solo lo que tiene stock</label>
+              <label className="flex items-center gap-2 text-cuerpo text-slate-700 cursor-pointer"><input type="checkbox" checked={prefs.onlyOffers} onChange={(e) => set({ onlyOffers: e.target.checked })} className="accent-teal-700" /> Solo productos en oferta</label>
             </div>
             <div>
-              <p className="text-[12px] font-bold text-slate-600 mb-1.5">Color</p>
+              <p className="text-chico font-bold text-slate-600 mb-1.5">Color</p>
               <div className="flex gap-1.5">
                 {ACCENTS.map((c) => (
                   <button key={c} onClick={() => set({ accent: c })} className="w-7 h-7 rounded-full border-2 cursor-pointer flex items-center justify-center" style={{ background: c, borderColor: prefs.accent === c ? '#0f172a' : 'transparent' }} aria-label={`Color ${c}`}>
@@ -222,33 +220,32 @@ export default function CatalogPdfModal({ onClose }: { onClose: () => void }) {
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-[12px] font-bold text-slate-600">Categorías</p>
-                <button onClick={() => setPicked(picked ? null : new Set())} className="text-[11.5px] font-semibold text-teal-700 cursor-pointer">{picked ? 'Todas' : 'Ninguna'}</button>
+                <p className="text-chico font-bold text-slate-600">Categorías</p>
+                <button onClick={() => setPicked(picked ? null : new Set())} className="text-chico font-semibold text-teal-700 cursor-pointer">{picked ? 'Todas' : 'Ninguna'}</button>
               </div>
               <div className="space-y-1 max-h-60 overflow-y-auto pr-1">
                 {categories.map(([c, n]) => (
-                  <label key={c} className="flex items-center gap-2 text-[12.5px] text-slate-700 cursor-pointer">
+                  <label key={c} className="flex items-center gap-2 text-chico text-slate-700 cursor-pointer">
                     <input type="checkbox" checked={isPicked(c)} onChange={() => toggle(c)} className="accent-teal-700" />
                     <span className="flex-1 truncate">{c}</span><span className="text-slate-400">{n}</span>
                   </label>
                 ))}
               </div>
             </div>
-            <p className="text-[11.5px] text-slate-500">
+            <p className="text-chico text-slate-500">
               Lleva {store.logo ? 'el logo, ' : ''}{store.name ? `el nombre (${store.name})` : 'el nombre del comercio'}{store.phone ? ' y tu WhatsApp' : ''}: se cambian en Configuración → Comercio.
             </p>
           </div>
           <div className="flex-1 min-w-0 flex flex-col bg-slate-100">
             <iframe ref={frame} title="Catálogo" srcDoc={doc} onLoad={fit} className="flex-1 w-full border-0" />
             <div className="flex items-center justify-between gap-2 px-4 py-3 bg-white border-t border-slate-200">
-              <span className="text-[12.5px] text-slate-600">{items.length} productos · {pages} {pages === 1 ? 'hoja' : 'hojas'}</span>
-              <button onClick={print} disabled={!items.length} className="h-10 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[13px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+              <span className="text-chico text-slate-600">{items.length} productos · {pages} {pages === 1 ? 'hoja' : 'hojas'}</span>
+              <button onClick={print} disabled={!items.length} className="h-10 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-cuerpo font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
                 <Printer className="w-4 h-4" /> Imprimir o guardar PDF
               </button>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

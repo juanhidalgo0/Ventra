@@ -17,12 +17,14 @@ import Kbd from './Kbd';
 //     …campos…
 //   </Modal>
 
-export type ModalSize = 'chico' | 'mediano' | 'grande';
+export type ModalSize = 'chico' | 'mediano' | 'grande' | 'enorme';
 
 const WIDTHS: Record<ModalSize, string> = {
   chico: 'max-w-[420px]',
   mediano: 'max-w-[560px]',
   grande: 'max-w-[820px]',
+  // Catálogos y grillas de fotos
+  enorme: 'max-w-[1080px]',
 };
 
 // Solo la ventana de más arriba atiende Esc y Enter (una ventana puede abrir otra).

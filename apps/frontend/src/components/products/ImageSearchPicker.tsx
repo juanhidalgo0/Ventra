@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { motion } from 'framer-motion';
 import { X, Search, Loader2, ImageOff, Check } from 'lucide-react';
 import api from '../../services/api';
@@ -41,17 +42,13 @@ export default function ImageSearchPicker({ initialQuery, onClose, onSelect }: I
   useEffect(() => { search(initialQuery); }, []);
 
   return (
-    <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        onClick={e => e.stopPropagation()}
-        className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]"
-      >
-        <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-800">Buscar foto</h2>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><X className="w-4 h-4" /></button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Buscar foto"
+      size="grande"
+      bodyClassName="!p-0 flex flex-col min-h-0"
+    >
 
         <form onSubmit={e => { e.preventDefault(); search(query); }} className="p-4 flex gap-2 border-b border-slate-100">
           <input
@@ -97,7 +94,6 @@ export default function ImageSearchPicker({ initialQuery, onClose, onSelect }: I
             ))}
           </div>
         </div>
-      </motion.div>
-    </div>
+    </Modal>
   );
 }
