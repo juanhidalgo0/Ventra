@@ -13,7 +13,10 @@ import { cashClosingResult } from '../../utils/cashDifference';
 import { useAuthStore } from '../../stores/authStore';
 import { PageHeader, Panel, StatCard, Segmented, ui } from '../ui/Page';
 import { EmptyState } from '../ui/EmptyState';
-import { fieldClasses } from '../ui/Field';
+import { fieldClasses, Input, Select } from '../ui/Field';
+import { Button } from '../ui/Button';
+import { Table, Th, Tr, Td } from '../ui/Table';
+import { SkeletonTable } from '../ui/Skeleton';
 import { Money } from '../ui/Money';
 import { StatusChip } from '../ui/StatusChip';
 import ExportButtons from '../common/ExportButtons';
@@ -489,13 +492,9 @@ export default function CashControlScreen() {
         description="Cajas abiertas, cierres por turno (X) y cierres diarios (Z)"
         actions={
           <>
-            <button onClick={loadSessions} className={`${ui.btn} ${ui.btnSecondary}`} title="Actualizar">
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /> Actualizar
-            </button>
+            <Button icon={RefreshCw} onClick={loadSessions} loading={isLoading} title="Actualizar">Actualizar</Button>
             <ExportButtons build={buildReport} />
-            <button disabled={isGeneratingZ} onClick={handleGenerateZReport} className={`${ui.btn} ${ui.btnPrimary}`}>
-              <FileOutput className="w-4 h-4" /> {isGeneratingZ ? 'Generando…' : 'Generar cierre Z'}
-            </button>
+            <Button variant="principal" icon={FileOutput} loading={isGeneratingZ} onClick={handleGenerateZReport}>{isGeneratingZ ? 'Generando…' : 'Generar cierre Z'}</Button>
           </>
         }
       />
@@ -515,13 +514,13 @@ export default function CashControlScreen() {
           </div>
           <div className="flex gap-2 flex-wrap">
             {pendingArqueosAll.map(p => (
-              <button
+              <Button
                 key={p.id}
                 onClick={() => { setResolvingArqueo(p); setArqueoAmount(0); setArqueoNotes(''); }}
-                className={`${ui.btn} bg-amber-600 hover:bg-amber-700 text-white`}
+                className="!bg-amber-600 hover:!bg-amber-700 !text-white !border-transparent"
               >
                 Contar {p.terminalName}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -537,12 +536,16 @@ export default function CashControlScreen() {
             />
             {filterMode === 'month' && (
               <>
-                <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className={fieldClasses(false, 'px-3 w-auto')}>
-                  {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
-                </select>
-                <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className={fieldClasses(false, 'px-3 w-auto')}>
-                  {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-                </select>
+                <div className="w-[150px] shrink-0">
+                  <Select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} aria-label="Mes" className="capitalize">
+                    {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
+                  </Select>
+                </div>
+                <div className="w-[104px] shrink-0">
+                  <Select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} aria-label="Año">
+                    {Array.from({ length: Math.max(3, new Date().getFullYear() - 2023) }, (_, i) => 2024 + i).map(y => <option key={y} value={y}>{y}</option>)}
+                  </Select>
+                </div>
               </>
             )}
             {filterMode === 'day' && (
@@ -555,15 +558,16 @@ export default function CashControlScreen() {
                 <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} aria-label="Hasta" />
               </>
             )}
-            <select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')}>
-              <option value="all">Todos los vendedores</option>
-              {users.map((u: any, idx: number) => <option key={u.id || `seller-${idx}`} value={u.id}>{u.fullName}</option>)}
-            </select>
+            <div className="w-[200px] shrink-0">
+              <Select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} aria-label="Vendedor">
+                <option value="all">Todos los vendedores</option>
+                {users.map((u: any, idx: number) => <option key={u.id || `seller-${idx}`} value={u.id}>{u.fullName}</option>)}
+              </Select>
+            </div>
           </div>
 
-          <div className="relative w-full lg:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar terminal o responsable" className={`${ui.field} w-full pl-9`} />
+          <div className="w-full lg:w-72 shrink-0">
+            <Input icon={Search} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar terminal o responsable" aria-label="Buscar terminal o responsable" />
           </div>
         </div>
       )}
@@ -623,9 +627,7 @@ export default function CashControlScreen() {
                   <span className="flex items-center gap-1.5 text-[12.5px] text-slate-500">
                     <Clock className="w-3.5 h-3.5 shrink-0" /> Desde las {formatTimeAR(s.openedAt)}
                   </span>
-                  <button onClick={() => setMonitoringSession(s)} className={`${ui.btn} ${ui.btnSecondary} h-8 px-3`}>
-                    <Play className="w-3.5 h-3.5 text-rose-600" /> Ver estado
-                  </button>
+                  <Button icon={Play} onClick={() => setMonitoringSession(s)} className="!h-8 !px-3">Ver estado</Button>
                 </div>
               </div>
             ))}
@@ -644,158 +646,133 @@ export default function CashControlScreen() {
             </h2>
             <p className="text-[12.5px] text-slate-500 mt-0.5">Registro permanente para auditoría</p>
           </div>
-          <button
-            onClick={() => setShowLocalFilters(!showLocalFilters)}
-            className={`${ui.btn} ${showLocalFilters ? 'bg-rose-50 border border-rose-200 text-rose-700' : ui.btnSecondary}`}
-          >
-            <Filter className="w-4 h-4" />
+          <Button icon={Filter} onClick={() => setShowLocalFilters(!showLocalFilters)} aria-pressed={showLocalFilters} className={showLocalFilters ? '!bg-rose-50 !border-rose-200 !text-rose-700' : ''}>
             {showLocalFilters ? 'Ocultar filtros' : 'Filtrar'}
-          </button>
+          </Button>
         </div>
 
         {showLocalFilters && (
           <div className="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 mb-3 flex flex-wrap gap-3 items-end">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-medium text-slate-500">Día</span>
-              <input type="date" value={localDay} onChange={(e) => setLocalDay(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')} />
+              <input type="date" value={localDay} onChange={(e) => setLocalDay(e.target.value)} className={fieldClasses(false, 'px-3 !w-auto')} />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-medium text-slate-500">Cajero</span>
-              <select value={localCashier} onChange={(e) => setLocalCashier(e.target.value)} className={fieldClasses(false, 'px-3 w-auto')}>
-                <option value="all">Todos los cajeros</option>
-                {users.map((u: any, idx: number) => <option key={u.id || `local-seller-${idx}`} value={u.id}>{u.fullName}</option>)}
-              </select>
+              <div className="w-[200px]">
+                <Select value={localCashier} onChange={(e) => setLocalCashier(e.target.value)}>
+                  <option value="all">Todos los cajeros</option>
+                  {users.map((u: any, idx: number) => <option key={u.id || `local-seller-${idx}`} value={u.id}>{u.fullName}</option>)}
+                </Select>
+              </div>
             </label>
             {(localDay || localCashier !== 'all') && (
-              <button onClick={() => { setLocalDay(''); setLocalCashier('all'); }} className={`${ui.btn} ${ui.btnSecondary}`}>
-                Limpiar filtros
-              </button>
+              <Button variant="discreto" onClick={() => { setLocalDay(''); setLocalCashier('all'); }}>Limpiar filtros</Button>
             )}
           </div>
         )}
 
-        <div className="flex border-b border-slate-200 dark:border-slate-800 mb-1 gap-6">
-          {([['X', 'Cierres de turno (X)'], ['Z', 'Cierres diarios (Z)']] as const).map(([id, label]) => (
-            <button
-              key={id}
-              onClick={() => setActiveHistoryTab(id)}
-              className={`pb-2.5 -mb-px text-[13px] font-medium border-b-2 transition-colors cursor-pointer ${activeHistoryTab === id ? 'border-rose-600 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="mb-3">
+          <Segmented
+            options={[{ id: 'X', label: 'Cierres de turno (X)' }, { id: 'Z', label: 'Cierres diarios (Z)' }]}
+            value={activeHistoryTab}
+            onChange={(v) => setActiveHistoryTab(v as 'X' | 'Z')}
+          />
         </div>
 
         {activeHistoryTab === 'X' ? (
           isLoading && sessions.length === 0 ? (
-            <div className="space-y-2 py-3">
-              {[0, 1, 2, 3].map(i => <div key={i} className="h-12 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />)}
-            </div>
+            <SkeletonTable rows={4} cols={5} />
           ) : locallyFilteredClosedSessions.length === 0 ? (
             <EmptyState dibujo="lista" title="Sin cierres para mostrar" description="Cuando se cierre un turno en la caja, su cierre X queda guardado acá." className="flex-1" />
           ) : (
-            <div className="overflow-x-auto custom-scrollbar">
-              <table className="w-full min-w-[650px] text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800">
-                    <th className={th}>Terminal y responsable</th>
-                    <th className={th}>{sortButton('Apertura')}</th>
-                    <th className={`${th} text-right`}>Venta del sistema</th>
-                    <th className={`${th} text-right`}>Diferencia</th>
-                    <th className={`${th} text-center`}>Estado</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {locallyFilteredClosedSessions.map((s) => (
-                    <tr key={s.id} onClick={() => handleSelectSession(s)} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer">
-                      <td className="py-3 px-3">
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Terminal y responsable</Th>
+                  <Th>{sortButton('Apertura')}</Th>
+                  <Th align="right">Venta del sistema</Th>
+                  <Th align="right">Diferencia</Th>
+                  <Th align="center">Estado</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {locallyFilteredClosedSessions.map((s) => {
+                  let revenue = s.closingAmountExpected || 0;
+                  try {
+                    const parsed = s.closingSummary ? JSON.parse(s.closingSummary) : null;
+                    if (parsed && typeof parsed.totalRevenue === 'number') revenue = parsed.totalRevenue;
+                  } catch (e) {}
+                  const totalDiff = cashClosingResult(s).totalDiff;
+                  return (
+                    <Tr key={s.id} onClick={() => handleSelectSession(s)}>
+                      <Td>
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[12px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">{s.terminalName?.[0]}</div>
-                          <div>
-                            <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">{s.terminalName}</p>
-                            <p className="text-[12px] text-slate-500">{s.user?.fullName}</p>
+                          <div className="size-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-chico font-semibold text-slate-600 dark:text-slate-300 shrink-0">{s.terminalName?.[0]}</div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 dark:text-white truncate">{s.terminalName}</p>
+                            <p className="text-chico text-slate-500 truncate">{s.user?.fullName}</p>
                           </div>
                         </div>
-                      </td>
-                      <td className="py-3 px-3">
-                        <p className="text-[13px] font-medium text-slate-800 dark:text-slate-100">{formatDateAR(s.openedAt)}</p>
-                        <p className="text-[12px] text-slate-500">{formatTimeAR(s.openedAt)}</p>
-                      </td>
-                      <td className="py-3 px-3 text-right text-[13px] font-semibold text-slate-900 dark:text-white">
-                        {(() => {
-                          try {
-                            if (s.closingSummary) {
-                              const parsed = JSON.parse(s.closingSummary);
-                              if (parsed && typeof parsed.totalRevenue === 'number') {
-                                return fmt(parsed.totalRevenue);
-                              }
-                            }
-                          } catch (e) {}
-                          return fmt(s.closingAmountExpected || 0);
-                        })()}
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        {(() => {
-                          const totalDiff = cashClosingResult(s).totalDiff;
-                          return (
-                            <span className={`text-[13px] font-semibold ${totalDiff === 0 ? 'text-slate-500' : totalDiff > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                              {totalDiff > 0 && '+'}{fmt(totalDiff)}
-                            </span>
-                          );
-                        })()}
-                      </td>
-                      <td className="py-3 px-3 text-center">
-                        <span className="inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[12px] font-medium">Cerrada</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </Td>
+                      <Td>
+                        <p className="font-medium text-slate-800 dark:text-slate-100">{formatDateAR(s.openedAt)}</p>
+                        <p className="text-chico text-slate-500">{formatTimeAR(s.openedAt)}</p>
+                      </Td>
+                      <Td align="right"><Money value={revenue} className="font-semibold text-slate-900 dark:text-white" /></Td>
+                      <Td align="right">
+                        <span className={`font-semibold ${totalDiff === 0 ? 'text-slate-500' : totalDiff > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                          {totalDiff > 0 && '+'}{fmt(totalDiff)}
+                        </span>
+                      </Td>
+                      <Td align="center"><StatusChip estado="cerrada" /></Td>
+                    </Tr>
+                  );
+                })}
+              </tbody>
+            </Table>
           )
         ) : (
           locallyFilteredZReports.length === 0 ? (
             <EmptyState dibujo="calendario" title="Sin cierres Z" description="Generá el cierre Z al final del día para consolidar todos los turnos." className="flex-1" />
           ) : (
-            <div className="overflow-x-auto custom-scrollbar">
-              <table className="w-full min-w-[650px] text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800">
-                    <th className={th}>Reporte y responsable</th>
-                    <th className={th}>{sortButton('Emitido')}</th>
-                    <th className={`${th} text-right`}>Esperado</th>
-                    <th className={`${th} text-right`}>Declarado</th>
-                    <th className={`${th} text-right`}>Diferencia</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {locallyFilteredZReports.map((z) => (
-                    <tr key={z.id} onClick={() => { setZReportData(z); setIsHistoryZReport(true); }} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer">
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-[12px] font-bold text-rose-700 dark:text-rose-400 shrink-0">Z</div>
-                          <div>
-                            <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 font-mono">#Z-{z.id?.substring(0, 8).toUpperCase()}</p>
-                            <p className="text-[12px] text-slate-500">{z.generatedBy?.fullName || 'Administrador'}</p>
-                          </div>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Reporte y responsable</Th>
+                  <Th>{sortButton('Emitido')}</Th>
+                  <Th align="right">Esperado</Th>
+                  <Th align="right">Declarado</Th>
+                  <Th align="right">Diferencia</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {locallyFilteredZReports.map((z) => (
+                  <Tr key={z.id} onClick={() => { setZReportData(z); setIsHistoryZReport(true); }}>
+                    <Td>
+                      <div className="flex items-center gap-3">
+                        <div className="size-8 rounded-lg bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-chico font-bold text-rose-700 dark:text-rose-400 shrink-0">Z</div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900 dark:text-white font-mono">#Z-{z.id?.substring(0, 8).toUpperCase()}</p>
+                          <p className="text-chico text-slate-500">{z.generatedBy?.fullName || 'Administrador'}</p>
                         </div>
-                      </td>
-                      <td className="py-3 px-3">
-                        <p className="text-[13px] font-medium text-slate-800 dark:text-slate-100">{formatDateAR(z.generatedAt)}</p>
-                        <p className="text-[12px] text-slate-500">{formatTimeAR(z.generatedAt)}</p>
-                      </td>
-                      <td className="py-3 px-3 text-right text-cuerpo font-semibold text-slate-900 dark:text-white"><Money value={z.totalExpected || 0} /></td>
-                      <td className="py-3 px-3 text-right text-cuerpo font-semibold text-slate-900 dark:text-white"><Money value={z.totalDeclared || 0} /></td>
-                      <td className="py-3 px-3 text-right">
-                        <span className={`text-[13px] font-semibold ${z.differenceTotal === 0 ? 'text-slate-500' : z.differenceTotal > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                          {z.differenceTotal > 0 && '+'}{fmt(z.differenceTotal || 0)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </div>
+                    </Td>
+                    <Td>
+                      <p className="font-medium text-slate-800 dark:text-slate-100">{formatDateAR(z.generatedAt)}</p>
+                      <p className="text-chico text-slate-500">{formatTimeAR(z.generatedAt)}</p>
+                    </Td>
+                    <Td align="right"><Money value={z.totalExpected || 0} className="font-semibold text-slate-900 dark:text-white" /></Td>
+                    <Td align="right"><Money value={z.totalDeclared || 0} className="font-semibold text-slate-900 dark:text-white" /></Td>
+                    <Td align="right">
+                      <span className={`font-semibold ${z.differenceTotal === 0 ? 'text-slate-500' : z.differenceTotal > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                        {z.differenceTotal > 0 && '+'}{fmt(z.differenceTotal || 0)}
+                      </span>
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
           )
         )}
 

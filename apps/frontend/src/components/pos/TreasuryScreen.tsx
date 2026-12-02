@@ -6,6 +6,9 @@ import api from '../../services/api';
 import { useConfirm } from '../common/ConfirmDialog';
 import { PageHeader, Panel, StatCard, Segmented, ui } from '../ui/Page';
 import { EmptyState } from '../ui/EmptyState';
+import { Button, IconButton } from '../ui/Button';
+import { Money } from '../ui/Money';
+import { SkeletonList } from '../ui/Skeleton';
 import { useFeature } from '../../stores/businessStore';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
@@ -110,7 +113,7 @@ export default function TreasuryScreen() {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-slate-50">
+    <div className="h-full overflow-y-auto">
       <div className="max-w-6xl mx-auto px-6 py-6 space-y-5">
         <PageHeader
           title="Tesorería"
@@ -118,8 +121,8 @@ export default function TreasuryScreen() {
           actions={(
             <>
               <ExportButtons build={buildReport} disabled={!movements} />
-              <button onClick={() => setMoving('INCOME')} className={`${ui.btn} ${ui.btnPrimary}`}><ArrowDownLeft className="w-4 h-4" /> Registrar ingreso</button>
-              <button onClick={() => setMoving('OUT')} className={`${ui.btn} ${ui.btnDark}`}><ArrowUpRight className="w-4 h-4" /> Registrar egreso</button>
+              <Button variant="principal" icon={ArrowDownLeft} onClick={() => setMoving('INCOME')}>Registrar ingreso</Button>
+              <Button icon={ArrowUpRight} onClick={() => setMoving('OUT')}>Registrar egreso</Button>
             </>
           )}
         />
@@ -135,25 +138,25 @@ export default function TreasuryScreen() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
           <Panel title="Cajas abiertas" icon={Wallet}>
             {!sessions ? (
-              <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 text-slate-400 animate-spin" /></div>
+              <SkeletonList rows={2} foto={false} />
             ) : sessions.length === 0 ? (
-              <EmptyState compacto dibujo="plata" title="No hay cajas abiertas" description="Los movimientos se registran en una caja: abrí una desde el punto de venta." action={<button onClick={() => navigate('/pos')} className={`${ui.btn} ${ui.btnSecondary}`}>Ir a la caja</button>} className="py-5" />
+              <EmptyState compacto dibujo="plata" title="No hay cajas abiertas" description="Los movimientos se registran en una caja: abrí una desde el punto de venta." actionLabel="Ir a la caja" onAction={() => navigate('/pos')} className="py-5" />
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {sessions.map((s) => (
                   <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[14px] font-semibold text-slate-800 truncate">{s.terminalName}</p>
-                      <p className="text-[12.5px] text-slate-500 truncate">{s.user?.fullName || s.user?.username} · desde las {new Date(s.openedAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</p>
+                      <p className="text-cuerpo font-semibold text-slate-900 dark:text-white truncate">{s.terminalName}</p>
+                      <p className="text-chico text-slate-500 truncate">{s.user?.fullName || s.user?.username} · desde las {new Date(s.openedAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</p>
                     </div>
-                    <p className="text-[15px] font-bold text-slate-900 tabular-nums shrink-0">{money(s.expectedAmount)}</p>
+                    <Money value={s.expectedAmount || 0} className="font-bold text-slate-900 dark:text-white shrink-0" />
                   </div>
                 ))}
               </div>
             )}
-            <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
-              <button onClick={() => navigate('/gastos')} className={`${ui.btn} ${ui.btnSecondary}`}><Receipt className="w-4 h-4" /> Gastos</button>
-              <button onClick={() => navigate('/suppliers')} className={`${ui.btn} ${ui.btnSecondary}`}><Truck className="w-4 h-4" /> Proveedores</button>
+            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+              <Button icon={Receipt} onClick={() => navigate('/gastos')}>Gastos</Button>
+              <Button icon={Truck} onClick={() => navigate('/suppliers')}>Proveedores</Button>
             </div>
           </Panel>
 
@@ -163,31 +166,31 @@ export default function TreasuryScreen() {
             icon={Clock}
             action={(
               <div className="flex items-center gap-1 shrink-0">
-                <button onClick={() => shiftMonth(-1)} aria-label="Mes anterior" className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center cursor-pointer"><ChevronLeft className="w-4 h-4 text-slate-600" /></button>
-                <span className="text-[13px] font-semibold text-slate-700 w-32 text-center capitalize">{MONTHS[month.getMonth()]} {month.getFullYear()}</span>
-                <button onClick={() => shiftMonth(1)} disabled={isCurrentMonth} aria-label="Mes siguiente" className="w-8 h-8 rounded-lg hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer"><ChevronRight className="w-4 h-4 text-slate-600" /></button>
+                <IconButton icon={ChevronLeft} label="Mes anterior" onClick={() => shiftMonth(-1)} />
+                <span className="text-chico font-semibold text-slate-700 dark:text-slate-200 w-32 text-center capitalize">{MONTHS[month.getMonth()]} {month.getFullYear()}</span>
+                <IconButton icon={ChevronRight} label="Mes siguiente" onClick={() => shiftMonth(1)} disabled={isCurrentMonth} />
               </div>
             )}
           >
             {!movements ? (
-              <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 text-slate-400 animate-spin" /></div>
+              <SkeletonList rows={5} foto={false} />
             ) : movements.length === 0 ? (
               <EmptyState dibujo="lista" title="Sin movimientos este mes" description="Los ingresos, gastos y retiros que se carguen aparecen acá." />
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {movements.map((m) => (
                   <div key={m.id} className="py-2.5 flex items-center gap-3">
-                    <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${m.type === 'INCOME' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+                    <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${m.type === 'INCOME' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10' : 'bg-red-50 text-red-600 dark:bg-red-500/10'}`}>
                       {m.type === 'INCOME' ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[14px] font-semibold text-slate-800 truncate">{cleanText(m)}</p>
-                      <p className="text-[12.5px] text-slate-500 truncate">
+                      <p className="text-cuerpo font-semibold text-slate-900 dark:text-white truncate">{cleanText(m)}</p>
+                      <p className="text-chico text-slate-500 truncate">
                         {KIND_LABEL[m.type] || m.type} · {new Date(m.createdAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · {m.session?.terminalName} · {m.user?.fullName || m.user?.username}
                       </p>
                     </div>
-                    <p className={`text-[15px] font-bold tabular-nums shrink-0 ${m.type === 'INCOME' || (m.type === 'BALANCE' && m.amount >= 0) ? 'text-emerald-700' : 'text-red-600'}`}>{m.type === 'INCOME' || (m.type === 'BALANCE' && m.amount >= 0) ? '+' : '−'} {money(Math.abs(m.amount))}</p>
-                    <button onClick={() => remove(m)} aria-label="Eliminar movimiento" className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center shrink-0 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                    <p className={`text-cuerpo font-bold tabular-nums shrink-0 ${m.type === 'INCOME' || (m.type === 'BALANCE' && m.amount >= 0) ? 'text-emerald-700' : 'text-red-600'}`}>{m.type === 'INCOME' || (m.type === 'BALANCE' && m.amount >= 0) ? '+' : '−'} {money(Math.abs(m.amount))}</p>
+                    <IconButton icon={Trash2} label="Eliminar movimiento" onClick={() => remove(m)} className="shrink-0 hover:!text-red-600 hover:!bg-red-50" />
                   </div>
                 ))}
               </div>
