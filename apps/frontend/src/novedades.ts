@@ -34,6 +34,42 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.127',
+    fecha: '2026-12-02',
+    items: [
+      {
+        tipo: 'nuevo',
+        titulo: 'El panel, renovado y más prolijo',
+        detalle: 'Mismo menú y mismo orden, pero todas las pantallas se ven iguales: el mismo encabezado, las mismas tablas y los mismos botones. Las ventanas también: se cierran con Esc, se confirman con Enter y los botones están siempre abajo a la derecha. El Dashboard compara con el mes anterior.',
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'No se cierra la caja con un ticket en espera',
+        detalle: 'Si quedó una venta en espera, el cambio de turno y el cierre del día te avisan cuál es ("Mesa 4") para que la cobres o la borres antes. Vale aunque el cierre se haga desde otra PC o desde el celular.',
+        plan: 'caja',
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Pedidos, remitos y hojas también en A5',
+        detalle: 'Al imprimir una nota de venta, los remitos de los pedidos, la hoja de carga o la de ruta, elegí "Hoja A4 | A5" abajo. Esta PC lo recuerda, y en A5 sale la misma hoja achicada, sin cortes.',
+        pedido: true,
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Cada cliente con su vendedor',
+        detalle: 'En la ficha del cliente elegís su vendedor: lo que compre, por pedido o en el mostrador, le suma la comisión a él. Lo del mostrador sin vendedor va para quien lo cobró. El link de pedidos de cada cliente muestra sus precios con descuento y ya no le vuelve a pedir los datos.',
+        pedido: true,
+        rubros: ['DISTRIBUIDORA'],
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'La rueda del mouse en tickets largos',
+        detalle: 'Con muchos productos en el ticket, la rueda cambia la cantidad solo con el mouse sobre el contador (− 2 +). En el resto del renglón mueve la lista, así no se cambian cantidades sin querer.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.126',
     fecha: '2026-12-02',
     items: [
