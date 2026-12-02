@@ -1979,9 +1979,23 @@ export default function POSScreen() {
   useEffect(() => {
     let acc = 0;
     const onWheel = (e: WheelEvent) => {
-      // Sirve con el mouse en cualquier parte del renglón, no solo sobre los botones − y +
-      const box = (e.target as Element | null)?.closest?.('[data-qty-row]') as HTMLElement | null;
+      // Con pocos productos sirve en cualquier parte del renglón. Si la lista del ticket tiene scroll,
+      // solo sobre el contador (− cantidad +): en el resto del renglón la rueda mueve la lista.
+      const target = e.target as Element | null;
+      const box = target?.closest?.('[data-qty-row]') as HTMLElement | null;
       if (!box) return;
+      if (!target?.closest?.('[data-qty-wheel]')) {
+        let el: HTMLElement | null = box.parentElement;
+        // La lista del ticket es el primer contenedor con scroll propio hacia arriba del renglón
+        while (el && el !== document.body) {
+          const oy = getComputedStyle(el).overflowY;
+          if (oy === 'auto' || oy === 'scroll') {
+            if (el.scrollHeight > el.clientHeight + 1) return;
+            break;
+          }
+          el = el.parentElement;
+        }
+      }
       e.preventDefault(); // que no se mueva la lista del ticket mientras tanto
       acc += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY; // touchpads mandan pasitos chicos
       if (Math.abs(acc) < 40) return;
