@@ -1,4 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { Modal } from '../ui/Modal';
+import { Button } from '../ui/Button';
+import { Input, Select, Field as UiField } from '../ui/Field';
 import { ProductReviewsBanner } from './ProductReviews';
 import InvoiceScanCard, { requestInvoiceScan } from './InvoiceScanCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -1537,166 +1540,69 @@ export default function ProductsScreen() {
       )}
 
       {/* Modal de Acciones Críticas de Inventario */}
-      <AnimatePresence>
-        {showBulkModal && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => { setShowBulkModal(false); setBulkAction(null); }}
-            className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-400 p-6 space-y-5 overflow-hidden"
-            >
-              <div className="flex items-center justify-between border-b border-slate-300 pb-3">
-                <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-red-500 shrink-0" /> Acciones de Limpieza Crítica
-                </h3>
-                <button onClick={() => { setShowBulkModal(false); setBulkAction(null); }} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><XCircle className="w-5 h-5" /></button>
-              </div>
-
-              {!bulkAction ? (
-                <div className="space-y-3">
-                  <p className="text-xs text-slate-700 font-medium leading-relaxed">
-                    Seleccioná la operación de lote que deseas realizar. Estas acciones **no se pueden deshacer**.
-                  </p>
-                  <button 
-                    onClick={() => { setBulkAction('reset'); setConfirmInput(''); }}
-                    className="w-full p-4 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-left transition-all active:scale-[0.98] cursor-pointer"
-                  >
-                    <p className="text-xs font-extrabold text-amber-800">Resetear Stock de todos los productos a 0</p>
-                    <p className="text-nota text-amber-600 font-semibold mt-1">Mantiene el catálogo pero pone el stock de todos en cero.</p>
-                  </button>
-
-                  <button 
-                    onClick={() => { setBulkAction('remove_images'); setConfirmInput(''); }}
-                    className="w-full p-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-left transition-all active:scale-[0.98] cursor-pointer"
-                  >
-                    <p className="text-xs font-extrabold text-rose-850">Remover imágenes de todos los productos</p>
-                    <p className="text-nota text-rose-600 font-semibold mt-1">Restablece todas las fotos cargadas en los productos del catálogo.</p>
-                  </button>
-
-                  <button 
-                    onClick={() => { setBulkAction('delete'); setConfirmInput(''); }}
-                    className="w-full p-4 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-left transition-all active:scale-[0.98] cursor-pointer"
-                  >
-                    <p className="text-xs font-extrabold text-red-800">Eliminar todos los productos del catálogo</p>
-                    <p className="text-nota text-red-650 font-semibold mt-1">Borra todo tu inventario por completo de la base de datos.</p>
-                  </button>
-
-                  <button 
-                    onClick={() => { setBulkAction('delete_zero_negative'); setConfirmInput(''); }}
-                    className="w-full p-4 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-left transition-all active:scale-[0.98] cursor-pointer"
-                  >
-                    <p className="text-xs font-extrabold text-red-800">Eliminar productos con stock cero o negativo</p>
-                    <p className="text-nota text-red-650 font-semibold mt-1">Limpia tu base de datos eliminando productos sin stock real.</p>
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="p-3 bg-red-50 border border-red-150 text-red-700 text-xs font-semibold rounded-xl leading-relaxed">
-                    ⚠️ Estás por: <span className="font-extrabold">{
-                      bulkAction === 'reset' ? 'RESETEAR TODO EL STOCK A 0' : bulkAction === 'remove_images' ? 'REMOVER TODAS LAS IMÁGENES' : bulkAction === 'delete_zero_negative' ? 'ELIMINAR PRODUCTOS CON STOCK CERO O NEGATIVO' : 'BORRAR TODO TU CATÁLOGO DE PRODUCTOS'
-                    }</span>. Esta acción es inmediata y definitiva.
-                  </div>
-
-                  <div>
-                    <label className="block text-nota font-bold text-slate-450 uppercase tracking-wider mb-2">
-                      Escribe <span className="text-red-600 font-extrabold">"{bulkAction === 'reset' ? 'RESETEAR' : bulkAction === 'remove_images' ? 'REMOVER' : bulkAction === 'delete_zero_negative' ? 'DEPURAR' : 'BORRAR'}"</span> para confirmar:
-                    </label>
-                    <input 
-                      type="text" 
-                      value={confirmInput} 
-                      onChange={(e) => setConfirmInput(e.target.value)} 
-                      className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 outline-none focus:bg-white focus:border-red-400 focus:ring-2 focus:ring-red-100 transition-all shadow-inner uppercase" 
-                      placeholder={`Escribe aquí en mayúsculas...`} 
-                      autoFocus 
-                    />
-                  </div>
-
-                  <div className="flex gap-3">
-                    <button 
-                      onClick={executeBulkAction}
-                      disabled={confirmInput.toUpperCase() !== (bulkAction === 'reset' ? 'RESETEAR' : bulkAction === 'remove_images' ? 'REMOVER' : bulkAction === 'delete_zero_negative' ? 'DEPURAR' : 'BORRAR')}
-                      className="flex-1 bg-red-500 hover:bg-red-600 text-white font-extrabold py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      Confirmar Operación
-                    </button>
-                    <button 
-                      onClick={() => setBulkAction(null)}
-                      className="px-5 py-3 rounded-xl border border-slate-400 text-slate-700 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider active:scale-95 transition-all cursor-pointer"
-                    >
-                      Volver
-                    </button>
-                  </div>
-                </div>
-              )}
-            </motion.div>
-          </motion.div>
+      {/* Acciones de limpieza (etapa 3: ventana común). Las 4 opciones y la palabra para confirmar quedan igual */}
+      <Modal
+        open={showBulkModal}
+        onClose={() => { setShowBulkModal(false); setBulkAction(null); }}
+        title="Acciones de limpieza"
+        description="Afectan a todo el catálogo y no se pueden deshacer"
+        icon={AlertTriangle}
+        size="chico"
+        closeOnBackdrop={!bulkAction}
+        actions={bulkAction ? <>
+          <Button onClick={() => setBulkAction(null)} className="mr-auto">Volver</Button>
+          <Button variant="peligro" onClick={executeBulkAction} disabled={confirmInput.toUpperCase() !== (bulkAction === 'reset' ? 'RESETEAR' : bulkAction === 'remove_images' ? 'REMOVER' : bulkAction === 'delete_zero_negative' ? 'DEPURAR' : 'BORRAR')}>Confirmar</Button>
+        </> : undefined}
+      >
+        {!bulkAction ? (
+          <div className="space-y-2.5">
+            <button onClick={() => { setBulkAction('reset'); setConfirmInput(''); }} className="w-full p-3.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-left transition-colors cursor-pointer">
+              <p className="text-cuerpo font-semibold text-amber-900">Poner el stock de todos los productos en 0</p>
+              <p className="text-chico text-amber-700 mt-0.5">Mantiene el catálogo pero pone el stock de todos en cero.</p>
+            </button>
+            <button onClick={() => { setBulkAction('remove_images'); setConfirmInput(''); }} className="w-full p-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-left transition-colors cursor-pointer">
+              <p className="text-cuerpo font-semibold text-rose-900">Sacar las fotos de todos los productos</p>
+              <p className="text-chico text-rose-700 mt-0.5">Quita todas las fotos cargadas en los productos del catálogo.</p>
+            </button>
+            <button onClick={() => { setBulkAction('delete'); setConfirmInput(''); }} className="w-full p-3.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-left transition-colors cursor-pointer">
+              <p className="text-cuerpo font-semibold text-red-900">Borrar todos los productos del catálogo</p>
+              <p className="text-chico text-red-700 mt-0.5">Borra todo el inventario por completo.</p>
+            </button>
+            <button onClick={() => { setBulkAction('delete_zero_negative'); setConfirmInput(''); }} className="w-full p-3.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-left transition-colors cursor-pointer">
+              <p className="text-cuerpo font-semibold text-red-900">Borrar los productos con stock cero o negativo</p>
+              <p className="text-chico text-red-700 mt-0.5">Limpia la lista sacando los productos sin stock real.</p>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="rounded-xl bg-red-50 border border-red-200 px-3 py-2.5 text-cuerpo text-red-800">
+              Vas a <b>{bulkAction === 'reset' ? 'poner todo el stock en 0' : bulkAction === 'remove_images' ? 'sacar todas las fotos' : bulkAction === 'delete_zero_negative' ? 'borrar los productos con stock cero o negativo' : 'borrar todo el catálogo'}</b>. Es inmediato y no se puede deshacer.
+            </p>
+            <UiField label={<>Para confirmar, escribí <b className="text-red-600">{(bulkAction === 'reset' ? 'RESETEAR' : bulkAction === 'remove_images' ? 'REMOVER' : bulkAction === 'delete_zero_negative' ? 'DEPURAR' : 'BORRAR')}</b></>}>
+              <Input value={confirmInput} onChange={(e) => setConfirmInput(e.target.value)} placeholder={(bulkAction === 'reset' ? 'RESETEAR' : bulkAction === 'remove_images' ? 'REMOVER' : bulkAction === 'delete_zero_negative' ? 'DEPURAR' : 'BORRAR')} autoFocus className="uppercase" />
+            </UiField>
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
       {/* Modal for Bulk Category Change */}
-      <AnimatePresence>
-        {showBulkCategoryModal && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-[150] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-2xl w-full max-w-md p-6 border border-slate-300 shadow-2xl space-y-4 relative animate-in zoom-in-95 duration-200"
-            >
-              <div>
-                <h3 className="text-medio font-bold text-slate-850">Cambiar la categoría</h3>
-                <p className="text-cuerpo text-slate-500 mt-1">
-                  Se modificará la categoría de {selectedIds.length} productos seleccionados.
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <label className="block text-chico font-semibold text-slate-600">Elegí la categoría nueva</label>
-                <select 
-                  value={selectedBulkCategory} 
-                  onChange={(e) => setSelectedBulkCategory(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 outline-none focus:border-rose-500 transition-all cursor-pointer"
-                >
-                  <option value="">Selecciona una categoría...</option>
-                  {categories.map((cat: any) => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="pt-4 border-t border-slate-200 flex gap-3">
-                <button 
-                  onClick={handleBulkUpdateCategory}
-                  className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md active:scale-95 transition-all cursor-pointer"
-                >
-                  Aplicar Cambios
-                </button>
-                <button 
-                  onClick={() => {
-                    setShowBulkCategoryModal(false);
-                    setSelectedBulkCategory('');
-                  }}
-                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs uppercase tracking-wider rounded-xl active:scale-95 transition-all cursor-pointer"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Cambiar la categoría de los seleccionados (etapa 3: ventana común) */}
+      <Modal
+        open={showBulkCategoryModal}
+        onClose={() => { setShowBulkCategoryModal(false); setSelectedBulkCategory(''); }}
+        title="Cambiar la categoría"
+        description={`De ${selectedIds.length} ${selectedIds.length === 1 ? 'producto seleccionado' : 'productos seleccionados'}`}
+        size="chico"
+        confirmLabel="Aplicar"
+        confirmDisabled={!selectedBulkCategory}
+        onConfirm={handleBulkUpdateCategory}
+      >
+        <UiField label="Categoría nueva">
+          <Select value={selectedBulkCategory} onChange={(e) => setSelectedBulkCategory(e.target.value)} autoFocus>
+            <option value="">Elegí una categoría…</option>
+            {categories.map((cat: any) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+          </Select>
+        </UiField>
+      </Modal>
 
       {/* Floating bulk actions for selected items */}
       <AnimatePresence>
@@ -1744,47 +1650,30 @@ export default function ProductsScreen() {
         )}
       </AnimatePresence>
 
-      {showRoundPrices && (
-        <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0, y: 15 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden"
-          >
-            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-2.5">
-              <div className="p-2 bg-rose-100 text-rose-700 rounded-xl"><ArrowUpCircle className="w-5 h-5" /></div>
-              <div>
-                <h2 className="text-base font-bold text-slate-800">Redondear precios</h2>
-                <p className="text-xs text-slate-500">Hacia arriba, a múltiplos de 10</p>
-              </div>
-            </div>
-            <div className="p-6 space-y-3 text-sm text-slate-700">
-              <p>Se redondean los precios de venta de <b>todos los productos activos</b>, siempre hacia arriba, para que no queden con decimales.</p>
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
-                <p className="flex justify-between"><span className="text-slate-500">$ 1.912,28</span> <b>$ 1.920</b></p>
-                <p className="flex justify-between"><span className="text-slate-500">$ 20.270,46</span> <b>$ 20.280</b></p>
-                <p className="flex justify-between"><span className="text-slate-500">$ 3.560</span> <b>$ 3.560 (sin cambios)</b></p>
-              </div>
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
-                El costo y el margen no se tocan: al subir el precio, el margen queda un poco más alto.
-              </p>
-            </div>
-            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
-              <button onClick={() => setShowRoundPrices(false)} className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                Cancelar
-              </button>
-              <button
-                onClick={handleRoundPrices}
-                disabled={isRoundingPrices}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 disabled:opacity-50"
-              >
-                {isRoundingPrices ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
-                Redondear precios
-              </button>
-            </div>
-          </motion.div>
+      {/* Redondear precios (etapa 3: ventana común) */}
+      <Modal
+        open={showRoundPrices}
+        onClose={() => setShowRoundPrices(false)}
+        title="Redondear precios"
+        description="Hacia arriba, a múltiplos de 10"
+        icon={ArrowUpCircle}
+        size="chico"
+        confirmLabel="Redondear precios"
+        onConfirm={handleRoundPrices}
+        confirmLoading={isRoundingPrices}
+      >
+        <div className="space-y-3">
+          <p>Se redondean los precios de venta de <b>todos los productos activos</b>, siempre hacia arriba, para que no queden con decimales.</p>
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 text-chico space-y-1 tabular-nums">
+            <p className="flex justify-between"><span className="text-slate-500">$ 1.912,28</span> <b>$ 1.920</b></p>
+            <p className="flex justify-between"><span className="text-slate-500">$ 20.270,46</span> <b>$ 20.280</b></p>
+            <p className="flex justify-between"><span className="text-slate-500">$ 3.560</span> <b>$ 3.560 (sin cambios)</b></p>
+          </div>
+          <p className="text-chico text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+            El costo y el margen no se tocan: al subir el precio, el margen queda un poco más alto.
+          </p>
         </div>
-      )}
+      </Modal>
 
       {showPdfPhotos && <PdfPhotosModal onClose={() => setShowPdfPhotos(false)} onSaved={() => loadProducts(true)} />}
 
