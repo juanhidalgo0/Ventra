@@ -125,3 +125,12 @@ const NOW = Date.now();
 
   console.log("store-groups: ok");
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Comparten solo el pago: nadie cambia de comercio
+{
+  const g = require("../functions/store-groups.js");
+  const grp = { members: ["AAAAAA", "BBBBBB"], payerUid: "AAAAAA", switchFrom: "none" };
+  if (g.canSwitch(grp, "AAAAAA", "BBBBBB") || g.canSwitchFrom(grp, "AAAAAA")) throw new Error("none no debería dejar cambiar");
+  if (!g.canSwitchFrom({ ...grp, switchFrom: "payer" }, "AAAAAA") || g.canSwitchFrom({ ...grp, switchFrom: "payer" }, "BBBBBB")) throw new Error("payer mal");
+  console.log("store-groups none: ok");
+}

@@ -239,6 +239,7 @@
         <select id="groupSwitch" style="width:100%;height:40px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:14px;background:#fff">
           <option value="any">Desde cualquier comercio del grupo</option>
           <option value="payer">Solo desde esta cuenta (la principal)</option>
+          <option value="none">No: cada comercio se maneja por separado (comparten solo el pago)</option>
         </select>
       </div>
       <div class="msg" id="groupMsg"></div>
@@ -477,9 +478,10 @@
               money(g.price) + ' ahora y el mes nuevo se suma desde tu vencimiento del ' + fdate(paidUntil) + '.';
           }
         }
-        $('groupText').textContent = g.isPayer
-          ? 'Pagás un solo plan por los ' + n + ' comercios: cada vez que se renueva esta cuenta, los demás quedan al día hasta la misma fecha. En la caja, el administrador cambia de comercio desde la barra de arriba.'
-          : 'Este comercio lo paga la cuenta principal de tu grupo. En la caja, el administrador cambia de comercio desde la barra de arriba.';
+        var sw = g.switchFrom === 'none' ? ' Cada comercio se maneja por separado: desde la caja no se entra al otro.' : ' En la caja, el administrador cambia de comercio desde la barra de arriba.';
+        $('groupText').textContent = (g.isPayer
+          ? 'Pagás un solo plan por los ' + n + ' comercios: cada vez que se renueva esta cuenta, los demás quedan al día hasta la misma fecha.'
+          : 'Este comercio lo paga la cuenta principal de tu grupo.') + sw;
         var box = $('groupStores'); box.innerHTML = '';
         g.stores.forEach(function(st){
           var row = document.createElement('div');
@@ -514,7 +516,7 @@
           box.appendChild(row);
         });
         $('groupCfg').classList.toggle('hidden', !g.isPayer);
-        $('groupSwitch').value = g.switchFrom === 'any' ? 'any' : 'payer';
+        $('groupSwitch').value = g.switchFrom === 'any' || g.switchFrom === 'none' ? g.switchFrom : 'payer';
       };
       if (!$('groupSwitch').onchange) $('groupSwitch').onchange = function(){
         var v = $('groupSwitch').value; $('groupSwitch').disabled = true;

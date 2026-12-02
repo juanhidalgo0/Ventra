@@ -9,7 +9,8 @@
 //    demás quedan pagas hasta la misma fecha (mirrorUntil). Las otras no se suscriben solas.
 //  - Cambiar de comercio sin salir: desde la caja (web o PC) el administrador ve los otros
 //    comercios del grupo y entra a cualquiera con un pase de un solo uso. switchFrom dice
-//    desde qué cuentas se puede: "any" (cualquiera del grupo) o "payer" (solo la principal).
+//    desde qué cuentas se puede: "any" (cualquiera del grupo), "payer" (solo la principal) o
+//    "none" (comparten solo el pago: por ejemplo socios que manejan cada uno su comercio).
 //    Cada comercio puede pedir un PIN para entrar (pins[uid], guardado con scrypt).
 //
 // Firestore:
@@ -56,6 +57,13 @@ function pinMatches(stored, pin) {
 function canSwitch(group, home, to) {
   if (!group || !Array.isArray(group.members)) return false;
   if (!group.members.includes(home) || !group.members.includes(to) || home === to) return false;
+  if (group.switchFrom === "none") return false;
+  return group.switchFrom === "any" || home === group.payerUid;
+}
+
+/** ¿Puede `home` usar el selector (ver los otros comercios)? Pura. */
+function canSwitchFrom(group, home) {
+  if (!group || !(group.members || []).includes(home) || group.switchFrom === "none") return false;
   return group.switchFrom === "any" || home === group.payerUid;
 }
 
@@ -146,7 +154,7 @@ async function listForSwitch(db, { home, current, logo }, admin) {
   const group = await groupOf(db, current);
   if (!group) return { ok: true, group: null, stores: [] };
   if (logo !== undefined && admin) await saveLogo(db, admin, group, current, logo).catch(() => {});
-  const allowed = group.members.includes(home) && (group.switchFrom === "any" || home === group.payerUid);
+  const allowed = canSwitchFrom(group, home);
   return {
     ok: true,
     group: { id: group.id, name: group.name || "Mis comercios", switchFrom: group.switchFrom || "payer" },
@@ -165,7 +173,8 @@ async function issueTicket(db, admin, { home, current, to, pin }) {
   const group = await groupOf(db, current);
   if (!group || !group.members.includes(home)) throw err(403, "Este comercio no está en un grupo con otros.");
   if (!canSwitch(group, home, to)) {
-    throw err(403, group.switchFrom === "payer" && home !== group.payerUid
+    throw err(403, group.switchFrom === "none" ? "En este grupo no se cambia de comercio desde la caja: comparten solo el pago."
+      : group.switchFrom === "payer" && home !== group.payerUid
       ? "En este grupo solo se cambia de comercio desde la cuenta principal."
       : "No podés entrar a ese comercio desde acá.");
   }
@@ -329,7 +338,7 @@ async function updateGroup(db, admin, groupId, { name, price, switchFrom, labels
   const upd = { updatedAt: admin.firestore.FieldValue.serverTimestamp() };
   if (name !== undefined) upd.name = cleanLabel(name, "Mis comercios");
   if (switchFrom !== undefined) {
-    if (!["any", "payer"].includes(switchFrom)) throw err(400, "Opción inválida");
+    if (!["any", "payer", "none"].includes(switchFrom)) throw err(400, "Opción inválida");
     upd.switchFrom = switchFrom;
   }
   if (labels && typeof labels === "object") {
@@ -383,7 +392,7 @@ function accountView(group, uid, emails = {}, logos = {}) {
 
 module.exports = {
   GROUPS, TICKET_MS, PIN_MAX_FAILS,
-  validPin, hashPin, makePin, pinMatches, canSwitch, needsPin, storesView, mirrorUntil, subscriptionAmount, validLogo,
+  validPin, hashPin, makePin, pinMatches, canSwitch, canSwitchFrom, needsPin, storesView, mirrorUntil, subscriptionAmount, validLogo,
   groupOf, listForSwitch, groupLogos, saveLogo, issueTicket, consumeTicket, mirrorPaidUntil,
   createGroup, addMember, removeMember, updateGroup, setPin, accountView,
 };

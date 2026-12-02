@@ -1703,7 +1703,8 @@
           '<div class="field"><label for="grPrice">Precio por mes de todo el grupo ($)</label><input id="grPrice" type="number" min="1" step="1" value="' + esc(g.price || '') + '" placeholder="Precio de lista"></div>' +
           '<div class="field full"><label for="grSwitch">¿Desde qué cuenta se puede cambiar de comercio?</label><select id="grSwitch">' +
             '<option value="any"' + (g.switchFrom === 'any' ? ' selected' : '') + '>Desde cualquier comercio del grupo</option>' +
-            '<option value="payer"' + (g.switchFrom !== 'any' ? ' selected' : '') + '>Solo desde la cuenta principal (la que paga)</option></select></div>' +
+            '<option value="payer"' + (g.switchFrom !== 'any' && g.switchFrom !== 'none' ? ' selected' : '') + '>Solo desde la cuenta principal (la que paga)</option>' +
+            '<option value="none"' + (g.switchFrom === 'none' ? ' selected' : '') + '>No se cambia: comparten solo el pago</option></select></div>' +
         '</div>' +
         '<div class="list" style="margin-top:10px">' + rows + '</div>' +
         '<div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn primary" id="grSave">Guardar grupo</button></div>' +
