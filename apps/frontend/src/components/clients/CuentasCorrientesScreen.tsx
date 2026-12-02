@@ -72,7 +72,7 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
   value: any; onChange: (patch: any) => void; isNew: boolean; fiscal: boolean; delivery: boolean; invoicing: boolean; localities: string[]; isOwner: boolean; sellers: ClientSeller[];
 }) {
   const addresses = parseClientAddresses(value.addresses).length;
-  const extras = [value.email && 'email', value.authorizedPickups && 'autorizados', invoicing && value.monthlyInvoice && 'factura del mes', addresses && `${addresses} ${addresses === 1 ? 'dirección' : 'direcciones'}`].filter(Boolean) as string[];
+  const extras = [value.email && 'email', value.authorizedPickups && 'autorizados', invoicing && value.monthlyInvoice && 'factura del mes', value.printA5 && 'hoja A5', addresses && `${addresses} ${addresses === 1 ? 'dirección' : 'direcciones'}`].filter(Boolean) as string[];
   const [more, setMore] = useState(false);
   const trade = hasTradeList();
   return (
@@ -189,7 +189,7 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
           className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left cursor-pointer hover:bg-slate-50 rounded-xl">
           <span className="min-w-0">
             <span className="block text-[12.5px] font-bold text-slate-800">Más datos</span>
-            <span className="block text-[11.5px] text-slate-500 truncate">{extras.length ? extras.join(' · ') : `Email, autorizados a retirar${invoicing ? ', factura del mes' : ''}${fiscal ? ', otras direcciones' : ''}`}</span>
+            <span className="block text-[11.5px] text-slate-500 truncate">{extras.length ? extras.join(' · ') : `Email, autorizados a retirar, hoja A5${invoicing ? ', factura del mes' : ''}${fiscal ? ', otras direcciones' : ''}`}</span>
           </span>
           <ChevronDown className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${more ? 'rotate-180' : ''}`} />
         </button>
@@ -214,6 +214,13 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
                 </span>
               </label>
             )}
+            <label className="flex items-start gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 cursor-pointer">
+              <input type="checkbox" checked={!!value.printA5} onChange={(e) => onChange({ printA5: e.target.checked })} className="mt-0.5 w-4 h-4 accent-rose-600" />
+              <span>
+                <span className="block text-[13px] font-bold text-slate-800">Imprimirle siempre en hoja A5</span>
+                <span className="block text-[12px] text-slate-500">Para los que compran para revender: al cobrarle sale la hoja A5 con los precios grandes, en vez del ticket chico.</span>
+              </span>
+            </label>
             {fiscal && <ClientAddressesEditor value={value.addresses} onChange={(addresses) => onChange({ addresses })} />}
           </div>
         )}
@@ -286,6 +293,7 @@ export default function CuentasCorrientesScreen() {
     cuit: '',
     ivaCondition: 'CONSUMIDOR_FINAL',
     monthlyInvoice: false,
+    printA5: false,
     addresses: [] as any[],
     discounts: [] as any[],
     sellerId: null as string | null,
@@ -350,6 +358,7 @@ export default function CuentasCorrientesScreen() {
         ...(fiscalFields ? {
           ...(usesDelivery ? { locality: newClient.locality.trim() || null } : {}),
           monthlyInvoice: !!newClient.monthlyInvoice,
+          printA5: !!newClient.printA5,
           cuit: newClient.cuit.replace(/\D/g, '') || null,
           ivaCondition: newClient.ivaCondition || 'CONSUMIDOR_FINAL',
           addresses: newClient.addresses,
@@ -357,7 +366,7 @@ export default function CuentasCorrientesScreen() {
       };
       await api.post('/clients', payload);
       setShowAddModal(false);
-      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, addresses: [], discounts: [], sellerId: null });
+      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, printA5: false, addresses: [], discounts: [], sellerId: null });
       loadClients();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Error al registrar el cliente. Verifique que el DNI no esté duplicado.');
@@ -390,6 +399,7 @@ export default function CuentasCorrientesScreen() {
         ...(fiscalFields ? {
           ...(usesDelivery ? { locality: editingClient.locality?.trim() || null } : {}),
           monthlyInvoice: !!editingClient.monthlyInvoice,
+          printA5: !!editingClient.printA5,
           cuit: String(editingClient.cuit || '').replace(/\D/g, '') || null,
           ivaCondition: editingClient.ivaCondition || 'CONSUMIDOR_FINAL',
           ...(editingClient.addresses !== undefined ? { addresses: editingClient.addresses } : {}),

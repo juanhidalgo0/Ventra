@@ -27,6 +27,7 @@ import { methodLabel } from '../../utils/paymentMethods';
 import { useAuthStore } from '../../stores/authStore';
 import { hasFeature } from '../../stores/businessStore';
 import SalesNotePreview from './SalesNotePreview';
+import SaleA5Preview from './SaleA5Sheet';
 import ExportButtons from '../common/ExportButtons';
 import { PageHeader, StatCard, Segmented, ui } from '../ui/Page';
 import { Chip } from '../ui/StatusChip';
@@ -55,6 +56,8 @@ export default function HistorialScreen() {
   const localities = Array.from(new Set(clients.map((c: any) => (c.locality || '').trim()).filter(Boolean))).sort() as string[];
   /** Distribuidora: venta cuya nota de venta / remito se está viendo */
   const [noteSale, setNoteSale] = useState<any | null>(null);
+  /** Hoja A5 de una venta (precios grandes, para revendedores) */
+  const [a5Sale, setA5Sale] = useState<any | null>(null);
   
   // Date Filters
   const [filterMode, setFilterMode] = useState<'month' | 'day' | 'range'>('month');
@@ -605,6 +608,13 @@ export default function HistorialScreen() {
                                       >
                                         <Printer className="w-3.5 h-3.5" /> Imprimir ticket
                                       </button>
+                                      <button
+                                        onClick={() => setA5Sale(sale)}
+                                        className="flex items-center gap-1.5 py-2 px-4 rounded-xl border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-nota font-bold uppercase tracking-tight transition-all active:scale-[0.98]"
+                                        title="Los datos del ticket en una hoja A5 con los precios grandes"
+                                      >
+                                        <FileText className="w-3.5 h-3.5" /> Hoja A5
+                                      </button>
                                       {usesDelivery && (
                                         <button
                                           onClick={() => setNoteSale(sale)}
@@ -718,6 +728,7 @@ export default function HistorialScreen() {
         )}
       </div>
     {noteSale && <SalesNotePreview sale={noteSale} paymentLabel={paymentLabelOf(noteSale)} onClose={() => setNoteSale(null)} />}
+    {a5Sale && <SaleA5Preview sale={a5Sale} onClose={() => setA5Sale(null)} />}
     </div>
   );
 }

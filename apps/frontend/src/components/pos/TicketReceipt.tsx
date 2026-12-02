@@ -193,6 +193,10 @@ export default function TicketReceipt({ createdSale, storeName, invoice, invoice
               <span style={{ width: '28%', textAlign: 'right' }}>{formatPrice(esA ? neto(item) : item.total)}</span>
             </div>
             {esA && item.rate ? <div style={{ fontSize: '6.5pt', color: '#444' }}>IVA {String(item.rate).replace('.', ',')}%</div> : null}
+            {/* Descuento de este producto (promo o puesto a mano): el importe de arriba ya lo tiene restado */}
+            {Number(item.discount) > 0.004 && (
+              <div style={{ fontSize: '7pt' }}>Desc. −{formatPrice(Number(item.discount))}</div>
+            )}
             {Number(item.packSize) > 1 && (
               <div style={{ fontSize: '7pt' }}>
                 {(Number(item.quantity) / Number(item.packSize)).toLocaleString('es-AR', { maximumFractionDigits: 2 })} bulto(s) x{item.packSize}

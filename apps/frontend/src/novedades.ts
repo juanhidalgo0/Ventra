@@ -34,6 +34,33 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.131',
+    fecha: '2026-12-02',
+    items: [
+      {
+        tipo: 'nuevo',
+        titulo: 'Hoja A5 con los precios grandes',
+        detalle: 'Al terminar una venta, F7 imprime una hoja A5 con los precios bien grandes, ideal para los que compran para revender. También está en el historial de la caja y en Historial de Ventas. Si un cliente la quiere siempre, activalo en su ficha (Más datos) y sale sola al cobrarle.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Descuento a un solo producto',
+        detalle: 'En el ticket, tocá "Descuento" abajo del producto que quieras y poné un % o un monto en $. Baja solo ese producto, y el ticket y la hoja A5 muestran cuánto se descontó. Si no querés que se hagan descuentos a mano, apagalo en Configuración → Caja y cobro.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'Venta rápida con descuento',
+        detalle: 'En la Venta rápida (F1) tocá "Agregar descuento" para bajarle un % o un monto antes de sumarla al ticket.',
+        plan: 'caja',
+        pedido: true,
+      },
+    ],
+  },
+  {
     version: '1.0.130',
     fecha: '2026-12-02',
     items: [

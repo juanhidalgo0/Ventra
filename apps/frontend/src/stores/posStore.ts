@@ -30,6 +30,8 @@ export interface CartItem {
   imageUrl?: string;
   /** Gastronomía: aclaración del ítem ("sin cebolla"), va en la comanda y en el ticket */
   note?: string;
+  /** Descuento puesto a mano a este producto: % de su precio o $ sobre el renglón (ver lineDiscountAmount) */
+  lineDiscount?: { mode: 'PCT' | 'FIXED'; value: number };
   /** Gastronomía: pizza mitad y mitad (cada mitad, con el precio entero de su pizza) */
   half?: { a: string; b: string; pa: number; pb: number };
   /**
@@ -55,6 +57,19 @@ export const packDiscountOf = (product: any) => {
  * una unidad por bulto. El precio: con % de descuento, sus unidades con el %; si no, el precio del
  * bulto; sin ninguno, lo mismo que sus unidades sueltas. (Precio minorista: el del cliente, packForClient.)
  */
+/**
+ * Cuánto se descuenta de un renglón con descuento a mano: % de su precio o $ sobre el renglón
+ * entero (nunca más que lo que vale). Va como descuento del renglón, igual que una promo: el ticket
+ * lo muestra tachado y la venta lo guarda en sale_items.discount.
+ */
+export function lineDiscountAmount(item: { price: number; quantity: number; lineDiscount?: { mode: 'PCT' | 'FIXED'; value: number }; isReturn?: boolean }): number {
+  const d = item.lineDiscount;
+  if (!d || !(d.value > 0) || item.isReturn) return 0;
+  const gross = Math.max(0, (Number(item.price) || 0) * (Number(item.quantity) || 0));
+  const amount = d.mode === 'PCT' ? gross * Math.min(d.value, 100) / 100 : Math.min(d.value, gross);
+  return Math.round(amount * 100) / 100;
+}
+
 export function packOf(product: any, bulkEnabled: boolean): { size: number; price: number } | null {
   const size = Math.round(Number(product?.unitsPerPack) || 1);
   if (!bulkEnabled || size <= 1) return null;
@@ -115,6 +130,8 @@ interface POSState {
   addPackToCart: (product: any, pack: { size: number; price: number }, packs?: number) => void;
   /** Distribuidora: pasa un renglón de bultos a unidades sueltas o al revés, con la misma cantidad */
   switchPackMode: (cartKey: string, pack: { size: number; price: number } | null) => void;
+  /** Descuento a mano de un solo producto del ticket (null lo saca) */
+  setLineDiscount: (cartKey: string, discount: { mode: 'PCT' | 'FIXED'; value: number } | null) => void;
   addPromoToCart: (promo: any, productsList?: any[], customSelectedMetadata?: { productId: string; name: string; price: number; quantity: number }[]) => void;
   applySuggestedPromo: (promo: any, productsList?: any[]) => void;
   removeFromCart: (productId: string) => void;
@@ -825,6 +842,13 @@ export const usePOSStore = create<POSState>()(
   },
 
   removeFromCart: (cartKey) => set((state) => ({ cart: state.cart.filter((i) => i.cartKey !== cartKey) })),
+  setLineDiscount: (cartKey, discount) => set((state) => ({
+    cart: state.cart.map((i) => {
+      if (i.cartKey !== cartKey) return i;
+      const { lineDiscount: _drop, ...rest } = i;
+      return discount && discount.value > 0 ? { ...rest, lineDiscount: { mode: discount.mode, value: discount.value } } : rest;
+    }),
+  })),
 
   updateQuantity: (cartKey, quantity) => set((state) => {
     const roundedQty = parseFloat(Number(quantity).toFixed(3));
@@ -1088,6 +1112,12 @@ export const usePOSStore = create<POSState>()(
       }
     });
 
+    // 3. Descuentos puestos a mano a un producto
+    cart.filter(item => !item.isPromo && !item.half).forEach(item => {
+      const d = lineDiscountAmount(item);
+      if (d > 0) applied.push({ name: `Descuento ${item.name}${item.lineDiscount?.mode === 'PCT' ? ` (${item.lineDiscount.value}%)` : ''}`, discount: d });
+    });
+
     return applied;
   },
 
@@ -1126,7 +1156,7 @@ export const usePOSStore = create<POSState>()(
       } else {
         // Venta rápida con nombre propio (código escaneado que no estaba cargado) y cargos por servicio: la venta los guarda así
         const named = (item.productId === 'VENTA_RAPIDA' && item.name && item.name !== 'VENTA RÁPIDA') || (item.productId === 'SERVICIO' && item.name) ? item.name : undefined;
-        addExplodedItem(item.productId, item.quantity, discountsMap[item.productId] || 0, item.price, item.categoryId, item.packSize, named);
+        addExplodedItem(item.productId, item.quantity, (discountsMap[item.productId] || 0) + lineDiscountAmount(item), item.price, item.categoryId, item.packSize, named);
       }
     });
 

@@ -46,7 +46,7 @@ export function saveBlob(blob: Blob, filename: string) {
  * con paper = true para la pantalla (cada hoja con `data-sheet`) y false para imprimir.
  */
 export default function DocumentPreview({
-  title, subtitle, options, option, onOption, render, fileName, whatsapp, onClose, loading, notice, printable = true,
+  title, subtitle, options, option, onOption, render, fileName, whatsapp, onClose, loading, notice, printable = true, fixedPaper,
 }: {
   title: string;
   subtitle?: string;
@@ -64,10 +64,13 @@ export default function DocumentPreview({
   notice?: ReactNode;
   /** false: todavía no hay nada para imprimir (los botones quedan apagados) */
   printable?: boolean;
+  /** Hoja de tamaño fijo (la A5 de la venta): no muestra A4/A5 ni cambia lo guardado en la PC */
+  fixedPaper?: 'A4' | 'A5';
 }) {
   const [busy, setBusy] = useState<'print' | 'pdf' | 'wa' | null>(null);
   // A4 o A5: se elige acá y queda guardado en esta PC (también para las notas que salen sin vista previa)
-  const [paper, setPaper] = usePaperSize();
+  const [savedPaper, setPaper] = usePaperSize();
+  const paper = fixedPaper || savedPaper;
   const [zoom, setZoom] = useState(1);
   const bodyRef = useRef<HTMLDivElement>(null);
   const sheetsRef = useRef<HTMLDivElement>(null);
@@ -207,7 +210,7 @@ export default function DocumentPreview({
             {busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />} <span className="hidden sm:inline">Guardar</span> PDF
           </button>
           <span className="flex-1" />
-          <div className="flex items-center gap-2 shrink-0" title="Tamaño de la hoja: queda guardado en esta PC">
+          {fixedPaper ? <span className="shrink-0 px-3 h-8 inline-flex items-center rounded-lg bg-slate-100 border border-slate-200 text-[12.5px] font-bold text-slate-700">Hoja {fixedPaper}</span> : <div className="flex items-center gap-2 shrink-0" title="Tamaño de la hoja: queda guardado en esta PC">
             <span className="hidden md:inline text-[12px] font-semibold text-slate-500">Hoja</span>
             <div className="flex p-1 rounded-xl bg-slate-100 border border-slate-200">
               {(['A4', 'A5'] as const).map((s) => (
@@ -217,7 +220,7 @@ export default function DocumentPreview({
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <button onClick={print} disabled={loading || !!busy || !printable} className={`${btn} bg-slate-900 hover:bg-slate-800 text-white sm:min-w-[150px]`}>
             {busy === 'print' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} Imprimir
             <kbd className="hidden sm:inline ml-1 text-[10.5px] font-mono bg-white/15 px-1.5 py-0.5 rounded">Enter</kbd>

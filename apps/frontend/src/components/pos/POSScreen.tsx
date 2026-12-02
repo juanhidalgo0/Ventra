@@ -12,7 +12,8 @@ import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/on
 import { useAutoTour } from '../common/tour/GuidedTour';
 import { useWorkRole } from '../../services/workRole';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { usePOSStore, packOf, packForClient, tradeUnitOf, type CartItem , WALK_IN_TRADE } from '../../stores/posStore';
+import { usePOSStore, packOf, packForClient, tradeUnitOf, lineDiscountAmount, type CartItem , WALK_IN_TRADE } from '../../stores/posStore';
+import { isPosDiscountsOn } from '../../utils/posDiscounts';
 import { useAuthStore } from '../../stores/authStore';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -2122,6 +2123,19 @@ export default function POSScreen() {
   // La línea que se acaba de agregar (o sumar) se marca un instante y queda a la vista
   const prevCartQtyRef = useRef<Map<string, number> | null>(null);
   const [flashCartKey, setFlashCartKey] = useState<string | null>(null);
+  /** Descuento a mano de un producto del ticket: qué renglón se está editando y lo escrito */
+  const [discEdit, setDiscEdit] = useState<{ key: string; mode: 'PCT' | 'FIXED'; value: string } | null>(null);
+  const posDiscountsOn = isPosDiscountsOn();
+  const applyDiscEdit = () => {
+    if (!discEdit) return;
+    const raw = discEdit.value.trim();
+    const value = Number(discEdit.mode === 'FIXED' ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(',', '.'));
+    if (raw && (!Number.isFinite(value) || value < 0)) { toast.error('Escribí un número'); return; }
+    if (discEdit.mode === 'PCT' && value >= 100) { toast.error('El descuento tiene que ser menor al 100%'); return; }
+    usePOSStore.getState().setLineDiscount(discEdit.key, value > 0 ? { mode: discEdit.mode, value } : null);
+    setDiscEdit(null);
+    focusSearch();
+  };
   useEffect(() => {
     const prev = prevCartQtyRef.current;
     const next = new Map<string, number>(cart.map((i: any) => [i.cartKey, Number(i.quantity) || 0]));
@@ -3277,7 +3291,11 @@ export default function POSScreen() {
                 <AnimatePresence initial={false}>
                   {cart.map((item) => {
                     const isPromo = item.isPromo;
-                    const discount = discountsMap[item.productId] || 0;
+                    // Promos del producto + el descuento a mano de este renglón
+                    const manualOff = lineDiscountAmount(item);
+                    const discount = (discountsMap[item.productId] || 0) + manualOff;
+                    // Apagado en Configuración: no se ofrece, pero un descuento ya puesto se ve y se puede sacar
+                    const canDiscount = !item.isReturn && !item.isPromo && !item.half && (posDiscountsOn || !!item.lineDiscount);
                     
                     let originalTotal = item.price * item.quantity;
                     let promoTotal = originalTotal - discount;
@@ -3367,6 +3385,42 @@ export default function POSScreen() {
                               </div>
                             );
                           })()}
+                          {/* Descuento a mano solo de este producto: % de su precio o $ sobre el renglón */}
+                          {canDiscount && (discEdit?.key === item.cartKey ? (
+                            <div className="mt-1.5 flex items-center gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
+                              <div className="flex rounded-lg border border-emerald-300 dark:border-emerald-800 overflow-hidden shrink-0">
+                                {(['PCT', 'FIXED'] as const).map((m) => (
+                                  <button key={m} type="button" onClick={() => setDiscEdit({ ...discEdit, mode: m })}
+                                    className={`w-7 h-7 text-[12px] font-black cursor-pointer ${discEdit.mode === m ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300'}`}>
+                                    {m === 'PCT' ? '%' : '$'}
+                                  </button>
+                                ))}
+                              </div>
+                              <input autoFocus inputMode="decimal" value={discEdit.value}
+                                onChange={(e) => setDiscEdit({ ...discEdit, value: e.target.value.replace(/[^\d.,]/g, '') })}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); applyDiscEdit(); }
+                                  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setDiscEdit(null); focusSearch(); }
+                                }}
+                                placeholder={discEdit.mode === 'PCT' ? '10' : '500'}
+                                aria-label={discEdit.mode === 'PCT' ? `Porcentaje de descuento de ${item.name}` : `Descuento en pesos de ${item.name}`}
+                                className="w-16 h-7 px-2 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-[13px] font-bold tabular-nums text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-400" />
+                              <button type="button" onClick={applyDiscEdit} className="h-7 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-bold cursor-pointer">Aplicar</button>
+                              <button type="button" onClick={() => { setDiscEdit(null); focusSearch(); }} className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Cancelar"><X className="w-3.5 h-3.5" /></button>
+                            </div>
+                          ) : item.lineDiscount ? (
+                            <div className="mt-1 flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap" onPointerDown={(e) => e.stopPropagation()}>
+                              {/* Corto para que entre en un ticket angosto: el precio tachado ya muestra cuánto bajó */}
+                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50" title={`Descuento −${formatPrice(manualOff)}`}>−{item.lineDiscount.mode === 'PCT' ? `${String(item.lineDiscount.value).replace('.', ',')}%` : formatPrice(item.lineDiscount.value)}</span>
+                              <button type="button" onClick={() => setDiscEdit({ key: item.cartKey, mode: item.lineDiscount!.mode, value: String(item.lineDiscount!.value).replace('.', ',') })} className="hover:underline cursor-pointer">Cambiar</button>
+                              <button type="button" onClick={() => { usePOSStore.getState().setLineDiscount(item.cartKey, null); focusSearch(); }} className="p-0.5 rounded text-emerald-700/70 hover:text-rose-600 cursor-pointer" title="Sacar el descuento" aria-label={`Sacar el descuento de ${item.name}`}><X className="w-3 h-3" /></button>
+                            </div>
+                          ) : (
+                            <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setDiscEdit({ key: item.cartKey, mode: 'PCT', value: '' })}
+                              className="mt-1 text-[11px] font-semibold text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer leading-none opacity-70 group-hover:opacity-100">
+                              Descuento
+                            </button>
+                          ))}
                         </div>
 
                         {/* Quantity Selector - Compact Horizontal */}

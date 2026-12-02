@@ -497,6 +497,7 @@ model Client {
   creditLimit Float? @map("credit_limit")
   // Se le factura todo junto a fin de mes (escuelas, organismos): sus ventas no se facturan una por una
   monthlyInvoice Boolean @default(false) @map("monthly_invoice")
+  printA5        Boolean @default(false) @map("print_a5") // Revendedores: al cobrarle sale la hoja A5 con precios grandes
   // Otras direcciones del mismo cliente (cada escuela del ministerio): JSON [{ id, name, address, locality }]
   addresses String?
   authorizedPickups String? @map("authorized_pickups")

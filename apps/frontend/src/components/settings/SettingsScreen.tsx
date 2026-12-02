@@ -34,6 +34,7 @@ import { SETTINGS_SECTIONS, FEATURE_GROUPS, normalizeSettingsTab, type SettingsT
 import { posAnimationsOn, setPosAnimations } from '../pos/cartFx';
 import { SectionHeader, SettingsCard, GroupLabel, SettingRow, ToggleRow, Field, DangerAction, inputCls, toastSaved } from './SettingsUI';
 import { undoable } from '../../utils/undo';
+import { isPosDiscountsOn } from '../../utils/posDiscounts';
 
 const RESTORE_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -101,6 +102,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   });
   // Consumo de empleados: sin cargo, solo descuenta stock (ver sales.service createEmployeeConsumption)
   const [employeeConsumption, setEmployeeConsumption] = useState(() => localStorage.getItem('employee_consumption') === '1');
+  const [posDiscounts, setPosDiscounts] = useState(() => isPosDiscountsOn());
   // Cierre a ciegas: los empleados cuentan sin ver lo esperado ni la diferencia (ver utils/blindClose)
   const [blindClose, setBlindClose] = useState(() => localStorage.getItem('cash_blind_close') === '1');
   const [blindCloseZ, setBlindCloseZ] = useState(() => localStorage.getItem('cash_blind_close_z') === '1');
@@ -844,6 +846,12 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       description={<>Lo que vos o tus empleados consumen del negocio: descuenta el stock y no toca la caja. Al cobrar aparece el botón &quot;Consumo propio&quot;. <a href="#/employee-consumption" className="text-rose-700 font-semibold hover:underline">Ver consumos</a></>}
                       checked={employeeConsumption}
                       onChange={saveToggle(setEmployeeConsumption, 'employee_consumption', '01')}
+                    />
+                    <ToggleRow
+                      title="Descuentos en la caja"
+                      description='Al lado de cada producto del ticket aparece "Descuento" para bajarle el precio en % o $, y la Venta rápida también deja poner descuento. Apagado, nadie puede hacer descuentos a mano.'
+                      checked={posDiscounts}
+                      onChange={saveToggle(setPosDiscounts, 'pos_line_discounts', '01')}
                     />
 
                     <GroupLabel>Ventri</GroupLabel>

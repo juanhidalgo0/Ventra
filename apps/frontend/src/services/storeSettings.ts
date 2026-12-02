@@ -60,6 +60,8 @@ const SHARED: Record<string, string> = {
   earnings_division_partners: 'earnings_division_partners',
   /** Los empleados pueden registrar su consumo (sin cargo, solo descuenta stock): '1' / '0' */
   employee_consumption: 'employee_consumption',
+  /** Descuentos a mano en la caja (por producto y en la Venta rápida): '1' / '0', prendido de entrada (ver utils/posDiscounts) */
+  pos_line_discounts: 'pos_line_discounts',
   /** Fondo inicial de la caja en pesos: queda siempre en el cajón (lo carga el dueño) */
     cash_opening_float: 'cash_opening_float',
   /** Cierre de caja a ciegas para los empleados: no ven lo esperado ni la diferencia ('1' / '0', ver utils/blindClose) */

@@ -2,14 +2,18 @@ import { useState, useEffect, useRef } from 'react';
 import { methodLabel } from '../../utils/paymentMethods';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
-import { X, ShoppingBag, RefreshCw, Clock, ArrowRight, User, CornerDownRight, Receipt, History, Search, Calendar, Printer } from 'lucide-react';
+import { X, ShoppingBag, RefreshCw, Clock, ArrowRight, User, CornerDownRight, Receipt, History, Search, Calendar, Printer, FileText } from 'lucide-react';
 import { reprintSaleTicket } from '../../utils/reprintSale';
+import SaleA5Preview from './SaleA5Sheet';
 
 export default function HistorialModal({ sessionId, onClose }: { sessionId?: string; onClose: () => void }) {
   const [sales, setSales] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'sales' | 'returns'>('sales');
   const [isLoading, setIsLoading] = useState(true);
   const [selectedSale, setSelectedSale] = useState<any | null>(null);
+  const [a5Sale, setA5Sale] = useState<any | null>(null);
+  const a5Open = useRef(false);
+  a5Open.current = !!a5Sale;
   const [searchTerm, setSearchTerm] = useState('');
   const [filterHour, setFilterHour] = useState('');
   const [filterMethod, setFilterMethod] = useState('ALL');
@@ -42,6 +46,7 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (a5Open.current) return; // la hoja A5 se cierra sola con Esc
         e.preventDefault();
         onClose();
       }
@@ -374,13 +379,23 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
                     ))}
                   </div>
                   {/* El cliente perdió el ticket: se vuelve a imprimir (con la factura si se facturó) */}
-                  <button
-                    type="button"
-                    onClick={() => reprintSaleTicket(selectedSale)}
-                    className="mt-3 w-full h-10 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <Printer className="w-4 h-4" /> Imprimir ticket
-                  </button>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => reprintSaleTicket(selectedSale)}
+                      className="h-10 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <Printer className="w-4 h-4" /> Imprimir ticket
+                    </button>
+                    {/* Precios grandes, para los que revenden */}
+                    <button
+                      type="button"
+                      onClick={() => setA5Sale(selectedSale)}
+                      className="h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-4 h-4" /> Hoja A5
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -394,6 +409,7 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
           <button onClick={onClose} className="btn-secondary px-4 py-2 text-xs">Cerrar Historial</button>
         </div>
       </MotionDiv>
+      {a5Sale && <SaleA5Preview sale={a5Sale} onClose={() => setA5Sale(null)} />}
     </MotionDiv>
   );
 }

@@ -7,6 +7,7 @@ import { X, Banknote, CreditCard, Smartphone, Shuffle, Check, Printer, CornerDow
 import InvoiceModal, { nombreComprobante, numeroComprobante, qrImagen } from './InvoiceModal';
 import TicketReceipt from './TicketReceipt';
 import SalesNotePreview from './SalesNotePreview';
+import SaleA5Preview, { printSaleA5 } from './SaleA5Sheet';
 import { canPrintSilently, getAutoPrintInvoice, printSilently, printFailMessage } from '../../utils/ticketPrinter';
 import { ticketPrintCss } from '../../utils/ticketLook';
 import { MangoIcon } from '../common/MangoLogo';
@@ -211,6 +212,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   const [bigPreview, setBigPreview] = useState(false);
   // Distribuidora: vista previa de la nota de venta y el remito
   const [showSalesNote, setShowSalesNote] = useState(false);
+  /** Hoja A5 de la venta (precios grandes, para revendedores) */
+  const [showA5, setShowA5] = useState(false);
    const [createdSale, setCreatedSale] = useState<any>(null);
 
   const [surcharges, setSurcharges] = useState<any[]>([]);
@@ -220,8 +223,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
 
   /** Recargo puesto a mano al cobrar: monto fijo o porcentaje sobre el ticket, con motivo opcional */
   const [manualSurcharge, setManualSurcharge] = useState<ManualSurcharge | null>(null);
-  const [surchargeEditor, setSurchargeEditor] = useState<{ mode: 'FIXED' | 'PCT'; value: string; reason: string } | null>(null);
-  // Cargos por servicio (barra, armado, envío): renglones con nombre y monto, sin stock ni costo
+  const [surchargeEditor, setSurchargeEditor] = useState<{ mode: 'FIXED' | 'PCT'; value: string; reason: string } | null>(null);  // Cargos por servicio (barra, armado, envío): renglones con nombre y monto, sin stock ni costo
   const [services, setServices] = useState<ServiceCharge[]>([]);
   const [serviceEditor, setServiceEditor] = useState<{ index: number | null; name: string; amount: string } | null>(null);
   /** Redondeo del total ($12.380 → $12.300 o $12.400): se recalcula si cambia el ticket o el medio */
@@ -597,7 +599,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   useEffect(() => {
     if (!showSuccess) return;
     const handleSuccessKeys = (e: KeyboardEvent) => {
-      if (showSalesNote) return; // la vista previa de la nota maneja sus teclas
+      if (showSalesNote || showA5) return; // la vista previa de la hoja maneja sus teclas
       if (bigPreview) {
         if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); setBigPreview(false); }
         return;
@@ -608,6 +610,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
       } else if (e.key === 'F8' && salesNoteEnabled) {
         e.preventDefault();
         handlePrintSalesNote();
+      } else if (e.key === 'F7') {
+        e.preventDefault();
+        setShowA5(true);
       } else if (e.key === 'Enter') {
         e.preventDefault();
         handleNewSale();
@@ -618,7 +623,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
     };
     window.addEventListener('keydown', handleSuccessKeys);
     return () => window.removeEventListener('keydown', handleSuccessKeys);
-  }, [showSuccess, createdSale, fiscalEnabled, showInvoice, invoice, bigPreview, autoInvoice, showSalesNote]);
+  }, [showSuccess, createdSale, fiscalEnabled, showInvoice, invoice, bigPreview, autoInvoice, showSalesNote, showA5]);
 
   /**
    * Manda el ticket a la impresora y avisa qué pasó.
@@ -690,6 +695,19 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   const handlePrintSalesNote = () => {
     if (createdSale) setShowSalesNote(true);
   };
+  /** Hoja A5 con precios grandes (revendedores): F7, o sola si el cliente la tiene marcada en su ficha */
+  const a5Printed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!showSuccess || !createdSale || practice || isDebtPayment) return;
+    const client = createdSale.client || (selectedClientId ? usePOSStore.getState().clients?.find((c: any) => c.id === selectedClientId) : null);
+    if (!client?.printA5 || a5Printed.current === String(createdSale.id)) return;
+    a5Printed.current = String(createdSale.id);
+    const aviso = toast.loading('Imprimiendo la hoja A5...');
+    printSaleA5({ ...createdSale, client })
+      .then(() => toast.success('Hoja A5 enviada a la impresora', { id: aviso, duration: 2500 }))
+      .catch(() => toast.error('No se pudo imprimir la hoja A5 (F7 para reintentar)', { id: aviso, duration: 6000 }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showSuccess, createdSale]);
 
   /**
    * Consumo propio del empleado (sin cargo): descuenta el stock y no toca la caja. Queda a nombre
@@ -1043,7 +1061,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           )}
 
           {/* Action buttons */}
-          <div className={`grid ${(fiscalEnabled ? 1 : 0) + (salesNoteEnabled ? 1 : 0) === 2 ? 'grid-cols-4 max-w-2xl' : fiscalEnabled || salesNoteEnabled ? 'grid-cols-3 max-w-lg' : 'grid-cols-2 max-w-sm'} gap-3 mx-auto`}>
+          <div className={`grid ${(fiscalEnabled ? 1 : 0) + (salesNoteEnabled ? 1 : 0) === 2 ? 'grid-cols-5 max-w-3xl' : fiscalEnabled || salesNoteEnabled ? 'grid-cols-4 max-w-2xl' : 'grid-cols-3 max-w-lg'} gap-3 mx-auto`}>
             {fiscalEnabled && (
               invoice ? (
                 // Ya facturada: el comprobante es uno solo, así que se muestra en vez de ofrecer otro
@@ -1087,6 +1105,11 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
                 <kbd className="min-w-[34px] text-center font-mono text-[12px] font-bold tracking-wide px-2 py-0.5 rounded-md mt-1 border-b-2 text-slate-700 bg-white border border-slate-300 dark:bg-slate-900 dark:text-slate-200">F8</kbd>
               </button>
             )}
+            <button onClick={() => setShowA5(true)} title="Los mismos datos del ticket en una hoja A5 con los precios grandes (para los que revenden)" className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all font-bold hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-sm">
+              <FileText className="w-6 h-6 stroke-[2.5]" />
+              <span className="text-[10px] uppercase tracking-widest font-bold text-center leading-tight">Hoja A5</span>
+              <kbd className="min-w-[34px] text-center font-mono text-[12px] font-bold tracking-wide px-2 py-0.5 rounded-md mt-1 border-b-2 text-slate-700 bg-white border border-slate-300 dark:bg-slate-900 dark:text-slate-200">F7</kbd>
+            </button>
             <button onClick={handlePrint} className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-rose-600 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-all font-bold hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-sm">
               <Printer className="w-6 h-6 stroke-[2.5]" />
               <span className="text-[10px] uppercase tracking-widest text-rose-900 dark:text-rose-200 font-bold">Imprimir Ticket</span>
@@ -1147,6 +1170,10 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
               </button>
             </div>
           </div>
+        )}
+
+        {showA5 && createdSale && (
+          <SaleA5Preview sale={createdSale.client || !selectedClientId ? createdSale : { ...createdSale, client: usePOSStore.getState().clients?.find((c: any) => c.id === selectedClientId) }} onClose={() => setShowA5(false)} />
         )}
 
         {showSalesNote && createdSale && (
