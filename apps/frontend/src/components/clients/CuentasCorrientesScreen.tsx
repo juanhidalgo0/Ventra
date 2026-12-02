@@ -1,4 +1,6 @@
 import ClientDiscountsEditor from './ClientDiscountsEditor';
+import { Modal } from '../ui/Modal';
+import { Field as UiField } from '../ui/Field';
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { 
@@ -10,6 +12,7 @@ import {
   Clock, 
   RefreshCw,
   FileText,
+  History as HistoryIcon,
   Filter,
   DollarSign,
   UserCheck,
@@ -47,7 +50,7 @@ import { Chip } from '../ui/StatusChip';
 import { SkeletonTable } from '../ui/Skeleton';
 import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
-import { Input, Select } from '../ui/Field';
+import { Input, Select, fieldClasses } from '../ui/Field';
 
 const IVA_OPTIONS: [string, string][] = [
   ['CONSUMIDOR_FINAL', 'Consumidor final'],
@@ -56,8 +59,9 @@ const IVA_OPTIONS: [string, string][] = [
   ['EXENTO', 'Exento'],
 ];
 
-const FIELD = 'w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 outline-none focus:border-emerald-500 font-bold transition-all text-slate-700';
-const LABEL = 'text-[10px] text-slate-600 uppercase font-bold tracking-wider block';
+// Campos de la ficha con el aspecto común (etapa 3): etiqueta arriba en minúscula, campo de 40 px
+const FIELD = fieldClasses(false, 'px-3');
+const LABEL = 'block text-chico font-semibold text-slate-600 dark:text-slate-300';
 
 /**
  * Ficha del cliente (nuevo y editar), en dos columnas para que entre en la pantalla: los datos a la
@@ -642,135 +646,59 @@ export default function CuentasCorrientesScreen() {
       {statementFor && <StatementPreview client={statementFor} onClose={() => setStatementFor(null)} />}
       {monthlyFor && <MonthlyInvoiceModal client={monthlyFor} onClose={() => { setMonthlyFor(null); loadClients(); }} />}
 
-      {/* Create Client Modal */}
-      <AnimatePresence>
-        {showAddModal && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={() => setShowAddModal(false)}
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-xl border border-slate-300 px-6 pt-5 space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-slate-300 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Nuevo cliente</h3>
-                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">FICHA DE CUENTA CORRIENTE</p>
-                </div>
-                <button onClick={() => setShowAddModal(false)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
-              </div>
+      {/* Nuevo cliente (etapa 3: ventana común) */}
+      <Modal
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title="Nuevo cliente"
+        description="Ficha de cuenta corriente"
+        size="grande"
+        closeOnBackdrop={false}
+        confirmLabel="Registrar"
+        onConfirm={() => handleCreateClient({ preventDefault() {} } as React.FormEvent)}
+        confirmLoading={isSaving}
+      >
+        <div className="space-y-3 text-xs font-semibold text-slate-600">
+          <ClientFormBody value={newClient} onChange={(patch) => setNewClient({ ...newClient, ...patch })} isNew fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} sellers={sellers} />
+        </div>
+      </Modal>
 
-              <form onSubmit={handleCreateClient} className="space-y-3 text-xs font-semibold text-slate-600">
-                <ClientFormBody value={newClient} onChange={(patch) => setNewClient({ ...newClient, ...patch })} isNew fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} sellers={sellers} />
-
-                <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white border-t border-slate-300 flex gap-3">
-                  <button 
-                    type="button"
-                    onClick={() => setShowAddModal(false)}
-                    className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-650 font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer text-center"
-                  >
-                    Cancelar
-                  </button>
-                  <button 
-                    type="submit"
-                    disabled={isSaving}
-                    className="flex-1 py-3 bg-[#10b981] hover:bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition-all cursor-pointer text-center disabled:opacity-55"
-                  >
-                    {isSaving ? 'Guardando...' : 'Registrar'}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
+      {/* Editar o eliminar cliente (etapa 3: ventana común) */}
+      <Modal
+        open={showEditModal && !!editingClient}
+        onClose={() => { setShowEditModal(false); setEditingClient(null); }}
+        title="Editar cliente"
+        description={editingClient?.name}
+        size="grande"
+        closeOnBackdrop={false}
+        onConfirm={() => handleUpdateClient({ preventDefault() {} } as React.FormEvent)}
+        confirmLoading={isSaving}
+        actions={editingClient && <>
+          <Button variant="discreto" icon={Trash2} onClick={() => handleDeleteClient(editingClient.id, editingClient.name)} className="mr-auto !text-red-600 hover:!bg-red-50">Eliminar</Button>
+          <Button onClick={() => { setShowEditModal(false); setEditingClient(null); }}>Cancelar</Button>
+          <Button variant="principal" loading={isSaving} onClick={() => handleUpdateClient({ preventDefault() {} } as React.FormEvent)} atajo="Enter">Guardar</Button>
+        </>}
+      >
+        {editingClient && (
+          <div className="space-y-3 text-xs font-semibold text-slate-600">
+            <ClientFormBody value={editingClient} onChange={(patch) => setEditingClient({ ...editingClient, ...patch })} isNew={false} fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} sellers={sellers} />
+          </div>
         )}
-      </AnimatePresence>
+      </Modal>
 
-      {/* Edit Client Modal */}
-      <AnimatePresence>
-        {showEditModal && editingClient && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={() => { setShowEditModal(false); setEditingClient(null); }}
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-xl border border-slate-300 px-6 pt-5 space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-slate-300 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Modificar / Eliminar Cliente</h3>
-                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">EDITAR FICHA DE CLIENTE</p>
-                </div>
-                <button onClick={() => { setShowEditModal(false); setEditingClient(null); }} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
-              </div>
-
-              <form onSubmit={handleUpdateClient} className="space-y-3 text-xs font-semibold text-slate-600">
-                <ClientFormBody value={editingClient} onChange={(patch) => setEditingClient({ ...editingClient, ...patch })} isNew={false} fiscal={!!fiscalFields} delivery={usesDelivery} invoicing={invoicing} localities={localities} isOwner={isOwner} sellers={sellers} />
-
-                <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white flex items-center gap-3 border-t border-slate-300">
-                  <button 
-                    type="button"
-                    onClick={() => handleDeleteClient(editingClient.id, editingClient.name)}
-                    className="flex-1 py-3 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-250 font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer text-center flex items-center justify-center gap-1.5"
-                  >
-                    <Trash2 className="w-4 h-4" /> Eliminar
-                  </button>
-                  <button 
-                    type="submit"
-                    disabled={isSaving}
-                    className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition-all cursor-pointer text-center disabled:opacity-55"
-                  >
-                    {isSaving ? 'Guardando...' : 'Guardar'}
-                  </button>
-                </div>
-              </form>
-             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Client Movements / Ticket History Modal */}
-      <AnimatePresence>
-        {showMovementsModal && selectedClientForHistory && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={() => { setShowMovementsModal(false); setSelectedClientForHistory(null); }}
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-3xl w-full max-w-xl overflow-hidden shadow-2xl border border-slate-300 p-6 flex flex-col max-h-[85vh] space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3 shrink-0">
-                <div>
-                  <h3 className="text-base font-black text-slate-800">Historial de Cuenta Corriente</h3>
-                  <p className="text-xs font-bold text-rose-600 mt-0.5">CLIENTE: {selectedClientForHistory.name.toUpperCase()}</p>
-                </div>
-                <button onClick={() => setStatementFor(selectedClientForHistory)} className="ml-auto mr-2 px-3 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5" title="Imprimir o mandar el resumen de cuenta">
-                  <FileText className="w-3.5 h-3.5" /> Resumen de cuenta
-                </button>
-                <button onClick={() => { setShowMovementsModal(false); setSelectedClientForHistory(null); }} className="p-1.5 hover:bg-slate-100 rounded-xl text-slate-400 hover:text-slate-650 transition-all"><X className="w-5 h-5" /></button>
-              </div>
-
+      {/* Historial de la cuenta corriente (etapa 3: ventana común) */}
+      <Modal
+        open={showMovementsModal && !!selectedClientForHistory}
+        onClose={() => { setShowMovementsModal(false); setSelectedClientForHistory(null); }}
+        title="Historial de cuenta corriente"
+        description={selectedClientForHistory?.name}
+        icon={HistoryIcon}
+        actions={selectedClientForHistory && <>
+          <Button icon={FileText} onClick={() => setStatementFor(selectedClientForHistory)} title="Imprimir o mandar el resumen de cuenta" className="mr-auto">Resumen de cuenta</Button>
+          <Button onClick={() => { setShowMovementsModal(false); setSelectedClientForHistory(null); }}>Cerrar</Button>
+        </>}
+      >
+        {selectedClientForHistory && (<>
               {/* Client Balance Summary */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center shrink-0">
                 <span className="text-nota font-black uppercase text-slate-500 tracking-wider">Estado de Cuenta</span>
@@ -780,7 +708,7 @@ export default function CuentasCorrientesScreen() {
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex gap-1 p-1 bg-slate-100 rounded-xl shrink-0">
+              <div className="flex gap-1 p-1 bg-slate-100 rounded-xl shrink-0 my-3">
                 {(['ALL', 'PURCHASES', 'PAYMENTS'] as const).map((filter) => {
                   const label = filter === 'ALL' ? 'Todos' : filter === 'PURCHASES' ? 'Compras' : 'Pagos';
                   const active = historyFilter === filter;
@@ -802,7 +730,7 @@ export default function CuentasCorrientesScreen() {
               </div>
 
               {/* History Timeline */}
-              <div className="flex-1 overflow-y-auto pr-1 space-y-3 custom-scrollbar">
+              <div className="space-y-3">
                 {isLoadingHistory ? (
                   <div className="py-12 text-center text-sm font-bold text-slate-400 animate-pulse">Cargando movimientos...</div>
                 ) : clientMovements.filter(m => {
@@ -877,49 +805,20 @@ export default function CuentasCorrientesScreen() {
                 )}
               </div>
 
-              {/* Footer */}
-              <div className="pt-3 border-t border-slate-200 shrink-0">
-                <button
-                  onClick={() => { setShowMovementsModal(false); setSelectedClientForHistory(null); }}
-                  className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs uppercase tracking-wider rounded-2xl transition-all"
-                >
-                  Cerrar Historial
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </>)}
+      </Modal>
 
-      {/* Expanded List Modal */}
-      <AnimatePresence>
-        {showListModal && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={() => setShowListModal(false)}
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-2xl w-full max-w-2xl overflow-hidden shadow-xl border border-slate-300 p-6 flex flex-col max-h-[90vh]"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-slate-300 pb-3 shrink-0">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                    <Users className="w-5 h-5 text-emerald-600" /> Fichas de cuentas corrientes
-                  </h3>
-                  <p className="text-nota text-slate-600 font-semibold tracking-widest mt-0.5">LISTA COMPLETA DE CLIENTES</p>
-                </div>
-                <button onClick={() => setShowListModal(false)} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600"><X className="w-5 h-5" /></button>
-              </div>
-
+      {/* Lista completa de clientes (etapa 3: ventana común) */}
+      <Modal
+        open={showListModal}
+        onClose={() => setShowListModal(false)}
+        title="Fichas de cuentas corrientes"
+        description="La lista completa de clientes"
+        icon={Users}
+        size="grande"
+      >
               {/* Filters & Search inside Modal */}
-              <div className="py-4 space-y-3 shrink-0">
+              <div className="pb-4 space-y-3 shrink-0">
                 <div className="relative flex items-center">
                   <Search className="absolute left-4 w-4 h-4 text-slate-350 pointer-events-none" />
                   <input 
@@ -1040,73 +939,32 @@ export default function CuentasCorrientesScreen() {
                   Cerrar
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Modal>
 
-      <AnimatePresence>
-        {showAbonoAmountModal && clientToAbonar && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }} 
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0 }} 
-              animate={{ scale: 1, opacity: 1 }} 
-              exit={{ scale: 0.95, opacity: 0 }} 
-              className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-xl border border-slate-300 p-6"
-            >
-              <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4">Abonar a {clientToAbonar.name}</h3>
-              <div className="mb-6">
-                <label className="block text-nota font-bold text-slate-600 uppercase tracking-widest mb-2">Monto a abonar</label>
-                <input 
-                  type="number" 
-                  value={abonoAmount || ''} 
-                  onChange={(e) => setAbonoAmount(Number(e.target.value))} 
-                  className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-3 text-lg font-bold text-slate-800 focus:bg-white focus:border-emerald-500 outline-none transition-all"
-                  autoFocus
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && abonoAmount > 0) {
-                      if (!currentSession) {
-                        toast.error('Caja cerrada. Debes abrir la caja antes de registrar un cobro.');
-                        return;
-                      }
-                      setShowAbonoAmountModal(false);
-                      setShowAbonoPaymentModal(true);
-                    }
-                  }}
-                />
-              </div>
-              <div className="flex gap-3">
-                <button 
-                  onClick={() => setShowAbonoAmountModal(false)}
-                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs uppercase tracking-wider rounded-xl transition-all"
-                >
-                  Cancelar
-                </button>
-                <button 
-                  onClick={() => {
-                    if (!currentSession) {
-                      toast.error('Caja cerrada. Debes abrir la caja antes de registrar un cobro.');
-                      return;
-                    }
-                    if (abonoAmount > 0) {
-                      setShowAbonoAmountModal(false);
-                      setShowAbonoPaymentModal(true);
-                    }
-                  }}
-                  className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition-all"
-                >
-                  Continuar
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Monto a abonar (etapa 3: ventana común): Enter o Continuar pasa al cobro */}
+      <Modal
+        open={showAbonoAmountModal && !!clientToAbonar}
+        onClose={() => setShowAbonoAmountModal(false)}
+        title={`Abonar a ${clientToAbonar?.name || ''}`}
+        size="chico"
+        confirmLabel="Continuar"
+        confirmVariant="cobrar"
+        confirmDisabled={!(abonoAmount > 0)}
+        onConfirm={() => {
+          if (!currentSession) {
+            toast.error('Caja cerrada. Debes abrir la caja antes de registrar un cobro.');
+            return;
+          }
+          if (abonoAmount > 0) {
+            setShowAbonoAmountModal(false);
+            setShowAbonoPaymentModal(true);
+          }
+        }}
+      >
+        <UiField label="Monto a abonar">
+          <Input type="number" inputMode="decimal" value={abonoAmount || ''} onChange={(e) => setAbonoAmount(Number(e.target.value))} autoFocus className="!text-grande font-bold" placeholder="0" />
+        </UiField>
+      </Modal>
 
       <AnimatePresence>
         {showAbonoPaymentModal && clientToAbonar && currentSession && (
