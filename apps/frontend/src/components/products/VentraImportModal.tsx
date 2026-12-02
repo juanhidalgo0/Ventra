@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { motion } from 'framer-motion';
 import {
   X, Upload, FileSpreadsheet, Download, Loader2, AlertTriangle, XCircle, CheckCircle2, PlusCircle, RefreshCw, ArrowLeft,
@@ -98,26 +99,16 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
   const newNames = preview?.newNames;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0, y: 15 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="bg-white rounded-2xl w-full max-w-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
-      >
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-emerald-100 text-emerald-700 rounded-xl">
-              <FileSpreadsheet className="w-5 h-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-800">Importar productos</h2>
-              <p className="text-xs text-slate-500">Formato Ventra (.xlsx) o base de modpresup (.mdb) · se revisa todo antes de guardar</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Importar productos"
+      description="Formato Ventra (.xlsx) o base de modpresup (.mdb) · se revisa todo antes de guardar"
+      icon={FileSpreadsheet}
+      size="grande"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0 h-[82vh]"
+    >
 
         <input
           ref={inputRef}
@@ -148,7 +139,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
                     <Upload className="w-8 h-8 text-slate-400" />
                     <span className="text-sm font-semibold text-slate-700">Elegí o arrastrá el archivo .xlsx o .mdb</span>
                     <span className="text-xs text-slate-500">Todavía no se guarda nada: primero vas a ver qué cambia</span>
-                    <span className="text-[11px] text-slate-400">De modpresup usá el archivo <b>provlocal.mdb</b> de su carpeta Data (con el programa cerrado)</span>
+                    <span className="text-nota text-slate-400">De modpresup usá el archivo <b>provlocal.mdb</b> de su carpeta Data (con el programa cerrado)</span>
                   </>
                 )}
               </button>
@@ -177,7 +168,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
                 <p className="text-sm text-slate-600 truncate">
                   <span className="font-semibold text-slate-800">{file?.name}</span> · {preview.total} productos
                   {preview.source === 'MODPRESUP' && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold align-middle">Convertido desde modpresup</span>
+                    <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-nota font-bold align-middle">Convertido desde modpresup</span>
                   )}
                 </p>
                 <button
@@ -224,7 +215,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
                         </button>
                       ))}
                     </div>
-                    <button onClick={downloadReport} className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 px-2">
+                    <button onClick={downloadReport} className="flex items-center gap-1 text-nota font-semibold text-slate-600 hover:text-slate-900 px-2">
                       <Download className="w-3.5 h-3.5" /> Reporte .csv
                     </button>
                   </div>
@@ -238,7 +229,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
                           <span className="text-slate-400 font-mono shrink-0">Fila {i.row}</span>
                           {i.codigo && <span className="font-mono font-semibold text-slate-700 shrink-0">{i.codigo}</span>}
                           <span className="text-slate-800 truncate">{i.nombre || '(sin nombre)'}</span>
-                          <span className="ml-auto text-[10px] font-semibold text-slate-500 shrink-0">{ACTION_LABEL[i.action]}</span>
+                          <span className="ml-auto text-nota font-semibold text-slate-500 shrink-0">{ACTION_LABEL[i.action]}</span>
                         </div>
                         {[...i.errors.map(m => ['e', m]), ...i.warnings.map(m => ['w', m])].map(([kind, msg], idx) => (
                           <p key={idx} className={`mt-0.5 ${kind === 'e' ? 'text-red-600' : 'text-amber-700'}`}>• {msg}</p>
@@ -247,7 +238,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
                     ))}
                   </div>
                   {preview.issuesTruncated && (
-                    <p className="text-[11px] text-slate-500 px-3 py-2 border-t border-slate-200">Se muestran los primeros {preview.issues.length} casos.</p>
+                    <p className="text-nota text-slate-500 px-3 py-2 border-t border-slate-200">Se muestran los primeros {preview.issues.length} casos.</p>
                   )}
                 </div>
               )}
@@ -284,8 +275,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
             </div>
           </div>
         )}
-      </motion.div>
-    </div>
+    </Modal>
   );
 }
 
@@ -299,7 +289,7 @@ const TONES = {
 function SummaryCard({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: number; tone: keyof typeof TONES }) {
   return (
     <div className={`rounded-xl border p-3 ${TONES[tone]}`}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold">{icon}{label}</div>
+      <div className="flex items-center gap-1.5 text-nota font-semibold">{icon}{label}</div>
       <p className="text-2xl font-bold mt-1">{value}</p>
     </div>
   );

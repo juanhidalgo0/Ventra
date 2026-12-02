@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { motion } from 'framer-motion';
 import { X, Barcode, Printer, Search, Plus, Minus, Trash2, Wand2, RefreshCw, Info } from 'lucide-react';
 import { useFeature } from '../../stores/businessStore';
@@ -238,27 +239,16 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-white w-full max-w-7xl h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200"
-      >
-        {/* Header */}
-        <div className="px-5 py-3 flex items-center justify-between border-b border-slate-200 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Barcode className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-black tracking-tight text-slate-800">{title || 'Etiquetas con código de barras'}</h2>
-              <p className="text-[11px] text-slate-500">Generá códigos internos para productos sin código e imprimí etiquetas escaneables</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer" title="Cerrar">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title={<>{title || 'Etiquetas con código de barras'}</>}
+      description="Generá códigos internos para productos sin código e imprimí etiquetas escaneables"
+      icon={Barcode}
+      size="enorme"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0 h-[84vh]"
+    >
 
         <div className="flex-1 flex overflow-hidden">
           {/* Column 1: product search */}
@@ -274,14 +264,14 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
                   className="w-full pl-8 pr-2.5 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-400"
                 />
               </div>
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-nota font-semibold text-slate-700 cursor-pointer">
                 <input type="checkbox" checked={onlyWithoutBarcode} onChange={(e) => setOnlyWithoutBarcode(e.target.checked)} className="rounded" />
                 Solo sin código de barras
                 {withoutBarcodeCount !== null && (
-                  <span className="ml-auto px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{withoutBarcodeCount}</span>
+                  <span className="ml-auto px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-nota font-bold">{withoutBarcodeCount}</span>
                 )}
               </label>
-              <div className="flex items-center justify-between text-[10px]">
+              <div className="flex items-center justify-between text-nota">
                 <span className="text-slate-400">{isSearching ? 'Buscando…' : `${results.length} resultados${results.length === 40 ? ' (máx.)' : ''}`}</span>
                 {results.length > 0 && (
                   <button onClick={addAllResults} className="font-bold text-emerald-600 hover:underline cursor-pointer">Agregar todos</button>
@@ -297,7 +287,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-slate-800 truncate">{p.name}</p>
-                    <p className={`text-[10px] font-mono ${labelCodeOf(p) ? 'text-slate-500' : 'text-amber-600 font-sans font-semibold'}`}>
+                    <p className={`text-nota font-mono ${labelCodeOf(p) ? 'text-slate-500' : 'text-amber-600 font-sans font-semibold'}`}>
                       {p.barcode || (p.sku ? `SKU ${p.sku}` : 'Sin código')}
                     </p>
                   </div>
@@ -307,7 +297,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
                       tabIndex={0}
                       onClick={(e) => { e.stopPropagation(); addWholeModel(p); }}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); addWholeModel(p); } }}
-                      className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 shrink-0 cursor-pointer"
+                      className="text-nota font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 shrink-0 cursor-pointer"
                       title="Agregar todos los talles de este modelo, una etiqueta por unidad en stock"
                     >
                       Todo el modelo
@@ -317,7 +307,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
                 </button>
               ))}
               {!isSearching && results.length === 0 && (
-                <p className="text-center text-[11px] text-slate-400 py-8">
+                <p className="text-center text-nota text-slate-400 py-8">
                   {onlyWithoutBarcode ? 'No hay productos sin código' : 'Sin resultados'}
                 </p>
               )}
@@ -328,7 +318,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
           <div className="w-96 border-r border-slate-200 flex flex-col shrink-0">
             <div className="p-3 border-b border-slate-200 space-y-2.5">
               <div>
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Formato de etiqueta</span>
+                <span className="text-nota font-bold text-slate-500 uppercase tracking-wider block mb-1">Formato de etiqueta</span>
                 <select
                   value={formatId}
                   onChange={(e) => setFormatId(e.target.value)}
@@ -346,7 +336,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
                   </optgroup>
                 </select>
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold text-slate-700">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-nota font-semibold text-slate-700">
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} className="rounded" /> Nombre
                 </label>
@@ -372,13 +362,13 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
             {missingBarcodeItems.length > 0 && (
               <div className="mx-3 mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2">
                 <Info className="w-4 h-4 text-amber-600 shrink-0" />
-                <p className="text-[11px] text-amber-900 flex-1 leading-snug">
+                <p className="text-nota text-amber-900 flex-1 leading-snug">
                   <b>{missingBarcodeItems.length}</b> producto(s) no tienen código y no se van a imprimir.
                 </p>
                 <button
                   onClick={assignInternalBarcodes}
                   disabled={isAssigning}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-nota font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap"
                 >
                   {isAssigning ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />}
                   Generar códigos
@@ -387,9 +377,9 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
             )}
 
             <div className="px-3 pt-3 pb-1 flex items-center justify-between">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Productos ({items.length})</span>
+              <span className="text-nota font-bold text-slate-500 uppercase tracking-wider">Productos ({items.length})</span>
               {items.length > 0 && (
-                <div className="flex items-center gap-3 text-[10px] font-bold">
+                <div className="flex items-center gap-3 text-nota font-bold">
                   <button onClick={setQuantitiesToStock} className="text-emerald-600 hover:underline cursor-pointer" title="Una etiqueta por unidad en stock">
                     Cantidad = stock
                   </button>
@@ -400,7 +390,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
 
             <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-1.5 custom-scrollbar">
               {isLoadingSeed && (
-                <p className="text-center text-[11px] text-slate-400 py-8 flex items-center justify-center gap-2">
+                <p className="text-center text-nota text-slate-400 py-8 flex items-center justify-center gap-2">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Cargando productos…
                 </p>
               )}
@@ -408,7 +398,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
                 <div key={product.id} className="p-2 rounded-lg border border-slate-200 bg-white flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-slate-800 truncate">{product.name}</p>
-                    <p className={`text-[10px] ${labelCodeOf(product) ? 'font-mono text-slate-500' : 'font-semibold text-amber-600'}`}>
+                    <p className={`text-nota ${labelCodeOf(product) ? 'font-mono text-slate-500' : 'font-semibold text-amber-600'}`}>
                       {product.barcode || (product.sku ? `SKU ${product.sku}` : 'Sin código')}
                     </p>
                   </div>
@@ -433,17 +423,17 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
                 </div>
               ))}
               {!isLoadingSeed && items.length === 0 && (
-                <p className="text-center text-[11px] text-slate-400 py-10">Agregá productos desde la lista de la izquierda</p>
+                <p className="text-center text-nota text-slate-400 py-10">Agregá productos desde la lista de la izquierda</p>
               )}
             </div>
 
             <div className="p-3 border-t border-slate-200 bg-slate-50 space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-slate-600">
+              <div className="flex items-center justify-between text-nota text-slate-600">
                 <span><b className="text-slate-800">{labels.length}</b> etiquetas</span>
                 <span>{pageCount} {format.kind === 'a4' ? (pageCount === 1 ? 'hoja' : 'hojas') : 'en rollo'}</span>
               </div>
               {tooMany && (
-                <p className="text-[10px] text-rose-600 font-semibold">Máximo {MAX_LABELS} etiquetas por impresión. Se imprimirán las primeras {MAX_LABELS}.</p>
+                <p className="text-nota text-rose-600 font-semibold">Máximo {MAX_LABELS} etiquetas por impresión. Se imprimirán las primeras {MAX_LABELS}.</p>
               )}
               <button
                 onClick={handlePrint}
@@ -452,7 +442,7 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
               >
                 <Printer className="w-4 h-4" /> Imprimir etiquetas
               </button>
-              <p className="text-[10px] text-slate-500 leading-snug">
+              <p className="text-nota text-slate-500 leading-snug">
                 En el diálogo de impresión elegí <b>Márgenes: Ninguno</b> y <b>Escala: 100%</b>
                 {format.kind === 'thermal' ? ', y el tamaño de papel de tu impresora térmica.' : '.'}
               </p>
@@ -461,13 +451,12 @@ export default function BarcodeLabelModal({ onClose, initialItems, title, onBarc
 
           {/* Column 3: live preview (same document that gets printed) */}
           <div className="flex-1 flex flex-col bg-slate-200 min-w-0">
-            <div className="px-3 py-2 text-[10px] font-bold text-slate-600 uppercase tracking-wider border-b border-slate-300 bg-slate-100">
+            <div className="px-3 py-2 text-nota font-bold text-slate-600 uppercase tracking-wider border-b border-slate-300 bg-slate-100">
               Vista previa
             </div>
             <iframe ref={iframeRef} title="Vista previa de etiquetas" srcDoc={documentHtml} onLoad={fitPreview} className="flex-1 w-full border-0" />
           </div>
         </div>
-      </motion.div>
-    </div>
+    </Modal>
   );
 }

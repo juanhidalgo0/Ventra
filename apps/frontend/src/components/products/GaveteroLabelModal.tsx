@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { Modal } from '../ui/Modal';
 import { motion } from 'framer-motion';
 import { 
   X, 
@@ -56,37 +57,16 @@ export default function GaveteroLabelModal({ products, onClose }: GaveteroLabelM
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96 }}
-        className="bg-white dark:bg-slate-900 w-full max-w-5xl h-[88vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 bg-white dark:bg-slate-900 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center">
-              <Tag className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black tracking-tight text-slate-800 dark:text-white">Generador de Etiquetas de Gavetero / Estantería</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-                  Ferretería & Mostrador
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Etiquetas autoadhesivas de gaveta con código de barras, ubicación, medida y precio</p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Generador de Etiquetas de Gavetero / Estantería"
+      description="Etiquetas autoadhesivas de gaveta con código de barras, ubicación, medida y precio"
+      icon={Tag}
+      size="enorme"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0 h-[80vh]"
+    >
 
         {/* Configuration Bar */}
         <div className="p-4 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
@@ -159,7 +139,7 @@ export default function GaveteroLabelModal({ products, onClose }: GaveteroLabelM
                   className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-1 focus:ring-teal-500"
                 />
               </div>
-              <div className="flex justify-between items-center text-[10px] px-1">
+              <div className="flex justify-between items-center text-nota px-1">
                 <button 
                   type="button" 
                   onClick={handleSelectAll} 
@@ -187,7 +167,7 @@ export default function GaveteroLabelModal({ products, onClose }: GaveteroLabelM
                     <div className="min-w-0 flex-1">
                       <p className="truncate leading-tight">{p.name}</p>
                       {p.location && (
-                        <span className="text-[9px] text-amber-700 dark:text-amber-400 font-semibold block mt-0.5">
+                        <span className="text-nota text-amber-700 dark:text-amber-400 font-semibold block mt-0.5">
                           📍 {p.location}
                         </span>
                       )}
@@ -243,7 +223,7 @@ export default function GaveteroLabelModal({ products, onClose }: GaveteroLabelM
                     }`}
                   >
                     {/* Top: Location & SKU */}
-                    <div className="flex items-center justify-between border-b border-black/30 pb-1 text-[9px] font-bold">
+                    <div className="flex items-center justify-between border-b border-black/30 pb-1 text-nota font-bold">
                       {showLocation && p.location ? (
                         <span className="bg-black text-white px-1.5 py-0.2 rounded text-[8px] uppercase tracking-wider">
                           GAVETA: {p.location}
@@ -262,7 +242,7 @@ export default function GaveteroLabelModal({ products, onClose }: GaveteroLabelM
 
                     {/* Middle: Name */}
                     <p className={`font-black leading-tight uppercase line-clamp-2 my-auto ${
-                      labelSize === 'drawer' ? 'text-[9.5px]' : 'text-[11px]'
+                      labelSize === 'drawer' ? 'text-[9.5px]' : 'text-nota'
                     }`}>
                       {p.name}
                     </p>
@@ -303,7 +283,6 @@ export default function GaveteroLabelModal({ products, onClose }: GaveteroLabelM
             </div>
           </div>
         </div>
-      </motion.div>
-    </div>
+    </Modal>
   );
 }

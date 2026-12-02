@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { X, Search, Undo2, Loader2, CheckCircle2, AlertTriangle, Sparkles, Pause } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -194,15 +195,15 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
   if (step !== 'review') {
     const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
     return (
-      <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-rose-100 text-rose-700 rounded-xl"><Sparkles className="w-5 h-5 stroke-[2.5]" /></div>
-              <h2 className="text-base font-bold text-slate-800">Organizar automáticamente</h2>
-            </div>
-            <button onClick={close} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-700" aria-label="Cerrar"><X className="w-5 h-5" /></button>
-          </div>
+      <Modal
+        open
+        onClose={close}
+        title="Organizar automáticamente"
+        icon={Sparkles}
+        size="mediano"
+        closeOnBackdrop={false}
+        bodyClassName="!p-0 flex flex-col min-h-0"
+      >
 
           {step === 'start' && (
             <div className="p-5 space-y-4">
@@ -278,26 +279,22 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
               </div>
             </div>
           )}
-        </div>
-        {confirmDialog}
-      </div>
+      </Modal>
     );
   }
 
   // ─────────────────────────────── vista previa
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-2xl w-full max-w-6xl h-[94vh] shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-        <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 bg-rose-100 text-rose-700 rounded-xl"><Sparkles className="w-5 h-5 stroke-[2.5]" /></div>
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-slate-800">Organizar automáticamente</h2>
-              <p className="text-xs text-slate-500 truncate">Revisá lo que sugiere la IA. Lo tildado se guarda; lo dudoso viene sin tildar. Nada cambia hasta "Guardar".</p>
-            </div>
-          </div>
-          <button onClick={close} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-700" aria-label="Cerrar"><X className="w-5 h-5" /></button>
-        </div>
+    <Modal
+      open
+      onClose={close}
+      title="Organizar automáticamente"
+      description="Revisá lo que sugiere la IA. Lo tildado se guarda; lo dudoso viene sin tildar. Nada cambia hasta &quot;Guardar&quot;."
+      icon={Sparkles}
+      size="enorme"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0 h-[86vh]"
+    >
 
         {stopNote && (
           <div className="px-5 py-2 bg-amber-50 border-b border-amber-200 text-xs font-semibold text-amber-800 flex items-center gap-2">
@@ -319,7 +316,7 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
         </div>
 
         {(newOnes.cats.length > 0 || newOnes.brands.length > 0) && (
-          <div className="px-5 py-2 border-b border-slate-200 bg-slate-50 text-[11px] text-slate-600 space-y-1 max-h-24 overflow-y-auto">
+          <div className="px-5 py-2 border-b border-slate-200 bg-slate-50 text-nota text-slate-600 space-y-1 max-h-24 overflow-y-auto">
             {newOnes.cats.length > 0 && <div><b className="text-slate-800">Categorías nuevas:</b> {newOnes.cats.map(([k, c]) => `${k} (${c})`).join(' · ')}</div>}
             {newOnes.brands.length > 0 && <div><b className="text-slate-800">Marcas nuevas:</b> {newOnes.brands.slice(0, 60).map(([k, c]) => `${k} (${c})`).join(' · ')}{newOnes.brands.length > 60 ? ` y ${newOnes.brands.length - 60} más` : ''}</div>}
           </div>
@@ -335,7 +332,7 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
           ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-white border-b border-slate-200 z-10">
-                <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500">
+                <tr className="text-left text-nota uppercase tracking-wide text-slate-500">
                   <th className="py-2 pl-5 w-10">
                     <input type="checkbox" className="accent-rose-600" checked={rows.length > 0 && rows.every((p) => checked[p.id])} onChange={(e) => setAllVisible(e.target.checked)} title="Tildar o destildar los que se ven" />
                   </th>
@@ -350,21 +347,21 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
                     <td className="py-2 pl-5"><input type="checkbox" className="accent-rose-600" checked={!!checked[p.id]} readOnly /></td>
                     <td className="py-2 pr-3">
                       <div className="font-semibold text-slate-800 text-xs">{p.name}</div>
-                      {!p.sure && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700"><AlertTriangle className="w-3 h-3" /> Revisar</span>}
+                      {!p.sure && <span className="inline-flex items-center gap-1 text-nota font-bold text-amber-700"><AlertTriangle className="w-3 h-3" /> Revisar</span>}
                     </td>
-                    <td className="py-2 pr-3 text-[11px] text-slate-500">
+                    <td className="py-2 pr-3 text-nota text-slate-500">
                       <div>{p.before.category || 'Sin categoría'}</div>
                       <div>{p.before.brand || 'Sin marca'}</div>
                     </td>
                     <td className="py-2 pr-5 text-xs">
                       {p.category && (
                         <div className={useCats ? 'text-slate-800 font-semibold' : 'text-slate-400 line-through'}>
-                          {catText(p.category)} {p.category.isNew && <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">nueva</span>}
+                          {catText(p.category)} {p.category.isNew && <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-nota font-bold">nueva</span>}
                         </div>
                       )}
                       {p.brand && (
                         <div className={useBrands ? 'text-slate-600' : 'text-slate-400 line-through'}>
-                          Marca: {p.brand.name} {p.brand.isNew && <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">nueva</span>}
+                          Marca: {p.brand.name} {p.brand.isNew && <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-nota font-bold">nueva</span>}
                         </div>
                       )}
                     </td>
@@ -392,8 +389,6 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
             </button>
           </div>
         </div>
-      </div>
-      {confirmDialog}
-    </div>
+    </Modal>
   );
 }

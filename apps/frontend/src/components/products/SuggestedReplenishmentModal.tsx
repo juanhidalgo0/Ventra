@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Modal } from '../ui/Modal';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
 import { 
@@ -110,37 +111,16 @@ export default function SuggestedReplenishmentModal({ onClose }: SuggestedReplen
   }, 0);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96 }}
-        className="bg-white dark:bg-slate-900 w-full max-w-5xl h-[86vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 bg-white dark:bg-slate-900 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-              <Package className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black tracking-tight text-slate-800 dark:text-white">Reposición Automática de Stock</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                  Pedido Sugerido a Proveedor
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Detecta productos con stock por debajo del mínimo y calcula unidades sugeridas de compra</p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      title="Reposición Automática de Stock"
+      description="Detecta productos con stock por debajo del mínimo y calcula unidades sugeridas de compra"
+      icon={Package}
+      size="enorme"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0 h-[78vh]"
+    >
 
         {/* Toolbar */}
         <div className="p-4 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
@@ -172,7 +152,7 @@ export default function SuggestedReplenishmentModal({ onClose }: SuggestedReplen
 
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <p className="text-[10px] text-slate-400 uppercase font-bold">Inversión Estimada</p>
+              <p className="text-nota text-slate-400 uppercase font-bold">Inversión Estimada</p>
               <p className="text-sm font-mono font-black text-slate-900 dark:text-white">
                 $${totalEstimatedCost.toLocaleString('es-AR')}
               </p>
@@ -218,7 +198,7 @@ export default function SuggestedReplenishmentModal({ onClose }: SuggestedReplen
                           {group.supplier?.name}
                         </h3>
                         {group.supplier?.phone && (
-                          <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                          <span className="text-nota text-slate-400 flex items-center gap-1 mt-0.5">
                             <Phone className="w-2.5 h-2.5" /> {group.supplier.phone}
                           </span>
                         )}
@@ -243,7 +223,7 @@ export default function SuggestedReplenishmentModal({ onClose }: SuggestedReplen
                   {/* Table of items */}
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50/40 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 text-[10px] uppercase font-bold text-slate-400">
+                      <thead className="bg-slate-50/40 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 text-nota uppercase font-bold text-slate-400">
                         <tr>
                           <th className="px-4 py-2">Artículo</th>
                           <th className="px-3 py-2 text-center">Stock Actual</th>
@@ -263,9 +243,9 @@ export default function SuggestedReplenishmentModal({ onClose }: SuggestedReplen
                             <tr key={item.productId} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                               <td className="px-4 py-2.5">
                                 <p className="font-bold text-slate-800 dark:text-slate-200">{item.name}</p>
-                                {item.sku && <span className="text-[10px] font-mono text-slate-400">SKU: {item.sku}</span>}
+                                {item.sku && <span className="text-nota font-mono text-slate-400">SKU: {item.sku}</span>}
                                 {item.soldPerDay > 0 && (
-                                  <p className={`text-[10px] font-semibold ${item.daysLeft !== null && item.daysLeft <= 3 ? 'text-rose-600' : 'text-slate-500'}`}>
+                                  <p className={`text-nota font-semibold ${item.daysLeft !== null && item.daysLeft <= 3 ? 'text-rose-600' : 'text-slate-500'}`}>
                                     Se venden {String(item.soldPerDay).replace('.', ',')} por día · {item.daysLeft === 0 ? 'se acaba hoy' : `alcanza para ${item.daysLeft} ${item.daysLeft === 1 ? 'día' : 'días'}`}
                                   </p>
                                 )}
@@ -308,7 +288,6 @@ export default function SuggestedReplenishmentModal({ onClose }: SuggestedReplen
             })
           )}
         </div>
-      </motion.div>
-    </div>
+    </Modal>
   );
 }

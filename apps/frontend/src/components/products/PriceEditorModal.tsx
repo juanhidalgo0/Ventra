@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
 import { X, Search, TrendingUp, TrendingDown, Undo2, RotateCcw, Loader2, CheckCircle2, AlertTriangle, Tags, Percent } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -346,26 +347,21 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
   const sellChosen = fields.some((f) => SELL_FIELDS.includes(f));
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-2xl w-full max-w-6xl h-[94vh] shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-        {/* Encabezado */}
-        <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 bg-rose-100 text-rose-700 rounded-xl"><Percent className="w-5 h-5 stroke-[2.5]" /></div>
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-slate-800">Aumentar precios</h2>
-              <p className="text-xs text-slate-500 truncate">Filtrá un grupo, aplicale un % y repetí con otro. También podés escribir el costo o la venta a mano. Nada se guarda hasta "Guardar".</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {lastBatch && (
-              <button onClick={undo} disabled={undoing} title={lastBatch.label} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+    <Modal
+      open
+      onClose={close}
+      title="Aumentar precios"
+      description="Filtrá un grupo, aplicale un % y repetí con otro. También podés escribir el costo o la venta a mano. Nada se guarda hasta &quot;Guardar&quot;."
+      icon={Percent}
+      size="enorme"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0 h-[86vh]"
+    >
+      {lastBatch && <div className="px-5 pt-3 flex justify-end gap-2 shrink-0">
+        <button onClick={undo} disabled={undoing} title={lastBatch.label} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
                 {undoing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />} Deshacer último aumento
               </button>
-            )}
-            <button onClick={close} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-700" aria-label="Cerrar"><X className="w-5 h-5" /></button>
-          </div>
-        </div>
+      </div>}
 
         {/* Filtros */}
         <div className="px-5 py-3 grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200">
@@ -435,10 +431,10 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
           </label>
           <button type="button" onClick={applyBatch} className="ml-auto btn-primary !py-1.5 !px-4 text-sm">Aplicar a tildados</button>
           {direction === 'margin' && (
-            <p className="w-full text-[11px] text-slate-500 -mt-1">Ej.: tildá Venta y poné 40 → venta = costo + 40 %. Después tildá {tradeList ? fieldLabel('tradePrice') : 'otro precio'} y poné 25 → ese precio = costo + 25 %. Los que no tienen costo quedan igual.</p>
+            <p className="w-full text-nota text-slate-500 -mt-1">Ej.: tildá Venta y poné 40 → venta = costo + 40 %. Después tildá {tradeList ? fieldLabel('tradePrice') : 'otro precio'} y poné 25 → ese precio = costo + 25 %. Los que no tienen costo quedan igual.</p>
           )}
           {keepMargin && fields.includes('costPrice') && sellChosen && (
-            <p className="w-full text-[11px] text-slate-500 -mt-1">Con "Mantener la ganancia", al mover el costo la venta lo acompaña en la misma proporción.</p>
+            <p className="w-full text-nota text-slate-500 -mt-1">Con "Mantener la ganancia", al mover el costo la venta lo acompaña en la misma proporción.</p>
           )}
         </div>
 
@@ -455,7 +451,7 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
         <div className="flex-1 overflow-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-white z-10 shadow-[0_1px_0_#e2e8f0]">
-              <tr className="text-[11px] uppercase tracking-wide text-slate-500">
+              <tr className="text-nota uppercase tracking-wide text-slate-500">
                 <th className="w-9 py-2 pl-5 text-left">
                   <input type="checkbox" checked={allChecked} onChange={(e) => setChecked(Object.fromEntries(rows.map((p) => [p.id, e.target.checked])))} className="accent-rose-600" aria-label="Tildar todo" />
                 </th>
@@ -486,13 +482,13 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
                     </td>
                     <td className="py-2 pr-2">
                       <div className="font-semibold text-slate-800 leading-tight">{p.name}</div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-nota text-slate-500 truncate">
                         {[p.brand, p.category, p.supplier].filter(Boolean).join(' · ') || 'Sin marca ni categoría'}
                         {daysAgo(p.priceChangedAt) && <> · último cambio {daysAgo(p.priceChangedAt)}</>}
                         {touched && d && <span className="ml-1 font-bold text-emerald-700">· {d.how}</span>}
                       </div>
                       {others.length > 0 && (
-                        <div className="text-[11px] text-slate-600 mt-0.5 flex flex-wrap gap-x-3">
+                        <div className="text-nota text-slate-600 mt-0.5 flex flex-wrap gap-x-3">
                           {others.map((f) => (
                             <span key={f}>
                               {fieldLabel(f)}{f === 'packPrice' && p.unitsPerPack > 1 ? ` x${p.unitsPerPack}` : ''}: {hasField(p, f) ? money(p[f] as number) : 'nuevo'}
@@ -503,7 +499,7 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
                       )}
                     </td>
                     <td className="py-2 text-right">
-                      <div className="text-[11px] text-slate-400">hoy {money(p.costPrice)}</div>
+                      <div className="text-nota text-slate-400">hoy {money(p.costPrice)}</div>
                       <input
                         type="number" step="any" min="0"
                         data-col="cost" data-row={i}
@@ -514,10 +510,10 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
                         onKeyDown={onCellKey}
                         className="w-28 text-right bg-white border border-slate-300 rounded-md px-2 py-1 text-sm font-semibold outline-none focus:border-rose-500"
                       />
-                      {c.costPrice !== undefined && <div className="text-[11px] font-bold text-slate-500">{pctText(pctChange(p.costPrice, c.costPrice))}</div>}
+                      {c.costPrice !== undefined && <div className="text-nota font-bold text-slate-500">{pctText(pctChange(p.costPrice, c.costPrice))}</div>}
                     </td>
                     <td className="py-2 text-right">
-                      <div className="text-[11px] text-slate-400">hoy {money(p.salePrice)}</div>
+                      <div className="text-nota text-slate-400">hoy {money(p.salePrice)}</div>
                       <input
                         type="number" step="any" min="0"
                         data-col="sale" data-row={i}
@@ -529,12 +525,12 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
                         className={`w-28 text-right bg-white border rounded-md px-2 py-1 text-sm font-bold outline-none focus:border-rose-500 ${below ? 'border-red-400 text-red-700' : 'border-slate-300 text-slate-800'}`}
                       />
                       {c.salePrice !== undefined && (
-                        <div className={`text-[11px] font-bold ${c.salePrice >= p.salePrice ? 'text-emerald-700' : 'text-rose-700'}`}>{pctText(pctChange(p.salePrice, c.salePrice))}</div>
+                        <div className={`text-nota font-bold ${c.salePrice >= p.salePrice ? 'text-emerald-700' : 'text-rose-700'}`}>{pctText(pctChange(p.salePrice, c.salePrice))}</div>
                       )}
                     </td>
                     <td className="py-2 text-right">
                       {below
-                        ? <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700"><AlertTriangle className="w-3.5 h-3.5" /> Bajo el costo</span>
+                        ? <span className="inline-flex items-center gap-1 text-nota font-bold text-red-700"><AlertTriangle className="w-3.5 h-3.5" /> Bajo el costo</span>
                         : <span className="text-xs font-semibold text-slate-600">{m === null ? '—' : `${Math.round(m)}%`}</span>}
                     </td>
                     <td className="py-2 pr-4 text-right">
@@ -575,8 +571,6 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
             </button>
           </div>
         </div>
-      </div>
-      {confirmDialog}
-    </div>
+    </Modal>
   );
 }
