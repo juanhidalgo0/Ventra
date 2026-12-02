@@ -24,6 +24,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # La v1.0.125 salió con package.json en 1.0.125 y tauri.conf.json en 1.0.124: el
+      # instalador quedó como 1.0.124, las PCs no se actualizaron y /descargar daba 404.
+      - name: Verificar que la versión coincida con el tag
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          tauri=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          pkg=$(node -p "require('./package.json').version")
+          echo "tag=$tag tauri.conf.json=$tauri package.json=$pkg"
+          if [ "$tauri" != "$tag" ] || [ "$pkg" != "$tag" ]; then
+            echo "::error::La versión no coincide: tag $tag, src-tauri/tauri.conf.json $tauri, package.json $pkg. Subí las dos a $tag antes de crear el tag."
+            exit 1
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20

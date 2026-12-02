@@ -18,6 +18,20 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      # La web (/descargar) arma el link como Ventra_<versión>_x64-setup.exe y las PCs leen la
+      # versión de latest.json: si el instalador no se llama igual que el tag, no se publica.
+      - name: Verificar que el instalador sea de esta versión
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          version="${{ inputs.tag }}"; version="${version#v}"
+          assets=$(gh release view "${{ inputs.tag }}" -R juanhidalgo0/ventra-releases --json assets -q '.assets[].name')
+          echo "$assets"
+          if ! echo "$assets" | grep -qx "Ventra_${version}_x64-setup.exe"; then
+            echo "::error::El borrador ${{ inputs.tag }} no tiene Ventra_${version}_x64-setup.exe (¿tauri.conf.json quedó en otra versión?). No se publica."
+            exit 1
+          fi
+
       - name: Publicar en ventra-releases
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}

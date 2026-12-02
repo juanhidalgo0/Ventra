@@ -34,6 +34,22 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.126',
+    fecha: '2026-12-02',
+    items: [
+      {
+        tipo: 'arreglo',
+        titulo: 'El gorrito de Navidad ya no desaparece',
+        detalle: 'A veces se escondía solo al cambiar de pantalla o cuando algo pasaba cerca del logo. Ahora queda siempre puesto y solo se esconde si abrís una ventana encima.',
+      },
+      {
+        tipo: 'mejora',
+        titulo: '¿Tu rubro no está en la lista? Elegí "Multirubro u otro"',
+        detalle: 'En Configuración → Rubros y funciones, la opción Multirubro ahora también sirve para cualquier rubro que no aparezca: prende la caja completa para vender de todo.',
+      },
+    ],
+  },
+  {
     version: '1.0.125',
     fecha: '2026-12-01',
     items: [

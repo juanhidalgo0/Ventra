@@ -36,7 +36,7 @@ const RUBRO_CARD: Record<BusinessProfile, { title: string; line: string }> = {
   FERRETERIA: { title: 'Ferretería', line: 'Presupuestos, acopio y medidas' },
   INDUMENTARIA: { title: 'Ropa y calzado', line: 'Talles y colores con su stock' },
   GASTRONOMIA: { title: 'Gastronomía', line: 'Tamaños, promos y mitad y mitad' },
-  MULTIRUBRO: { title: 'Multirubro', line: 'De todo, en un solo mostrador' },
+  MULTIRUBRO: { title: 'Multirubro u otro', line: 'De todo, o si tu rubro no está' },
   IMPRENTA: { title: 'Imprenta', line: 'Encargos con seña y entrega' },
   DISTRIBUIDORA: { title: 'Distribuidora', line: 'Bultos, remitos y reparto' },
   NUTRICION: { title: 'Nutricionista', line: 'Pacientes, consultas y turnos' },

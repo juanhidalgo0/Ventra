@@ -146,15 +146,24 @@
     ubicar();
   }
 
-  // Solo se ve si el logo está visible y nada lo tapa (modales, barras, etc.)
+  // Solo se ve si el logo está visible y nada lo tapa (modales, barras, etc.). Antes miraba un
+  // solo punto (el centro) y pedía opacidad 0,6: cualquier cosa que cruzaba el centro o una
+  // animación de entrada de la pantalla lo apagaba "a veces". Ahora alcanza con que se vea
+  // alguna parte del logo, y solo lo esconde un logo de verdad oculto o tapado entero.
+  function tocaLogo(el, x, y) {
+    var top = document.elementFromPoint(x, y);
+    return !!top && (top === el || el.contains(top) || top.contains(el));
+  }
   function visible(el, r) {
-    if (r.width < 22 || r.height < 22 || r.bottom < 0 || r.top > innerHeight) return false;
-    var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!top || !(top === el || el.contains(top) || top.contains(el))) return false;
+    if (r.width < 16 || r.height < 16 || r.bottom < 0 || r.top > innerHeight) return false;
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = r.width / 4, dy = r.height / 4;
+    if (!(tocaLogo(el, cx, cy) || tocaLogo(el, cx - dx, cy - dy) || tocaLogo(el, cx + dx, cy - dy)
+      || tocaLogo(el, cx - dx, cy + dy) || tocaLogo(el, cx + dx, cy + dy))) return false;
     for (var n = el, k = 0; n && k < 4; n = n.parentElement, k++) {
       var cs = getComputedStyle(n);
-      if (el.hasAttribute('data-nv-gorro')) break; // marcado a propósito: va con gorrito aunque esté tenue
-      if (Number(cs.opacity) < 0.6 || cs.visibility === 'hidden' || /grayscale/.test(cs.filter)) return false;
+      if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+      if (el.hasAttribute('data-nv-gorro')) continue; // marcado a propósito: va con gorrito aunque esté tenue
+      if (Number(cs.opacity) < 0.25 || /grayscale/.test(cs.filter)) return false;
     }
     return true;
   }
@@ -372,6 +381,10 @@
   addEventListener('scroll', pedirUbicar, { passive: true, capture: true });
   addEventListener('resize', pedirUbicar);
   addEventListener('hashchange', pedirUbicar);
+  // Al terminar una animación o transición (entrada de pantalla, menú que se cierra) vuelve enseguida,
+  // sin esperar la revisión periódica
+  addEventListener('transitionend', pedirUbicar, true);
+  addEventListener('animationend', pedirUbicar, true);
   if ('MutationObserver' in window) {
     observador = new MutationObserver(function () {
       clearTimeout(tm);
@@ -379,13 +392,15 @@
     });
     observador.observe(document.body, { childList: true, subtree: true });
   }
-  timers.push(setInterval(function () { try { ubicar(); } catch (e) { } }, 1200)); // por si algo se mueve sin scroll (menús, transiciones)
+  timers.push(setInterval(function () { try { ubicar(); } catch (e) { } }, 600)); // por si algo se mueve sin scroll (menús, transiciones)
 
   return function apagar() {
     vivo = false;
     timers.forEach(clearInterval); clearTimeout(tm);
     if (observador) observador.disconnect();
     removeEventListener('scroll', pedirUbicar, { capture: true });
+    removeEventListener('transitionend', pedirUbicar, true);
+    removeEventListener('animationend', pedirUbicar, true);
     removeEventListener('resize', pedirUbicar);
     removeEventListener('hashchange', pedirUbicar);
     var restos = document.querySelectorAll('.nv-gorro,.nv-luces,.nv-arbol,.nv-arbol-tip,.nv-cartel,.nv-fuegos');
