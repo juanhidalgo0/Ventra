@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { methodLabel } from '../../utils/paymentMethods';
 import toast from 'react-hot-toast';
 import { Plus, Receipt, ShoppingBag, ArrowDownRight, ArrowUpRight, Ban, ChevronLeft, ChevronRight, Search, X, Wallet } from 'lucide-react';
 import api from '../../services/api';
@@ -65,7 +66,7 @@ export default function MobileMovementsScreen() {
           at: new Date(s.createdAt),
           amount: s.total,
           title: names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ` y ${names.length - 2} más` : '') : `Venta N.º ${s.saleNumber}`,
-          detail: `${METHOD_LABELS[s.paymentMethodSummary] || s.paymentMethodSummary} · N.º ${s.saleNumber}`,
+          detail: `${methodLabel(s.paymentMethodSummary, METHOD_LABELS)} · N.º ${s.saleNumber}`,
           cancelled: s.status !== 'COMPLETED',
           raw: s,
         };
@@ -335,7 +336,7 @@ function DetailSheet({ entry, onClose, onChanged }: { entry: Entry | null; onClo
               <div className="rounded-2xl bg-slate-50 px-3.5 py-2">
                 {(s.payments || []).map((p: any) => (
                   <div key={p.id} className="flex justify-between py-1 text-[13.5px]">
-                    <span className="text-slate-600">{METHOD_LABELS[p.method] || p.method}</span>
+                    <span className="text-slate-600">{methodLabel(p.method, METHOD_LABELS)}</span>
                     <span className="font-medium text-slate-800 tabular-nums">{money(p.amount)}</span>
                   </div>
                 ))}

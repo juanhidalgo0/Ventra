@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { methodLabel } from '../../utils/paymentMethods';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
 import { X, ShoppingBag, RefreshCw, Clock, ArrowRight, User, CornerDownRight, Receipt, History, Search, Calendar, Printer } from 'lucide-react';
@@ -287,7 +288,7 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
                             {sale.client?.name && <span className="font-semibold"> · {sale.client.name}</span>}
                           </p>
                           <p className={`text-[9.5px] font-bold uppercase mt-1 ${selectedSale?.id === sale.id ? 'text-slate-300 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'}`}>
-                            {sale.paymentMethodSummary === 'MIXED' ? 'Pago Mixto' : sale.paymentMethodSummary === 'CASH' ? 'Efectivo' : sale.paymentMethodSummary}
+                            {sale.paymentMethodSummary === 'MIXED' ? 'Pago Mixto' : methodLabel(sale.paymentMethodSummary)}
                             {sale.user && ` • ${sale.user.fullName || sale.user.username}`}
                           </p>
                         </div>
@@ -367,7 +368,7 @@ export default function HistorialModal({ sessionId, onClose }: { sessionId?: str
                   <div className="space-y-1">
                     {selectedSale.payments?.map((p: any, i: number) => (
                       <div key={i} className="flex justify-between items-center bg-white dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                        <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">{p.method}</span>
+                        <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase">{methodLabel(p.method)}</span>
                         <span className="text-xs font-mono font-black text-slate-900 dark:text-white">{fmt(p.amount)}</span>
                       </div>
                     ))}

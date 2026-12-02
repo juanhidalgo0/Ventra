@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { methodLabel } from '../../utils/paymentMethods';
 import toast from 'react-hot-toast';
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip, Cell } from 'recharts';
 import AskBusiness, { useCanAskBusiness } from '../common/AskBusiness';
@@ -94,7 +95,7 @@ export default function MobileReportsScreen() {
         {
           title: 'Cómo te pagaron',
           columns: [{ header: 'Medio de pago' }, { header: 'Cobrado', type: 'money' }, { header: '% del total', type: 'percent' }],
-          rows: pays.map(([k, v]) => [METHOD_LABELS[k] || k, v, paysTotal ? (v / paysTotal) * 100 : 0]),
+          rows: pays.map(([k, v]) => [methodLabel(k, METHOD_LABELS), v, paysTotal ? (v / paysTotal) * 100 : 0]),
           totals: pays.length ? ['Total', paysTotal, 100] : undefined,
           emptyText: 'Sin cobros en el período',
         },
@@ -179,7 +180,7 @@ export default function MobileReportsScreen() {
                 <div className="mt-3 space-y-1.5">
                   {pays.map(([k, v], i) => (
                     <div key={k} className="flex items-center justify-between text-[13px]">
-                      <span className="flex items-center gap-2 text-slate-600"><span className="w-2 h-2 rounded-full" style={{ background: PAY_COLORS[i % PAY_COLORS.length] }} />{METHOD_LABELS[k] || k}</span>
+                      <span className="flex items-center gap-2 text-slate-600"><span className="w-2 h-2 rounded-full" style={{ background: PAY_COLORS[i % PAY_COLORS.length] }} />{methodLabel(k, METHOD_LABELS)}</span>
                       <span className="font-medium text-slate-800 tabular-nums">{money(v)} <span className="text-slate-400 text-chico">{Math.round((v / paysTotal) * 100)}%</span></span>
                     </div>
                   ))}

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { methodLabel } from '../../utils/paymentMethods';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
 import { Calendar, Monitor, User, Clock, Banknote, Smartphone, CreditCard, X, ChevronRight, FileOutput, ArrowRightLeft, Landmark, ShieldCheck, Printer } from 'lucide-react';
@@ -132,7 +133,7 @@ export default function CajaInfoModal({ sessionId, onClose, onTriggerClose, onTr
   const METHOD_LABEL: Record<string, string> = { CASH: 'Efectivo', CLOVER: 'Clover', MERCADOPAGO: 'Mercado Pago', TRANSFER: 'Transferencia' };
   const splitDesc = (desc?: string) => {
     const m = /\s*\|\s*METODO:\s*([A-Z_]+)\s*$/i.exec(desc || '');
-    return { text: (m ? (desc || '').slice(0, m.index) : desc) || 'Gasto general', method: m ? (METHOD_LABEL[m[1].toUpperCase()] || m[1]) : null };
+    return { text: (m ? (desc || '').slice(0, m.index) : desc) || 'Gasto general', method: m ? methodLabel(m[1].toUpperCase(), METHOD_LABEL) : null };
   };
   const methodsTotal = cashPayments + cloverPayments + mpPayments;
   const share = (v: number) => (methodsTotal > 0 ? Math.round((v / methodsTotal) * 100) : 0);

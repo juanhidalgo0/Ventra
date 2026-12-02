@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { methodLabel } from '../../utils/paymentMethods';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { 
@@ -214,7 +215,7 @@ export default function DashboardScreen() {
             ['Consumo interno', ms.internalConsumption || 0],
             ...Object.entries((summary.paymentBreakdown || {}) as Record<string, number>)
               .filter(([m, v]) => m === 'CASH' || v > 0)
-              .map(([m, v]) => [`Cobrado: ${({ CASH: 'Efectivo', MERCADOPAGO: 'Mercado Pago', CLOVER: 'Tarjeta', TRANSFER: 'Transferencia', DEBT: 'Cuenta corriente' } as Record<string, string>)[m] || m}`, v || 0]),
+              .map(([m, v]) => [`Cobrado: ${({ CASH: 'Efectivo', MERCADOPAGO: 'Mercado Pago', CLOVER: 'Tarjeta', TRANSFER: 'Transferencia', DEBT: 'Cuenta corriente' } as Record<string, string>)[m] || methodLabel(m)}`, v || 0]),
           ],
         },
         {

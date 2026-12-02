@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { methodLabel } from '../../utils/paymentMethods';
 import AskBusiness, { useCanAskBusiness } from '../common/AskBusiness';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -333,7 +334,7 @@ export default function MobileHomeScreen() {
                 <div key={m} className="flex items-center justify-between text-[12.5px]">
                   <span className="flex items-center gap-2 text-slate-600">
                     <span className="w-2 h-2 rounded-full" style={{ background: PAY_COLORS[i % PAY_COLORS.length] }} />
-                    {METHOD_LABELS[m] || m}
+                    {methodLabel(m, METHOD_LABELS)}
                   </span>
                   <span className="font-medium text-slate-800 tabular-nums">{money(v)}</span>
                 </div>

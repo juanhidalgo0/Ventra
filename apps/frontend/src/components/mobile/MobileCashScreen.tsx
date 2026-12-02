@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { methodLabel } from '../../utils/paymentMethods';
 import toast from 'react-hot-toast';
 import { Wallet, Lock, AlertTriangle, ChevronRight, CheckCircle2, History, FileText, Download } from 'lucide-react';
 import api from '../../services/api';
@@ -251,7 +252,7 @@ export default function MobileCashScreen() {
                         {other.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {other.map(([k, v]) => (
-                              <span key={k} className="text-chico font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">{METHOD_LABELS[k] || k} {money(v)}</span>
+                              <span key={k} className="text-chico font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">{methodLabel(k, METHOD_LABELS)} {money(v)}</span>
                             ))}
                           </div>
                         )}
@@ -403,7 +404,7 @@ function SessionSheet({ session: s, onClose, onCloseCash }: { session: any | nul
               <p className="text-[12.5px] font-semibold text-slate-500 mb-2">Otros cobros (no están en el cajón)</p>
               <div className="rounded-2xl bg-slate-50 px-4 py-2">
                 {Object.entries(b).filter(([k, v]) => k !== 'CASH' && (v as number) > 0).map(([k, v]) => (
-                  <Row key={k} label={METHOD_LABELS[k] || k} value={money(v as number)} />
+                  <Row key={k} label={methodLabel(k, METHOD_LABELS)} value={money(v as number)} />
                 ))}
               </div>
             </div>
@@ -453,7 +454,7 @@ function CloseSheet({ data, onClose, onDone }: { data: { session: any; mode: 'cl
     ...configured,
     ...Object.keys(breakdown)
       .filter((k) => !['CASH', 'DEBT', 'TRANSFER'].includes(k) && (Number(breakdown[k]) || 0) > 0 && !configured.some((m) => m.id === k))
-      .map((k) => ({ id: k, name: METHOD_LABELS[k] || k })),
+      .map((k) => ({ id: k, name: methodLabel(k, METHOD_LABELS) })),
   ];
   // Solo se declara lo que se tipeó: un posnet en blanco no genera diferencia
   const posnetDeclarations: Record<string, number> = {};
@@ -610,7 +611,7 @@ function HistorySheet({ session: s, onClose, onPdf, pdfBusy }: { session: any | 
 
           {methods.length > 0 && (
             <Block title="Por medio de pago">
-              {methods.map(([k, v]) => <Row key={k} label={METHOD_LABELS[k] || k} value={money(v)} />)}
+              {methods.map(([k, v]) => <Row key={k} label={methodLabel(k, METHOD_LABELS)} value={money(v)} />)}
             </Block>
           )}
 
@@ -636,7 +637,7 @@ function HistorySheet({ session: s, onClose, onPdf, pdfBusy }: { session: any | 
               {electronic.map((r) => (
                 <div key={r.method} className="py-1.5">
                   <div className="flex items-center justify-between text-[14px]">
-                    <span className="text-slate-600">{METHOD_LABELS[r.method] || r.method}</span>
+                    <span className="text-slate-600">{methodLabel(r.method, METHOD_LABELS)}</span>
                     <span className="font-semibold tabular-nums text-slate-900">{money(r.declared)}</span>
                   </div>
                   <div className="flex items-center justify-between text-[12px] text-slate-500">
@@ -714,7 +715,7 @@ function ZSheet({ report: r, fresh = false, onClose, onOpenSession, onPdf, pdfBu
               {methods.map(([k, v]) => (
                 <Row
                   key={k}
-                  label={METHOD_LABELS[k] || k}
+                  label={methodLabel(k, METHOD_LABELS)}
                   value={k !== 'CASH' && k !== 'DEBT' && declared[k] !== undefined && Math.abs((Number(declared[k]) || 0) - v) >= 1
                     ? `${money(v)} · declarado ${money(Number(declared[k]) || 0)}`
                     : money(v)}

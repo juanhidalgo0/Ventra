@@ -179,7 +179,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   // ── Posnets ──
   const savePosnets = (list: { id: string; name: string }[]) => {
     setPosnets(list);
-    localStorage.setItem('posnet_configs', JSON.stringify(list));
+    // Del comercio: viaja a todas sus cajas (antes quedaba solo en esta PC)
+    setStoreSetting('posnet_configs', JSON.stringify(list));
   };
 
   const handleAddPosnet = () => {
@@ -873,7 +874,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
               {/* ══ Medios de pago ══ */}
               {tab === 'pagos' && (
                 <>
-                  <SettingsCard icon={CreditCard} title="Posnets" description="Los nombres que aparecen al cobrar con tarjeta." scope="pc">
+                  <SettingsCard icon={CreditCard} title="Posnets" description="Los nombres que aparecen al cobrar con tarjeta. Son los mismos en todas tus cajas." scope="store">
                     <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                       {posnets.map((p) => (
                         <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5">

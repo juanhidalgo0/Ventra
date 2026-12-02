@@ -34,6 +34,26 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.130',
+    fecha: '2026-12-02',
+    items: [
+      {
+        tipo: 'mejora',
+        titulo: 'Tus posnets, iguales en todas las cajas',
+        detalle: 'Los posnets que agregás en Configuración → Medios de pago ahora son del comercio: aparecen en todas tus PCs, en la caja web y en el celular. Si cada PC tenía los suyos, se juntan en una sola lista.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'arreglo',
+        titulo: 'Cada cobro con el nombre de su posnet',
+        detalle: 'Las ventas cobradas con un posnet propio (por ejemplo "Tarjeta de crédito") se ven con su nombre en los historiales y se suman en "Cómo te pagaron". Antes aparecían con un código raro o como si fueran de Mercado Pago.',
+        plan: 'caja',
+        pedido: true,
+      },
+    ],
+  },
+  {
     version: '1.0.129',
     fecha: '2026-12-02',
     items: [

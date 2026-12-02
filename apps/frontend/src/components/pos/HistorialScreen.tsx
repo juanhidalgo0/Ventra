@@ -23,6 +23,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { reprintSaleTicket } from '../../utils/reprintSale';
+import { methodLabel } from '../../utils/paymentMethods';
 import { useAuthStore } from '../../stores/authStore';
 import { hasFeature } from '../../stores/businessStore';
 import SalesNotePreview from './SalesNotePreview';
@@ -173,19 +174,26 @@ export default function HistorialScreen() {
   let cardTotal = 0; // Clover / Tarjeta
   let mpTotal = 0; // Mercado Pago
 
+  // Otros cobros: los posnets que agregó el comercio ("Tarjeta de credito") y transferencias.
+  // Antes no se contaban en ningún lado. No van la cuenta corriente ni el consumo de empleados.
+  const otherTotals: Record<string, number> = {};
+  const NOT_COLLECTED = new Set(['CASH', 'CLOVER', 'MERCADOPAGO', 'DEBT', 'CONSUMO', 'SALDO', 'POST', 'MIXED']);
   if (summary) {
     cashTotal = summary.payments?.CASH || 0;
     cardTotal = summary.payments?.CLOVER || 0;
     mpTotal = summary.payments?.MERCADOPAGO || 0;
+    for (const [m, v] of Object.entries(summary.payments || {})) if (!NOT_COLLECTED.has(m) && Number(v) > 0) otherTotals[m] = Number(v);
   } else {
     completedSales.forEach((sale) => {
       sale.payments?.forEach((pay: any) => {
         if (pay.method === 'CASH') cashTotal += pay.amount;
         else if (pay.method === 'CLOVER') cardTotal += pay.amount;
         else if (pay.method === 'MERCADOPAGO') mpTotal += pay.amount;
+        else if (!NOT_COLLECTED.has(pay.method) && pay.amount > 0) otherTotals[pay.method] = (otherTotals[pay.method] || 0) + pay.amount;
       });
     });
   }
+  const otherList = Object.entries(otherTotals).sort((a, b) => b[1] - a[1]);
 
   // Cantidad y total de ventas por forma de cobro (para los reportes)
   const methodStat = (method: string) => {
@@ -194,7 +202,7 @@ export default function HistorialScreen() {
     return { count: list.length, total: list.reduce((sum: number, s: any) => sum + s.total, 0) };
   };
 
-  const totalPayments = cashTotal + cardTotal + mpTotal;
+  const totalPayments = cashTotal + cardTotal + mpTotal + otherList.reduce((t, [, v]) => t + v, 0);
   const cashPercentage = totalPayments > 0 ? (cashTotal / totalPayments) * 100 : 0;
   const cardPercentage = totalPayments > 0 ? (cardTotal / totalPayments) * 100 : 0;
   const mpPercentage = totalPayments > 0 ? (mpTotal / totalPayments) * 100 : 0;
@@ -214,7 +222,7 @@ export default function HistorialScreen() {
   const filtering = !!(clientFilter || localityFilter);
   const filteredTotal = filteredSales.filter((s) => s.status === 'COMPLETED').reduce((sum, s) => sum + (Number(s.total) || 0), 0);
   const paymentLabelOf = (sale: any) => (sale.payments || [])
-    .map((p: any) => (p.method === 'CASH' ? 'Efectivo' : p.method === 'DEBT' ? 'Cuenta corriente' : p.method === 'CLOVER' ? 'Tarjeta' : p.method === 'MERCADOPAGO' ? 'Mercado Pago' : p.method))
+    .map((p: any) => methodLabel(p.method, { CLOVER: 'Tarjeta' }))
     .join(' + ');
 
   /** Ventas del período (con los filtros y la búsqueda de la pantalla) para Excel o PDF */
@@ -229,7 +237,10 @@ export default function HistorialScreen() {
     ].filter(Boolean);
     const METHOD: Record<string, string> = { CASH: 'Efectivo', CLOVER: 'Tarjeta (Clover)', MERCADOPAGO: 'Mercado Pago', DEBT: 'Cuenta corriente', MIXED: 'Mixto', TRANSFER: 'Transferencia' };
     const methods = ['CASH', 'CLOVER', 'MERCADOPAGO', 'DEBT', 'MIXED'];
-    const methodRows = methods.map((m) => [METHOD[m], methodStat(m).count, methodStat(m).total]).filter((r) => Number(r[1]) > 0 || Number(r[2]) > 0);
+    // Más los posnets propios del comercio y otros medios que aparezcan en el período
+    const extraMethods = [...new Set([...Object.keys(summary?.salesByMethod || {}), ...completedSales.map((s: any) => s.paymentMethodSummary)])]
+      .filter((m) => m && !methods.includes(m) && !['CONSUMO', 'SALDO', 'POST'].includes(m));
+    const methodRows = [...methods, ...extraMethods].map((m) => [METHOD[m] || methodLabel(m), methodStat(m).count, methodStat(m).total]).filter((r) => Number(r[1]) > 0 || Number(r[2]) > 0);
     const methodTotal = methodRows.reduce((t, r) => t + (Number(r[2]) || 0), 0);
     // Productos vendidos (de las ventas que trajo la pantalla)
     const byProduct = new Map<string, { name: string; qty: number; total: number }>();
@@ -270,7 +281,7 @@ export default function HistorialScreen() {
         {
           title: 'Ventas',
           columns: [{ header: 'Ticket' }, { header: 'Fecha', type: 'datetime' }, { header: 'Cajero' }, { header: 'Cliente' }, { header: 'Medio de pago' }, { header: 'Total', type: 'money' }, { header: 'Estado' }],
-          rows: shown.map((s: any) => [`N° ${s.saleNumber}`, s.createdAt, s.user?.fullName || s.user?.username || '', s.client?.name || '', paymentLabelOf(s) || METHOD[s.paymentMethodSummary] || s.paymentMethodSummary || '', s.total, s.status === 'CANCELLED' ? 'Cancelada' : 'Completada']),
+          rows: shown.map((s: any) => [`N° ${s.saleNumber}`, s.createdAt, s.user?.fullName || s.user?.username || '', s.client?.name || '', paymentLabelOf(s) || METHOD[s.paymentMethodSummary] || methodLabel(s.paymentMethodSummary) || '', s.total, s.status === 'CANCELLED' ? 'Cancelada' : 'Completada']),
           totals: ['Total completadas', null, '', '', '', shown.filter((s: any) => s.status === 'COMPLETED').reduce((t: number, s: any) => t + (Number(s.total) || 0), 0), ''],
           emptyText: 'Sin ventas en el período',
         },
@@ -295,7 +306,7 @@ export default function HistorialScreen() {
       MIXED: 'Mixto',
       DEBT: clientName ? `A cuenta: ${clientName}` : 'Cta. cte.',
     };
-    return <Chip tono={tone[m] || 'gris'}>{labels[m] || m}</Chip>;
+    return <Chip tono={tone[m] || 'violeta'}>{labels[m] || methodLabel(m)}</Chip>;
   };
 
   return (
@@ -470,6 +481,22 @@ export default function HistorialScreen() {
                         <div className="h-full bg-slate-500 rounded-full" style={{ width: `${mpPercentage}%` }} />
                       </div>
                     </div>
+
+                    {/* Posnets propios del comercio y otros medios (transferencia del reparto, etc.) */}
+                    {otherList.map(([m, v]) => {
+                      const pct = totalPayments > 0 ? (v / totalPayments) * 100 : 0;
+                      return (
+                        <div key={m}>
+                          <div className="flex justify-between text-cuerpo font-semibold text-slate-700 mb-1.5">
+                            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-violet-500" /> {methodLabel(m)}</span>
+                            <span><Money value={v} /> <span className="text-slate-400 font-medium">({pct.toFixed(1).replace('.', ',')}%)</span></span>
+                          </div>
+                          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-violet-500 rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </motion.div>
@@ -564,7 +591,7 @@ export default function HistorialScreen() {
                                   <div className="flex flex-wrap gap-2.5 pt-3 border-t border-slate-300/50">
                                     {sale.payments.map((p: any, i: number) => (
                                       <span key={i} className="text-nota text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-300/70 font-semibold">
-                                        {p.method === 'CASH' ? '💵 Efectivo' : p.method === 'CLOVER' ? '💳 Clover' : p.method === 'DEBT' ? '👛 Cta. Cte.' : '📱 MP'}: <b className="text-slate-800 font-bold ml-1">{fmt(p.amount)}</b>
+                                        {p.method === 'CASH' ? '💵 Efectivo' : p.method === 'CLOVER' ? '💳 Clover' : p.method === 'DEBT' ? '👛 Cta. Cte.' : p.method === 'MERCADOPAGO' ? '📱 MP' : `💳 ${methodLabel(p.method)}`}: <b className="text-slate-800 font-bold ml-1">{fmt(p.amount)}</b>
                                       </span>
                                     ))}
                                   </div>

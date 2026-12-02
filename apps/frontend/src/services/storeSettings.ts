@@ -44,6 +44,8 @@ const SHARED: Record<string, string> = {
   low_stock_alerts: 'low_stock_alerts',
   hourly_rate: 'hourly_rate',
   pos_disable_change_calculator: 'pos_disable_change_calculator',
+  /** Posnets del comercio (JSON [{ id, name }]): los mismos botones de cobro en todas las cajas */
+  posnet_configs: 'posnet_configs',
   virtual1_code: 'virtual1_code',
   virtual2_code: 'virtual2_code',
   virtual1_surcharge: 'virtual1_surcharge',
@@ -100,6 +102,7 @@ const localValue = (key: string) => localStorage.getItem(SHARED[key]);
 export function forgetStoreSettings() {
   for (const lsKey of Object.values(SHARED)) localStorage.removeItem(lsKey);
   localStorage.removeItem(PENDING_KEY);
+  localStorage.removeItem('posnet_configs_merged');
 }
 
 /** Solo el dueño guarda la configuración en el servidor (PUT /settings pide ADMIN). */
@@ -172,6 +175,31 @@ function guardTenant() {
   try { localStorage.setItem(TENANT_KEY, tenant); } catch { /* sin espacio */ }
 }
 
+/**
+ * Posnets: antes eran de cada PC. La primera vez que se comparten, cada caja suma los suyos a los del
+ * comercio en vez de pisarse (si no, la PC que subía primero borraba los posnets de las otras).
+ */
+const POSNETS_MERGED = 'posnet_configs_merged';
+function mergePosnetsOnce(remote: Record<string, unknown>, pending: Set<string>) {
+  try {
+    if (localStorage.getItem(POSNETS_MERGED) === '1') return;
+    const parse = (v: unknown): { id: string; name: string }[] => {
+      try { const l = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(l) ? l.filter((p) => p && p.id && p.name) : []; } catch { return []; }
+    };
+    const local = parse(localStorage.getItem('posnet_configs'));
+    const shared = parse(remote.posnet_configs);
+    if (shared.length && local.length) {
+      const extra = local.filter((p) => !shared.some((s) => s.id === p.id));
+      if (extra.length) {
+        localStorage.setItem('posnet_configs', JSON.stringify([...shared, ...extra]));
+        if (isAdmin() && !isSupport()) { pending.add('posnet_configs'); writePending([...readPending(), 'posnet_configs']); }
+      }
+    }
+    // Sin lista en el servidor, la de esta PC sube como "faltante" (más abajo)
+    if (shared.length || isAdmin()) localStorage.setItem(POSNETS_MERGED, '1');
+  } catch { /* sin espacio: se intenta en la próxima */ }
+}
+
 export async function syncStoreSettings(): Promise<void> {
   guardTenant();
   let remote: Record<string, unknown>;
@@ -182,6 +210,7 @@ export async function syncStoreSettings(): Promise<void> {
     return; // backend viejo o sin conexión: queda lo local
   }
   const pending = new Set(readPending());
+  mergePosnetsOnce(remote, pending);
   const changed: string[] = [];
   const missing: string[] = [];
   for (const [key, lsKey] of Object.entries(SHARED)) {
