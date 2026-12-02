@@ -25,6 +25,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { hasFeature } from '../../stores/businessStore';
 import SalesNotePreview from './SalesNotePreview';
 import ExportButtons from '../common/ExportButtons';
+import { PageHeader, StatCard, Segmented, Pill, tbl, ui } from '../ui/Page';
 import type { Report } from '../../utils/report';
 
 const SALES_LIST_LIMIT = 1000;
@@ -278,154 +279,90 @@ export default function HistorialScreen() {
   };
 
   const methodBadge = (m: string, clientName?: string) => {
-    const styles: any = { 
-      CASH: 'bg-emerald-50 text-emerald-600 border border-emerald-100', 
-      CLOVER: 'bg-amber-50 text-amber-600 border border-amber-100', 
-      MERCADOPAGO: 'bg-blue-50 text-blue-600 border border-blue-100', 
-      MIXED: 'bg-purple-50 text-purple-600 border border-purple-100', 
-      DEBT: 'bg-pink-50 text-pink-600 border border-pink-100' 
+    const tone: any = { CASH: 'success', CLOVER: 'violet', MERCADOPAGO: 'info', TRANSFER: 'info', MIXED: 'neutral', DEBT: 'warning' };
+    const labels: any = {
+      CASH: 'Efectivo',
+      CLOVER: 'Tarjeta',
+      MERCADOPAGO: 'Mercado Pago',
+      TRANSFER: 'Transferencia',
+      MIXED: 'Mixto',
+      DEBT: clientName ? `A cuenta: ${clientName}` : 'Cta. cte.',
     };
-    const labels: any = { 
-      CASH: 'Efectivo', 
-      CLOVER: 'Clover/Tarj.', 
-      MERCADOPAGO: 'MercadoPago', 
-      MIXED: 'Cobro Mixto', 
-      DEBT: clientName ? `Adeudado: ${clientName}` : 'Cta. Cte.' 
-    };
-    return <span className={`text-[9px] px-2.5 py-1 rounded-xl font-bold uppercase tracking-tight ${styles[m] || 'bg-slate-50 text-slate-700'}`}>{labels[m] || m}</span>;
+    return <Pill tone={tone[m] || 'neutral'}>{labels[m] || m}</Pill>;
   };
 
   return (
     <div className="h-full flex flex-col gap-5 overflow-hidden">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight flex items-center gap-2">
-            <History className="w-7 h-7 text-rose-500" /> Historial de Caja
-          </h1>
-          <p className="text-[11px] text-slate-600 font-bold uppercase tracking-widest mt-0.5">Ventas y movimientos operativos</p>
-        </div>
-
-        {/* Date Selector & Exports Bar */}
-        <div className="flex flex-wrap items-center gap-3 shrink-0 justify-between lg:justify-end">
-          {/* Selector de modo */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-            {[
-              { id: 'month', label: 'Por Mes' },
-              { id: 'day', label: 'Por Día' },
-              { id: 'range', label: 'Rango' }
-            ].map(mode => (
-              <button
-                key={mode.id}
-                onClick={() => setFilterMode(mode.id as any)}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  filterMode === mode.id 
-                    ? 'bg-rose-600 text-white shadow-sm' 
-                    : 'text-slate-700 hover:text-slate-800'
-                }`}
-              >
-                {mode.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Selector de Mes */}
-          {filterMode === 'month' && (
-            <div className="flex items-center gap-1.5 animate-in fade-in slide-in-from-left-2 duration-200">
-              <select 
-                value={selectedMonth} 
-                onChange={(e) => setSelectedMonth(Number(e.target.value))} 
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all cursor-pointer capitalize"
-              >
-                {months.map((m, i) => (
-                  <option key={m} value={i}>{m}</option>
-                ))}
-              </select>
-              <select 
-                value={selectedYear} 
-                onChange={(e) => setSelectedYear(Number(e.target.value))} 
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all cursor-pointer"
-              >
-                {years.map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Selector de Día */}
-          {filterMode === 'day' && (
-            <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-200">
-              <input
-                type="date"
-                value={selectedDay}
-                onChange={(e) => setSelectedDay(e.target.value)}
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all"
-              />
-            </div>
-          )}
-
-          {/* Selector de Rango */}
-          {filterMode === 'range' && (
-            <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-200">
-              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Desde</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all"
-              />
-              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Hasta</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="bg-white border border-slate-300 rounded-2xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all"
-              />
-            </div>
-          )}
-
-          <div className="hidden lg:block h-8 w-px bg-slate-200" />
-
-          {/* Botones de descarga */}
-          <div className="flex items-center gap-2">
+      {/* Mismo encabezado que el resto del panel (2026-12-02) */}
+      <PageHeader
+        className="shrink-0 px-1"
+        title="Historial de ventas"
+        description="Ventas, pedidos, presupuestos y devoluciones del período"
+        actions={
+          <>
+            <Segmented
+              options={[{ id: 'month', label: 'Mes' }, { id: 'day', label: 'Día' }, { id: 'range', label: 'Rango' }]}
+              value={filterMode as any}
+              onChange={(v) => setFilterMode(v as any)}
+            />
+            {filterMode === 'month' && (
+              <>
+                <select value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className={`${ui.field} capitalize`}>
+                  {months.map((m, i) => <option key={m} value={i}>{m}</option>)}
+                </select>
+                <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className={ui.field}>
+                  {years.map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </>
+            )}
+            {filterMode === 'day' && (
+              <input type="date" value={selectedDay} onChange={(e) => setSelectedDay(e.target.value)} className={ui.field} />
+            )}
+            {filterMode === 'range' && (
+              <>
+                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={ui.field} aria-label="Desde" />
+                <span className="text-[13px] text-slate-400">a</span>
+                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={ui.field} aria-label="Hasta" />
+              </>
+            )}
+            <span className="hidden sm:block w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1" />
             <ExportButtons build={buildReport} />
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Navigation tabs at the top */}
-      <div className="flex flex-col md:flex-row gap-3 md:justify-between md:items-center bg-white/50 backdrop-blur-sm p-4 rounded-2xl border border-slate-300/50 shrink-0 shadow-sm">
-        <div className="flex gap-2 p-1 rounded-2xl bg-slate-50 border border-slate-300/40 overflow-x-auto whitespace-nowrap scrollbar-hide w-full md:w-auto">
+      <div className="flex flex-col md:flex-row gap-3 md:justify-between md:items-center bg-white dark:bg-slate-900 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="flex gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-x-auto whitespace-nowrap scrollbar-hide w-full md:w-auto">
           <button 
             onClick={() => setActiveTab('SUMMARY')} 
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${activeTab === 'SUMMARY' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-600'}`}
+            className={`h-8 px-3 rounded-md text-[13px] font-medium transition-colors shrink-0 cursor-pointer ${activeTab === 'SUMMARY' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-800'}`}
           >
             Resumen
           </button>
           <button 
             onClick={() => setActiveTab('SALES')} 
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${activeTab === 'SALES' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-600'}`}
+            className={`h-8 px-3 rounded-md text-[13px] font-medium transition-colors shrink-0 cursor-pointer ${activeTab === 'SALES' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-800'}`}
           >
             Ventas ({totalCount})
           </button>
           <button 
             onClick={() => setActiveTab('ORDERS')} 
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${activeTab === 'ORDERS' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-600'}`}
+            className={`h-8 px-3 rounded-md text-[13px] font-medium transition-colors shrink-0 cursor-pointer ${activeTab === 'ORDERS' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-800'}`}
           >
             Pedidos
           </button>
           {hasFeature('quotes') && (
             <button 
               onClick={() => setActiveTab('QUOTES')} 
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${activeTab === 'QUOTES' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-600'}`}
+              className={`h-8 px-3 rounded-md text-[13px] font-medium transition-colors shrink-0 cursor-pointer ${activeTab === 'QUOTES' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-800'}`}
             >
               Presupuestos
             </button>
           )}
           <button 
             onClick={() => setActiveTab('RETURNS')} 
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${activeTab === 'RETURNS' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-600'}`}
+            className={`h-8 px-3 rounded-md text-[13px] font-medium transition-colors shrink-0 cursor-pointer ${activeTab === 'RETURNS' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-800'}`}
           >
             Devoluciones ({cancelledCount})
           </button>
@@ -435,26 +372,26 @@ export default function HistorialScreen() {
           <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
             {clients.length > 0 && (
               <select value={clientFilter} onChange={(e) => { setClientFilter(e.target.value); if (e.target.value) setLocalityFilter(''); }}
-                className="bg-slate-50 border border-slate-300 rounded-2xl px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 max-w-[200px]" aria-label="Filtrar por cliente">
+                className={`${ui.field} max-w-[200px]`} aria-label="Filtrar por cliente">
                 <option value="">Todos los clientes</option>
                 {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name}{c.locality ? ` · ${c.locality}` : ''}</option>)}
               </select>
             )}
             {usesDelivery && localities.length > 0 && (
               <select value={localityFilter} onChange={(e) => { setLocalityFilter(e.target.value); if (e.target.value) setClientFilter(''); }}
-                className="bg-slate-50 border border-slate-300 rounded-2xl px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500" aria-label="Filtrar por localidad">
+                className={ui.field} aria-label="Filtrar por localidad">
                 <option value="">Todas las localidades</option>
                 {localities.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             )}
             <div className="relative w-full md:w-60 flex items-center">
-              <Search className="absolute left-4 w-4 h-4 text-slate-600 pointer-events-none" />
+              <Search className="absolute left-3 w-4 h-4 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por ticket, cliente o cajero..."
-                className="w-full bg-slate-50 border border-slate-300 rounded-2xl pl-11 pr-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-rose-500 transition-all placeholder:text-slate-600"
+                className={`${ui.field} w-full pl-9 placeholder:text-slate-400`}
               />
             </div>
           </div>
@@ -478,69 +415,26 @@ export default function HistorialScreen() {
                 exit={{ opacity: 0, y: -15 }}
                 className="h-full flex flex-col gap-4 overflow-y-auto custom-scrollbar pr-1"
               >
-                {/* 4 Cards */}
+                {/* 4 tarjetas, las mismas del Dashboard */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 shrink-0">
-                  {/* TOTAL VENDIDO */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">TOTAL VENDIDO</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{fmt(totalSold)}</span>
-                      <span className="text-[10px] font-bold text-slate-600 block mt-1.5">Ventas facturadas en el mes</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-500">
-                      <DollarSign className="w-6 h-6" />
-                    </div>
-                  </div>
-
-                  {/* GANANCIA BRUTA */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">GANANCIA BRUTA</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{fmt(grossProfit)}</span>
-                      <span className="text-[10px] font-bold text-emerald-500 block mt-1.5 uppercase tracking-tighter">Margen: {grossMargin.toFixed(1)}%</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-500">
-                      <TrendingUp className="w-6 h-6" />
-                    </div>
-                  </div>
-
-                  {/* VENTAS EN EFECTIVO */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">VENTAS EN EFECTIVO</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{cashPercentage.toFixed(0)}%</span>
-                      <span className="text-[10px] font-bold text-slate-600 block mt-1.5">Con Tarjeta/MP: {(100 - cashPercentage).toFixed(0)}%</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-500">
-                      <Wallet className="w-6 h-6" />
-                    </div>
-                  </div>
-
-                  {/* TOTAL DE VENTAS */}
-                  <div className="p-5 rounded-2xl bg-white border border-slate-300 shadow-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 block">TOTAL DE VENTAS</span>
-                      <span className="text-2xl font-bold text-slate-800 mt-1 block">{salesCount}</span>
-                      <span className="text-[10px] font-bold text-slate-700 block mt-1.5 uppercase">Ticket prom: {fmt(averageTicket)}</span>
-                    </div>
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-500">
-                      <ShoppingBag className="w-6 h-6" />
-                    </div>
-                  </div>
+                  <StatCard label="Total vendido" value={fmt(totalSold)} hint="Ventas del período" icon={DollarSign} tone="brand" />
+                  <StatCard label="Ganancia bruta" value={fmt(grossProfit)} hint={`Margen ${grossMargin.toFixed(1)}%`} icon={TrendingUp} tone="success" />
+                  <StatCard label="Ventas en efectivo" value={`${cashPercentage.toFixed(0)}%`} hint={`Con tarjeta o MP: ${(100 - cashPercentage).toFixed(0)}%`} icon={Wallet} tone="warning" />
+                  <StatCard label="Cantidad de ventas" value={salesCount.toLocaleString('es-AR')} hint={`Ticket promedio ${fmt(averageTicket)}`} icon={ShoppingBag} tone="info" />
                 </div>
 
                 {/* Payments breakdown */}
-                <div className="card p-6 flex flex-col gap-6 shrink-0">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col gap-5 shrink-0">
                   <div>
-                    <h3 className="text-xs font-bold uppercase text-slate-700 tracking-wider">Desglose de Pagos</h3>
-                    <p className="text-[10px] text-slate-600 font-bold mt-0.5 uppercase tracking-wide">Distribución del flujo de ingresos</p>
+                    <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">Cómo te pagaron</h3>
+                    <p className="text-[12.5px] text-slate-500 mt-0.5">Lo cobrado en el período, por medio de pago</p>
                   </div>
 
                   <div className="space-y-4">
                     {/* Efectivo */}
                     <div>
-                      <div className="flex justify-between text-xs font-bold text-slate-600 mb-1.5">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Cobrado en Efectivo</span>
+                      <div className="flex justify-between text-[13px] text-slate-600 mb-1.5">
+                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Efectivo</span>
                         <span>{fmt(cashTotal)} ({cashPercentage.toFixed(1)}%)</span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -550,8 +444,8 @@ export default function HistorialScreen() {
 
                     {/* Tarjeta */}
                     <div>
-                      <div className="flex justify-between text-xs font-bold text-slate-600 mb-1.5">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Cobrado en Tarjeta (Clover)</span>
+                      <div className="flex justify-between text-[13px] text-slate-600 mb-1.5">
+                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Tarjeta</span>
                         <span>{fmt(cardTotal)} ({cardPercentage.toFixed(1)}%)</span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -561,8 +455,8 @@ export default function HistorialScreen() {
 
                     {/* Mercado Pago */}
                     <div>
-                      <div className="flex justify-between text-xs font-bold text-slate-600 mb-1.5">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Cobrado en Mercado Pago</span>
+                      <div className="flex justify-between text-[13px] text-slate-600 mb-1.5">
+                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Mercado Pago</span>
                         <span>{fmt(mpTotal)} ({mpPercentage.toFixed(1)}%)</span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -581,10 +475,10 @@ export default function HistorialScreen() {
                 initial={{ opacity: 0 }} 
                 animate={{ opacity: 1 }} 
                 exit={{ opacity: 0 }}
-                className="h-full card p-6 flex flex-col overflow-hidden"
+                className={`h-full ${tbl.wrap} flex flex-col`}
               >
                 {filtering ? (
-                  <div className="flex items-center justify-between gap-3 mb-3 shrink-0 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="flex items-center justify-between gap-3 shrink-0 px-4 py-2.5 bg-rose-50/60 border-b border-slate-200">
                     <p className="text-[12px] font-semibold text-slate-700">
                       {clientFilter ? (clients.find((c: any) => c.id === clientFilter)?.name || 'Cliente') : localityFilter}: {filteredSales.filter((s) => s.status === 'COMPLETED').length} ventas en el período
                     </p>
@@ -594,7 +488,7 @@ export default function HistorialScreen() {
                     </div>
                   </div>
                 ) : isListTruncated && (
-                  <p className="text-[11px] font-semibold text-slate-600 mb-3 shrink-0">
+                  <p className="text-[12px] text-slate-500 shrink-0 px-4 py-2 border-b border-slate-100">
                     Se muestran las últimas {sales.length} de {totalCount} ventas. Los totales del Resumen incluyen todas.
                   </p>
                 )}
@@ -605,29 +499,37 @@ export default function HistorialScreen() {
                       <p className="text-sm font-medium">No se encontraron ventas para este período.</p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
+                    <div>
+                      {/* Encabezado de la tabla: mismas columnas que cada fila */}
+                      <div className={`${tbl.thead} grid grid-cols-[80px_178px_minmax(90px,1fr)_minmax(150px,1.2fr)_minmax(120px,1.4fr)_110px_28px] items-center`}>
+                        <span className={tbl.th}>Ticket</span>
+                        <span className={tbl.th}>Fecha</span>
+                        <span className={tbl.th}>Cajero</span>
+                        <span className={tbl.th}>Medio de pago</span>
+                        <span className={tbl.th}>Cliente</span>
+                        <span className={`${tbl.th} text-right`}>Total</span>
+                        <span />
+                      </div>
                       {filteredSales.map((sale) => (
-                        <div key={sale.id} className="rounded-2xl border border-slate-300/80 overflow-hidden hover:border-rose-100 hover:shadow-md hover:shadow-rose-500/5 transition-all">
+                        <div key={sale.id} className={`border-b border-slate-100 dark:border-slate-800 last:border-b-0 ${expandedId === sale.id ? 'bg-slate-50/60 dark:bg-slate-800/40' : ''}`}>
                           <button 
                             onClick={() => setExpandedId(expandedId === sale.id ? null : sale.id)} 
-                            className="w-full flex items-center justify-between px-6 py-4 text-left hover:bg-slate-50/50 transition-colors"
+                            className="w-full grid grid-cols-[80px_178px_minmax(90px,1fr)_minmax(150px,1.2fr)_minmax(120px,1.4fr)_110px_28px] items-center text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                           >
-                            <div className="flex items-center gap-4 flex-wrap">
-                              <span className="text-xs font-bold text-slate-800">#{sale.saleNumber}</span>
-                              <span className="text-xs text-slate-600 font-medium">{fmtDate(sale.createdAt)}</span>
-                              <span className="text-xs text-slate-600 font-semibold flex items-center gap-1.5"><User className="w-3.5 h-3.5" /> {sale.user?.username}</span>
-                              {methodBadge(sale.paymentMethodSummary, sale.client?.name)}
-                              {sale.client && sale.paymentMethodSummary !== 'DEBT' && (
-                                <span className="text-xs text-slate-700 font-semibold">{sale.client.name}{sale.client.locality ? <span className="text-slate-500 font-medium"> · {sale.client.locality}</span> : null}</span>
-                              )}
-                              {sale.status === 'CANCELLED' && (
-                                <span className="text-[9px] px-2.5 py-0.5 rounded-xl bg-rose-50 text-rose-500 font-bold border border-rose-100 uppercase tracking-tight">Cancelada</span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-4">
-                              <span className="text-sm font-bold text-slate-800">{fmt(sale.total)}</span>
-                              {expandedId === sale.id ? <ChevronUp className="w-4 h-4 text-slate-600" /> : <ChevronDown className="w-4 h-4 text-slate-600" />}
-                            </div>
+                            <span className={`${tbl.td} font-semibold text-slate-900 dark:text-white tabular-nums`}>#{sale.saleNumber}</span>
+                            <span className={`${tbl.td} text-slate-500 tabular-nums whitespace-nowrap`}>{fmtDate(sale.createdAt)}</span>
+                            <span className={`${tbl.td} truncate`}>{sale.user?.username}</span>
+                            <span className={`${tbl.td} flex items-center gap-1.5 min-w-0`}>
+                              {methodBadge(sale.paymentMethodSummary)}
+                              {sale.status === 'CANCELLED' && <Pill tone="danger">Anulada</Pill>}
+                            </span>
+                            <span className={`${tbl.td} truncate`}>
+                              {sale.client ? <>{sale.client.name}{sale.client.locality ? <span className="text-slate-400"> · {sale.client.locality}</span> : null}</> : <span className="text-slate-300">—</span>}
+                            </span>
+                            <span className={`${tbl.td} ${tbl.num} font-bold ${sale.status === 'CANCELLED' ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-white'}`}>{fmt(sale.total)}</span>
+                            <span className="flex justify-center text-slate-400">
+                              {expandedId === sale.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                            </span>
                           </button>
                           
                           <AnimatePresence>

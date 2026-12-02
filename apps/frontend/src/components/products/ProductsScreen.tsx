@@ -47,6 +47,7 @@ import ShelfLabelModal from './ShelfLabelModal';
 import BarcodeLabelModal from './BarcodeLabelModal';
 import VentraImportModal from './VentraImportModal';
 import ToolbarMenu from '../common/ToolbarMenu';
+import { PageHeader, EmptyState, Pill, tbl, ui } from '../ui/Page';
 import { usePOSStore } from '../../stores/posStore';
 import ImageReviewModal from './ImageReviewModal';
 import PdfPhotosModal from './PdfPhotosModal';
@@ -800,8 +801,17 @@ export default function ProductsScreen() {
     return Array.from(new Map(products.map(p => [p.id, p])).values());
   }, [products]);
 
+  /** $ 1.350 o $ 1.350,50: decimales solo si los hay */
+  const money = (v: number) => `$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: Number(v || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
   return (
     <div className="h-full flex flex-col gap-4 p-2 overflow-hidden">
+      {/* Mismo encabezado que el resto del panel (2026-12-02) */}
+      <PageHeader
+        className="shrink-0 px-1"
+        title="Productos"
+        description={`${totalCount.toLocaleString('es-AR')} ${totalCount === 1 ? 'producto' : 'productos'}${selectedCategory ? ` en ${categories.find((c) => c.id === selectedCategory)?.name || 'la categoría'}` : ''}`}
+      />
       {/* Los que cargaron los empleados en la caja: a la vista hasta revisarlos */}
       <ProductReviewsBanner className="shrink-0" />
       {/* Cargar la mercadería con la boleta del proveedor (foto por WhatsApp o desde la PC) */}
@@ -848,11 +858,11 @@ export default function ProductsScreen() {
                   setDebouncedSearchQuery(trimmed);
                 }
               }}
-              className="w-full bg-slate-50 border border-slate-400 rounded-lg pl-10 pr-4 py-2.5 text-sm font-medium text-slate-800 placeholder:text-slate-600 focus:bg-white focus:border-rose-400 focus:ring-2 focus:ring-rose-100 transition-all outline-none"
+              className="w-full bg-white border border-slate-200 rounded-lg pl-10 pr-4 py-2.5 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 transition-all outline-none"
             />
           </div>
           <div className="flex items-center justify-between md:justify-start gap-2">
-            <div className="relative flex-1 md:flex-none flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-lg border border-slate-400 dark:border-slate-700 shadow-sm hover:bg-slate-100/50 transition-all">
+            <div className="relative flex-1 md:flex-none flex items-center gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-slate-300 transition-colors">
                <Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                <select 
                  value={selectedCategory || ''}
@@ -866,7 +876,7 @@ export default function ProductsScreen() {
                </select>
                <ChevronDown className="pointer-events-none absolute right-3 w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             </div>
-            <div className="relative flex-1 md:flex-none flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-lg border border-slate-400 dark:border-slate-700 shadow-sm hover:bg-slate-100/50 transition-all">
+            <div className="relative flex-1 md:flex-none flex items-center gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-slate-300 transition-colors">
                <Image className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                <select 
                  value={imageFilter}
@@ -880,7 +890,7 @@ export default function ProductsScreen() {
                <ChevronDown className="pointer-events-none absolute right-3 w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             </div>
             {tradeList && (
-              <div className="relative flex-1 md:flex-none flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-lg border border-slate-400 dark:border-slate-700 shadow-sm hover:bg-slate-100/50 transition-all">
+              <div className="relative flex-1 md:flex-none flex items-center gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-slate-300 transition-colors">
                  <Percent className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                  <select
                    value={tradeFilter}
@@ -900,7 +910,7 @@ export default function ProductsScreen() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-t border-slate-300 pt-4 gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-t border-slate-100 pt-4 gap-3">
            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg shrink-0 w-fit">
               <button 
                 onClick={() => setViewMode('grid')}
@@ -915,9 +925,6 @@ export default function ProductsScreen() {
                 <ListIcon className="w-4 h-4" />
               </button>
            </div>
-            <div className="text-xs font-bold text-slate-800 bg-slate-100 px-3 py-2 rounded-lg border border-slate-300">
-               Total: {totalCount} productos
-            </div>
              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <input 
                 type="file" 
@@ -1087,7 +1094,7 @@ export default function ProductsScreen() {
       </div>
 
       {/* Table Area */}
-      <div className="flex-1 card flex flex-col overflow-hidden relative">
+      <div className={`flex-1 ${tbl.wrap} flex flex-col relative`}>
         {isLoading && (
           <div className="absolute inset-0 bg-white/80 backdrop-blur-[1px] z-10 flex items-center justify-center">
              <div className="flex flex-col items-center gap-3">
@@ -1100,9 +1107,9 @@ export default function ProductsScreen() {
         <div ref={scrollContainerRef} className="flex-1 overflow-auto custom-scrollbar">
           {filteredProducts.length > 0 ? (
             <table className="w-full min-w-[850px] text-left table-fixed">
-              <thead className="sticky top-0 bg-slate-50 border-b border-slate-400 z-20">
+              <thead className={tbl.thead}>
                 <tr>
-                  <th className="px-3 py-3 text-center w-[5%] z-20">
+                  <th className="px-3 py-2.5 text-center w-[5%] z-20">
                     <input 
                       type="checkbox" 
                       checked={visibleProducts.length > 0 && visibleProducts.every(p => selectedIds.includes(p.id))} 
@@ -1110,16 +1117,16 @@ export default function ProductsScreen() {
                       className="w-4 h-4 rounded text-rose-600 border-slate-300 focus:ring-rose-500 cursor-pointer"
                     />
                   </th>
-                  <th className="px-4 py-3 text-[10px] font-semibold text-slate-700 uppercase tracking-wider w-[30%]">Producto</th>
-                  <th className="px-3 py-3 text-[10px] font-semibold text-slate-700 uppercase tracking-wider w-[17%]">Categoría</th>
-                  <th className="px-3 py-3 text-[10px] font-semibold text-slate-700 uppercase tracking-wider text-center w-[10%]">Stock</th>
-                  <th className="px-3 py-3 text-[10px] font-semibold text-slate-700 uppercase tracking-wider text-center w-[9%]">Costo U.</th>
-                  <th className="px-3 py-3 text-[10px] font-semibold text-slate-700 uppercase tracking-wider text-center w-[9%]">Costo Pack</th>
-                  <th className="px-3 py-3 text-[10px] font-semibold text-slate-700 uppercase tracking-wider text-center w-[9%]">{tradeList ? <>Minorista<br /><span className="text-amber-700">{tradeName}</span></> : 'Venta'}</th>
-                  <th className="px-3 py-3 text-[10px] font-semibold text-slate-700 uppercase tracking-wider text-center w-[11%]">Margen</th>
+                  <th className={`${tbl.th} w-[30%]`}>Producto</th>
+                  <th className={`${tbl.th} w-[17%]`}>Categoría</th>
+                  <th className={`${tbl.th} text-center w-[11%]`}>Stock</th>
+                  <th className={`${tbl.th} text-right w-[9%]`}>Costo</th>
+                  <th className={`${tbl.th} text-right w-[9%]`}>Costo pack</th>
+                  <th className={`${tbl.th} text-right w-[10%]`}>{tradeList ? <>Minorista<br /><span className="text-amber-700">{tradeName}</span></> : 'Venta'}</th>
+                  <th className={`${tbl.th} text-center w-[10%]`}>Margen</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {visibleProducts.map((p) => {
                   const margin = p.costPrice > 0 ? (((p.salePrice / p.costPrice) - 1) * 100).toFixed(1) : '---';
                   const isSelected = selectedIds.includes(p.id);
@@ -1133,9 +1140,9 @@ export default function ProductsScreen() {
                         setShowModal(true);
                       }}
                       style={{ scrollMarginTop: '48px' }}
-                      className={`hover:bg-slate-50 transition-all group cursor-pointer ${activeProductId === p.id ? 'bg-rose-50/70 shadow-sm' : isSelected ? 'bg-rose-50/30' : ''}`}
+                      className={`${tbl.tr} group cursor-pointer ${activeProductId === p.id ? 'bg-rose-50/70' : isSelected ? 'bg-rose-50/30' : ''}`}
                     >
-                      <td className={`px-3 py-3 text-center transition-all ${activeProductId === p.id ? 'border-l-4 border-l-rose-600' : 'border-l-4 border-l-transparent'}`} onClick={(e) => {
+                      <td className={`px-3 py-2.5 text-center ${activeProductId === p.id ? 'border-l-4 border-l-rose-600' : 'border-l-4 border-l-transparent'}`} onClick={(e) => {
                         e.stopPropagation();
                         const row = e.currentTarget.closest('tr');
                         if (row) {
@@ -1151,9 +1158,9 @@ export default function ProductsScreen() {
                           className="w-4 h-4 rounded text-rose-600 border-slate-300 focus:ring-rose-500 cursor-pointer"
                         />
                       </td>
-                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5 overflow-hidden">
-                           <div className="w-8 h-8 shrink-0 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 overflow-hidden border border-slate-400">
+                       <td className="px-3 py-2">
+                        <div className="flex items-center gap-3 overflow-hidden">
+                           <div className="w-10 h-10 shrink-0 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-200">
                               <img 
                                 src={p.imageUrl || './product-placeholder.png'} 
                                 alt="" 
@@ -1166,47 +1173,49 @@ export default function ProductsScreen() {
                               />
                            </div>
                            <div className="min-w-0">
-                             <p className="text-sm font-semibold text-slate-800 truncate">{p.name}</p>
-                             <p className="text-[10px] text-slate-600 font-medium truncate">{p.barcode || (p.sku ? `Cód. ${p.sku}` : 'Sin código')}</p>
+                             <p className="text-[13px] font-semibold text-slate-800 truncate">{p.name}</p>
+                             <p className="text-[11.5px] text-slate-400 font-medium tabular-nums truncate">{p.barcode || (p.sku ? `Cód. ${p.sku}` : 'Sin código')}</p>
                            </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3">
-                         <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700 whitespace-nowrap overflow-hidden text-ellipsis">
-                           <Tag className="w-3 h-3 text-rose-400 shrink-0" /> {p.category ? (p.category.parentCategory ? `${p.category.parentCategory.name} > ${p.category.name}` : p.category.name) : 'Varios'}
+                      <td className={tbl.td}>
+                         <span className="block text-[12.5px] text-slate-600 whitespace-nowrap overflow-hidden text-ellipsis">
+                           {p.category ? (p.category.parentCategory ? `${p.category.parentCategory.name} > ${p.category.name}` : p.category.name) : 'Varios'}
                          </span>
                       </td>
-                      <td className="px-3 py-3 text-center">
-                         <div className="inline-flex flex-col items-center">
-                            {/* Pack o kit: el stock es lo que alcanza con sus piezas (lo calcula el servidor) */}
-                            <span className={`text-sm font-bold ${!p.isKit && p.stock <= p.minStock ? 'text-red-600' : 'text-slate-800'}`}>
-                               {p.stock}
-                            </span>
-                            <span className="text-[9px] font-medium text-slate-600">{p.isKit ? 'alcanzan' : `Min: ${p.minStock}`}</span>
-                         </div>
+                      <td className="px-3 py-2.5 text-center">
+                         {/* Pastilla de stock: verde hay, amarilla queda poco, roja no hay. Pack o kit: lo que alcanza con sus piezas */}
+                         {p.isKit
+                           ? <Pill tone="neutral" title="Lo que alcanza con sus piezas">{p.stock} alcanzan</Pill>
+                           : p.stock <= 0
+                             ? <Pill tone="danger" title={`Mínimo ${p.minStock}`}>Sin stock</Pill>
+                             : p.stock <= p.minStock
+                               ? <Pill tone="warning" title={`Mínimo ${p.minStock}`}>Quedan {p.stock}</Pill>
+                               : <Pill tone="success" title={`Mínimo ${p.minStock}`}>{p.stock}</Pill>}
                       </td>
-                      <td className="px-3 py-3 text-center text-sm font-medium text-slate-700 whitespace-nowrap">
-                         $ {p.costPrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      <td className={`${tbl.td} ${tbl.num} text-slate-500`}>
+                         {money(p.costPrice)}
                       </td>
-                      <td className="px-3 py-3 text-center text-sm font-medium text-slate-700 whitespace-nowrap">
-                         {p.presentationType === 'PACK' ? `$ ${(p.costPrice * (p.unitsPerPack || 1)).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '---'}
+                      <td className={`${tbl.td} ${tbl.num} text-slate-500`}>
+                         {p.presentationType === 'PACK' ? money(p.costPrice * (p.unitsPerPack || 1)) : <span className="text-slate-300">—</span>}
                       </td>
-                      <td className="px-3 py-3 text-center">
-                         <span className="text-sm font-bold text-slate-800 whitespace-nowrap">$ {p.salePrice.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      <td className={`${tbl.td} ${tbl.num}`}>
+                         <span className="font-bold text-slate-900">{money(p.salePrice)}</span>
                          {tradeList && (
                            <span title={`Precio ${tradeName.toLowerCase()}`} className={`block text-[12px] font-bold whitespace-nowrap ${Number(p.tradePrice) > 0 ? 'text-amber-700' : 'text-slate-400 font-medium'}`}>
-                             {Number(p.tradePrice) > 0 ? `$ ${Number(p.tradePrice).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `sin ${tradeName.toLowerCase()}`}
+                             {Number(p.tradePrice) > 0 ? money(Number(p.tradePrice)) : `sin ${tradeName.toLowerCase()}`}
                            </span>
                          )}
                       </td>
-                      <td className="px-3 py-3 text-center">
+                      <td className="px-3 py-2.5 text-center">
                          <div className="flex items-center justify-center gap-2">
                             {/* Más de 500% casi siempre es un costo mal cargado: se marca para revisarlo */}
-                            <span
-                              title={parseFloat(margin) > 500 ? 'Margen muy alto: revisá el precio de costo' : undefined}
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${parseFloat(margin) > 500 ? 'bg-amber-50 text-amber-800 border border-amber-300' : parseFloat(margin) > 40 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-600 border border-red-200'}`}>
-                                {margin === '---' ? margin : `${parseFloat(margin).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`}
-                            </span>
+                            {margin === '---'
+                              ? <span className="text-slate-300">—</span>
+                              : <Pill
+                                  tone={parseFloat(margin) > 500 ? 'warning' : parseFloat(margin) > 40 ? 'success' : 'danger'}
+                                  title={parseFloat(margin) > 500 ? 'Margen muy alto: revisá el precio de costo' : undefined}
+                                >{`${parseFloat(margin).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`}</Pill>}
                             <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                <button 
                                   onClick={(e) => { 
@@ -1247,21 +1256,17 @@ export default function ProductsScreen() {
               </tbody>
             </table>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center py-32">
-              <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-400 flex items-center justify-center mb-6">
-                <Package className="w-8 h-8 text-slate-600" />
-              </div>
-              <h3 className="text-base font-bold text-slate-600 mb-2">No hay productos encontrados</h3>
-              <p className="text-sm text-slate-600 max-w-[300px]">
-                Utilizá el botón "Nuevo Producto" para cargar tu primer artículo al inventario.
-              </p>
-              <button 
-                onClick={() => { setSelectedProduct(null); setShowModal(true); }}
-                className="mt-8 flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 active:scale-[0.97] transition-all"
-              >
-                <Plus className="w-4 h-4" /> Cargar Producto
-              </button>
-            </div>
+            <EmptyState
+              className="h-full py-24"
+              icon={Package}
+              title={searchQuery || selectedCategory ? 'No hay productos con ese filtro' : 'Todavía no cargaste productos'}
+              description={searchQuery || selectedCategory ? 'Probá con otro nombre o código, o quitá el filtro de categoría.' : 'Cargá el primero a mano, importá una planilla o subí la boleta del proveedor.'}
+              action={
+                <button onClick={() => { setSelectedProduct(null); setShowModal(true); }} className={`${ui.btn} ${ui.btnPrimary}`}>
+                  <Plus className="w-4 h-4" /> Nuevo producto
+                </button>
+              }
+            />
           )}
         </div>
       </div>
