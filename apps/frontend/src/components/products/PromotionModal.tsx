@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Modal } from '../ui/Modal';
 import { 
   X, 
   Tag, 
@@ -360,36 +361,15 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      // No onClick on this wrapper (backdrop) — prevents accidental dismissal
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+    <Modal
+      open
+      onClose={() => setShowExitConfirm(true)}
+      title={promotion ? 'Editar promoción' : 'Nueva promoción'}
+      description="Configura combos flexibles, ofertas N×M y descuentos"
+      size="grande"
+      closeOnBackdrop={false}
+      bodyClassName="!p-0 flex flex-col min-h-0"
     >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]"
-      >
-        {/* Header */}
-        <div className="px-8 py-5 flex items-center justify-between border-b border-orange-100/60 bg-gradient-to-r from-orange-50/40 to-white">
-          <div>
-            <h2 className="text-xl font-black text-slate-800 tracking-tight">
-              {promotion ? 'Editar Promoción' : 'Nueva Promoción'}
-            </h2>
-            <p className="text-xs text-slate-500 font-semibold">Configura combos flexibles, ofertas N×M y descuentos</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowExitConfirm(true)}
-            className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
-            title="Cerrar"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
         {/* Stepper */}
         <div className="px-12 py-3.5 flex items-center justify-center gap-4 border-b border-orange-50/50 bg-orange-50/20">
@@ -416,7 +396,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
               >
                 <div className="text-center space-y-2">
                   <h3 className="text-base font-bold text-slate-800">Selecciona el tipo de promoción</h3>
-                  <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Elige la modalidad que mejor se adapte a tu estrategia de ventas</p>
+                  <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">Elige la modalidad que mejor se adapte a tu estrategia de ventas</p>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4">
@@ -429,7 +409,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-slate-800">N x M</h4>
-                      <p className="text-[9px] font-bold text-slate-600 mt-0.5 leading-tight">Lleva N y paga M</p>
+                      <p className="text-nota font-bold text-slate-600 mt-0.5 leading-tight">Lleva N y paga M</p>
                     </div>
                     <div className="bg-slate-50 rounded-lg p-1.5 text-[8px] font-bold text-slate-600">
                       Ej: Lleva 3, paga 2
@@ -446,7 +426,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-slate-800">Combo Fijo</h4>
-                      <p className="text-[9px] font-bold text-slate-600 mt-0.5 leading-tight">Agrupados a precio especial</p>
+                      <p className="text-nota font-bold text-slate-600 mt-0.5 leading-tight">Agrupados a precio especial</p>
                     </div>
                     <div className="bg-slate-50 rounded-lg p-1.5 text-[8px] font-bold text-slate-600">
                       Ej: Smirnoff + Speed $8500
@@ -463,7 +443,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                     </div>
                     <div>
                       <h4 className="text-xs font-bold text-slate-800">Oferta %</h4>
-                      <p className="text-[9px] font-bold text-slate-600 mt-0.5 leading-tight">Descuento porcentual</p>
+                      <p className="text-nota font-bold text-slate-600 mt-0.5 leading-tight">Descuento porcentual</p>
                     </div>
                     <div className="bg-slate-50 rounded-lg p-1.5 text-[8px] font-bold text-slate-600">
                       Ej: Producto con 20% off
@@ -473,11 +453,11 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                 </div>
                 
                 <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100">
-                   <p className="text-[11px] font-bold text-blue-600 flex items-center gap-2">
+                   <p className="text-nota font-bold text-blue-600 flex items-center gap-2">
                      <Check className="w-4 h-4" /> 
                      Seleccionaste: {formData.type === 'NX_M' ? 'N x M' : formData.type === 'DISCOUNT_PERCENT' ? 'Oferta %' : 'Combo Fijo (Con soporte para opciones alternativas)'}
                    </p>
-                   <p className="text-[10px] text-blue-400 font-medium mt-1">En el siguiente paso podrás agregar productos y definir opciones alternativas para cada parte del combo.</p>
+                   <p className="text-nota text-blue-400 font-medium mt-1">En el siguiente paso podrás agregar productos y definir opciones alternativas para cada parte del combo.</p>
                 </div>
               </motion.div>
             )}
@@ -494,7 +474,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                   <h3 className="text-base font-bold text-slate-800">
                     {formData.type === 'NX_M' ? 'Configura tu N x M' : formData.type === 'DISCOUNT_PERCENT' ? 'Configura tu Oferta %' : 'Define tu Combo Fijo'}
                   </h3>
-                  <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">
+                  <p className="text-nota font-bold text-slate-600 uppercase tracking-widest">
                     {formData.type === 'FIXED_COMBO' 
                       ? 'Define los componentes del combo y añade sabores u opciones alternativas si lo deseas'
                       : 'Selecciona los productos y define las condiciones de la oferta'}
@@ -505,7 +485,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                   {(formData.type === 'FIXED_COMBO' || formData.type === 'DISCOUNT_PERCENT') && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">
                           {formData.type === 'DISCOUNT_PERCENT' ? 'Nombre de la Oferta' : 'Nombre del Combo'}
                         </span>
                         <input 
@@ -517,7 +497,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                         />
                       </div>
                       <div>
-                        <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">
                           Código de Activación / Barcode (Opcional)
                         </span>
                         <input 
@@ -533,7 +513,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
 
                   {formData.type === 'NX_M' && (
                     <div>
-                      <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">
+                      <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">
                         Código de Activación / Barcode (Opcional)
                       </span>
                       <input 
@@ -549,7 +529,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                   {/* Product Search Box */}
                   <div className="relative">
                     <div className="flex items-center justify-between mb-1.5 ml-1">
-                      <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">
+                      <span className="text-nota font-bold text-slate-600 uppercase tracking-widest">
                         {activeTargetGroupId 
                           ? `🔍 Buscando producto alternativo para ${comboGroups.find(g => g.id === activeTargetGroupId)?.name || 'el grupo seleccionado'}...`
                           : 'Buscar productos para agregar'}
@@ -558,7 +538,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                         <button 
                           type="button" 
                           onClick={() => setActiveTargetGroupId(null)}
-                          className="text-[10px] font-bold text-rose-500 hover:text-rose-700 underline"
+                          className="text-nota font-bold text-rose-500 hover:text-rose-700 underline"
                         >
                           Cancelar asignación a grupo
                         </button>
@@ -593,14 +573,14 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                           >
                             <div className="min-w-0 pr-3">
                               <p className="text-xs font-bold text-slate-800 group-hover:text-orange-600 transition-colors truncate">{p.name}</p>
-                              <p className="text-[10px] text-slate-400 mt-0.5 font-medium">{p.barcode || p.sku || 'Sin código'}</p>
+                              <p className="text-nota text-slate-400 mt-0.5 font-medium">{p.barcode || p.sku || 'Sin código'}</p>
                             </div>
                             <div className="text-right shrink-0">
                               <span className="text-xs font-black text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg">${p.salePrice}</span>
                               {activeTargetGroupId ? (
-                                <span className="block text-[9px] font-bold text-purple-600 mt-1">+ Añadir como alternativa</span>
+                                <span className="block text-nota font-bold text-purple-600 mt-1">+ Añadir como alternativa</span>
                               ) : (
-                                <span className="block text-[9px] font-bold text-slate-400 mt-1">+ Agregar</span>
+                                <span className="block text-nota font-bold text-slate-400 mt-1">+ Agregar</span>
                               )}
                             </div>
                           </button>
@@ -613,18 +593,18 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                   {formData.type === 'FIXED_COMBO' ? (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between ml-1">
-                        <span className="text-[10px] font-bold text-slate-700 uppercase tracking-widest flex items-center gap-1.5">
+                        <span className="text-nota font-bold text-slate-700 uppercase tracking-widest flex items-center gap-1.5">
                           <Layers className="w-3.5 h-3.5 text-purple-600" />
                           Componentes del combo ({comboGroups.length} {comboGroups.length === 1 ? 'grupo' : 'grupos'})
                         </span>
-                        <p className="text-[10px] text-slate-500 font-medium">Cada grupo requiere que el cliente elija 1 de sus opciones</p>
+                        <p className="text-nota text-slate-500 font-medium">Cada grupo requiere que el cliente elija 1 de sus opciones</p>
                       </div>
 
                       {comboGroups.length === 0 ? (
                         <div className="min-h-[140px] border-2 border-dashed border-slate-300 rounded-2xl p-6 bg-slate-50/40 flex flex-col items-center justify-center text-slate-400">
                           <Box className="w-8 h-8 mb-2 opacity-50" />
                           <p className="text-xs font-bold text-slate-600">Aún no hay productos en el combo</p>
-                          <p className="text-[10px] text-slate-400 mt-1">Busca un producto arriba (ej: Smirnoff) para crear el primer componente del combo.</p>
+                          <p className="text-nota text-slate-400 mt-1">Busca un producto arriba (ej: Smirnoff) para crear el primer componente del combo.</p>
                         </div>
                       ) : (
                         <div className="space-y-3">
@@ -640,11 +620,11 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                               {/* Group Header */}
                               <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                                 <div className="flex items-center gap-2">
-                                  <span className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-700 font-black text-[10px] uppercase tracking-wider">
+                                  <span className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-700 font-black text-nota uppercase tracking-wider">
                                     Opción {gIdx + 1}
                                   </span>
                                   {group.products.length > 1 && (
-                                    <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                    <span className="text-nota font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                                       <Sparkles className="w-3 h-3" />
                                       {group.products.length} alternativas válidas (Cualquiera activa el combo)
                                     </span>
@@ -653,7 +633,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
 
                                 <div className="flex items-center gap-2">
                                   <div className="flex items-center gap-1.5 bg-slate-100 rounded-lg p-1">
-                                    <span className="text-[10px] font-bold text-slate-600 px-1">Cantidad:</span>
+                                    <span className="text-nota font-bold text-slate-600 px-1">Cantidad:</span>
                                     <button 
                                       type="button"
                                       onClick={() => updateGroupQuantity(group.id, group.quantity - 1)} 
@@ -687,14 +667,14 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                                 {group.products.length === 0 ? (
                                   <div className="p-3 bg-purple-50/60 border border-dashed border-purple-200 rounded-xl text-center">
                                     <p className="text-xs font-bold text-purple-700">Esperando productos para {group.name}</p>
-                                    <p className="text-[10px] text-purple-500 font-medium mt-0.5">Escribe en el buscador de arriba para agregar el producto o sabor principal.</p>
+                                    <p className="text-nota text-purple-500 font-medium mt-0.5">Escribe en el buscador de arriba para agregar el producto o sabor principal.</p>
                                   </div>
                                 ) : (
                                   group.products.map((prod, pIdx) => (
                                     <div key={prod.productId}>
                                       {pIdx > 0 && (
                                         <div className="flex items-center justify-center my-1.5">
-                                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-black text-[9px] uppercase tracking-widest border border-slate-200">
+                                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-black text-nota uppercase tracking-widest border border-slate-200">
                                             O
                                           </span>
                                         </div>
@@ -702,7 +682,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                                       <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
                                         <div className="min-w-0 flex-1 pr-2">
                                           <p className="text-xs font-bold text-slate-800 truncate">{prod.name}</p>
-                                          <p className="text-[10px] text-slate-500 font-medium">${prod.salePrice} c/u {prod.barcode && `• ${prod.barcode}`}</p>
+                                          <p className="text-nota text-slate-500 font-medium">${prod.salePrice} c/u {prod.barcode && `• ${prod.barcode}`}</p>
                                         </div>
                                         <button 
                                           type="button"
@@ -725,7 +705,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                                   setActiveTargetGroupId(group.id);
                                   searchInputRef.current?.focus();
                                 }}
-                                className={`mt-3 w-full py-2 px-3 rounded-xl border border-dashed text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                className={`mt-3 w-full py-2 px-3 rounded-xl border border-dashed text-nota font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                                   activeTargetGroupId === group.id
                                     ? 'border-purple-500 bg-purple-50 text-purple-700 font-extrabold shadow-sm'
                                     : 'border-purple-300 text-purple-600 hover:bg-purple-50/50'
@@ -756,19 +736,19 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                   ) : (
                     /* Flat Product List for NX_M and DISCOUNT_PERCENT */
                     <div className="space-y-2">
-                      <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Productos de la oferta</span>
+                      <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Productos de la oferta</span>
                       <div className="min-h-[120px] border-2 border-dashed border-slate-300 rounded-2xl p-4 bg-slate-50/30 flex flex-col gap-2">
                         {formData.products.length === 0 ? (
                           <div className="flex-1 flex flex-col items-center justify-center opacity-30 py-4">
                             <Box className="w-8 h-8 mb-2" />
-                            <p className="text-[10px] font-bold uppercase tracking-widest">Selecciona productos de la lista de arriba</p>
+                            <p className="text-nota font-bold uppercase tracking-widest">Selecciona productos de la lista de arriba</p>
                           </div>
                         ) : (
                           formData.products.map((p: any) => (
                             <div key={p.productId} className="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-300 shadow-sm">
                               <div className="flex-1 min-w-0">
                                 <p className="text-xs font-bold text-slate-800 truncate">{p.name}</p>
-                                <p className="text-[10px] text-slate-600 font-medium">${p.salePrice} c/u</p>
+                                <p className="text-nota text-slate-600 font-medium">${p.salePrice} c/u</p>
                               </div>
                               <div className="flex items-center gap-3">
                                 {formData.type !== 'DISCOUNT_PERCENT' && (
@@ -790,17 +770,17 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                   {formData.type === 'NX_M' ? (
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Lleva (N)</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Lleva (N)</span>
                         <input type="number" value={formData.nValue || ''} onChange={e => setFormData({ ...formData, nValue: parseInt(e.target.value) || 0 })} className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:bg-white focus:border-orange-500 transition-all outline-none" />
                       </div>
                       <div>
-                        <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Paga (M)</span>
+                        <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Paga (M)</span>
                         <input type="number" value={formData.mValue || ''} onChange={e => setFormData({ ...formData, mValue: parseInt(e.target.value) || 0 })} className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:bg-white focus:border-orange-500 transition-all outline-none" />
                       </div>
                     </div>
                   ) : formData.type === 'DISCOUNT_PERCENT' ? (
                     <div>
-                      <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Porcentaje de Descuento (%)</span>
+                      <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">Porcentaje de Descuento (%)</span>
                       <div className="relative">
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 font-bold">%</span>
                         <input 
@@ -812,7 +792,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                       </div>
                       {tradeList && (
                         <div className="mt-3">
-                          <span className="text-[9px] font-bold text-amber-800 uppercase tracking-widest mb-1.5 block ml-1">Descuento para clientes {tradeName === 'Mayorista' ? 'mayoristas' : tradeName} (%)</span>
+                          <span className="text-nota font-bold text-amber-800 uppercase tracking-widest mb-1.5 block ml-1">Descuento para clientes {tradeName === 'Mayorista' ? 'mayoristas' : tradeName} (%)</span>
                           <div className="relative">
                             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 font-bold">%</span>
                             <input
@@ -828,7 +808,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                     </div>
                   ) : (
                     <div>
-                      <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">💰 Precio final del combo</span>
+                      <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 block ml-1">💰 Precio final del combo</span>
                       <div className="relative">
                         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
                         <input 
@@ -839,10 +819,10 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                           className="w-full bg-slate-50 border border-slate-400 rounded-xl pl-8 pr-4 py-4 text-xl font-black text-slate-800 focus:bg-white focus:border-orange-500 transition-all outline-none" 
                         />
                       </div>
-                      <p className="text-[10px] text-slate-600 font-bold mt-2 ml-1 uppercase tracking-widest">Valor estimado de referencia: ${calculateTotalOriginal().toFixed(2)}</p>
+                      <p className="text-nota text-slate-600 font-bold mt-2 ml-1 uppercase tracking-widest">Valor estimado de referencia: ${calculateTotalOriginal().toFixed(2)}</p>
                       {tradeList && (
                         <div className="mt-3">
-                          <span className="text-[9px] font-bold text-amber-800 uppercase tracking-widest mb-1.5 block ml-1">🏪 Precio del combo para clientes {tradeName === 'Mayorista' ? 'mayoristas' : tradeName}</span>
+                          <span className="text-nota font-bold text-amber-800 uppercase tracking-widest mb-1.5 block ml-1">🏪 Precio del combo para clientes {tradeName === 'Mayorista' ? 'mayoristas' : tradeName}</span>
                           <div className="relative">
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
                             <input
@@ -853,7 +833,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                               className="w-full bg-amber-50/60 border border-amber-300 rounded-xl pl-8 pr-4 py-3 text-lg font-black text-slate-800 focus:bg-white focus:border-amber-500 transition-all outline-none"
                             />
                           </div>
-                          <p className="text-[10px] text-slate-500 mt-1.5 ml-1">En la caja, al elegir un cliente {tradeName.toLowerCase()}, el combo sale a este precio.</p>
+                          <p className="text-nota text-slate-500 mt-1.5 ml-1">En la caja, al elegir un cliente {tradeName.toLowerCase()}, el combo sale a este precio.</p>
                         </div>
                       )}
                     </div>
@@ -861,7 +841,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
 
                   {/* Condición de Finalización */}
                   <div className="pt-4 border-t border-slate-300">
-                    <span className="text-[10px] font-bold text-slate-700 uppercase tracking-widest mb-3 block ml-1">Condición de Finalización</span>
+                    <span className="text-nota font-bold text-slate-700 uppercase tracking-widest mb-3 block ml-1">Condición de Finalización</span>
                     <div className="grid grid-cols-3 gap-3">
                       {[
                         { key: 'NONE', label: 'Sin Límite', desc: 'Siempre activa' },
@@ -874,7 +854,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                           onClick={() => setFormData({ ...formData, limitType: opt.key })}
                           className={`p-3 rounded-xl border-2 text-left flex flex-col justify-between transition-all cursor-pointer ${formData.limitType === opt.key ? 'border-orange-500 bg-orange-50/20 text-orange-700' : 'border-slate-300 bg-white hover:border-slate-400 text-slate-700'}`}
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-wider">{opt.label}</span>
+                          <span className="text-nota font-bold uppercase tracking-wider">{opt.label}</span>
                           <span className="text-[8px] opacity-70 mt-1">{opt.desc}</span>
                         </button>
                       ))}
@@ -883,7 +863,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                     <div className="mt-4">
                       {formData.limitType === 'STOCK' && (
                         <div className="animate-in slide-in-from-top-2 duration-200">
-                          <label className="block text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 ml-1">Límite de Stock Promocional (Unidades)</label>
+                          <label className="block text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 ml-1">Límite de Stock Promocional (Unidades)</label>
                           <input 
                             type="number" 
                             value={formData.limitStock || ''} 
@@ -891,20 +871,20 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                             placeholder="Ej: 100" 
                             className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:bg-white focus:border-orange-500 transition-all outline-none" 
                           />
-                          <p className="text-[9px] text-slate-600 mt-1 ml-1 font-bold">La promoción se desactivará automáticamente después de vender esta cantidad de combos.</p>
+                          <p className="text-nota text-slate-600 mt-1 ml-1 font-bold">La promoción se desactivará automáticamente después de vender esta cantidad de combos.</p>
                         </div>
                       )}
 
                       {formData.limitType === 'DATE' && (
                         <div className="animate-in slide-in-from-top-2 duration-200">
-                          <label className="block text-[9px] font-bold text-slate-600 uppercase tracking-widest mb-1.5 ml-1">Fecha de Finalización</label>
+                          <label className="block text-nota font-bold text-slate-600 uppercase tracking-widest mb-1.5 ml-1">Fecha de Finalización</label>
                           <input 
                             type="date" 
                             value={formData.endDate || ''} 
                             onChange={e => setFormData({ ...formData, endDate: e.target.value })} 
                             className="w-full bg-slate-50 border border-slate-400 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:bg-white focus:border-orange-500 transition-all outline-none" 
                           />
-                          <p className="text-[9px] text-slate-600 mt-1 ml-1 font-bold">La promoción estará activa hasta las 23:59:59 del día seleccionado.</p>
+                          <p className="text-nota text-slate-600 mt-1 ml-1 font-bold">La promoción estará activa hasta las 23:59:59 del día seleccionado.</p>
                         </div>
                       )}
                     </div>
@@ -934,13 +914,13 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                  <div className="bg-slate-50 border border-slate-300 rounded-2xl p-6 space-y-4">
                     <div className="flex justify-between items-start">
                        <div>
-                          <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-1">Tipo de Promoción</p>
-                          <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest ${formData.type === 'NX_M' ? 'bg-blue-100 text-blue-600' : formData.type === 'DISCOUNT_PERCENT' ? 'bg-amber-100 text-amber-600' : 'bg-purple-100 text-purple-600'}`}>
+                          <p className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1">Tipo de Promoción</p>
+                          <span className={`px-3 py-1 rounded-full text-nota font-bold uppercase tracking-widest ${formData.type === 'NX_M' ? 'bg-blue-100 text-blue-600' : formData.type === 'DISCOUNT_PERCENT' ? 'bg-amber-100 text-amber-600' : 'bg-purple-100 text-purple-600'}`}>
                              {formData.type === 'NX_M' ? 'Lleva N, Paga M' : formData.type === 'DISCOUNT_PERCENT' ? 'Oferta %' : 'Combo Fijo'}
                           </span>
                        </div>
                        <div className="text-right">
-                          <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-1">Precio / Beneficio</p>
+                          <p className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1">Precio / Beneficio</p>
                           <p className="text-lg font-black text-slate-800">
                              {formData.type === 'NX_M' ? `${formData.nValue} x ${formData.mValue}` : formData.type === 'DISCOUNT_PERCENT' ? `-${formData.discountPercentage}%` : `$${formData.fixedPrice}`}
                           </p>
@@ -948,7 +928,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                     </div>
 
                     <div className="pt-4 border-t border-slate-300">
-                       <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-1">Condición de Finalización</p>
+                       <p className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1">Condición de Finalización</p>
                        <span className="text-xs font-bold text-slate-700">
                          {formData.limitType === 'STOCK' ? `Hasta agotar stock (${formData.limitStock} unidades)` : formData.limitType === 'DATE' ? `Hasta el ${formData.endDate}` : 'Siempre activa / Sin límite'}
                        </span>
@@ -956,7 +936,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
 
                     {formData.code && (
                       <div className="pt-4 border-t border-slate-300">
-                         <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-1">Código / Barcode del Combo</p>
+                         <p className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-1">Código / Barcode del Combo</p>
                          <span className="text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-lg inline-block">
                            {formData.code}
                          </span>
@@ -964,14 +944,14 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
                     )}
 
                     <div className="pt-4 border-t border-slate-300">
-                       <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-3">Componentes y Opciones</p>
+                       <p className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-3">Componentes y Opciones</p>
                        {formData.type === 'FIXED_COMBO' ? (
                          <div className="space-y-3">
                            {comboGroups.map((g, idx) => (
                              <div key={g.id} className="bg-white p-3 rounded-xl border border-slate-200">
                                <div className="flex justify-between items-center mb-1.5">
                                  <span className="text-xs font-black text-purple-700">Opción {idx + 1} (Requiere {g.quantity} {g.quantity === 1 ? 'unidad' : 'unidades'})</span>
-                                 <span className="text-[10px] text-slate-400 font-bold">{g.products.length} {g.products.length === 1 ? 'producto' : 'alternativas'}</span>
+                                 <span className="text-nota text-slate-400 font-bold">{g.products.length} {g.products.length === 1 ? 'producto' : 'alternativas'}</span>
                                </div>
                                <div className="space-y-1">
                                  {g.products.map((p, pIdx) => (
@@ -999,7 +979,7 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
 
                  <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl flex gap-3 items-start">
                     <Tag className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                    <p className="text-[11px] text-amber-800 font-bold leading-relaxed uppercase tracking-tight">
+                    <p className="text-nota text-amber-800 font-bold leading-relaxed uppercase tracking-tight">
                        Esta promoción se aplicará automáticamente en el Punto de Venta al escanear o agregar cualquiera de las opciones configuradas.
                     </p>
                  </div>
@@ -1013,12 +993,12 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
           <button 
             onClick={() => setStep(prev => Math.max(1, prev - 1))}
             disabled={step === 1}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl border border-slate-400 text-[11px] font-bold uppercase tracking-widest text-slate-700 hover:bg-white disabled:opacity-30 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl border border-slate-400 text-nota font-bold uppercase tracking-widest text-slate-700 hover:bg-white disabled:opacity-30 transition-all cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" /> Anterior
           </button>
           
-          <div className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">
+          <div className="text-nota font-bold text-slate-600 uppercase tracking-widest">
             {step} / 3
           </div>
 
@@ -1084,7 +1064,6 @@ export default function PromotionModal({ onClose, onSuccess, promotion }: Promot
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.div>
-    </motion.div>
+    </Modal>
   );
 }
