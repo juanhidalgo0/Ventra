@@ -11,7 +11,7 @@ import { fetchYearReview, isReviewSeason, reviewYear, MIN_TICKETS } from './year
 import { openYearReview } from './YearReview';
 
 /**
- * Del 1 de diciembre al 31 de enero, al dueño le aparece una invitación a ver su año (fuera de la
+ * Del 2 al 31 de enero, al dueño le aparece una invitación a ver su año (fuera de la
  * caja y nunca encima de otra ventana). "Más tarde" vuelve a ofrecerlo a los 3 días, hasta 3 veces.
  */
 const key = (year: number) => `ventra_year_review_${year}`;

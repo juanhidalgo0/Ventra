@@ -1,10 +1,14 @@
 // Ventra brand mark — uses the exact approved logo file directly (no hand-redrawn
 // vector) so the app always shows the pixel-accurate icon, not an approximation.
 export function MangoLogo({ className = 'w-10 h-10' }: { className?: string }) {
+  // data-nv-gorro: en diciembre el CSS (index.css, html.navidad) le pone el gorrito encima, sin JS.
+  // El envoltorio no se apaga con el logo (opacity/grayscale van adentro), así el gorrito se ve igual.
   return (
-    <div className={`${className} rounded-[22%] overflow-hidden shrink-0`}>
-      <img src="/ventra-logo.png" alt="Ventra" className="w-full h-full object-cover" />
-    </div>
+    <span data-nv-gorro className="inline-flex shrink-0">
+      <div className={`${className} rounded-[22%] overflow-hidden shrink-0`}>
+        <img src="/ventra-logo.png" alt="Ventra" className="w-full h-full object-cover" />
+      </div>
+    </span>
   );
 }
 

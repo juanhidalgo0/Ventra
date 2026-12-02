@@ -30,9 +30,10 @@ export function reviewYear(now = new Date()) {
   return now.getMonth() >= 10 ? now.getFullYear() : now.getFullYear() - 1;
 }
 
-/** Del 1 de diciembre al 31 de enero se le ofrece solo al dueño */
+/** Se ofrece solo del 2 al 31 de enero, con el año ya cerrado: diciembre y el 1/1 son los días
+ *  de más trabajo del kiosco y no tiene que aparecer nada que no sea vender (pedido del dueño 2026-12-02) */
 export function isReviewSeason(now = new Date()) {
-  return now.getMonth() === 11 || now.getMonth() === 0;
+  return now.getMonth() === 0 && now.getDate() >= 2;
 }
 
 export async function fetchYearReview(year: number): Promise<YearReview> {

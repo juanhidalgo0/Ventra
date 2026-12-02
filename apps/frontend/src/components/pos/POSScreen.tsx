@@ -36,6 +36,7 @@ import { qrImagen } from './InvoiceModal';
 import CierreCajaModal from './CierreCajaModal';
 import QuickSaleIcon from './QuickSaleIcon';
 import { MangoLogo } from '../common/MangoLogo';
+import CuentaNavidad from '../common/CuentaNavidad';
 import QuickSaleModal, { buildQuickSaleProduct, QUICK_SALE_PRODUCT_ID } from './QuickSaleModal';
 import UnknownCodeModal from './UnknownCodeModal';
 import { judgeScan } from '../../utils/scanCheck';
@@ -3158,8 +3159,8 @@ export default function POSScreen() {
                 <div className="relative flex flex-col items-center justify-center h-full text-center p-8 select-none my-auto">
                   {/* Ventri se asoma desde abajo cuando la caja está quieta (ver VentriCaja) */}
                   <VentriEnReposo libre={!!currentSession && !showPayment && !showGastos && !showProveedores && !showCierre && !showHistorial && !showCajaInfo && !showAbrirCaja && !showCobroCtaCte && !showQuickSale && !unknownCode} inicioTurno={currentSession?.openedAt} />
-                  {/* data-nv-gorro: en diciembre navidad.js le pone el gorrito aunque el logo esté apagado */}
-                  <div data-nv-gorro className="mb-3"><MangoLogo className="w-20 h-20 opacity-25 grayscale" /></div>
+                  {/* En diciembre el gorrito lo pone el CSS sobre MangoLogo (no se apaga con el logo) */}
+                  <div className="mb-3"><MangoLogo className="w-20 h-20 opacity-25 grayscale" /></div>
                   <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Carrito vacío
                   </h4>
@@ -3170,8 +3171,8 @@ export default function POSScreen() {
                     <kbd className="font-mono font-bold text-[9.5px] bg-white dark:bg-slate-700 px-1.5 py-0.5 rounded shadow-2xs border border-slate-200 dark:border-slate-600">F6</kbd>
                     <span>Historial de tickets</span>
                   </div>
-                  {/* Solo en diciembre: navidad.js lo llena con los días que faltan para Navidad */}
-                  <p data-nv-cuenta hidden className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-100 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20 text-[11px] font-bold" />
+                  {/* Solo en temporada: los días que faltan para Navidad (cambia solo a la medianoche, sin reloj corriendo) */}
+                  <CuentaNavidad className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-50 text-red-700 border border-red-100 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20 text-[11px] font-bold" />
                 </div>
               ) : (
                 <AnimatePresence initial={false}>

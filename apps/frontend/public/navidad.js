@@ -72,7 +72,7 @@
     + '.nv-gorro svg{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 2px rgba(0,0,0,.18))}'
     + '.nv-luces{position:absolute;left:0;right:0;top:100%;height:20px;pointer-events:none;z-index:1;overflow:hidden;'
     + 'background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2744%27 height=%2712%27%3E%3Cpath d=%27M0 1.5 Q22 9 44 1.5%27 fill=%27none%27 stroke=%27%23314a3f%27 stroke-width=%271.4%27/%3E%3C/svg%3E") repeat-x 0 0}'
-    + '.nv-luces i{position:absolute;top:5px;width:7px;height:11px;margin-left:-3.5px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:var(--c);box-shadow:0 0 6px 1px var(--c);animation:nvBrillo 2.4s ease-in-out infinite}'
+    + '.nv-luces i{position:absolute;top:5px;width:7px;height:11px;margin-left:-3.5px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:var(--c);box-shadow:0 0 6px 1px var(--c)}' // quietas: sin animación (pedido del dueño 2026-12-02)
     + '.nv-luces i:before{content:"";position:absolute;left:1.5px;top:-3px;width:4px;height:3px;border-radius:1px;background:#3b4a43}'
     + '.nv-luces.chica{height:15px;background-size:34px 9px}'
     + '.nv-luces.chica i{top:3px;width:5px;height:8px;margin-left:-2.5px;box-shadow:0 0 4px 0 var(--c)}'
@@ -378,21 +378,28 @@
     if (cfg.brindis && nocheDeBrindis(ahora())) setTimeout(brindar, 1500); else saludar();
   } catch (e) { } // un detalle navideño nunca tiene que romper la página
   if (cfg.brindis) timers.push(setInterval(brindar, 60000)); // por si la página queda abierta hasta la noche o las 12
+  // Cambiar de pantalla: el arbolito se esconde en las rutas sin efectos (un evento, nada corriendo)
+  addEventListener('hashchange', pedirUbicar);
+  // Lo que sigue solo hace falta para gorritos y luces puestos por este archivo. La app de Ventra los
+  // dibuja con CSS (index.css, html.navidad) y no pasa data-gorro ni data-luces: así en la caja no
+  // corre ningún reloj ni vigilante de la pantalla.
+  var seMueve = !!(cfg.gorro || cfg.luces || document.querySelector('[data-nv-cuenta]'));
+  if (seMueve) {
   addEventListener('scroll', pedirUbicar, { passive: true, capture: true });
   addEventListener('resize', pedirUbicar);
-  addEventListener('hashchange', pedirUbicar);
   // Al terminar una animación o transición (entrada de pantalla, menú que se cierra) vuelve enseguida,
   // sin esperar la revisión periódica
   addEventListener('transitionend', pedirUbicar, true);
   addEventListener('animationend', pedirUbicar, true);
-  if ('MutationObserver' in window) {
+  }
+  if (seMueve && 'MutationObserver' in window) {
     observador = new MutationObserver(function () {
       clearTimeout(tm);
       tm = setTimeout(function () { if (!vivo) return; try { colgarLuces(); buscarLogos(); llenarCuentas(); } catch (e) { } }, 120);
     });
     observador.observe(document.body, { childList: true, subtree: true });
   }
-  timers.push(setInterval(function () { try { ubicar(); } catch (e) { } }, 600)); // por si algo se mueve sin scroll (menús, transiciones)
+  if (cfg.gorro) timers.push(setInterval(function () { try { ubicar(); } catch (e) { } }, 600)); // por si algo se mueve sin scroll (menús, transiciones)
 
   return function apagar() {
     vivo = false;
@@ -425,5 +432,14 @@
     } catch (e) { }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', revisar); else revisar();
-  setInterval(revisar, 60000);
+  // Antes revisaba cada minuto. Ahora despierta una sola vez, a la medianoche (00:00:01), y al volver
+  // de una suspensión: entre medianoche y medianoche no corre nada. Con brindis (web) sigue el reloj
+  // de un minuto de brindar(), que la app no usa.
+  function programarMedianoche() {
+    var n = new Date();
+    var ms = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1) - n;
+    setTimeout(function () { revisar(); programarMedianoche(); }, ms);
+  }
+  programarMedianoche();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) revisar(); });
 })();
