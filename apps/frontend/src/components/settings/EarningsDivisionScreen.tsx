@@ -3,6 +3,8 @@ import { AlertTriangle, Minus, Plus, RefreshCw, Trash2, Users2 } from 'lucide-re
 import api from '../../services/api';
 import { setStoreSetting } from '../../services/storeSettings';
 import { PageHeader, Panel, Segmented, ui } from '../ui/Page';
+import { Button, IconButton } from '../ui/Button';
+import { Skeleton } from '../ui/Skeleton';
 import ExportButtons from '../common/ExportButtons';
 import { periodLabel, type Report } from '../../utils/report';
 
@@ -127,12 +129,12 @@ export default function EarningsDivisionScreen() {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-slate-50">
+    <div className="h-full overflow-y-auto">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
         <PageHeader
           title="División de ganancias"
           description="Cuánto le corresponde a cada socio de lo que ganó el negocio."
-          actions={<><ExportButtons build={buildReport} disabled={!data} /><button onClick={load} disabled={loading} className={`${ui.btn} ${ui.btnSecondary}`}><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Actualizar</button></>}
+          actions={<><ExportButtons build={buildReport} disabled={!data} /><Button icon={RefreshCw} onClick={load} loading={loading}>Actualizar</Button></>}
         />
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -140,35 +142,42 @@ export default function EarningsDivisionScreen() {
           {period === 'custom' && (
             <div className="flex items-center gap-2">
               <input type="date" aria-label="Desde" className={ui.field} value={fromDate} max={toDate} onChange={(e) => setFromDate(e.target.value)} />
-              <span className="text-[13px] text-slate-500">al</span>
+              <span className="text-chico text-slate-500">al</span>
               <input type="date" aria-label="Hasta" className={ui.field} value={toDate} min={fromDate} onChange={(e) => setToDate(e.target.value)} />
             </div>
           )}
         </div>
 
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700">No se pudo calcular la ganancia. Probá de nuevo con Actualizar.</div>
+          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-chico font-medium text-red-700 dark:text-red-300">No se pudo calcular la ganancia. Probá de nuevo con Actualizar.</div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-3 items-start">
           <Panel className="lg:col-span-2" title="Ganancia del período">
             {!data ? (
-              <p className="py-6 text-center text-[13px] text-slate-500">{loading ? 'Calculando…' : 'Sin datos'}</p>
+              loading ? (
+                <div className="space-y-3 py-1">
+                  {[0, 1, 2].map((i) => <Skeleton key={i} className="h-4 w-full" />)}
+                  <Skeleton className="h-7 w-2/3 ml-auto" />
+                </div>
+              ) : (
+                <p className="py-6 text-center text-chico text-slate-500">Sin datos</p>
+              )
             ) : (
-              <div className="space-y-2 text-[14px]">
+              <div className="space-y-2 text-cuerpo">
                 <Row label={`Ventas (${data.salesCount})`} value={money(data.revenue)} />
                 <Row label="Costo de lo vendido" value={`− ${money(data.cost)}`} />
                 <Row label="Gastos del negocio" value={`− ${money(data.expenses)}`} />
-                <div className="flex items-baseline justify-between gap-3 pt-2.5 border-t border-slate-200">
-                  <span className="font-semibold text-slate-900">{data.profit < 0 ? 'Pérdida' : 'Ganancia a repartir'}</span>
-                  <span className={`text-[22px] font-bold tabular-nums tracking-tight ${data.profit < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{money(data.profit)}</span>
+                <div className="flex items-baseline justify-between gap-3 pt-2.5 border-t border-slate-200 dark:border-slate-800">
+                  <span className="font-semibold text-slate-900 dark:text-white">{data.profit < 0 ? 'Pérdida' : 'Ganancia a repartir'}</span>
+                  <span className={`text-[22px] font-bold tabular-nums tracking-tight ${data.profit < 0 ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400'}`}>{money(data.profit)}</span>
                 </div>
-                <p className="text-[12.5px] text-slate-500 leading-relaxed pt-1">
+                <p className="text-chico text-slate-500 leading-relaxed pt-1">
                   Incluye lo vendido fiado y usa el costo actual de cada producto.
                   {data.goodsPayments > 0 && ` Los ${money(data.goodsPayments)} pagados en mercadería no se restan como gasto porque ya están en el costo.`}
                 </p>
                 {data.noCostProducts > 0 && (
-                  <p className="flex gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[12.5px] font-medium text-amber-800 leading-relaxed">
+                  <p className="flex gap-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 px-3 py-2 text-chico font-medium text-amber-800 dark:text-amber-300 leading-relaxed">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{money(data.noCostRevenue)} en ventas de {data.noCostProducts} {data.noCostProducts === 1 ? 'producto' : 'productos'} sin costo cargado: la ganancia real es menor. Cargá los costos antes de repartir.</span>
                   </p>
@@ -181,20 +190,20 @@ export default function EarningsDivisionScreen() {
             className="lg:col-span-3"
             title="Socios"
             icon={Users2}
-            action={<button onClick={shareEqually} className={`${ui.btn} ${ui.btnSecondary}`}>Partes iguales</button>}
+            action={<Button onClick={shareEqually} className="!h-8">Partes iguales</Button>}
           >
             <div className="flex items-center justify-between gap-3 pb-3">
-              <span className="text-[13px] font-medium text-slate-600">Cantidad de socios</span>
+              <span className="text-chico font-medium text-slate-600 dark:text-slate-300">Cantidad de socios</span>
               <div className="flex items-center gap-1">
-                <button onClick={() => setCount(partners.length - 1)} disabled={partners.length <= 1} aria-label="Un socio menos" className="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 flex items-center justify-center cursor-pointer"><Minus className="w-4 h-4 text-slate-600" /></button>
-                <span className="w-9 text-center text-[15px] font-bold text-slate-900 tabular-nums">{partners.length}</span>
-                <button onClick={() => setCount(partners.length + 1)} disabled={partners.length >= MAX_PARTNERS} aria-label="Un socio más" className="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 flex items-center justify-center cursor-pointer"><Plus className="w-4 h-4 text-slate-600" /></button>
+                <IconButton icon={Minus} label="Un socio menos" onClick={() => setCount(partners.length - 1)} disabled={partners.length <= 1} className="border border-slate-200 dark:border-slate-700" />
+                <span className="w-9 text-center text-medio font-bold text-slate-900 dark:text-white tabular-nums">{partners.length}</span>
+                <IconButton icon={Plus} label="Un socio más" onClick={() => setCount(partners.length + 1)} disabled={partners.length >= MAX_PARTNERS} className="border border-slate-200 dark:border-slate-700" />
               </div>
             </div>
 
             <div className="space-y-2">
               {partners.map((p, i) => (
-                <div key={i} className="flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-xl border border-slate-200 p-2">
+                <div key={i} className="flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 p-2">
                   <input
                     aria-label={`Nombre del socio ${i + 1}`}
                     className={`${ui.field} flex-1 min-w-[140px]`}
@@ -206,22 +215,22 @@ export default function EarningsDivisionScreen() {
                     <input
                       aria-label={`Porcentaje de ${p.name || `socio ${i + 1}`}`}
                       type="number" min="0" max="100" step="any"
-                      className={`${ui.field} w-full pr-6 text-right`}
+                      className={`${ui.field} !w-full !pr-6 text-right`}
                       placeholder="0"
                       value={p.percentage || ''}
                       onChange={(e) => update(i, { percentage: Math.max(0, parseFloat(e.target.value) || 0) })}
                     />
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-slate-400 pointer-events-none">%</span>
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-chico text-slate-400 pointer-events-none">%</span>
                   </div>
-                  <p className="flex-1 sm:flex-none sm:w-32 text-right text-[16px] font-bold text-slate-900 tabular-nums">{money(toShare * ((p.percentage || 0) / 100))}</p>
+                  <p className="flex-1 sm:flex-none sm:w-32 text-right text-medio font-bold text-slate-900 dark:text-white tabular-nums">{money(toShare * ((p.percentage || 0) / 100))}</p>
                   {partners.length > 1 && (
-                    <button onClick={() => setPartners((prev) => prev.filter((_, j) => j !== i))} aria-label={`Quitar a ${p.name || `socio ${i + 1}`}`} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center shrink-0 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                    <IconButton icon={Trash2} label={`Quitar a ${p.name || `socio ${i + 1}`}`} onClick={() => setPartners((prev) => prev.filter((_, j) => j !== i))} className="shrink-0 hover:!text-red-600 hover:!bg-red-50" />
                   )}
                 </div>
               ))}
             </div>
 
-            <p className={`mt-3 rounded-xl px-3 py-2 text-[13px] font-medium ${valid ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>
+            <p className={`mt-3 rounded-xl px-3 py-2 text-chico font-medium ${valid ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'}`}>
               {valid ? 'Los porcentajes suman 100%.' : sum < 100 ? `Suman ${sum}%: falta repartir ${round2(100 - sum)}%.` : `Suman ${sum}%: sobran ${round2(sum - 100)}%.`}
             </p>
           </Panel>
@@ -234,8 +243,8 @@ export default function EarningsDivisionScreen() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-slate-600">{label}</span>
-      <span className="font-semibold text-slate-900 tabular-nums">{value}</span>
+      <span className="text-slate-600 dark:text-slate-400">{label}</span>
+      <span className="font-semibold text-slate-900 dark:text-white tabular-nums">{value}</span>
     </div>
   );
 }

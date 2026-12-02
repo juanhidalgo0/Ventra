@@ -28,7 +28,10 @@ import {
 } from 'lucide-react';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
-import { PageHeader } from '../ui/Page';
+import { PageHeader, ui } from '../ui/Page';
+import { tbl } from '../ui/Table';
+import { Input } from '../ui/Field';
+import { SkeletonTable } from '../ui/Skeleton';
 import { fieldClasses } from '../ui/Field';
 
 interface ReportCard {
@@ -764,25 +767,16 @@ export default function ReportsScreen() {
 
   return (
     <div className="h-full flex flex-col gap-5 overflow-hidden">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between shrink-0">
-        <PageHeader title="Reportes" description="Análisis y estadísticas de tu negocio" />
-
-        {/* Search */}
-        <div className="relative w-full md:w-80">
-          <Search 
-            className="absolute left-4 w-4 h-4 text-slate-600" 
-            style={{ top: '50%', transform: 'translateY(-50%)' }} 
-          />
-          <input 
-            type="text" 
-            value={searchQuery} 
-            onChange={(e) => setSearchQuery(e.target.value)} 
-            placeholder="Buscar reportes…" 
-            className={fieldClasses(false, 'pl-11 pr-4')}
-          />
-        </div>
-      </div>
+      <PageHeader
+        className="shrink-0"
+        title="Reportes"
+        description="Análisis y estadísticas de tu negocio"
+        actions={(
+          <div className="w-full md:w-80">
+            <Input icon={Search} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar reportes…" aria-label="Buscar reportes" />
+          </div>
+        )}
+      />
 
       {/* Grid of Report Cards */}
       <div className="flex-1 overflow-y-auto custom-scrollbar">
@@ -796,14 +790,14 @@ export default function ReportsScreen() {
                 setReportData(null);
                 setActiveReport(report.id);
               }}
-              className="card p-6 flex flex-col items-start text-left hover:border-rose-300 transition-colors duration-fast group select-none cursor-pointer relative overflow-hidden"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col items-start text-left hover:border-rose-300 dark:hover:border-rose-500/40 hover:shadow-sm transition-all duration-fast group select-none cursor-pointer relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
             >
               <div className="flex items-center justify-between w-full">
-                <div className="size-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+                <div className="size-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
                   <report.icon className={`w-6 h-6 ${report.color.split(' ')[2]}`} />
                 </div>
               </div>
-              <h3 className="text-medio font-bold text-slate-800 tracking-tight mt-4 group-hover:text-rose-700 transition-colors">
+              <h3 className="text-medio font-semibold text-slate-900 dark:text-white tracking-tight mt-4 group-hover:text-rose-700 transition-colors">
                 {report.title}
               </h3>
               <p className="text-nota text-rose-700 font-semibold mt-1">
@@ -851,7 +845,7 @@ export default function ReportsScreen() {
                       <select 
                         value={selectedMonth} 
                         onChange={(e) => setSelectedMonth(Number(e.target.value))} 
-                        className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-nota font-bold text-slate-700 outline-none capitalize"
+                        className={`${ui.field} capitalize`}
                       >
                         {months.map((m, i) => (
                           <option key={m} value={i}>{m}</option>
@@ -860,7 +854,7 @@ export default function ReportsScreen() {
                       <select 
                         value={selectedYear} 
                         onChange={(e) => setSelectedYear(Number(e.target.value))} 
-                        className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-nota font-bold text-slate-700 outline-none"
+                        className={ui.field}
                       >
                         {years.map(y => (
                           <option key={y} value={y}>{y}</option>
@@ -887,9 +881,7 @@ export default function ReportsScreen() {
               {/* Modal Body */}
               <div className="p-8 overflow-y-auto custom-scrollbar flex-1 bg-slate-50/20">
                 {isLoading ? (
-                  <div className="h-full flex items-center justify-center text-slate-600 font-medium">
-                    Calculando y cargando estadísticas...
-                  </div>
+                  <SkeletonTable rows={8} cols={5} />
                 ) : !reportData ? (
                   <div className="h-full flex flex-col items-center justify-center text-slate-600 gap-2">
                     <Info className="w-8 h-8 text-slate-300 animate-pulse" />
@@ -923,20 +915,20 @@ export default function ReportsScreen() {
                         </div>
 
                         {/* List */}
-                        <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                          <table className="w-full min-w-[650px] text-xs text-left border-collapse">
+                        <div className={`${tbl.wrap} !overflow-x-auto`}>
+                          <table className="w-full min-w-[650px] text-cuerpo text-left border-collapse tabular-nums">
                             <thead>
-                              <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">SKU</th><th className="p-3 text-right">Stock</th><th className="p-3 text-right">P. Costo</th><th className="p-3 text-right">P. Venta</th><th className="p-3 text-right pr-4">Total Costo</th></tr>
+                              <tr className={tbl.thead}><th className={`${tbl.th}`}>Producto</th><th className={`${tbl.th}`}>SKU</th><th className={`${tbl.th} text-right`}>Stock</th><th className={`${tbl.th} text-right`}>P. Costo</th><th className={`${tbl.th} text-right`}>P. Venta</th><th className={`${tbl.th} text-right pr-4`}>Total Costo</th></tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-50">
+                            <tbody>
                               {reportData.map((p: any) => (
-                                <tr key={p.id} className="hover:bg-slate-50/40 text-slate-700">
-                                  <td className="p-3 pl-4 font-bold text-slate-800">{p.name}</td>
-                                  <td className="p-3 text-slate-600 font-semibold">{p.sku || 'N/A'}</td>
-                                  <td className="p-3 text-right font-bold text-slate-600">{p.stock}</td>
-                                  <td className="p-3 text-right font-medium text-slate-700">{fmt(p.costPrice)}</td>
-                                  <td className="p-3 text-right font-bold text-slate-700">{fmt(p.salePrice)}</td>
-                                  <td className="p-3 text-right pr-4 font-bold text-slate-900">{fmt(p.costPrice * p.stock)}</td>
+                                <tr key={p.id} className={tbl.tr}>
+                                  <td className="px-4 py-3 font-bold text-slate-800">{p.name}</td>
+                                  <td className="px-4 py-3 text-slate-600 font-semibold">{p.sku || 'N/A'}</td>
+                                  <td className="px-4 py-3 text-right font-bold text-slate-600">{p.stock}</td>
+                                  <td className="px-4 py-3 text-right font-medium text-slate-700">{fmt(p.costPrice)}</td>
+                                  <td className="px-4 py-3 text-right font-bold text-slate-700">{fmt(p.salePrice)}</td>
+                                  <td className="px-4 py-3 text-right pr-4 font-bold text-slate-900">{fmt(p.costPrice * p.stock)}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -959,18 +951,18 @@ export default function ReportsScreen() {
                               <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
                               <p className="text-xs font-semibold text-rose-700">Se encontraron {reportData.length} productos con existencias iguales o inferiores a su mínimo establecido.</p>
                             </div>
-                            <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                              <table className="w-full min-w-[600px] text-xs text-left border-collapse">
+                            <div className={`${tbl.wrap} !overflow-x-auto`}>
+                              <table className="w-full min-w-[600px] text-cuerpo text-left border-collapse tabular-nums">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">SKU</th><th className="p-3 text-right">Stock Actual</th><th className="p-3 text-right pr-4">Mínimo</th></tr>
+                                  <tr className={tbl.thead}><th className={`${tbl.th}`}>Producto</th><th className={`${tbl.th}`}>SKU</th><th className={`${tbl.th} text-right`}>Stock Actual</th><th className={`${tbl.th} text-right pr-4`}>Mínimo</th></tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-50">
+                                <tbody>
                                   {reportData.map((p: any) => (
-                                    <tr key={p.id} className="hover:bg-slate-50/40 text-slate-700">
-                                      <td className="p-3 pl-4 font-bold text-slate-800">{p.name}</td>
-                                      <td className="p-3 text-slate-600 font-semibold">{p.sku || 'N/A'}</td>
-                                      <td className="p-3 text-right font-bold text-rose-600">{p.stock}</td>
-                                      <td className="p-3 text-right pr-4 font-bold text-slate-700">{p.minStock}</td>
+                                    <tr key={p.id} className={tbl.tr}>
+                                      <td className="px-4 py-3 font-bold text-slate-800">{p.name}</td>
+                                      <td className="px-4 py-3 text-slate-600 font-semibold">{p.sku || 'N/A'}</td>
+                                      <td className="px-4 py-3 text-right font-bold text-rose-600">{p.stock}</td>
+                                      <td className="px-4 py-3 text-right pr-4 font-bold text-slate-700">{p.minStock}</td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -1010,19 +1002,19 @@ export default function ReportsScreen() {
                         {/* Top Most Profitable Products */}
                         <div>
                           <h4 className="text-xs font-bold uppercase text-slate-600 tracking-wider mb-3">Top 10 Productos Más Rentables</h4>
-                          <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                            <table className="w-full min-w-[650px] text-xs text-left border-collapse">
+                          <div className={`${tbl.wrap} !overflow-x-auto`}>
+                            <table className="w-full min-w-[650px] text-cuerpo text-left border-collapse tabular-nums">
                               <thead>
-                                <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3 text-right">Cant. vendida</th><th className="p-3 text-right">Ingresos</th><th className="p-3 text-right">Costo</th><th className="p-3 text-right pr-4">Ganancia</th></tr>
+                                <tr className={tbl.thead}><th className={`${tbl.th}`}>Producto</th><th className={`${tbl.th} text-right`}>Cant. vendida</th><th className={`${tbl.th} text-right`}>Ingresos</th><th className={`${tbl.th} text-right`}>Costo</th><th className={`${tbl.th} text-right pr-4`}>Ganancia</th></tr>
                               </thead>
-                              <tbody className="divide-y divide-slate-50">
+                              <tbody>
                                 {reportData.topProfitable.map((p: any, i: number) => (
-                                  <tr key={i} className="hover:bg-slate-50/40 text-slate-700">
-                                    <td className="p-3 pl-4 font-bold text-slate-800">{p.name}</td>
-                                    <td className="p-3 text-right text-slate-700 font-semibold">{p.qty}</td>
-                                    <td className="p-3 text-right text-slate-600 font-bold">{fmt(p.revenue)}</td>
-                                    <td className="p-3 text-right text-slate-600 font-medium">{fmt(p.cost)}</td>
-                                    <td className="p-3 text-right pr-4 font-bold text-emerald-600">{fmt(p.profit)}</td>
+                                  <tr key={i} className={tbl.tr}>
+                                    <td className="px-4 py-3 font-bold text-slate-800">{p.name}</td>
+                                    <td className="px-4 py-3 text-right text-slate-700 font-semibold">{p.qty}</td>
+                                    <td className="px-4 py-3 text-right text-slate-600 font-bold">{fmt(p.revenue)}</td>
+                                    <td className="px-4 py-3 text-right text-slate-600 font-medium">{fmt(p.cost)}</td>
+                                    <td className="px-4 py-3 text-right pr-4 font-bold text-emerald-600">{fmt(p.profit)}</td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -1042,22 +1034,22 @@ export default function ReportsScreen() {
                             {/* Premium SVG Donut Chart */}
                             <DonutChart data={reportData} />
                             
-                            <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                              <table className="w-full min-w-[650px] text-xs text-left border-collapse">
+                            <div className={`${tbl.wrap} !overflow-x-auto`}>
+                              <table className="w-full min-w-[650px] text-cuerpo text-left border-collapse tabular-nums">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Categoría</th><th className="p-3 text-right">Ventas totales</th><th className="p-3 text-right">Costos</th><th className="p-3 text-right">Ganancia</th><th className="p-3 text-right pr-4">Margen %</th></tr>
+                                  <tr className={tbl.thead}><th className={`${tbl.th}`}>Categoría</th><th className={`${tbl.th} text-right`}>Ventas totales</th><th className={`${tbl.th} text-right`}>Costos</th><th className={`${tbl.th} text-right`}>Ganancia</th><th className={`${tbl.th} text-right pr-4`}>Margen %</th></tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-50">
+                                <tbody>
                                   {reportData.map((c: any, i: number) => (
-                                    <tr key={i} className="hover:bg-slate-50/40 text-slate-700">
-                                      <td className="p-3 pl-4 font-bold text-slate-800 flex items-center gap-2">
+                                    <tr key={i} className={tbl.tr}>
+                                      <td className="px-4 py-3 font-bold text-slate-800 flex items-center gap-2">
                                         <span className="w-3 h-3 rounded-full" style={{ backgroundColor: c.color }} />
                                         {c.name}
                                       </td>
-                                      <td className="p-3 text-right font-semibold text-slate-600">{fmt(c.sales)}</td>
-                                      <td className="p-3 text-right text-slate-600 font-medium">{fmt(c.cost)}</td>
-                                      <td className="p-3 text-right font-bold text-slate-800">{fmt(c.profit)}</td>
-                                      <td className="p-3 text-right pr-4 font-bold text-emerald-600">{c.sales > 0 ? ((c.profit / c.sales) * 100).toFixed(1) : 0}%</td>
+                                      <td className="px-4 py-3 text-right font-semibold text-slate-600">{fmt(c.sales)}</td>
+                                      <td className="px-4 py-3 text-right text-slate-600 font-medium">{fmt(c.cost)}</td>
+                                      <td className="px-4 py-3 text-right font-bold text-slate-800">{fmt(c.profit)}</td>
+                                      <td className="px-4 py-3 text-right pr-4 font-bold text-emerald-600">{c.sales > 0 ? ((c.profit / c.sales) * 100).toFixed(1) : 0}%</td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -1107,20 +1099,20 @@ export default function ReportsScreen() {
                               </div>
                             </div>
                             
-                            <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                              <table className="w-full min-w-[650px] text-xs text-left border-collapse">
+                            <div className={`${tbl.wrap} !overflow-x-auto`}>
+                              <table className="w-full min-w-[650px] text-cuerpo text-left border-collapse tabular-nums">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3 text-right">U. vendidas</th><th className="p-3 text-right">Facturación</th><th className="p-3 text-right pr-4">Clasificación</th></tr>
+                                  <tr className={tbl.thead}><th className={`${tbl.th}`}>Producto</th><th className={`${tbl.th} text-right`}>U. vendidas</th><th className={`${tbl.th} text-right`}>Facturación</th><th className={`${tbl.th} text-right pr-4`}>Clasificación</th></tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-50">
+                                <tbody>
                                   {reportData
                                     .filter((p: any) => abcFilter === 'ALL' || p.classification === abcFilter)
                                     .map((p: any, i: number) => (
-                                      <tr key={i} className="hover:bg-slate-50/40 text-slate-700">
-                                        <td className="p-3 pl-4 font-bold text-slate-800">{p.name}</td>
-                                        <td className="p-3 text-right text-slate-700 font-semibold">{p.qty}</td>
-                                        <td className="p-3 text-right font-bold text-slate-700">{fmt(p.revenue)}</td>
-                                        <td className="p-3 text-right pr-4">
+                                      <tr key={i} className={tbl.tr}>
+                                        <td className="px-4 py-3 font-bold text-slate-800">{p.name}</td>
+                                        <td className="px-4 py-3 text-right text-slate-700 font-semibold">{p.qty}</td>
+                                        <td className="px-4 py-3 text-right font-bold text-slate-700">{fmt(p.revenue)}</td>
+                                        <td className="px-4 py-3 text-right pr-4">
                                           <span className={`text-nota font-bold px-2.5 py-0.5 rounded-lg border uppercase tracking-wider ${p.classification === 'A' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : p.classification === 'B' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-slate-50 text-slate-600 border-slate-300'}`}>
                                             Clase {p.classification}
                                           </span>
@@ -1181,18 +1173,18 @@ export default function ReportsScreen() {
                             <p className="text-sm font-semibold">Sin pérdidas operativas registradas por merma en este mes.</p>
                           </div>
                         ) : (
-                          <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                            <table className="w-full min-w-[600px] text-xs text-left border-collapse">
+                          <div className={`${tbl.wrap} !overflow-x-auto`}>
+                            <table className="w-full min-w-[600px] text-cuerpo text-left border-collapse tabular-nums">
                               <thead>
-                                <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">Fecha</th><th className="p-3 text-right">Cant. Mermada</th><th className="p-3 pr-4">Motivo</th></tr>
+                                <tr className={tbl.thead}><th className={`${tbl.th}`}>Producto</th><th className={`${tbl.th}`}>Fecha</th><th className={`${tbl.th} text-right`}>Cant. Mermada</th><th className={`${tbl.th}`}>Motivo</th></tr>
                               </thead>
-                              <tbody className="divide-y divide-slate-50">
+                              <tbody>
                                 {reportData.map((m: any) => (
-                                  <tr key={m.id} className="hover:bg-slate-50/40 text-slate-700">
-                                    <td className="p-3 pl-4 font-bold text-slate-800">{m.product?.name}</td>
-                                    <td className="p-3 text-slate-600 font-medium">{fmtDate(m.createdAt)}</td>
-                                    <td className="p-3 text-right font-bold text-red-600">{m.quantity}</td>
-                                    <td className="p-3 pr-4 text-slate-600 font-semibold">{m.reason || 'No especificado'}</td>
+                                  <tr key={m.id} className={tbl.tr}>
+                                    <td className="px-4 py-3 font-bold text-slate-800">{m.product?.name}</td>
+                                    <td className="px-4 py-3 text-slate-600 font-medium">{fmtDate(m.createdAt)}</td>
+                                    <td className="px-4 py-3 text-right font-bold text-red-600">{m.quantity}</td>
+                                    <td className="px-4 py-3 text-slate-600 font-semibold">{m.reason || 'No especificado'}</td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -1205,23 +1197,23 @@ export default function ReportsScreen() {
                     {/* H. MOVIMIENTOS */}
                     {activeReport === 'movimientos' && (
                       <div className="space-y-4">
-                        <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                          <table className="w-full min-w-[650px] text-xs text-left border-collapse">
+                        <div className={`${tbl.wrap} !overflow-x-auto`}>
+                          <table className="w-full min-w-[650px] text-cuerpo text-left border-collapse tabular-nums">
                             <thead>
-                              <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600"><th className="p-3 pl-4">Producto</th><th className="p-3">Tipo</th><th className="p-3 text-right">Cantidad</th><th className="p-3">Fecha/Hora</th><th className="p-3 pr-4">Detalle / Referencia</th></tr>
+                              <tr className={tbl.thead}><th className={`${tbl.th}`}>Producto</th><th className={`${tbl.th}`}>Tipo</th><th className={`${tbl.th} text-right`}>Cantidad</th><th className={`${tbl.th}`}>Fecha/Hora</th><th className={`${tbl.th}`}>Detalle / Referencia</th></tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-50">
+                            <tbody>
                               {reportData.map((m: any) => (
-                                <tr key={m.id} className="hover:bg-slate-50/40 text-slate-700">
-                                  <td className="p-3 pl-4 font-bold text-slate-800">{m.product?.name}</td>
-                                  <td className="p-3">
+                                <tr key={m.id} className={tbl.tr}>
+                                  <td className="px-4 py-3 font-bold text-slate-800">{m.product?.name}</td>
+                                  <td className="px-4 py-3">
                                     <span className={`text-nota font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ${m.type === 'ENTRY' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : m.type === 'EXIT' ? 'bg-rose-50 text-rose-600 border-rose-100' : m.type === 'SALE' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
                                       {m.type === 'ENTRY' ? 'Entrada' : m.type === 'EXIT' ? 'Salida/Merma' : m.type === 'SALE' ? 'Venta' : 'Devolución'}
                                     </span>
                                   </td>
                                   <td className={`p-3 text-right font-bold ${m.quantity > 0 ? 'text-emerald-600' : 'text-slate-700'}`}>{m.quantity}</td>
-                                  <td className="p-3 text-slate-600 font-medium">{fmtDate(m.createdAt)}</td>
-                                  <td className="p-3 pr-4 text-slate-700 font-semibold">{m.reference || m.reason || 'N/A'}</td>
+                                  <td className="px-4 py-3 text-slate-600 font-medium">{fmtDate(m.createdAt)}</td>
+                                  <td className="px-4 py-3 text-slate-700 font-semibold">{m.reference || m.reason || 'N/A'}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -1245,18 +1237,18 @@ export default function ReportsScreen() {
                               <span className="text-base font-bold text-rose-600">{fmt(reportData.totalRefunded)}</span>
                             </div>
 
-                            <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                              <table className="w-full min-w-[700px] text-xs text-left border-collapse">
+                            <div className={`${tbl.wrap} !overflow-x-auto`}>
+                              <table className="w-full min-w-[700px] text-cuerpo text-left border-collapse tabular-nums">
                                 <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600">
-                                    <th className="p-3 pl-4">Ticket</th>
-                                    <th className="p-3">Fecha</th>
-                                    <th className="p-3">Cajero</th>
-                                    <th className="p-3">Detalle Devolución</th>
-                                    <th className="p-3 text-right pr-4">Monto Devuelto</th>
+                                  <tr className={tbl.thead}>
+                                    <th className={`${tbl.th}`}>Ticket</th>
+                                    <th className={`${tbl.th}`}>Fecha</th>
+                                    <th className={`${tbl.th}`}>Cajero</th>
+                                    <th className={`${tbl.th}`}>Detalle Devolución</th>
+                                    <th className={`${tbl.th} text-right pr-4`}>Monto Devuelto</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-50">
+                                <tbody>
                                   {reportData.list.map((sale: any) => {
                                     const isCancelled = sale.status === 'CANCELLED';
                                     const returnAmount = isCancelled 
@@ -1268,17 +1260,17 @@ export default function ReportsScreen() {
                                       : sale.items?.filter((i: any) => i.quantity < 0).map((i: any) => `${Math.abs(i.quantity)}x ${i.productName}`).join(', ');
 
                                     return (
-                                      <tr key={sale.id} className="hover:bg-slate-50/40 text-slate-700">
-                                        <td className="p-3 pl-4 font-bold text-slate-800">
+                                      <tr key={sale.id} className={tbl.tr}>
+                                        <td className="px-4 py-3 font-bold text-slate-800">
                                           #{sale.saleNumber}
                                           <span className={`text-nota font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ml-2 ${isCancelled ? 'bg-rose-50 text-rose-650 border-rose-100' : 'bg-amber-50 text-amber-650 border-amber-100'}`}>
                                             {isCancelled ? 'Cancelación' : 'Cambio'}
                                           </span>
                                         </td>
-                                        <td className="p-3 text-slate-600 font-medium">{fmtDate(sale.createdAt)}</td>
-                                        <td className="p-3 text-slate-700 font-semibold">{sale.user?.fullName || 'N/A'}</td>
-                                        <td className="p-3 text-slate-600 font-medium italic">{returnedItemsNames}</td>
-                                        <td className="p-3 text-right pr-4 font-bold text-rose-600">-{fmt(returnAmount)}</td>
+                                        <td className="px-4 py-3 text-slate-600 font-medium">{fmtDate(sale.createdAt)}</td>
+                                        <td className="px-4 py-3 text-slate-700 font-semibold">{sale.user?.fullName || 'N/A'}</td>
+                                        <td className="px-4 py-3 text-slate-600 font-medium italic">{returnedItemsNames}</td>
+                                        <td className="px-4 py-3 text-right pr-4 font-bold text-rose-600">-{fmt(returnAmount)}</td>
                                       </tr>
                                     );
                                   })}
@@ -1310,32 +1302,32 @@ export default function ReportsScreen() {
                         </div>
 
                         {/* List of transactions */}
-                        <div className="bg-white border border-slate-300 rounded-2xl overflow-x-auto shadow-sm">
-                          <table className="w-full min-w-[600px] text-xs text-left border-collapse">
+                        <div className={`${tbl.wrap} !overflow-x-auto`}>
+                          <table className="w-full min-w-[600px] text-cuerpo text-left border-collapse tabular-nums">
                             <thead>
-                              <tr className="bg-slate-50 border-b border-slate-300 text-nota font-bold text-slate-600">
-                                <th className="p-3 pl-4">Fecha / Hora</th>
-                                <th className="p-3">Tipo de Carga</th>
-                                <th className="p-3 text-right pr-4">Monto</th>
+                              <tr className={tbl.thead}>
+                                <th className={`${tbl.th}`}>Fecha / Hora</th>
+                                <th className={`${tbl.th}`}>Tipo de Carga</th>
+                                <th className={`${tbl.th} text-right pr-4`}>Monto</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-50">
+                            <tbody>
                               {reportData.items.length === 0 ? (
                                 <tr>
-                                  <td colSpan={3} className="p-8 text-center text-slate-400 font-medium italic">
+                                  <td colSpan={3} className="p-8 text-center text-slate-400">
                                     No se registraron cargas virtuales en este período.
                                   </td>
                                 </tr>
                               ) : (
                                 reportData.items.map((item: any, idx: number) => (
-                                  <tr key={idx} className="hover:bg-slate-50/40 text-slate-700">
-                                    <td className="p-3 pl-4 font-medium text-slate-650">{fmtDate(item.createdAt)}</td>
-                                    <td className="p-3">
+                                  <tr key={idx} className={tbl.tr}>
+                                    <td className="px-4 py-3 font-medium text-slate-650">{fmtDate(item.createdAt)}</td>
+                                    <td className="px-4 py-3">
                                       <span className={`text-nota font-bold px-2 py-0.5 rounded-lg border uppercase tracking-wider ${item.type.includes('1') ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-blue-50 text-blue-600 border-blue-100'}`}>
                                         {item.type}
                                       </span>
                                     </td>
-                                    <td className="p-3 text-right pr-4 font-extrabold text-slate-800">{fmt(item.amount)}</td>
+                                    <td className="px-4 py-3 text-right pr-4 font-extrabold text-slate-800">{fmt(item.amount)}</td>
                                   </tr>
                                 ))
                               )}
