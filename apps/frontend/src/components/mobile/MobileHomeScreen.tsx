@@ -15,6 +15,7 @@ import { useOnlineOrders, isNewOrder } from '../../services/onlineStoreOrders';
 import { useAuthStore } from '../../stores/authStore';
 import { GettingStartedCard } from '../onboarding/GettingStarted';
 import WorkOrdersHomeCard from '../workorders/WorkOrdersHomeCard';
+import StoreSwitcher from '../layout/StoreSwitcher';
 
 type Period = 'day' | 'week' | 'month';
 
@@ -154,7 +155,8 @@ export default function MobileHomeScreen() {
         <div className="flex items-center justify-between">
           <div className="min-w-0">
             <p className="text-[12px] text-rose-100">Hola{firstName ? `, ${firstName}` : ''}</p>
-            <h1 className="text-[17px] font-semibold tracking-tight truncate">{storeName}</h1>
+            {/* Con un grupo de comercios, el nombre se toca para cambiar de comercio */}
+            <StoreSwitcher variant="mobile" fallbackName={storeName} />
           </div>
           <button
             onClick={() => load(period)}

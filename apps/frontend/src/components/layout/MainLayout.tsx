@@ -39,6 +39,7 @@ import { hasFeature } from '../../stores/businessStore';
 import { deviceStart, START_PATH } from '../distribuidora/StartChooser';
 import { myWorkRole, useWorkRole, WORK_PATH, isProductionRole, PRODUCTION_PATHS, type WorkRole } from '../../services/workRole';
 import DemoPlanSwitcher from '../subscription/DemoPlanSwitcher';
+import StoreSwitcher from './StoreSwitcher';
 import { GettingStartedPill } from '../onboarding/GettingStarted';
 import { VentriImprimiendo, useVentri } from '../common/Ventri';
 
@@ -429,6 +430,8 @@ export default function MainLayout({ children }: Props) {
           <div className="flex items-center gap-2 xl:gap-3 shrink-0">
             <AskBusinessButton />
             <GettingStartedPill />
+            {/* Grupos de comercios: el administrador cambia de comercio (sin grupo no aparece) */}
+            <StoreSwitcher />
             {pwa.mode === 'prompt' && (
               <button
                 onClick={() => pwa.install()}

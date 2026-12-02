@@ -1,4 +1,5 @@
 import { StaffDevicesModule } from './modules/staff-devices/staff-devices.module';
+import { StoreGroupModule } from './modules/store-group/store-group.module';
 import { AgendaProsModule } from './modules/agenda-pros/agenda-pros.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -38,6 +39,7 @@ import { PosTrailModule } from './modules/pos-trail/pos-trail.module';
   imports: [
     SubscriptionModule,
     StaffDevicesModule,
+    StoreGroupModule,
     AgendaProsModule,
     SyncModule,
     ConfigModule.forRoot({

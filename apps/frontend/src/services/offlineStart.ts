@@ -16,7 +16,8 @@ export interface WarmData {
   savedAt: string;
 }
 
-const keyFor = () => `warm:${localStorage.getItem('server_ip') || location.host}`;
+// En la caja web todos los comercios comparten la dirección: la copia va por comercio (grupos de comercios)
+const keyFor = () => `warm:${String((window as any).__VENTRA_TENANT || '') || localStorage.getItem('server_ip') || location.host}`;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

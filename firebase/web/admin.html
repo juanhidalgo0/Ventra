@@ -1393,6 +1393,7 @@
             '<p class="warn">Abre su Ventra en app.ventra.store como su administrador, con sus productos, cajas y ventas. Todo lo que hagas ahí se sincroniza con sus PCs y queda registrado. “Solo mirar” abre lo mismo sin poder guardar nada.</p></div>' +
           usageSection(a) +
           storeSection(a) +
+          groupSection(a) +
           '<div class="section"><h4>Plan</h4><div class="actions"><select id="planSelect" style="flex:1;min-width:200px">' + Object.keys(data.plans).filter(function(k){ return !data.plans[k].legacy || k === a.plan; }).map(function(k){ return '<option value="' + k + '"' + (k === a.plan ? ' selected' : '') + '>' + esc(data.plans[k].name) + ' · ' + money(data.plans[k].amount) + '</option>'; }).join('') + '</select><button class="btn" id="savePlanBtn">Guardar plan</button></div></div>' +
           '<div class="section"><h4>Registrar pago manual</h4><div class="pay-box"><div class="form-grid">' +
             '<div class="field"><label for="payMonths">Meses</label><input id="payMonths" type="number" min="1" max="36" value="1"></div>' +
@@ -1418,6 +1419,7 @@
       $('drawer').classList.add('open'); $('drawer').setAttribute('aria-hidden', 'false'); $('scrim').classList.add('open');
       $('closeDrawer').onclick = closeDrawer;
       bindStoreSection(a);
+      bindGroupSection(a);
       var openSupport = function(readOnly, btnId){
         if (DEMO) return toast('No disponible en la demo', true);
         // La pestaña se abre ya (si no, el navegador la bloquea) y se carga cuando llega el pase
@@ -1666,6 +1668,102 @@
         fact('Margen', has ? money((a.monthPaid || 0) - c.total) : '—') +
         '</dl>' + (fixed ? '<p class="warn">Neon ' + money(c.neon) + ' · Firebase ' + money(c.firebase) + ' · fly.io ' + money(c.fly) + ' · otros ' + money(c.other) + ' · WhatsApp ' + money(c.whatsapp) + '</p>'
           : '<p class="warn">' + (c.whatsapp ? 'WhatsApp ' + money(c.whatsapp) + '. ' : '') + 'Todavía no hay costos de Neon, Firebase, fly.io y otros este mes.</p>') + '</div>';
+    }
+
+    // ── Grupo de comercios (multi-sucursal): un dueño con varios comercios y un solo pago ──
+    // La cuenta principal paga (Mercado Pago o a mano) con el precio del grupo; cada vez que se le
+    // extiende el plan, las demás quedan pagas hasta la misma fecha. Desde la caja se cambia de comercio.
+    function groupSection(a){
+      var g = a.group;
+      if (!g){
+        return '<div class="section"><h4>Grupo de comercios</h4><div class="enable-box">' +
+          '<p class="muted" style="margin:0 0 10px;font-size:13px">Para un dueño con varios comercios: paga una sola cuenta (esta) y cambia de comercio desde la caja.</p>' +
+          '<div class="form-grid">' +
+            '<div class="field"><label for="grName">Nombre del grupo</label><input id="grName" placeholder="Escabiados"></div>' +
+            '<div class="field"><label for="grPrice">Precio por mes de todo el grupo ($)</label><input id="grPrice" type="number" min="1" step="1" placeholder="45000"></div>' +
+            '<div class="field full"><label for="grLabel">Nombre de este comercio</label><input id="grLabel" maxlength="40" placeholder="Escabiados Centro"></div>' +
+          '</div><div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn primary" id="grCreate">Crear grupo (esta cuenta paga)</button></div>' +
+          '<p class="warn">Después sumás los otros comercios con su correo. Si esta cuenta ya paga con Mercado Pago, al guardar el precio se actualiza el monto de su suscripción.</p></div></div>';
+      }
+      var mails = {}; (data.accounts || []).forEach(function(x){ mails[x.uid] = x.email; });
+      var rows = (g.stores || []).map(function(st){
+        var payer = st.uid === g.payerUid;
+        return '<div class="list-row" style="flex-wrap:wrap">' +
+          '<div class="grow" style="min-width:160px"><input data-glabel="' + esc(st.uid) + '" value="' + esc(st.name) + '" maxlength="40" style="width:100%;height:32px;border:1px solid var(--line);border-radius:999px;padding:0 12px;font:inherit;font-size:13px">' +
+            '<div class="muted" style="font-size:12px;margin-top:3px">' + esc(mails[st.uid] || st.uid) + (payer ? ' · <b>paga</b>' : ' · lo cubre la principal') + (st.uid === a.uid ? ' · esta cuenta' : '') + '</div></div>' +
+          '<button class="btn sm" data-gpin="' + esc(st.uid) + '">' + (st.hasPin ? 'Cambiar PIN' : 'Poner PIN') + '</button>' +
+          (st.hasPin ? '<button class="btn sm" data-gnopin="' + esc(st.uid) + '">Sacar PIN</button>' : '') +
+          (payer ? '' : '<button class="btn sm" data-gpayer="' + esc(st.uid) + '">Que pague esta</button>') +
+          ((!payer || (g.stores || []).length === 1) ? '<button class="btn sm danger" data-gremove="' + esc(st.uid) + '">' + ((g.stores || []).length === 1 ? 'Borrar grupo' : 'Sacar') + '</button>' : '') +
+        '</div>';
+      }).join('');
+      return '<div class="section"><h4>Grupo de comercios' + (a.group.role === 'payer' ? ' · paga esta cuenta' : '') + '</h4>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label for="grName">Nombre del grupo</label><input id="grName" value="' + esc(g.name || '') + '"></div>' +
+          '<div class="field"><label for="grPrice">Precio por mes de todo el grupo ($)</label><input id="grPrice" type="number" min="1" step="1" value="' + esc(g.price || '') + '" placeholder="Precio de lista"></div>' +
+          '<div class="field full"><label for="grSwitch">¿Desde qué cuenta se puede cambiar de comercio?</label><select id="grSwitch">' +
+            '<option value="any"' + (g.switchFrom === 'any' ? ' selected' : '') + '>Desde cualquier comercio del grupo</option>' +
+            '<option value="payer"' + (g.switchFrom !== 'any' ? ' selected' : '') + '>Solo desde la cuenta principal (la que paga)</option></select></div>' +
+        '</div>' +
+        '<div class="list" style="margin-top:10px">' + rows + '</div>' +
+        '<div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn primary" id="grSave">Guardar grupo</button></div>' +
+        '<div class="date-row" style="align-items:center;flex-wrap:wrap;margin-top:10px"><input id="grWho" placeholder="Correo del otro comercio" style="flex:1;min-width:180px;height:36px;border:1px solid var(--line);border-radius:999px;padding:0 14px;font-size:13px"><input id="grWhoLabel" maxlength="40" placeholder="Nombre (ej. Sucursal 2)" style="width:170px;height:36px;border:1px solid var(--line);border-radius:999px;padding:0 14px;font-size:13px"><button class="btn" id="grAdd">Sumar comercio</button></div>' +
+        '<p class="warn">Al sumarlo queda pago hasta la fecha de la principal (sin perder días que ya tenía) y no puede suscribirse aparte. Si ya tenía su propia suscripción de Mercado Pago, dásela de baja para que no le cobren dos veces. El PIN (4 a 8 números) se pide al entrar a ese comercio desde otro; volver al propio nunca lo pide.</p></div>';
+    }
+
+    function bindGroupSection(a){
+      if (!$('grName')) return;
+      var g = a.group;
+      if (!g){
+        $('grCreate').onclick = function(){
+          var price = $('grPrice').value;
+          if (price !== '' && !(Number(price) > 0)) return toast('El precio tiene que ser mayor a 0', true);
+          act({ action:'groupCreate', uid:a.uid, name:$('grName').value, price: price === '' ? null : Number(price), label:$('grLabel').value }, 'Grupo creado');
+        };
+        return;
+      }
+      $('grSave').onclick = function(){
+        var price = $('grPrice').value, labels = {};
+        if (price !== '' && !(Number(price) > 0)) return toast('El precio tiene que ser mayor a 0', true);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-glabel]'), function(i){ labels[i.getAttribute('data-glabel')] = i.value; });
+        api('POST', { action:'groupUpdate', groupId:g.id, name:$('grName').value, price: price === '' ? null : Number(price), switchFrom:$('grSwitch').value, labels:labels })
+          .then(function(d){
+            toast(d.mp === 'updated' ? 'Grupo guardado · Mercado Pago cobra el precio nuevo desde el próximo cobro' : d.mp === 'failed' ? 'Grupo guardado, pero Mercado Pago no aceptó el precio nuevo: probá de nuevo' : 'Grupo guardado', d.mp === 'failed');
+            return load();
+          }).catch(function(err){ toast(err.message || 'No se pudo guardar', true); });
+      };
+      $('grAdd').onclick = function(){
+        var who = $('grWho').value.trim(); if (!who) return toast('Poné el correo del otro comercio', true);
+        api('POST', { action:'groupAdd', groupId:g.id, who:who, label:$('grWhoLabel').value })
+          .then(function(d){
+            toast(d.ownSubscription ? 'Sumado. Ojo: tiene su propia suscripción de Mercado Pago, dásela de baja para que no le cobren dos veces' : 'Comercio sumado al grupo', !!d.ownSubscription);
+            return load();
+          }).catch(function(err){ toast(err.message || 'No se pudo sumar', true); });
+      };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-gpin]'), function(b){
+        b.onclick = function(){
+          var pin = prompt('PIN para entrar a este comercio desde otro del grupo (4 a 8 números):');
+          if (pin == null) return;
+          if (!/^\d{4,8}$/.test(pin)) return toast('El PIN tiene que tener de 4 a 8 números', true);
+          act({ action:'groupSetPin', groupId:g.id, uid:b.getAttribute('data-gpin'), pin:pin }, 'PIN guardado');
+        };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-gnopin]'), function(b){
+        b.onclick = function(){ act({ action:'groupSetPin', groupId:g.id, uid:b.getAttribute('data-gnopin'), pin:null }, 'PIN sacado'); };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-gpayer]'), function(b){
+        b.onclick = function(){
+          if (confirm('¿Que pague esta cuenta el grupo?\nLa suscripción de Mercado Pago de la principal anterior NO se mueve sola: dásela de baja y que esta se suscriba.'))
+            act({ action:'groupUpdate', groupId:g.id, payerUid:b.getAttribute('data-gpayer') }, 'Cuenta principal cambiada');
+        };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-gremove]'), function(b){
+        b.onclick = function(){
+          var last = (g.stores || []).length === 1;
+          if (confirm(last ? '¿Borrar el grupo?' : '¿Sacar este comercio del grupo?\nConserva la fecha que tiene y desde ahí paga por su cuenta.'))
+            act({ action:'groupRemove', groupId:g.id, uid:b.getAttribute('data-gremove') }, last ? 'Grupo borrado' : 'Comercio sacado del grupo');
+        };
+      });
     }
 
     function storeSection(a){

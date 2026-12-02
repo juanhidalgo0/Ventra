@@ -1,3 +1,4 @@
+import './services/tenantSwap'; // caja web con varios comercios en el mismo navegador: cada uno con lo suyo (antes que todo)
 import './demo/resetEpoch'; // demo pública: reinicio general (antes que todo, los stores leen el navegador al cargar)
 import './perfModeDefault';
 import './utils/pwaInstall';

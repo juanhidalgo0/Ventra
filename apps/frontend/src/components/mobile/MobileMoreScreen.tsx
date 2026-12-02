@@ -11,6 +11,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
 import { money } from './ui';
 import InstallAppCard from './InstallAppCard';
+import StoreSwitcher from '../layout/StoreSwitcher';
 import PushCard from './PushCard';
 import AskWhatsApp from '../common/AskWhatsApp';
 import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/onlineStoreOrders';
@@ -108,6 +109,8 @@ export default function MobileMoreScreen() {
             <p className="text-[12.5px] text-rose-100 truncate">{store} · Dueño</p>
           </div>
         </div>
+        {/* Grupo de comercios: el dueño entra a otro de sus comercios (sin grupo no aparece) */}
+        <StoreSwitcher variant="more" />
         {planFeatures.caja && owed !== null && owed > 0 && (
           <button onClick={() => navigate('/clients')} className="mt-4 w-full flex items-center justify-between rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-4 py-3 text-left active:bg-white/15">
             <span>

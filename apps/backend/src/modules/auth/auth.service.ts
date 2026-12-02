@@ -56,8 +56,11 @@ export class AuthService {
    * sin contraseña. Solo en la caja en la nube, y solo si el pedido trae la llave que el
    * anfitrión le dio a esta caja al arrancarla (el anfitrión la agrega él mismo y descarta
    * cualquiera que mande el navegador). En las PCs no hay llave y esto siempre se rechaza.
+   *
+   * También la usa el cambio de comercio de un grupo (multi-sucursal): el anfitrión agrega la llave
+   * una sola vez, cuando el administrador de otro comercio del grupo llega a esta caja.
    */
-  async supportLogin(key: string | undefined) {
+  async supportLogin(key: string | undefined, action: 'SUPPORT_LOGIN' | 'GROUP_SWITCH_LOGIN' = 'SUPPORT_LOGIN') {
     const expected = Buffer.from(process.env.VENTRA_SUPPORT_KEY || '');
     const given = Buffer.from(String(key || ''));
     if (!expected.length || given.length !== expected.length || !timingSafeEqual(given, expected)) {
@@ -65,7 +68,7 @@ export class AuthService {
     }
     const user = await this.prisma.user.findFirst({ where: { role: 'ADMIN', isActive: true }, orderBy: { createdAt: 'asc' } });
     if (!user) throw new UnauthorizedException('El comercio no tiene un administrador activo');
-    return this.issueSession(user, false, 'SUPPORT_LOGIN');
+    return this.issueSession(user, false, action);
   }
 
   async issueSession(

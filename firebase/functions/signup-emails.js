@@ -455,7 +455,8 @@ async function graceEmailsRun(db, deps) {
   const snap = await db.collection("ventra_accounts")
     .where("paidUntil", ">", admin.firestore.Timestamp.fromMillis(now - (GRACE_DAYS + 2) * DAY))
     .where("paidUntil", "<", admin.firestore.Timestamp.fromMillis(now)).get();
-  const accounts = snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((a) => !skip.has(String(a.email || "").toLowerCase()));
+  // Un comercio que paga otra cuenta de su grupo (store-groups.js) no recibe avisos de pago: los recibe la que paga
+  const accounts = snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((a) => !skip.has(String(a.email || "").toLowerCase()) && !a.coveredBy);
   const none = { sent: 0, failed: 0, wa: 0, inGrace: 0, due: 0, ...(mailOn || waOn ? {} : { skipped: "sin configurar" }) };
   if (!accounts.length) return none;
   const states = {};

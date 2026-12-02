@@ -412,11 +412,16 @@
   // muestra). Quien ya pagó o ya la usó ve el pago normal.
   var trialOk = true;
   var trialDays = 7;
+  var paidUntilMs = 0; // vencimiento de quien ya paga, para decirle que no pierde días
   function payTexts(){
     var p = PLANS[st.plan];
     $('t4').textContent = trialOk ? 'Último paso: tu prueba gratis' : 'Último paso: el pago';
     $('paySub').textContent = trialOk
       ? 'Cargás la tarjeta en Mercado Pago y usás Ventra ' + trialDays + ' días gratis: hoy no se cobra nada. Si te sirve, sigue solo mes a mes; si no, te das de baja desde Mi cuenta y no pagás nada.'
+      : paidUntilMs > Date.now() - 7 * 864e5
+      // Ya pagaba (por ejemplo por transferencia): el cobro de hoy se suma desde su vencimiento
+      ? 'Te suscribís con Mercado Pago y se cobra solo cada mes. No perdés días: el mes que pagás hoy se suma desde tu vencimiento del ' +
+        new Date(paidUntilMs).toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + '. Lo das de baja cuando quieras.'
       : 'Te suscribís con Mercado Pago. Se cobra solo cada mes y lo das de baja cuando quieras.';
     $('sumPrice').innerHTML = trialOk ? '$0 hoy <small class="then">después ' + money(p.amount) + ' / mes</small>' : money(p.amount) + ' <small>/ mes</small>';
     $('payBtn').textContent = trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Ir a pagar ' + money(p.amount) + ' con Mercado Pago';
@@ -440,9 +445,10 @@
     if (!user || st.plan === 'prueba' || !window.firebase || !firebase.firestore) return;
     firebase.firestore().collection('ventra_accounts').doc(user.uid).get().then(function(doc){
       var d = doc.exists ? doc.data() : {};
-      var was = trialOk;
+      var was = trialOk, wasUntil = paidUntilMs;
       trialOk = !(d.paidUntil || d.trialUsed || d.trialStartedAt);
-      if (was !== trialOk && !$('payBtn').disabled) payTexts();
+      paidUntilMs = d.paidUntil && d.paidUntil.toMillis ? d.paidUntil.toMillis() : 0;
+      if ((was !== trialOk || wasUntil !== paidUntilMs) && !$('payBtn').disabled) payTexts();
     }).catch(function(){});
   }
   function renderPay(){

@@ -25,6 +25,7 @@ const syncArchive = require("./archive");
 const dashboard = require("./dashboard");
 const usage = require("./usage");
 const syncHead = require("./sync-head");
+const storeGroups = require("./store-groups");
 
 setGlobalOptions({ maxInstances: 20, memory: "512Mi", region: "us-central1" });
 
@@ -145,6 +146,13 @@ exports.createVentraSubscription = onRequest(
     // una baja puede no haber llegado: si la vieja ya no cobra, se sigue como siempre.
     const accountRef = db.collection("ventra_accounts").doc(user.uid);
     const prev = (await accountRef.get()).data() || {};
+    // Grupo de comercios (store-groups.js): paga una sola cuenta, con el precio del grupo
+    const group = prev.groupId ? await storeGroups.groupOf(db, user.uid).catch(() => null) : null;
+    if (group && group.payerUid !== user.uid) {
+      return res.status(409).json({ code: "COVERED_BY_GROUP", error: `Este comercio lo paga ${(group.labels || {})[group.payerUid] || "la cuenta principal de tu grupo"}: no hace falta que lo pagues aparte.` });
+    }
+    const amount = storeGroups.subscriptionAmount(planInfo.amount, group, user.uid);
+    const reasonName = group && amount !== planInfo.amount ? `${planInfo.name} · ${group.members.length} comercios` : planInfo.name;
     if (prev.mpPreapprovalId && prev.status === "active") {
       let live;
       try {
@@ -192,14 +200,14 @@ exports.createVentraSubscription = onRequest(
     try {
       const response = await preapproval.create({
         body: {
-          reason: trial ? `Suscripción ${planInfo.name} (${trialDays} días gratis)` : `Suscripción ${planInfo.name}`,
+          reason: trial ? `Suscripción ${reasonName} (${trialDays} días gratis)` : `Suscripción ${reasonName}`,
           external_reference: user.uid,
           payer_email: correoPagador,
           back_url: "https://ventra.store/cuenta.html",
           auto_recurring: {
             frequency: 1,
             frequency_type: "months",
-            transaction_amount: planInfo.amount,
+            transaction_amount: amount,
             currency_id: "ARS",
             ...(trial ? trialDates(Date.now(), trialDays) : {}),
           },
@@ -229,7 +237,7 @@ exports.createVentraSubscription = onRequest(
       // ese parámetro el checkout abre "Esta página no existe" (bug abierto en su SDK).
       // Se quita antes de mandárselo a la persona; sin él, el link abre normal.
       const initPoint = String(response.init_point || "").replace(/([?&])activation=true&?/, "$1").replace(/[?&]$/, "");
-      res.status(200).json({ initPoint, trialDays: trial ? trialDays : 0, referred: !!referral });
+      res.status(200).json({ initPoint, trialDays: trial ? trialDays : 0, referred: !!referral, amount });
     } catch (err) {
       logger.error("Ventra: error creando la suscripción:", err);
       res.status(500).json({ error: "No se pudo iniciar la suscripción" });
@@ -282,10 +290,13 @@ exports.changeVentraPlan = onRequest({ cors: VENTRA_ORIGINS, secrets: [VENTRA_MP
     return res.status(409).json({ error: "Tu suscripción no está activa en Mercado Pago. Escribinos por WhatsApp y te cambiamos el plan." });
   }
   try {
+    // Cuenta que paga un grupo de comercios: el monto sigue siendo el del grupo
+    const group = acc.groupId ? await storeGroups.groupOf(db, user.uid).catch(() => null) : null;
+    const amount = storeGroups.subscriptionAmount(planInfo.amount, group, user.uid);
     const preapproval = mpPreApproval(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim());
     await preapproval.update({
       id: acc.mpPreapprovalId,
-      body: { reason: `Suscripción ${planInfo.name}`, auto_recurring: { transaction_amount: planInfo.amount, currency_id: "ARS" } },
+      body: { reason: `Suscripción ${planInfo.name}${amount !== planInfo.amount && group ? ` · ${group.members.length} comercios` : ""}`, auto_recurring: { transaction_amount: amount, currency_id: "ARS" } },
     });
     await ref.set({
       plan, planName: planInfo.name,
@@ -293,7 +304,7 @@ exports.changeVentraPlan = onRequest({ cors: VENTRA_ORIGINS, secrets: [VENTRA_MP
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
     logger.info(`Ventra: ${user.uid} cambió de plan ${acc.plan} → ${plan}`);
-    res.status(200).json({ ok: true, plan, planName: planInfo.name, amount: planInfo.amount });
+    res.status(200).json({ ok: true, plan, planName: planInfo.name, amount });
   } catch (err) {
     logger.error("Ventra: no se pudo cambiar el plan", user.uid, err);
     res.status(500).json({ error: "Mercado Pago no aceptó el cambio. Probá de nuevo o escribinos por WhatsApp." });
@@ -1070,11 +1081,25 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
     return res.status(401).json({ error: "Anfitrión no autorizado" });
   }
 
-  const { idToken, supportTicket, needCredentials, botUid, staffTicket, staffDevice, staffLabel, staffLogin } = req.body || {};
+  const { idToken, supportTicket, needCredentials, botUid, staffTicket, staffDevice, staffLabel, staffLogin, groupTicket } = req.body || {};
   let user;
   let supportAdmin = null; let supportReadOnly = false;
   let staffDeviceId = null;
-  if (staffLogin && typeof staffLogin === "object") {
+  let groupHome = null;
+  if (groupTicket) {
+    // Cambio de comercio dentro de un grupo (store-groups.js): pase de un solo uso que pidió la
+    // caja del administrador, desde la web o desde la app instalada
+    try {
+      const t = await storeGroups.consumeTicket(db, admin, String(groupTicket), !!needCredentials);
+      if (!t) return res.status(401).json({ error: "El pase para cambiar de comercio venció o ya se usó. Probá de nuevo." });
+      groupHome = t.home;
+      const account = await db.collection("ventra_accounts").doc(t.uid).get();
+      user = { uid: t.uid, email: (account.exists && account.data().email) || null };
+    } catch (err) {
+      logger.error("Ventra: no se pudo validar el cambio de comercio", err);
+      return res.status(500).json({ error: "No se pudo cambiar de comercio" });
+    }
+  } else if (staffLogin && typeof staffLogin === "object") {
     // Empleado que entra con el código del comercio + su usuario y clave (sin Google ni QR).
     // El anfitrión pregunta primero (check), prueba la clave contra la caja del comercio y, si
     // está bien, pide el alta del celular (register). Si se trabó por claves mal, avisa (locked).
@@ -1189,7 +1214,7 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
   const account = await db.collection("ventra_accounts").doc(user.uid).get();
   if (!account.exists) return res.status(403).json({ error: "Esta cuenta no tiene un plan de Ventra" });
 
-  const result = { ok: true, uid: user.uid, email: user.email || null, planName: account.data().planName || null, supportAdmin, ...(supportReadOnly ? { supportReadOnly: true } : {}), ...(staffDeviceId ? { staffDevice: staffDeviceId } : {}) };
+  const result = { ok: true, uid: user.uid, email: user.email || null, planName: account.data().planName || null, supportAdmin, ...(supportReadOnly ? { supportReadOnly: true } : {}), ...(staffDeviceId ? { staffDevice: staffDeviceId } : {}), ...(groupHome ? { groupHome } : {}) };
   if (needCredentials) {
     // Una sola caja en la nube por comercio: la anterior se reemplaza
     const old = await db.collection("ventra_devices").where("uid", "==", user.uid).where("kind", "==", "cloud").get();
@@ -1301,6 +1326,86 @@ exports.ventraStaffDevices = onRequest({ cors: false }, async (req, res) => {
     logger.error("Ventra: celulares de empleados", err);
     return res.status(500).json({ error: "No se pudo completar" });
   }
+});
+
+// ─── Grupos de comercios: cambiar de comercio desde la caja (store-groups.js) ───
+// La pide la caja de la PC (con sus credenciales de equipo: el comercio es el de la PC) o el
+// anfitrión de la caja web (con su secreto: dice el comercio en el que está y con qué cuenta
+// entró). Que sea el administrador de la caja lo revisan ellos antes de llamar.
+//   list   → los comercios del grupo a los que se puede ir desde acá
+//   switch → { to, pin } prueba permiso y PIN y devuelve el link de entrada (pase de 2 min)
+exports.ventraStoreGroup = onRequest({ cors: false, secrets: [CLOUD_HOST_SECRET], maxInstances: 10 }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  const body = req.body || {};
+  let home, current;
+  if (req.get("x-cloud-secret")) {
+    const given = Buffer.from(String(req.get("x-cloud-secret") || "").trim());
+    const expected = Buffer.from(String(CLOUD_HOST_SECRET.value() || "").trim());
+    if (!expected.length || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return res.status(401).json({ error: "Anfitrión no autorizado" });
+    const ok = (v) => /^[A-Za-z0-9_-]{6,128}$/.test(String(v || ""));
+    if (!ok(body.current) || !ok(body.home)) return res.status(400).json({ error: "Comercio inválido" });
+    current = String(body.current); home = String(body.home);
+  } else {
+    current = home = await deviceTenant(body.deviceId, body.deviceSecret);
+    if (!current) return res.status(401).json({ error: "Equipo no vinculado" });
+  }
+  try {
+    if (body.action === "list") return res.status(200).json(await storeGroups.listForSwitch(db, { home, current }));
+    if (body.action === "switch") {
+      const to = String(body.to || "");
+      const t = await storeGroups.issueTicket(db, admin, { home, current, to, pin: body.pin == null ? null : String(body.pin) });
+      logger.info(`Ventra grupos: ${home} (en ${current}) entra a ${to}`);
+      return res.status(200).json({ ok: true, url: `${CLOUD_APP_URL}/_ventra/group?t=${t.ticket}`, ticket: t.ticket, name: t.name });
+    }
+    return res.status(400).json({ error: "Acción desconocida" });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    logger.error("Ventra grupos: error", err);
+    return res.status(500).json({ error: "No se pudo cambiar de comercio" });
+  }
+});
+
+// Mi cuenta (ventra.store/cuenta): el grupo de la cuenta con la que entró. Solo la cuenta que paga
+// cambia la configuración: desde qué cuentas se cambia de comercio, los nombres y los PIN.
+exports.ventraGroupAccount = onRequest({ cors: VENTRA_ORIGINS, maxInstances: 5 }, async (req, res) => {
+  const user = await verifyUser(req);
+  if (!user) return res.status(401).json({ error: "Iniciá sesión" });
+  try {
+    const group = await storeGroups.groupOf(db, user.uid);
+    if (!group) return res.status(200).json({ ok: true, group: null });
+    if (req.method === "POST") {
+      if (user.uid !== group.payerUid) return res.status(403).json({ error: "La configuración del grupo la cambia la cuenta principal." });
+      const b = req.body || {};
+      if (b.action === "setPin") {
+        await storeGroups.setPin(db, admin, group.id, String(b.uid || ""), b.pin == null || b.pin === "" ? null : String(b.pin));
+      } else if (b.action === "update") {
+        await storeGroups.updateGroup(db, admin, group.id, { switchFrom: b.switchFrom, labels: b.labels, name: b.name }, { allowPrice: false });
+      } else {
+        return res.status(400).json({ error: "Acción desconocida" });
+      }
+    } else if (req.method !== "GET") {
+      return res.status(405).send("Method Not Allowed");
+    }
+    const fresh = await storeGroups.groupOf(db, user.uid);
+    const accs = await db.getAll(...fresh.members.map((m) => db.collection("ventra_accounts").doc(m)));
+    const emails = Object.fromEntries(accs.filter((d) => d.exists).map((d) => [d.id, d.data().email || null]));
+    return res.status(200).json({ ok: true, group: storeGroups.accountView(fresh, user.uid, fresh.payerUid === user.uid ? emails : {}) });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    logger.error("Ventra grupos: Mi cuenta", user.uid, err);
+    return res.status(500).json({ error: "No se pudo cargar tu grupo" });
+  }
+});
+
+// Un comercio del grupo que paga: cada vez que se le extiende el plan (Mercado Pago, pago a mano,
+// días del admin, prueba), las demás cuentas del grupo quedan pagas hasta la misma fecha
+exports.ventraGroupMirror = require("firebase-functions/v2/firestore").onDocumentUpdated({ document: "ventra_accounts/{uid}" }, async (event) => {
+  const before = event.data.before.data() || {}, after = event.data.after.data() || {};
+  if (!after.groupId) return;
+  const b = before.paidUntil && before.paidUntil.toMillis ? before.paidUntil.toMillis() : 0;
+  const a = after.paidUntil && after.paidUntil.toMillis ? after.paidUntil.toMillis() : 0;
+  if (a === b && before.groupId === after.groupId) return;
+  await storeGroups.mirrorPaidUntil(db, admin, event.params.uid, after, logger);
 });
 
 // ─── Panel de administración (ventra.store/admin) ───────────────────
@@ -1523,6 +1628,9 @@ async function buildAdminOverview() {
     }),
   ]);
   const config = configSnap.exists ? configSnap.data() : {};
+  // Grupos de comercios: la que paga muestra el precio del grupo y las demás, $0 (lo cubre ella)
+  const groups = {};
+  try { (await db.collection(storeGroups.GROUPS).get()).forEach((g) => { groups[g.id] = { id: g.id, ...g.data() }; }); } catch (err) { logger.warn("Ventra admin: sin grupos", err.message); }
 
   const paymentsByUid = {};
   const monthly = {};
@@ -1554,7 +1662,9 @@ async function buildAdminOverview() {
     const planInfo = VENTRA_PLANS[a.plan];
     const inTrial = !!a.trialEndsAt && !payments.length && state === "ACTIVE";
     const renewing = a.status === "active" && !inTrial && (state === "ACTIVE" || state === "GRACE");
-    if (renewing && planInfo) mrr += planInfo.amount;
+    const group = a.groupId && groups[a.groupId] && (groups[a.groupId].members || []).includes(doc.id) ? groups[a.groupId] : null;
+    const amount = group && group.payerUid !== doc.id ? 0 : storeGroups.subscriptionAmount(planInfo ? planInfo.amount : null, group, doc.id);
+    if (renewing && amount) mrr += amount;
     byState[state] = (byState[state] || 0) + 1;
     if (a.plan) byPlan[a.plan] = (byPlan[a.plan] || 0) + 1;
     return {
@@ -1562,7 +1672,12 @@ async function buildAdminOverview() {
       email: a.email || null,
       plan: a.plan || null,
       planName: a.planName || (planInfo && planInfo.name) || a.plan || null,
-      planAmount: planInfo ? planInfo.amount : null,
+      planAmount: amount,
+      group: group ? {
+        id: group.id, name: group.name || "Mis comercios", payerUid: group.payerUid, price: group.price || null, switchFrom: group.switchFrom || "payer",
+        role: group.payerUid === doc.id ? "payer" : "member",
+        stores: (group.members || []).map((m) => ({ uid: m, name: (group.labels || {})[m] || "Comercio", hasPin: !!(group.pins && group.pins[m]) })),
+      } : null,
       mpStatus: a.status || null,
       paidUntil: paidUntil ? paidUntil.toISOString() : null,
       trial: inTrial,
@@ -1780,7 +1895,7 @@ const VENTRA_ANTHROPIC_KEY = defineSecret("VENTRA_ANTHROPIC_KEY");
 const VENTRA_RESEND_KEY = defineSecret("VENTRA_RESEND_KEY");
 exports.ventraAdmin = onRequest(
   // El resumen recorre todas las cuentas, pagos y fotos: con 256 MiB se quedaba sin memoria
-  { cors: VENTRA_ORIGINS, secrets: [NEON_DATABASE_URL, VENTRA_ANTHROPIC_KEY, VENTRA_RESEND_KEY], memory: "1GiB", timeoutSeconds: 300 },
+  { cors: VENTRA_ORIGINS, secrets: [NEON_DATABASE_URL, VENTRA_ANTHROPIC_KEY, VENTRA_RESEND_KEY, VENTRA_MP_ACCESS_TOKEN], memory: "1GiB", timeoutSeconds: 300 },
   async (req, res) => {
     const user = await verifyUser(req);
     if (!isAdmin(user)) return res.status(403).json({ error: "Sin acceso" });
@@ -2019,6 +2134,57 @@ exports.ventraAdmin = onRequest(
         return res.status(200).json({ ok: true, uid: authUser.uid });
       }
 
+      // Grupos de comercios (store-groups.js): un dueño con varios comercios y un solo pago
+      if (/^group[A-Z]/.test(String(action || ""))) {
+        const b = req.body || {};
+        try {
+          if (action === "groupCreate") {
+            const id = await storeGroups.createGroup(db, admin, { payerUid: String(uid || ""), name: b.name, price: b.price, label: b.label });
+            await log({ uid, groupId: id, price: b.price || null });
+            return res.status(200).json({ ok: true, groupId: id });
+          }
+          const gid = String(b.groupId || "");
+          if (action === "groupAdd") {
+            const r = await storeGroups.addMember(db, admin, { groupId: gid, who: b.who, label: b.label });
+            await log({ groupId: gid, uid: r.uid });
+            return res.status(200).json({ ok: true, ...r });
+          }
+          if (action === "groupRemove") {
+            await storeGroups.removeMember(db, admin, { groupId: gid, uid: String(uid || "") });
+            await log({ groupId: gid, uid });
+            return res.status(200).json({ ok: true });
+          }
+          if (action === "groupUpdate") {
+            const g = await storeGroups.updateGroup(db, admin, gid, { name: b.name, price: b.price, switchFrom: b.switchFrom, labels: b.labels, payerUid: b.payerUid }, { allowPrice: true });
+            // Precio nuevo con una suscripción andando: Mercado Pago cobra el monto nuevo desde el próximo cobro
+            let mp = null;
+            if (b.price !== undefined && g.price) {
+              const payer = (await db.collection("ventra_accounts").doc(g.payerUid).get()).data() || {};
+              if (payer.mpPreapprovalId && payer.status === "active") {
+                try {
+                  await mpPreApproval(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim()).update({ id: payer.mpPreapprovalId, body: { auto_recurring: { transaction_amount: g.price, currency_id: "ARS" } } });
+                  mp = "updated";
+                } catch (e) {
+                  logger.error("Ventra grupos: Mercado Pago no aceptó el precio nuevo", gid, e);
+                  mp = "failed";
+                }
+              }
+            }
+            await log({ groupId: gid, price: b.price, switchFrom: b.switchFrom, payerUid: b.payerUid || null, mp });
+            return res.status(200).json({ ok: true, mp });
+          }
+          if (action === "groupSetPin") {
+            const on = await storeGroups.setPin(db, admin, gid, String(uid || ""), b.pin == null || b.pin === "" ? null : String(b.pin));
+            await log({ groupId: gid, uid, pin: on ? "puesto" : "sacado" });
+            return res.status(200).json({ ok: true });
+          }
+          return res.status(400).json({ error: "Acción desconocida" });
+        } catch (e) {
+          if (e.status) return res.status(e.status).json({ error: e.message });
+          throw e;
+        }
+      }
+
       if (!uid) return res.status(400).json({ error: "Falta el cliente" });
       const ref = db.collection("ventra_accounts").doc(String(uid));
       const snap = await ref.get();
@@ -2087,6 +2253,14 @@ exports.ventraAdmin = onRequest(
         paidUntil: admin.firestore.Timestamp.fromDate(paidUntil),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true });
+      // Cortar a la cuenta que paga un grupo corta a todo el grupo (extender ya lo copia ventraGroupMirror,
+      // que nunca le quita días a nadie)
+      if (action === "readOnly" && snap.data().groupId) {
+        const g = await storeGroups.groupOf(db, String(uid)).catch(() => null);
+        if (g && g.payerUid === String(uid)) {
+          await Promise.all(g.members.filter((m) => m !== g.payerUid).map((m) => db.collection("ventra_accounts").doc(m).set({ paidUntil: admin.firestore.Timestamp.fromDate(paidUntil), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true })));
+        }
+      }
       await log({ uid, from: current ? current.toISOString() : null, to: paidUntil.toISOString() });
       return res.status(200).json({ ok: true, paidUntil: paidUntil.toISOString() });
     } catch (err) {

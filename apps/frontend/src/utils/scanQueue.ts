@@ -8,7 +8,10 @@ import api from '../services/api';
 const DB_NAME = 'ventra-scan-queue';
 const STORE = 'boletas';
 
-export interface QueuedScan { id: string; at: number; files: { name: string; type: string; data: ArrayBuffer }[] }
+export interface QueuedScan { id: string; at: number; tenant?: string; files: { name: string; type: string; data: ArrayBuffer }[] }
+
+/** Comercio de la caja web: con varios comercios en el mismo navegador, cada boleta va al suyo */
+const tenantNow = (): string => { try { return String((window as any).__VENTRA_TENANT || ''); } catch { return ''; } };
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -33,7 +36,7 @@ export const isOffline = (err: any) => !err?.response && (!navigator.onLine || e
 
 export async function enqueueScan(files: File[]): Promise<boolean> {
   try {
-    const item: QueuedScan = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), files: await Promise.all(files.map(async (f) => ({ name: f.name, type: f.type, data: await f.arrayBuffer() }))) };
+    const item: QueuedScan = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), tenant: tenantNow() || undefined, files: await Promise.all(files.map(async (f) => ({ name: f.name, type: f.type, data: await f.arrayBuffer() }))) };
     await tx('readwrite', (s) => s.put(item));
     return true;
   } catch {
@@ -42,7 +45,8 @@ export async function enqueueScan(files: File[]): Promise<boolean> {
 }
 
 export async function queuedScans(): Promise<QueuedScan[]> {
-  try { return (await tx<QueuedScan[]>('readonly', (s) => s.getAll())) || []; } catch { return []; }
+  // Las de otro comercio del mismo navegador esperan a que se vuelva a ese
+  try { const t = tenantNow(); return ((await tx<QueuedScan[]>('readonly', (s) => s.getAll())) || []).filter((q) => !t || !q.tenant || q.tenant === t); } catch { return []; }
 }
 
 let flushing = false;

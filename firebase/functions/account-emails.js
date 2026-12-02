@@ -404,7 +404,8 @@ async function onPlanChange(db, deps, { uid, before, after, amount }) {
 function dailySteps(a, state = {}, nowMs = Date.now()) {
   const out = [];
   const until = ms(a.paidUntil);
-  if (!until) return out;
+  // Lo paga otra cuenta de su grupo (store-groups.js): los avisos le llegan a esa
+  if (!until || a.coveredBy) return out;
   const key = new Date(until - 3 * 3600e3).toISOString().slice(0, 10);
   // Aviso de cobro: suscripción de Mercado Pago andando y el vencimiento entre 2 y 3 días
   const left = until - nowMs;

@@ -219,6 +219,31 @@
       <div class="hidden" id="renewRow"></div>
     </section>
 
+    <!-- Paga a mano (transferencia/efectivo): pasarse al cobro automático de Mercado Pago -->
+    <section class="card hidden" id="autoCard">
+      <h2>Pagá automático y olvidate de la transferencia</h2>
+      <p class="lead" id="autoText">—</p>
+      <div class="row">
+        <a class="btn" id="autoBtn" href="/empezar">Pasar a débito automático</a>
+      </div>
+      <div class="dl-meta" id="autoMeta"></div>
+    </section>
+
+    <!-- Grupo de comercios (multi-sucursal): un dueño con varios comercios y un solo pago -->
+    <section class="card hidden" id="groupCard">
+      <h2 id="groupTitle">Mis comercios</h2>
+      <p class="lead" id="groupText">—</p>
+      <div id="groupStores" style="margin-top:12px;display:grid;gap:8px"></div>
+      <div class="hidden" id="groupCfg" style="margin-top:14px">
+        <label for="groupSwitch" style="display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:6px">¿Desde qué cuenta se puede cambiar de comercio en la caja?</label>
+        <select id="groupSwitch" style="width:100%;height:40px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:14px;background:#fff">
+          <option value="any">Desde cualquier comercio del grupo</option>
+          <option value="payer">Solo desde esta cuenta (la principal)</option>
+        </select>
+      </div>
+      <div class="msg" id="groupMsg"></div>
+    </section>
+
     <!-- Recordatorios automáticos (Agenda Pro y Full) -->
     <section class="card hidden" id="remindersCard">
       <h2>Recordatorios automáticos por WhatsApp</h2>
@@ -313,7 +338,7 @@
     var CANCEL_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/cancelVentraSubscription";
 
     var $ = function(id){ return document.getElementById(id); };
-    var show = function(ids){ ['gateCard','loadingCard','noPlanCard','startCard','planCard','remindersCard','changeCard','cancelCard','downloadCard','linkCard'].forEach(function(id){ $(id).classList.toggle('hidden', ids.indexOf(id) < 0); }); };
+    var show = function(ids){ ['gateCard','loadingCard','noPlanCard','startCard','planCard','autoCard','groupCard','remindersCard','changeCard','cancelCard','downloadCard','linkCard'].forEach(function(id){ $(id).classList.toggle('hidden', ids.indexOf(id) < 0); }); };
     var fdate = function(d){ return d.toLocaleDateString('es-AR', { day:'2-digit', month:'long', year:'numeric' }); };
     var money = function(n){ return '$ ' + Number(n).toLocaleString('es-AR'); };
     var params = new URLSearchParams(location.search);
@@ -388,6 +413,13 @@
 
       $('heroTitle').textContent = fromCheckout ? '¡Bienvenido a Ventra!' : 'Mi cuenta';
       var extra = [];
+      // Comercio de un grupo que paga otra cuenta: no se suscribe ni renueva aparte
+      if (data.coveredBy) {
+        $('price').textContent = 'Lo paga tu cuenta principal';
+        $('renewBtn').classList.add('hidden');
+        if (s.state === 'GRACE' || s.state === 'READ_ONLY') { notice.textContent = 'Este comercio lo paga la cuenta principal de tu grupo: cuando se renueve esa, este también queda al día.'; notice.classList.remove('hidden'); }
+      } else if (renderAuto(data, s.state, paidUntil, cancelled)) extra.push('autoCard');
+      if (data.groupId) { renderGroup(data, s.state, paidUntil); extra.push('groupCard'); }
       if (REMINDER_PLANS[data.plan]) { renderReminders(data.plan); extra.push('remindersCard'); }
       if (renderPlanChange(data)) extra.push('changeCard');
       // Baja: con una suscripción de Mercado Pago que todavía cobra
@@ -402,6 +434,92 @@
       if (paidUntil) { renderInvite(); extra.push('inviteCard'); }
       show((welcome ? ['startCard'] : []).concat(storeOnly ? ['planCard'] : ['planCard', 'downloadCard', 'linkCard']).concat(extra));
     }
+
+    // Cuenta al día que paga a mano (el admin le registra transferencias): no tiene una suscripción
+    // de Mercado Pago que cobre. Suscribirse no regala prueba (ya tiene paidUntil): MP cobra en el
+    // momento y el mes se suma desde el vencimiento (nextPaidUntil), así que no pierde días.
+    // Vencida en solo lectura o dada de baja ya tiene "Renovar" arriba. Caja no se vende más.
+    function renderAuto(data, state, paidUntil, cancelled){
+      var p = PLANS[data.plan];
+      var charging = data.mpPreapprovalId && (data.status === 'active' || data.status === 'paused');
+      if (!p || !paidUntil || charging || cancelled || data.plan === 'caja' || data.plan === 'prueba') return false;
+      if (state !== 'ACTIVE' && state !== 'GRACE') return false;
+      $('autoText').textContent = 'Dejá la tarjeta cargada en Mercado Pago y se cobra solo cada mes. No perdés ningún día: se cobran ' +
+        money(p.amount) + ' ahora y el mes nuevo se suma desde tu vencimiento del ' + fdate(paidUntil) + '.';
+      $('autoBtn').href = '/empezar?plan=' + data.plan;
+      $('autoMeta').textContent = (state === 'ACTIVE' && paidUntil.getTime() - Date.now() > 3 * DAY
+        ? 'Si preferís que el cobro caiga en tu fecha de siempre, hacelo cerca del ' + fdate(paidUntil) + '. '
+        : '') + 'Te das de baja cuando quieras desde esta página.';
+      return true;
+    }
+
+    // Grupo de comercios: la lista y, para la cuenta principal, desde dónde se cambia y el PIN de
+    // cada comercio (ventraGroupAccount). El precio del grupo reemplaza al del plan.
+    var groupData = null;
+    function groupCall(body){
+      var user = firebase.auth().currentUser;
+      return user.getIdToken().then(function(token){
+        return fetch(FN + 'ventraGroupAccount', body
+          ? { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token }, body:JSON.stringify(body) }
+          : { headers:{ Authorization:'Bearer ' + token } });
+      }).then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'No se pudo cargar tu grupo'); return d.group; }); });
+    }
+    function renderGroup(data, state, paidUntil){
+      var apply = function(g){
+        groupData = g;
+        if (!g) { $('groupCard').classList.add('hidden'); return; }
+        $('groupTitle').textContent = g.name || 'Mis comercios';
+        var n = g.stores.length;
+        if (g.isPayer && g.price) {
+          $('price').textContent = money(g.price) + ' / mes · ' + n + ' comercios';
+          if (!$('autoCard').classList.contains('hidden') && paidUntil) {
+            $('autoText').textContent = 'Dejá la tarjeta cargada en Mercado Pago y se cobra solo cada mes, por todos tus comercios. No perdés ningún día: se cobran ' +
+              money(g.price) + ' ahora y el mes nuevo se suma desde tu vencimiento del ' + fdate(paidUntil) + '.';
+          }
+        }
+        $('groupText').textContent = g.isPayer
+          ? 'Pagás un solo plan por los ' + n + ' comercios: cada vez que se renueva esta cuenta, los demás quedan al día hasta la misma fecha. En la caja, el administrador cambia de comercio desde la barra de arriba.'
+          : 'Este comercio lo paga la cuenta principal de tu grupo. En la caja, el administrador cambia de comercio desde la barra de arriba.';
+        var box = $('groupStores'); box.innerHTML = '';
+        g.stores.forEach(function(st){
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px';
+          var info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0';
+          var b = document.createElement('b'); b.textContent = st.name; b.style.cssText = 'display:block;font-size:14px';
+          var m = document.createElement('span'); m.style.cssText = 'display:block;font-size:12px;color:var(--ink-3)';
+          m.textContent = [st.me ? 'Esta cuenta' : (st.email || ''), st.payer ? 'paga el grupo' : '', st.hasPin ? 'con PIN' : ''].filter(Boolean).join(' · ');
+          info.appendChild(b); info.appendChild(m); row.appendChild(info);
+          if (g.isPayer) {
+            var pinBtn = document.createElement('button'); pinBtn.type = 'button'; pinBtn.className = 'btn ghost';
+            pinBtn.style.cssText = 'height:34px;padding:0 12px;font-size:12.5px';
+            pinBtn.textContent = st.hasPin ? 'Sacar PIN' : 'Poner PIN';
+            pinBtn.onclick = function(){
+              var pin = null;
+              if (!st.hasPin) {
+                pin = prompt('PIN para entrar a ' + st.name + ' desde otro comercio del grupo (4 a 8 números):');
+                if (pin == null) return;
+                if (!/^\d{4,8}$/.test(pin)) { groupMsg('El PIN tiene que tener de 4 a 8 números', true); return; }
+              } else if (!confirm('¿Sacarle el PIN a ' + st.name + '?')) return;
+              pinBtn.disabled = true;
+              groupCall({ action:'setPin', uid:st.uid, pin:pin }).then(function(g2){ apply(g2); groupMsg(pin ? 'PIN guardado' : 'PIN sacado'); })
+                .catch(function(e){ groupMsg(e.message, true); pinBtn.disabled = false; });
+            };
+            row.appendChild(pinBtn);
+          }
+          box.appendChild(row);
+        });
+        $('groupCfg').classList.toggle('hidden', !g.isPayer);
+        $('groupSwitch').value = g.switchFrom === 'any' ? 'any' : 'payer';
+      };
+      if (!$('groupSwitch').onchange) $('groupSwitch').onchange = function(){
+        var v = $('groupSwitch').value; $('groupSwitch').disabled = true;
+        groupCall({ action:'update', switchFrom:v }).then(function(g2){ apply(g2); groupMsg('Guardado'); })
+          .catch(function(e){ groupMsg(e.message, true); }).then(function(){ $('groupSwitch').disabled = false; });
+      };
+      if (groupData) apply(groupData);
+      groupCall(null).then(apply).catch(function(e){ $('groupText').textContent = e.message; });
+    }
+    function groupMsg(t, err){ var m = $('groupMsg'); m.className = 'msg ' + (err ? 'err' : 'ok'); m.textContent = t; }
 
     var inviteLoaded = false;
     function renderInvite(){

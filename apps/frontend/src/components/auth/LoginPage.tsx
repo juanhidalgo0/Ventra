@@ -29,7 +29,7 @@ export default function LoginPage() {
 
   const [loadingMessage, setLoadingMessage] = useState('Abriendo la base de datos…');
 
-  const { login, supportLogin, isLoading } = useAuthStore();
+  const { login, supportLogin, groupLogin, isLoading } = useAuthStore();
   const navigate = useNavigate();
   // Sesión de soporte abierta desde ventra.store/admin en esta pestaña
   const [supportAvailable, setSupportAvailable] = useState(false);
@@ -81,6 +81,18 @@ export default function LoginPage() {
         .then((who) => {
           if (who && !who.support) setWebWho({ email: who.email || null, staff: !!who.staff });
           if (!who?.support) return;
+          // Recién llegado de otro comercio del grupo: el anfitrión deja entrar como administrador una vez
+          if (who && !who.support && who.groupLogin) {
+            return groupLogin()
+              .then(() => {
+                const host = window.location.port ? `${rawHost}:${window.location.port}` : rawHost;
+                localStorage.setItem('server_ip', host);
+                localStorage.setItem('saved_client_ip', host);
+                localStorage.setItem('connection_mode', 'CLIENT');
+                navigate('/pos');
+              })
+              .catch(() => { /* ya se usó o venció: queda la entrada normal */ });
+          }
           setSupportAvailable(true);
           try {
             if (sessionStorage.getItem('ventra_support_entered')) return;

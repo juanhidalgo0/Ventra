@@ -236,6 +236,21 @@ async function createSession(auth) {
     log(`Celular de empleado habilitado en la caja de ${uid}`);
     return { uid, email: null, staff, exp: Date.now() + STAFF_DAYS * 864e5 };
   }
+  if (auth.groupTicket) {
+    // Cambio de comercio dentro de un grupo: el mismo pase (segundo uso, enseguida) da de alta la
+    // caja en la nube del comercio de destino si nunca entró nadie a la web
+    if (!fs.existsSync(credsFile(uid))) {
+      const r = await cloudAccess(true);
+      const setup = await r.json().catch(() => ({}));
+      if (!r.ok || !setup.deviceId || setup.uid !== uid) throw Object.assign(new Error(setup.error || 'No se pudo preparar la caja de ese comercio'), { status: r.status || 500 });
+      fs.mkdirSync(tenantDir(uid), { recursive: true });
+      fs.writeFileSync(credsFile(uid), JSON.stringify({ deviceId: setup.deviceId, deviceSecret: setup.deviceSecret }), { mode: 0o600 });
+      log(`Caja en la nube dada de alta para ${uid} (cambio de comercio)`);
+    }
+    const home = /^[A-Za-z0-9_-]{6,128}$/.test(String(data.groupHome || '')) ? data.groupHome : uid;
+    log(`Cambio de comercio: ${home} entra a la caja de ${uid}`);
+    return { uid, email: data.email || null, home, glogin: newGroupLogin(), exp: Date.now() + SESSION_DAYS * 864e5 };
+  }
   if (auth.supportTicket) {
     // Comercio que nunca entró a web.ventra.store: el mismo pase (segundo y último uso)
     // da de alta su caja en la nube, así soporte puede entrar igual
@@ -264,6 +279,53 @@ async function createSession(auth) {
     log(`Caja en la nube dada de alta para ${uid}`);
   }
   return { uid, email: data.email || null, exp: Date.now() + SESSION_DAYS * 864e5 };
+}
+
+// ── Grupos de comercios (multi-sucursal) ───────────────
+// El administrador cambia de comercio desde la caja. Al llegar al otro entra solo como su
+// administrador, UNA vez: la sesión trae una marca (glogin) que se gasta en /api/auth/group-login.
+// Si después alguien cierra la sesión del POS en ese navegador, aparece la entrada normal.
+const GROUP_LOGIN_MS = 10 * 60 * 1000;
+const groupLogins = new Map(); // marca -> vence
+function newGroupLogin() {
+  const id = crypto.randomBytes(18).toString('base64url');
+  groupLogins.set(id, Date.now() + GROUP_LOGIN_MS);
+  return id;
+}
+const groupLoginPending = (id) => !!id && (groupLogins.get(id) || 0) > Date.now();
+setInterval(() => { const now = Date.now(); for (const [k, v] of groupLogins) if (v < now) groupLogins.delete(k); }, 5 * 60 * 1000).unref();
+
+async function storeGroupCall(body) {
+  const r = await fetch(`${CFG.functionsUrl}/ventraStoreGroup`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cloud-secret': CFG.hostSecret },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || 'No se pudo cambiar de comercio'), { status: r.status === 500 ? 503 : r.status });
+  return data;
+}
+
+/** GET a la caja del comercio con los encabezados del navegador (para saber quién está adentro). */
+function tenantGet(port, urlPath, req) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method: 'GET', path: urlPath, timeout: 10000, headers: { authorization: req.headers.authorization || '', 'fly-client-ip': clientIp(req) } }, (up) => {
+      const chunks = [];
+      up.on('data', (c) => chunks.push(c));
+      up.on('end', () => { let data = {}; try { data = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { /* respuesta rara */ } resolve({ status: up.statusCode || 500, data }); });
+    });
+    r.on('timeout', () => r.destroy(new Error('La caja no respondió')));
+    r.on('error', reject);
+    r.end();
+  });
+}
+
+/** Solo el administrador de la caja (o con el candado) cambia de comercio; los cajeros no. */
+async function requireTenantAdmin(session, req) {
+  if (session.staff || session.support) throw Object.assign(new Error('Desde acá no se puede cambiar de comercio.'), { status: 403 });
+  const port = await ensureTenant(session.uid);
+  const me = await tenantGet(port, '/api/auth/me', req);
+  const role = me.data && (me.data.role || (me.data.user && me.data.user.role));
+  if (me.status !== 200 || role !== 'ADMIN') throw Object.assign(new Error('Solo el administrador puede cambiar de comercio.'), { status: 403 });
 }
 
 /** Celulares de empleados: si el dueño lo dio de baja, la sesión se corta (se revisa cada 10 min) */
@@ -468,6 +530,12 @@ function sendStaffError(res, code, message) {
   res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ventra</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8fafc;font:15px/1.5 system-ui,sans-serif;color:#0f172a;padding:16px;box-sizing:border-box"><div style="max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px"><h1 style="margin:0 0 8px;font-size:18px">No se pudo habilitar este celular</h1><p style="margin:0;color:#475569">${escHtml(message)}</p><p style="margin:12px 0 0;color:#64748b;font-size:13px">El dueño lo genera en Ventra: Configuración → Personal y cajeros → Celulares de empleados.</p></div></body></html>`);
 }
 
+/** Página simple para un pase de cambio de comercio vencido o sin permiso (ventana de la app instalada). */
+function sendGroupError(res, code, message) {
+  res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ventra</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8fafc;font:15px/1.5 system-ui,sans-serif;color:#0f172a;padding:16px;box-sizing:border-box"><div style="max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px"><h1 style="margin:0 0 8px;font-size:18px">No se pudo entrar a ese comercio</h1><p style="margin:0;color:#475569">${escHtml(message)}</p><p style="margin:12px 0 0;color:#64748b;font-size:13px">Cerrá esta ventana y elegí el comercio de nuevo desde la caja.</p></div></body></html>`);
+}
+
 /** Página simple para los errores de la entrada de soporte (se abre en una pestaña nueva). */
 function sendSupportError(res, code, message) {
   res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -564,6 +632,19 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(303, { Location: '/_ventra/login' }); return res.end();
       }
     }
+    // Cambio de comercio dentro de un grupo, con el pase que pidió la caja (la app instalada lo abre
+    // en una ventana; la web lo canjea sola por /_ventra/group/switch)
+    if (url.startsWith('/_ventra/group?')) {
+      const ticket = new URL(url, 'http://x').searchParams.get('t') || '';
+      try {
+        if (!/^[a-f0-9]{64}$/.test(ticket)) throw Object.assign(new Error('El link para cambiar de comercio no es válido.'), { status: 400 });
+        const session = await createSession({ groupTicket: ticket });
+        setCookie(res, signSession(session), SESSION_DAYS * 86400);
+        res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' }); return res.end();
+      } catch (err) {
+        return sendGroupError(res, err.status || 500, err.message || 'No se pudo entrar a ese comercio.');
+      }
+    }
     if (url === '/_ventra/support-exit') {
       setCookie(res, '', 0); res.writeHead(302, { Location: 'https://ventra.store/admin' }); return res.end();
     }
@@ -611,9 +692,10 @@ const server = http.createServer(async (req, res) => {
       if (url.startsWith('/api/') || url.startsWith('/socket.io/')) return sendJson(res, 401, { message: 'Este celular fue dado de baja' });
       res.writeHead(302, { Location: '/_ventra/login?baja=1' }); return res.end();
     }
-    // Renovación automática: una vez por día de uso vuelve a durar 400 días (el celular de un empleado sigue siéndolo)
+    // Renovación automática: una vez por día de uso vuelve a durar 400 días (el celular de un empleado sigue siéndolo,
+    // y quien entró a otro comercio del grupo sigue recordando su cuenta de origen)
     if (session && !session.support && !CFG.devTenant && session.exp - Date.now() < SESSION_DAYS * 864e5 - RENEW_AFTER_MS) {
-      setCookie(res, signSession({ uid: session.uid, email: session.email, ...(session.staff ? { staff: session.staff } : {}), exp: Date.now() + SESSION_DAYS * 864e5 }), SESSION_DAYS * 86400);
+      setCookie(res, signSession({ uid: session.uid, email: session.email, ...(session.staff ? { staff: session.staff } : {}), ...(session.home ? { home: session.home } : {}), exp: Date.now() + SESSION_DAYS * 864e5 }), SESSION_DAYS * 86400);
     }
     const isApi = url.startsWith('/api/') || url.startsWith('/socket.io/') || url.startsWith('/uploads/');
     if (!session) {
@@ -640,9 +722,44 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return res.end(PREPARING_HTML);
     }
-    // La app pregunta si es una sesión de soporte para entrar sola como administrador
-    if (url === '/_ventra/whoami') return sendJson(res, 200, { email: session.email || null, support: session.support || null, staff: !!session.staff });
+    // La app pregunta si es una sesión de soporte (o recién llegada de otro comercio del grupo) para entrar sola como administrador
+    if (url === '/_ventra/whoami') {
+      return sendJson(res, 200, {
+        email: session.email || null, support: session.support || null, staff: !!session.staff,
+        tenant: session.uid, home: session.home || session.uid, groupLogin: groupLoginPending(session.glogin),
+      });
+    }
+    // Comercios del grupo y cambio de comercio (el selector de la caja)
+    if (url === '/_ventra/group/list' && req.method === 'GET') {
+      if (session.staff || session.support) return sendJson(res, 200, { ok: true, group: null, stores: [] });
+      const data = await storeGroupCall({ action: 'list', home: session.home || session.uid, current: session.uid });
+      return sendJson(res, 200, data);
+    }
+    if (url === '/_ventra/group/switch' && req.method === 'POST') {
+      let body = {};
+      try { body = JSON.parse((await readBody(req, 4096)) || '{}'); } catch { return sendJson(res, 400, { message: 'Pedido inválido' }); }
+      try {
+        await requireTenantAdmin(session, req);
+        const to = String(body.to || '');
+        if (!/^[A-Za-z0-9_-]{6,128}$/.test(to)) throw Object.assign(new Error('Comercio inválido'), { status: 400 });
+        const t = await storeGroupCall({ action: 'switch', home: session.home || session.uid, current: session.uid, to, pin: body.pin == null ? null : String(body.pin).slice(0, 12) });
+        const next = await createSession({ groupTicket: t.ticket });
+        setCookie(res, signSession(next), SESSION_DAYS * 86400);
+        res.setHeader('Cache-Control', 'no-store');
+        return sendJson(res, 200, { ok: true, tenant: next.uid, name: t.name || null });
+      } catch (err) {
+        if ((err.status || 500) >= 500) log('Cambio de comercio:', err.message);
+        return sendJson(res, err.status || 500, { message: err.message || 'No se pudo cambiar de comercio' });
+      }
+    }
     if (isApi) {
+      // Entrada automática como administrador al llegar de otro comercio del grupo: una sola vez
+      if (url.startsWith('/api/auth/group-login') && req.method === 'POST') {
+        if (!groupLoginPending(session.glogin)) return sendJson(res, 401, { message: 'Entrá con tu usuario y clave' });
+        groupLogins.delete(session.glogin);
+        const port = await ensureTenant(session.uid);
+        return proxyHttp(req, res, port, tenants.get(session.uid)?.supportKey);
+      }
       // Soporte en modo "solo mirar": se puede navegar todo pero no guardar nada (entrar sí)
       if (session.readOnly && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !READ_ONLY_ALLOWED.test(url)) {
         return sendJson(res, 403, { message: 'Modo solo mirar: desde el soporte no se puede guardar nada en este comercio.' });

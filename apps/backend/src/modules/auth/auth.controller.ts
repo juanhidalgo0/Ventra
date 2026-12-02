@@ -62,6 +62,12 @@ export class AuthController {
     return this.authService.supportLogin(key);
   }
 
+  /** Llegada desde otro comercio del grupo en la caja en la nube: entra como administrador una vez (ver AuthService.supportLogin) */
+  @Post('group-login')
+  async groupLogin(@Headers('x-ventra-support-key') key: string) {
+    return this.authService.supportLogin(key, 'GROUP_SWITCH_LOGIN');
+  }
+
   // ── Olvidé la contraseña del administrador (ver PasswordRecoveryService) ──
   @Post('recover/start')
   recoverStart() {

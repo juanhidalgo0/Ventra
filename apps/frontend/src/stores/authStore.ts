@@ -14,12 +14,16 @@ interface AuthState {
   login: (username: string, password: string) => Promise<void>;
   /** Soporte de Ventra en la caja en la nube: entra como el administrador del comercio */
   supportLogin: () => Promise<void>;
+  /** Recién llegado de otro comercio del grupo (caja web): entra como administrador, una sola vez */
+  groupLogin: () => Promise<void>;
   logout: () => void;
   checkAuth: () => void;
   autoLoginAdmin: () => Promise<void>;
   resetAdminUnlock: () => void;
   setUser: (user: User) => void;
 }
+
+let groupLoginOnce: Promise<any> | null = null;
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: JSON.parse(localStorage.getItem('user') || 'null'),
@@ -40,6 +44,24 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch (error: any) {
       set({ isLoading: false });
       throw new Error(error.response?.data?.message || 'Error al iniciar sesión');
+    }
+  },
+
+  groupLogin: async () => {
+    set({ isLoading: true });
+    try {
+      // El anfitrión deja entrar una sola vez: un segundo pedido (la pantalla montada dos veces)
+      // volvería con 401 y cerraría la sesión recién abierta. Todos esperan el mismo pedido.
+      groupLoginOnce ||= api.post('/auth/group-login');
+      const { data } = await groupLoginOnce;
+      localStorage.setItem('accessToken', data.accessToken);
+      localStorage.setItem('refreshToken', data.refreshToken);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      set({ user: data.user, isAuthenticated: true, isLoading: false });
+      wsService.connect();
+    } catch (error: any) {
+      set({ isLoading: false });
+      throw new Error(error.response?.data?.message || 'Entrá con tu usuario y clave');
     }
   },
 
