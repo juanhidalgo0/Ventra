@@ -94,6 +94,16 @@ function mirrorUntil(payerUntilMs, memberUntilMs) {
   return Math.max(payerUntilMs || 0, memberUntilMs || 0) || null;
 }
 
+/**
+ * ¿La cuenta que paga ya tiene el débito de Mercado Pago andando (o alguien está pagando hace
+ * menos de 2 horas)? Entonces otra cuenta del grupo no puede suscribirse: cobraría dos veces. Pura.
+ */
+function payerBusy(payer, nowMs = Date.now()) {
+  if (!payer || !payer.mpPreapprovalId) return false;
+  if (payer.status === "active" || payer.status === "paused") return true;
+  return payer.status === "pending_payment" && nowMs - ms(payer.updatedAt) < 2 * 3600e3;
+}
+
 /** Monto mensual de la suscripción de la cuenta: el del grupo si es la que paga. Pura. */
 function subscriptionAmount(planAmount, group, uid) {
   if (group && group.payerUid === uid && Number(group.price) > 0) return Number(group.price);
@@ -378,11 +388,11 @@ async function setPin(db, admin, groupId, uid, pin) {
 }
 
 /** Lo que ve Mi cuenta (y el admin) del grupo: sin los PIN. */
-function accountView(group, uid, emails = {}, logos = {}) {
+function accountView(group, uid, emails = {}, logos = {}, payerCharging = false) {
   return {
     id: group.id, name: group.name || "Mis comercios", price: group.price || null,
     switchFrom: group.switchFrom || "payer", payerUid: group.payerUid,
-    isPayer: uid === group.payerUid,
+    isPayer: uid === group.payerUid, payerCharging: !!payerCharging,
     stores: (group.members || []).map((m) => ({
       uid: m, name: (group.labels || {})[m] || "Comercio", email: emails[m] || null,
       payer: m === group.payerUid, hasPin: !!(group.pins && group.pins[m]), me: m === uid, logo: logos[m] || null,
@@ -392,7 +402,7 @@ function accountView(group, uid, emails = {}, logos = {}) {
 
 module.exports = {
   GROUPS, TICKET_MS, PIN_MAX_FAILS,
-  validPin, hashPin, makePin, pinMatches, canSwitch, canSwitchFrom, needsPin, storesView, mirrorUntil, subscriptionAmount, validLogo,
+  validPin, hashPin, makePin, pinMatches, canSwitch, canSwitchFrom, needsPin, storesView, mirrorUntil, subscriptionAmount, validLogo, payerBusy,
   groupOf, listForSwitch, groupLogos, saveLogo, issueTicket, consumeTicket, mirrorPaidUntil,
   createGroup, addMember, removeMember, updateGroup, setPin, accountView,
 };

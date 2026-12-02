@@ -147,9 +147,17 @@ exports.createVentraSubscription = onRequest(
     const accountRef = db.collection("ventra_accounts").doc(user.uid);
     const prev = (await accountRef.get()).data() || {};
     // Grupo de comercios (store-groups.js): paga una sola cuenta, con el precio del grupo
-    const group = prev.groupId ? await storeGroups.groupOf(db, user.uid).catch(() => null) : null;
+    let group = prev.groupId ? await storeGroups.groupOf(db, user.uid).catch(() => null) : null;
     if (group && group.payerUid !== user.uid) {
-      return res.status(409).json({ code: "COVERED_BY_GROUP", error: `Este comercio lo paga ${(group.labels || {})[group.payerUid] || "la cuenta principal de tu grupo"}: no hace falta que lo pagues aparte.` });
+      // Cualquier cuenta del grupo puede dejar el débito (por ejemplo, el otro socio): pasa a ser la
+      // que paga. Si la que paga ya tiene el débito andando, no: Mercado Pago cobraría dos veces.
+      const payer = (await db.collection("ventra_accounts").doc(group.payerUid).get()).data() || {};
+      if (storeGroups.payerBusy(payer)) {
+        return res.status(409).json({ code: "COVERED_BY_GROUP", error: `Tus comercios ya se pagan con débito automático desde ${(group.labels || {})[group.payerUid] || "otra cuenta de tu grupo"}: no hace falta que lo pagues aparte.` });
+      }
+      await storeGroups.updateGroup(db, admin, group.id, { payerUid: user.uid }, { allowPrice: true });
+      logger.info(`Ventra grupos: ${user.uid} pasa a pagar el grupo ${group.id} (antes ${group.payerUid})`);
+      group = { ...group, payerUid: user.uid };
     }
     const amount = storeGroups.subscriptionAmount(planInfo.amount, group, user.uid);
     const reasonName = group && amount !== planInfo.amount ? `${planInfo.name} · ${group.members.length} comercios` : planInfo.name;
@@ -1393,7 +1401,9 @@ exports.ventraGroupAccount = onRequest({ cors: VENTRA_ORIGINS, maxInstances: 5 }
     const accs = await db.getAll(...fresh.members.map((m) => db.collection("ventra_accounts").doc(m)));
     const emails = Object.fromEntries(accs.filter((d) => d.exists).map((d) => [d.id, d.data().email || null]));
     const logos = await storeGroups.groupLogos(db, fresh).catch(() => ({}));
-    return res.status(200).json({ ok: true, group: storeGroups.accountView(fresh, user.uid, fresh.payerUid === user.uid ? emails : {}, logos) });
+    const payerDoc = accs.find((d) => d.id === fresh.payerUid);
+    const charging = !!(payerDoc && payerDoc.exists && storeGroups.payerBusy(payerDoc.data()));
+    return res.status(200).json({ ok: true, group: storeGroups.accountView(fresh, user.uid, fresh.payerUid === user.uid ? emails : {}, logos, charging) });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     logger.error("Ventra grupos: Mi cuenta", user.uid, err);

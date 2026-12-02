@@ -134,3 +134,15 @@ const NOW = Date.now();
   if (!g.canSwitchFrom({ ...grp, switchFrom: "payer" }, "AAAAAA") || g.canSwitchFrom({ ...grp, switchFrom: "payer" }, "BBBBBB")) throw new Error("payer mal");
   console.log("store-groups none: ok");
 }
+
+// Otra cuenta del grupo puede suscribirse salvo que la que paga ya tenga el débito andando
+{
+  const g = require("../functions/store-groups.js");
+  const now = Date.now();
+  if (g.payerBusy({ status: "manual" }, now)) throw new Error("manual no está ocupada");
+  if (!g.payerBusy({ status: "active", mpPreapprovalId: "x" }, now)) throw new Error("active sí");
+  if (!g.payerBusy({ status: "pending_payment", mpPreapprovalId: "x", updatedAt: now - 60e3 }, now)) throw new Error("pagando recién sí");
+  if (g.payerBusy({ status: "pending_payment", mpPreapprovalId: "x", updatedAt: now - 5 * 3600e3 }, now)) throw new Error("pendiente vieja no");
+  if (g.payerBusy({ status: "cancelled", mpPreapprovalId: "x" }, now)) throw new Error("cancelada no");
+  console.log("store-groups payerBusy: ok");
+}

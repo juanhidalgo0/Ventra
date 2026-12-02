@@ -471,12 +471,19 @@
         if (!g) { $('groupCard').classList.add('hidden'); return; }
         $('groupTitle').textContent = g.name || 'Mis comercios';
         var n = g.stores.length;
+        // Otra cuenta del grupo (el socio) también puede dejar el débito, si todavía nadie lo tiene andando
+        var st = stateOf(paidUntil).state;
+        if (!g.isPayer && g.price && !g.payerCharging && paidUntil && (st === 'ACTIVE' || st === 'GRACE') && data.plan !== 'caja' && data.plan !== 'prueba') {
+          $('autoBtn').href = '/empezar?plan=' + data.plan;
+          $('autoMeta').textContent = 'Lo podés dejar desde esta cuenta o desde la principal: con una sola alcanza. Te das de baja cuando quieras desde esta página.';
+          $('autoCard').classList.remove('hidden');
+        }
+        if (g.price && (g.isPayer || !g.payerCharging) && !$('autoCard').classList.contains('hidden') && paidUntil) {
+          $('autoText').textContent = 'Dejá la tarjeta cargada en Mercado Pago y se cobra solo cada mes, por los ' + n + ' comercios. No perdés ningún día: se cobran ' +
+            money(g.price) + ' ahora y el mes nuevo se suma desde tu vencimiento del ' + fdate(paidUntil) + '.';
+        }
         if (g.isPayer && g.price) {
           $('price').textContent = money(g.price) + ' / mes · ' + n + ' comercios';
-          if (!$('autoCard').classList.contains('hidden') && paidUntil) {
-            $('autoText').textContent = 'Dejá la tarjeta cargada en Mercado Pago y se cobra solo cada mes, por todos tus comercios. No perdés ningún día: se cobran ' +
-              money(g.price) + ' ahora y el mes nuevo se suma desde tu vencimiento del ' + fdate(paidUntil) + '.';
-          }
         }
         var sw = g.switchFrom === 'none' ? ' Cada comercio se maneja por separado: desde la caja no se entra al otro.' : ' En la caja, el administrador cambia de comercio desde la barra de arriba.';
         $('groupText').textContent = (g.isPayer
