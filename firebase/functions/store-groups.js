@@ -62,8 +62,12 @@ function canSwitch(group, home, to) {
 /** ¿Pide PIN para entrar a `to`? Volver a la propia cuenta nunca lo pide. Pura. */
 const needsPin = (group, home, to) => home !== to && !!(group && group.pins && group.pins[to]);
 
+/** Logo chico que manda la caja (lo achica ella a 96 px): solo imágenes en data URL y livianas. Pura. */
+const LOGO_MAX = 60000;
+const validLogo = (l) => typeof l === "string" && l.length <= LOGO_MAX && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(l);
+
 /** Lo que ve la caja del grupo: sin PIN ni datos de pago. Pura. */
-function storesView(group, { home, current }) {
+function storesView(group, { home, current }, logos = {}) {
   const labels = group.labels || {};
   return (group.members || []).map((uid) => ({
     uid,
@@ -72,6 +76,7 @@ function storesView(group, { home, current }) {
     home: uid === home,
     payer: uid === group.payerUid,
     hasPin: !!(group.pins && group.pins[uid]) && uid !== home,
+    logo: logos[uid] || null,
   }));
 }
 
@@ -98,16 +103,55 @@ async function groupOf(db, uid) {
   return { id: g.id, ...g.data() };
 }
 
-/** Lista para el selector de la caja. `home` puede no estar en el grupo (devuelve canSwitch=false). */
-async function listForSwitch(db, { home, current }) {
+/**
+ * Logo de cada comercio del grupo: el que cargó en su caja (Configuración, el de las impresiones),
+ * que la caja manda al abrir; si no, el de su tienda online.
+ */
+async function groupLogos(db, group) {
+  const members = group.members || [];
+  const out = {};
+  if (!members.length) return out;
+  const ref = db.collection(GROUPS).doc(group.id).collection("logos");
+  const docs = await db.getAll(...members.map((m) => ref.doc(m))).catch(() => []);
+  docs.forEach((d) => { if (d.exists && validLogo(d.data().logo)) out[d.id] = d.data().logo; });
+  const missing = members.filter((m) => !out[m]);
+  if (missing.length) {
+    try {
+      const snap = await db.collection("ventra_stores").where("ownerUid", "in", missing.slice(0, 30)).get();
+      snap.forEach((doc) => {
+        const x = doc.data();
+        if (x.claimed && x.logoUrl && /^https:\/\//.test(x.logoUrl) && !out[x.ownerUid]) out[x.ownerUid] = x.logoUrl;
+      });
+    } catch { /* sin tienda online: va la inicial */ }
+  }
+  return out;
+}
+
+/** Guarda el logo que mandó la caja del comercio (solo si cambió). `null` lo borra. */
+async function saveLogo(db, admin, group, uid, logo) {
+  if (!group || !(group.members || []).includes(uid)) return;
+  const ref = db.collection(GROUPS).doc(group.id).collection("logos").doc(uid);
+  const cur = await ref.get();
+  const had = cur.exists ? cur.data().logo : null;
+  if (logo === null) { if (had) await ref.delete(); return; }
+  if (!validLogo(logo) || had === logo) return;
+  await ref.set({ logo, at: admin.firestore.FieldValue.serverTimestamp() });
+}
+
+/**
+ * Lista para el selector de la caja. `home` puede no estar en el grupo (devuelve canSwitch=false).
+ * `logo`: el de la caja que pregunta (undefined = no lo mandó, null = no tiene).
+ */
+async function listForSwitch(db, { home, current, logo }, admin) {
   const group = await groupOf(db, current);
   if (!group) return { ok: true, group: null, stores: [] };
+  if (logo !== undefined && admin) await saveLogo(db, admin, group, current, logo).catch(() => {});
   const allowed = group.members.includes(home) && (group.switchFrom === "any" || home === group.payerUid);
   return {
     ok: true,
     group: { id: group.id, name: group.name || "Mis comercios", switchFrom: group.switchFrom || "payer" },
     canSwitch: allowed,
-    stores: allowed ? storesView(group, { home, current }) : [],
+    stores: allowed ? storesView(group, { home, current }, await groupLogos(db, group)) : [],
   };
 }
 
@@ -325,21 +369,21 @@ async function setPin(db, admin, groupId, uid, pin) {
 }
 
 /** Lo que ve Mi cuenta (y el admin) del grupo: sin los PIN. */
-function accountView(group, uid, emails = {}) {
+function accountView(group, uid, emails = {}, logos = {}) {
   return {
     id: group.id, name: group.name || "Mis comercios", price: group.price || null,
     switchFrom: group.switchFrom || "payer", payerUid: group.payerUid,
     isPayer: uid === group.payerUid,
     stores: (group.members || []).map((m) => ({
       uid: m, name: (group.labels || {})[m] || "Comercio", email: emails[m] || null,
-      payer: m === group.payerUid, hasPin: !!(group.pins && group.pins[m]), me: m === uid,
+      payer: m === group.payerUid, hasPin: !!(group.pins && group.pins[m]), me: m === uid, logo: logos[m] || null,
     })),
   };
 }
 
 module.exports = {
   GROUPS, TICKET_MS, PIN_MAX_FAILS,
-  validPin, hashPin, makePin, pinMatches, canSwitch, needsPin, storesView, mirrorUntil, subscriptionAmount,
-  groupOf, listForSwitch, issueTicket, consumeTicket, mirrorPaidUntil,
+  validPin, hashPin, makePin, pinMatches, canSwitch, needsPin, storesView, mirrorUntil, subscriptionAmount, validLogo,
+  groupOf, listForSwitch, groupLogos, saveLogo, issueTicket, consumeTicket, mirrorPaidUntil,
   createGroup, addMember, removeMember, updateGroup, setPin, accountView,
 };

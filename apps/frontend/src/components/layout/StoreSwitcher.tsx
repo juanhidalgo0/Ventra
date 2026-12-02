@@ -6,6 +6,7 @@ import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { webTenant, pendingOfflineSales } from '../../services/tenantSwap';
 import { openExternal } from '../../utils/externalLinks';
+import { readStoreLogo } from '../common/StoreLogoField';
 
 /**
  * Grupos de comercios (multi-sucursal): el administrador cambia de comercio desde la caja.
@@ -18,19 +19,62 @@ import { openExternal } from '../../utils/externalLinks';
  *
  * Sin grupo, sin permiso, sin internet o para un cajero: no se muestra nada.
  */
-interface GroupStore { uid: string; name: string; current: boolean; home: boolean; payer: boolean; hasPin: boolean }
+interface GroupStore { uid: string; name: string; current: boolean; home: boolean; payer: boolean; hasPin: boolean; logo?: string | null }
 interface GroupList { group: { id: string; name: string; switchFrom: string } | null; canSwitch?: boolean; stores: GroupStore[] }
 
 const isWeb = () => !!webTenant();
 
+/**
+ * El logo de este comercio (el de Configuración, para las impresiones) achicado a 96 px, para que
+ * los otros comercios del grupo lo vean en el selector. null = no tiene.
+ */
+function smallLogo(): Promise<string | null> {
+  const src = readStoreLogo();
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const k = Math.min(1, 96 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+        const out = c.toDataURL('image/png');
+        resolve(out.length <= 60000 ? out : c.toDataURL('image/jpeg', 0.8));
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 async function loadGroup(): Promise<GroupList | null> {
+  const logo = await smallLogo();
   if (isWeb()) {
-    const r = await fetch('/_ventra/group/list', { credentials: 'same-origin', cache: 'no-store' });
+    const r = await fetch('/_ventra/group/list', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ logo }),
+    });
     if (!r.ok) return null;
     return r.json();
   }
-  const { data } = await api.get('/store-group');
+  const { data } = await api.post('/store-group/list', { logo });
   return data;
+}
+
+/** El logo del comercio o, si no tiene, su inicial. */
+function StoreBadge({ store, size, active }: { store?: GroupStore; size: number; active?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  const style = { width: size, height: size };
+  if (store?.logo && !broken) {
+    return <img src={store.logo} alt="" style={style} onError={() => setBroken(true)} className="rounded-full object-contain bg-white border border-slate-200 shrink-0" />;
+  }
+  const initial = (store?.name || '?').trim()[0]?.toUpperCase() || '?';
+  return (
+    <span style={{ ...style, fontSize: Math.round(size * 0.42) }} className={`rounded-full flex items-center justify-center font-bold shrink-0 ${active ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+      {store ? initial : <Store className="w-3.5 h-3.5" />}
+    </span>
+  );
 }
 
 async function switchTo(to: string, pin: string | null): Promise<{ name: string | null }> {
@@ -82,7 +126,8 @@ export default function StoreSwitcher({ variant = 'bar', fallbackName }: { varia
     <>
       {variant === 'more' ? (
         <button type="button" onClick={() => setOpen(true)} className="mt-4 w-full flex items-center justify-between rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-4 py-3 text-left active:bg-white/15">
-          <span className="min-w-0">
+          <StoreBadge store={current} size={36} active />
+          <span className="min-w-0 flex-1 ml-3">
             <span className="block text-[12px] text-rose-100">Cambiar de comercio</span>
             <span className="block text-[15px] font-semibold truncate">{current?.name || 'Mis comercios'}</span>
           </span>
@@ -98,9 +143,9 @@ export default function StoreSwitcher({ variant = 'bar', fallbackName }: { varia
           type="button"
           onClick={() => setOpen(true)}
           title="Cambiar de comercio"
-          className="flex items-center gap-1.5 h-8 px-2.5 rounded-full whitespace-nowrap shrink-0 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-[12.5px] font-semibold transition-colors max-w-[180px]"
+          className="flex items-center gap-1.5 h-8 pl-1.5 pr-2.5 rounded-full whitespace-nowrap shrink-0 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-[12.5px] font-semibold transition-colors max-w-[180px]"
         >
-          <Store className="w-3.5 h-3.5 shrink-0" />
+          <StoreBadge store={current} size={20} active />
           <span className="hidden lg:inline truncate">{current?.name || 'Mis comercios'}</span>
           <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
         </button>
@@ -197,9 +242,7 @@ function StorePicker({ data, onClose }: { data: GroupList; onClose: () => void }
                     disabled={!!busy}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-colors ${s.current ? 'border-rose-200 bg-rose-50' : 'border-slate-200 hover:bg-slate-50'}`}
                   >
-                    <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.current ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                      <Store className="w-4 h-4" />
-                    </span>
+                    <StoreBadge store={s} size={36} active={s.current} />
                     <span className="flex-1 min-w-0">
                       <span className="block text-[14px] font-semibold truncate">{s.name}</span>
                       <span className="block text-[11.5px] text-slate-500">{s.current ? 'Estás acá' : s.home ? 'Tu cuenta' : s.payer ? 'Cuenta principal' : 'Entrar'}</span>

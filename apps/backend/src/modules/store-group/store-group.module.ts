@@ -33,9 +33,9 @@ export class StoreGroupService {
   }
 
   /** Los comercios del grupo. Sin vincular o sin grupo: lista vacía (el selector no aparece). */
-  async list() {
+  async list(logo?: string | null) {
     try {
-      const data = await this.call('list');
+      const data = await this.call('list', logo === undefined ? {} : { logo: logo === null ? null : String(logo).slice(0, 60000) });
       if (!data) return { group: null, canSwitch: false, stores: [] };
       return { group: data.group || null, canSwitch: !!data.canSwitch, stores: Array.isArray(data.stores) ? data.stores : [] };
     } catch {
@@ -60,6 +60,11 @@ export class StoreGroupController {
   @Get()
   @Roles('ADMIN')
   list() { return this.service.list(); }
+
+  /** La caja manda su logo (achicado) para que lo vean los otros comercios del grupo */
+  @Post('list')
+  @Roles('ADMIN')
+  listWithLogo(@Body('logo') logo?: string | null) { return this.service.list(logo === undefined ? undefined : logo); }
 
   @Post('switch')
   @Roles('ADMIN')

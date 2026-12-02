@@ -730,10 +730,17 @@ const server = http.createServer(async (req, res) => {
       });
     }
     // Comercios del grupo y cambio de comercio (el selector de la caja)
-    if (url === '/_ventra/group/list' && req.method === 'GET') {
+    if (url === '/_ventra/group/list' && (req.method === 'GET' || req.method === 'POST')) {
       if (session.staff || session.support) return sendJson(res, 200, { ok: true, group: null, stores: [] });
-      const data = await storeGroupCall({ action: 'list', home: session.home || session.uid, current: session.uid });
-      return sendJson(res, 200, data);
+      // POST: la caja manda su logo (chico) para que los otros comercios del grupo lo vean
+      let logo;
+      if (req.method === 'POST') { try { const b = JSON.parse((await readBody(req, 90000)) || '{}'); if (b.logo === null || typeof b.logo === 'string') logo = b.logo; } catch { /* sin logo */ } }
+      try {
+        const data = await storeGroupCall({ action: 'list', home: session.home || session.uid, current: session.uid, ...(logo !== undefined ? { logo } : {}) });
+        return sendJson(res, 200, data);
+      } catch (err) {
+        return sendJson(res, err.status || 503, { message: err.message });
+      }
     }
     if (url === '/_ventra/group/switch' && req.method === 'POST') {
       let body = {};

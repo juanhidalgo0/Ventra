@@ -1350,7 +1350,10 @@ exports.ventraStoreGroup = onRequest({ cors: false, secrets: [CLOUD_HOST_SECRET]
     if (!current) return res.status(401).json({ error: "Equipo no vinculado" });
   }
   try {
-    if (body.action === "list") return res.status(200).json(await storeGroups.listForSwitch(db, { home, current }));
+    if (body.action === "list") {
+      const logo = body.logo === undefined ? undefined : body.logo === null ? null : String(body.logo);
+      return res.status(200).json(await storeGroups.listForSwitch(db, { home, current, logo }, admin));
+    }
     if (body.action === "switch") {
       const to = String(body.to || "");
       const t = await storeGroups.issueTicket(db, admin, { home, current, to, pin: body.pin == null ? null : String(body.pin) });
@@ -1389,7 +1392,8 @@ exports.ventraGroupAccount = onRequest({ cors: VENTRA_ORIGINS, maxInstances: 5 }
     const fresh = await storeGroups.groupOf(db, user.uid);
     const accs = await db.getAll(...fresh.members.map((m) => db.collection("ventra_accounts").doc(m)));
     const emails = Object.fromEntries(accs.filter((d) => d.exists).map((d) => [d.id, d.data().email || null]));
-    return res.status(200).json({ ok: true, group: storeGroups.accountView(fresh, user.uid, fresh.payerUid === user.uid ? emails : {}) });
+    const logos = await storeGroups.groupLogos(db, fresh).catch(() => ({}));
+    return res.status(200).json({ ok: true, group: storeGroups.accountView(fresh, user.uid, fresh.payerUid === user.uid ? emails : {}, logos) });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     logger.error("Ventra grupos: Mi cuenta", user.uid, err);

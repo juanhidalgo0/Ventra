@@ -484,6 +484,11 @@
         g.stores.forEach(function(st){
           var row = document.createElement('div');
           row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px';
+          // Logo del comercio (el de su caja o su tienda online) o su inicial
+          var badge;
+          if (st.logo) { badge = document.createElement('img'); badge.src = st.logo; badge.alt = ''; badge.style.cssText = 'width:36px;height:36px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none'; }
+          else { badge = document.createElement('span'); badge.textContent = (st.name || '?').trim().charAt(0).toUpperCase(); badge.style.cssText = 'width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--line);color:var(--ink-2);flex:none'; }
+          row.appendChild(badge);
           var info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0';
           var b = document.createElement('b'); b.textContent = st.name; b.style.cssText = 'display:block;font-size:14px';
           var m = document.createElement('span'); m.style.cssText = 'display:block;font-size:12px;color:var(--ink-3)';
