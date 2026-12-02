@@ -92,9 +92,13 @@ export class SalesController {
     @Query('period') period?: 'day' | 'week' | 'month',
     @Query('from') from?: string,
     @Query('to') to?: string,
-    @Query('top') top?: string
+    @Query('top') top?: string,
+    // Minutos de diferencia con UTC de la PC que pide (getTimezoneOffset: 180 en Argentina)
+    @Query('tz') tz?: string,
+    // lite=1: solo los días (para comparar con el período anterior sin rankings)
+    @Query('lite') lite?: string,
   ) {
-    return this.salesService.getDashboardData(period, from, to, Number(top) || undefined);
+    return this.salesService.getDashboardData(period, from, to, Number(top) || undefined, tz !== undefined ? Number(tz) : undefined, lite === '1');
   }
 
   @Get('godelivery/metrics')

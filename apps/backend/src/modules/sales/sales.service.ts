@@ -1245,7 +1245,7 @@ export class SalesService {
     };
   }
 
-  async getDashboardData(period: 'day' | 'week' | 'month' = 'day', from?: string, to?: string, top?: number) {
+  async getDashboardData(period: 'day' | 'week' | 'month' = 'day', from?: string, to?: string, top?: number, tzOffsetMin?: number, lite = false) {
     // Cuántos más vendidos (la tienda online pide más para armar "Lo más pedido" sin bebidas)
     const topLimit = Math.min(50, Math.max(1, Math.floor(top || 10)));
     const conditions = [`s.status = 'COMPLETED'`];
@@ -1263,28 +1263,39 @@ export class SalesService {
       params.push(fromDate);
     }
     const where = conditions.join(' AND ');
-    // Día en UTC, igual que toISOString(): los gráficos agrupan como antes
-    const day = `strftime('%Y-%m-%d', s.created_at / 1000, 'unixepoch')`;
+    // Día del comercio: con tz (minutos, como getTimezoneOffset) la venta de las 22 h del 30 queda
+    // en el 30 y no en el 1 del mes siguiente. Sin tz, en UTC como siempre (otros que lo piden)
+    const tzSec = Number.isFinite(tzOffsetMin) && Math.abs(tzOffsetMin as number) <= 14 * 60 ? Math.round(tzOffsetMin as number) * 60 : 0;
+    const day = `strftime('%Y-%m-%d', s.created_at / 1000 - ${tzSec}, 'unixepoch')`;
     const num = (v: any) => Number(v || 0);
+    const hour = `CAST(strftime('%H', s.created_at / 1000 - ${tzSec}, 'unixepoch') AS INTEGER)`;
+    const none = Promise.resolve([] as any[]);
 
     // Todo agrupado en la base: traer cada venta con sus ítems tardaba segundos en un mes
-    const [dayRows, costRows, productRows, clientRows] = await Promise.all([
+    const [dayRows, costRows, productRows, clientRows, hourRows, payDayRows] = await Promise.all([
       this.prisma.$queryRawUnsafe<any[]>(
         `SELECT ${day} AS date, SUM(s.total) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} GROUP BY 1 ORDER BY 1`, ...params),
       this.prisma.$queryRawUnsafe<any[]>(`
         SELECT ${day} AS date, SUM(si.quantity * COALESCE(p.cost_price, 0)) AS cost
         FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
         WHERE ${where} GROUP BY 1`, ...params),
-      this.prisma.$queryRawUnsafe<any[]>(`
+      lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
         SELECT si.product_id AS id, MAX(si.product_name) AS name, SUM(si.quantity) AS quantity,
                SUM(si.total) AS revenue, COALESCE(MAX(p.stock), 0) AS stock
         FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
         WHERE ${where} GROUP BY si.product_id ORDER BY quantity DESC LIMIT ${topLimit}`, ...params),
-      this.prisma.$queryRawUnsafe<any[]>(`
+      lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
         SELECT c.id AS id, c.name AS name, c.dni AS dni, c.phone AS phone,
                COUNT(*) AS salesCount, SUM(s.total) AS totalSpent
         FROM sales s JOIN clients c ON c.id = s.client_id
         WHERE ${where} GROUP BY c.id ORDER BY totalSpent DESC LIMIT 10`, ...params),
+      // Gráfico del dashboard: a qué hora se vende (hora del comercio) y cómo pagaron cada día
+      lite ? none : this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT ${hour} AS hour, SUM(s.total) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} GROUP BY 1 ORDER BY 1`, ...params),
+      lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT ${day} AS date, pay.method AS method, SUM(pay.amount) AS amount
+        FROM payments pay JOIN sales s ON s.id = pay.sale_id
+        WHERE ${where} GROUP BY 1, 2`, ...params),
     ]);
 
     const costByDay = new Map(costRows.map((r) => [r.date, num(r.cost)]));
@@ -1299,6 +1310,8 @@ export class SalesService {
       history: Object.values(chartData),
       topProducts: productRows.map((r) => ({ id: r.id, name: r.name, quantity: num(r.quantity), revenue: num(r.revenue), stock: num(r.stock) })),
       topClients: clientRows.map((r) => ({ id: r.id, name: r.name, dni: r.dni, phone: r.phone, salesCount: num(r.salesCount), totalSpent: num(r.totalSpent) })),
+      byHour: hourRows.map((r) => ({ hour: num(r.hour), sales: num(r.sales), count: num(r.count) })),
+      payByDay: payDayRows.map((r) => ({ date: r.date, method: r.method, amount: num(r.amount) })),
     };
   }
 

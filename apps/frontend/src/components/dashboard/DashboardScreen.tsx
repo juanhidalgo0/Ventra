@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { 
   DollarSign, 
@@ -21,30 +22,32 @@ import {
   Calculator
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer 
-} from 'recharts';
 import LowStockAlertsModal from './LowStockAlertsModal';
 import { PageHeader, Panel, StatCard, EmptyState, Segmented, ui } from '../ui/Page';
 import ExportButtons from '../common/ExportButtons';
+import DashboardChart from './DashboardChart';
 import type { Report } from '../../utils/report';
 
 export default function DashboardScreen() {
+  const navigate = useNavigate();
   const [summary, setSummary] = useState<any>(null);
+  // El mismo resumen del período anterior, para las comparaciones de las tarjetas
+  const [prevSummary, setPrevSummary] = useState<any>(null);
+  // Días del período anterior para el gráfico (línea punteada y acumulado)
+  const [prevHistory, setPrevHistory] = useState<any[]>([]);
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showLowStock, setShowLowStock] = useState(false);
 
   // Filters State
   const [filterMode, setFilterMode] = useState<'month' | 'day' | 'range'>('month');
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  // Los primeros 3 días del mes casi no hay ventas: arranca en el mes anterior completo
+  const [selectedMonth, setSelectedMonth] = useState<number>(() => {
+    const d = new Date(); return d.getDate() <= 3 ? (d.getMonth() + 11) % 12 : d.getMonth();
+  });
+  const [selectedYear, setSelectedYear] = useState<number>(() => {
+    const d = new Date(); return d.getDate() <= 3 && d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear();
+  });
   const [selectedDay, setSelectedDay] = useState<string>(new Date().toISOString().split('T')[0]);
   const [startDate, setStartDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState<string>(new Date().toISOString().split('T')[0]);
@@ -78,6 +81,55 @@ export default function DashboardScreen() {
     return { from, to };
   };
 
+  /** El período anterior equivalente: el mes anterior (hasta el mismo día si el mes está en curso),
+   *  el mismo día de la semana pasada, o un rango del mismo largo justo antes */
+  const getPrevRange = () => {
+    if (filterMode === 'month') {
+      const now = new Date();
+      const current = selectedYear === now.getFullYear() && selectedMonth === now.getMonth();
+      const from = new Date(selectedYear, selectedMonth - 1, 1);
+      const endPrev = new Date(selectedYear, selectedMonth, 0, 23, 59, 59, 999);
+      let to = endPrev;
+      if (current) {
+        to = new Date(selectedYear, selectedMonth - 1, now.getDate(), now.getHours(), now.getMinutes(), 59, 999);
+        if (to > endPrev) to = endPrev;
+      }
+      const name = months[from.getMonth()].toLowerCase();
+      // Mes en curso: contra los mismos días del mes anterior ("vs. 1–2 nov")
+      return { from: from.toISOString(), to: to.toISOString(), label: current ? `vs. 1–${to.getDate()} ${name.slice(0, 3)}` : `vs. ${name}` };
+    }
+    if (filterMode === 'day') {
+      const from = new Date(selectedDay + 'T00:00:00'); from.setDate(from.getDate() - 7);
+      const to = new Date(selectedDay + 'T23:59:59.999'); to.setDate(to.getDate() - 7);
+      return { from: from.toISOString(), to: to.toISOString(), label: `vs. el ${from.toLocaleDateString('es-AR', { weekday: 'long' })} pasado` };
+    }
+    const start = new Date(startDate + 'T00:00:00');
+    const end = new Date(endDate + 'T23:59:59.999');
+    const len = end.getTime() - start.getTime();
+    return { from: new Date(start.getTime() - len - 1).toISOString(), to: new Date(start.getTime() - 1).toISOString(), label: 'vs. el período anterior' };
+  };
+
+  /** El período anterior entero (para el gráfico): el mes anterior completo, o el rango anterior */
+  const prevFull = () => {
+    const p = getPrevRange();
+    if (filterMode !== 'month') return { from: p.from, to: p.to };
+    return { from: p.from, to: new Date(selectedYear, selectedMonth, 0, 23, 59, 59, 999).toISOString() };
+  };
+  /** Los días del período anterior en orden y con los vacíos en 0, para alinearlos día 1 con día 1 */
+  const prevDays = (hist: any[]) => {
+    const { from, to } = prevFull();
+    const m = new Map(hist.map((h) => [h.date, h]));
+    const out: any[] = [];
+    const d = new Date(from); const end = new Date(to);
+    d.setHours(0, 0, 0, 0);
+    for (let i = 0; d <= end && i < 400; i++, d.setDate(d.getDate() + 1)) {
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const h = m.get(k);
+      out.push({ date: k, sales: h?.sales || 0, count: h?.count || 0 });
+    }
+    return hist.length ? out : [];
+  };
+
   useEffect(() => {
     loadData();
   }, [filterMode, selectedMonth, selectedYear, selectedDay, startDate, endDate]);
@@ -90,15 +142,24 @@ export default function DashboardScreen() {
       if (from) params.from = from;
       if (to) params.to = to;
 
-      const [resSummary, resDashboard] = await Promise.all([
+      const prev = getPrevRange();
+      const [resSummary, resDashboard, resPrev, resPrevDays] = await Promise.all([
         api.get('/sales/today-summary', { params }),
-        api.get('/sales/dashboard', { params })
-      ]).catch(() => [ { data: {} }, { data: {} } ]);
+        // tz: los días del gráfico en la hora del comercio, no en UTC
+        api.get('/sales/dashboard', { params: { ...params, tz: new Date().getTimezoneOffset() } }),
+        api.get('/sales/today-summary', { params: { from: prev.from, to: prev.to }, silent: true } as any).catch(() => ({ data: null })),
+        // Mes en curso: el anterior completo, así la línea punteada y el acumulado muestran todo el mes
+        api.get('/sales/dashboard', { params: { ...prevFull(), tz: new Date().getTimezoneOffset(), lite: 1 }, silent: true } as any).catch(() => ({ data: null })),
+      ]).catch(() => [ { data: {} }, { data: {} }, { data: null }, { data: null } ]);
       
       setSummary(resSummary.data || {});
+      setPrevSummary(resPrev.data || null);
+      setPrevHistory(prevDays(resPrevDays?.data?.history || []));
       setDashboardData(resDashboard.data || {});
     } catch {
       setSummary({});
+      setPrevSummary(null);
+      setPrevHistory([]);
       setDashboardData({});
     } finally { 
       setIsLoading(false); 
@@ -106,6 +167,10 @@ export default function DashboardScreen() {
   };
 
   const fmt = (p: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(p || 0);
+  /** "2026-11-02" → "2 nov" en el eje; con día de la semana en el cartelito */
+  const fmtDay = (d: any, long = false) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))
+    ? new Date(`${d}T12:00:00`).toLocaleDateString('es-AR', long ? { weekday: 'long', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' }).replace('.', '')
+    : String(d ?? '');
 
   /** El tablero del período en Excel o PDF: indicadores, resumen del mes, día por día y rankings */
   const buildReport = (): Report | null => {
@@ -137,12 +202,13 @@ export default function DashboardScreen() {
           title: 'Resumen del mes',
           columns: [{ header: 'Concepto' }, { header: 'Importe', type: 'money' }],
           rows: [
-            ['Efectivo del mes', ms.cash || 0],
             ['Facturación', ms.revenue || 0],
             ['Compras del mes', ms.purchases || 0],
             ['Pagos a proveedores', ms.supplierPayments || 0],
-            ['Ventas por cajas', ms.boxSales || 0],
             ['Consumo interno', ms.internalConsumption || 0],
+            ...Object.entries((summary.paymentBreakdown || {}) as Record<string, number>)
+              .filter(([m, v]) => m === 'CASH' || v > 0)
+              .map(([m, v]) => [`Cobrado: ${({ CASH: 'Efectivo', MERCADOPAGO: 'Mercado Pago', CLOVER: 'Tarjeta', TRANSFER: 'Transferencia', DEBT: 'Cuenta corriente' } as Record<string, string>)[m] || m}`, v || 0]),
           ],
         },
         {
@@ -195,6 +261,37 @@ export default function DashboardScreen() {
   const netYield = revenue > 0 ? Math.round((netProfit / revenue) * 100) : 0;
   const lowStock = summary?.lowStockCount || 0;
 
+  // Comparación con el período anterior (misma cuenta de ganancia que arriba)
+  const prevLabel = getPrevRange().label;
+  const prevRevenue = prevSummary?.totalRevenue || 0;
+  const prevNet = prevRevenue - (prevSummary?.totalCost || 0) - (prevSummary?.expenses || 0);
+  const Delta = ({ cur, prev }: { cur: number; prev: number }) => {
+    if (!prevSummary || !prev || prev <= 0) return null;
+    const pct = ((cur - prev) / prev) * 100;
+    const up = pct >= 0;
+    return (
+      <span className={`inline-flex items-center gap-0.5 px-1.5 py-px rounded-full text-[11.5px] font-bold mr-1.5 ${up ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400'}`}>
+        {up ? <ArrowUpRight className="w-3 h-3" strokeWidth={2.6} /> : <ArrowDownRight className="w-3 h-3" strokeWidth={2.6} />}
+        {Math.abs(pct).toLocaleString('es-AR', { maximumFractionDigits: Math.abs(pct) < 10 ? 1 : 0 })}%
+      </span>
+    );
+  };
+
+  // Cómo te pagaron en el período (los medios con plata, efectivo siempre)
+  const METHOD: Record<string, { label: string; dot: string }> = {
+    CASH: { label: 'Efectivo', dot: 'bg-[#0E6E52]' },
+    MERCADOPAGO: { label: 'Mercado Pago', dot: 'bg-sky-500' },
+    CLOVER: { label: 'Tarjeta', dot: 'bg-violet-500' },
+    TRANSFER: { label: 'Transferencia', dot: 'bg-indigo-500' },
+    DEBT: { label: 'Cuenta corriente', dot: 'bg-amber-400' },
+  };
+  const payRows = Object.entries((summary?.paymentBreakdown || {}) as Record<string, number>)
+    .filter(([m, v]) => m === 'CASH' || v > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const payTotal = payRows.reduce((t, [, v]) => t + (v || 0), 0);
+  const nowD = new Date();
+  const viewingOtherMonth = filterMode === 'month' && (selectedMonth !== nowD.getMonth() || selectedYear !== nowD.getFullYear());
+
   const activityDot: Record<string, string> = {
     SALE: 'bg-rose-500',
     CASH_REGISTER: 'bg-slate-400',
@@ -207,7 +304,19 @@ export default function DashboardScreen() {
       <div className="max-w-[1480px] mx-auto p-2 sm:p-3 space-y-5 anim-fade">
         <PageHeader
           title="Dashboard"
-          description={<span className="first-letter:uppercase inline-block">{periodLabel}</span>}
+          description={
+            <span className="inline-flex items-center gap-2 flex-wrap">
+              <span className="first-letter:uppercase inline-block">{periodLabel}</span>
+              {viewingOtherMonth && (
+                <button
+                  onClick={() => { setSelectedMonth(nowD.getMonth()); setSelectedYear(nowD.getFullYear()); }}
+                  className="text-[12px] font-semibold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-full cursor-pointer"
+                >
+                  Ver {months[nowD.getMonth()].toLowerCase()} (en curso) →
+                </button>
+              )}
+            </span>
+          }
           actions={
             <>
               <Segmented
@@ -246,22 +355,24 @@ export default function DashboardScreen() {
           <StatCard
             label={filterMode === 'month' ? 'Ventas del mes' : filterMode === 'day' ? 'Ventas del día' : 'Ventas del período'}
             value={fmt(revenue)}
-            hint={`Ganancia neta ${fmt(netProfit)}`}
+            hint={<><Delta cur={revenue} prev={prevRevenue} />{prevSummary && prevRevenue > 0 ? prevLabel : `Ganancia neta ${fmt(netProfit)}`}</>}
             icon={TrendingUp}
             tone="brand"
           />
           <StatCard
             label="Transacciones"
             value={(summary?.totalSales || 0).toLocaleString('es-AR')}
-            hint={summary?.totalSales > 0 ? `Ticket promedio ${fmt(revenue / summary.totalSales)}` : 'Todavía sin ventas'}
+            hint={<><Delta cur={summary?.totalSales || 0} prev={prevSummary?.totalSales || 0} />{summary?.totalSales > 0 ? `Promedio ${fmt(Math.round(revenue / summary.totalSales))}` : 'Todavía sin ventas'}</>}
             icon={ShoppingCart}
             tone="info"
           />
           <StatCard
-            label="Productos"
-            value={(summary?.totalProducts || 0).toLocaleString('es-AR')}
-            hint={`${summary?.totalProducts || 0} activos`}
-            icon={Package}
+            label="Ganancia neta"
+            value={fmt(netProfit)}
+            valueTone={netProfit < 0 ? 'danger' : 'neutral'}
+            hint={<><Delta cur={netProfit} prev={prevNet} />{`Rendimiento ${netYield}%`}</>}
+            icon={DollarSign}
+            tone="success"
           />
           <StatCard
             label="Alertas de stock"
@@ -276,47 +387,17 @@ export default function DashboardScreen() {
 
         {/* Gráfico + resumen financiero */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-          <Panel
-            className="lg:col-span-3"
-            title="Ingresos y ganancia"
-            action={
-              <div className="flex items-center gap-4 text-[12.5px] text-slate-500">
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#0E6E52]" /> Ingresos</span>
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#34AC7E]" /> Ganancia neta</span>
-              </div>
-            }
-          >
-            <div className="h-[280px] w-full -ml-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={dashboardData?.history || []} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0E6E52" stopOpacity={0.14} />
-                      <stop offset="95%" stopColor="#0E6E52" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="colorProfit" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#34AC7E" stopOpacity={0.12} />
-                      <stop offset="95%" stopColor="#34AC7E" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid vertical={false} stroke="#eef2f6" />
-                  <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} dy={6} />
-                  <YAxis
-                    stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} width={64}
-                    tickFormatter={(v) => (Math.abs(v) >= 1000 ? `$${Math.round(v / 1000).toLocaleString('es-AR')}k` : `$${v}`)}
-                  />
-                  <Tooltip
-                    formatter={(value) => fmt(Number(value))}
-                    contentStyle={{ borderRadius: 10, border: '1px solid #e2e8f0', boxShadow: '0 8px 24px -12px rgba(15,23,42,.25)', fontSize: 12.5, padding: '8px 12px' }}
-                    labelStyle={{ fontWeight: 600, color: '#0f172a', marginBottom: 4 }}
-                    cursor={{ stroke: '#cbd5e1', strokeDasharray: '4 4' }}
-                  />
-                  <Area type="monotone" name="Ingresos" dataKey="sales" stroke="#0E6E52" strokeWidth={2.25} fill="url(#colorSales)" isAnimationActive={false} />
-                  <Area type="monotone" name="Ganancia neta" dataKey="profit" stroke="#34AC7E" strokeWidth={2.25} fill="url(#colorProfit)" isAnimationActive={false} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </Panel>
+          <DashboardChart
+            history={dashboardData?.history || []}
+            prevHistory={prevHistory}
+            byHour={dashboardData?.byHour || []}
+            payByDay={dashboardData?.payByDay || []}
+            from={new Date(getDateRange().from)}
+            to={new Date(getDateRange().to)}
+            filterMode={filterMode}
+            prevLabel={prevLabel}
+            prevSameSpan={prevSummary ? { sales: prevSummary.totalRevenue || 0, count: prevSummary.totalSales || 0 } : null}
+          />
 
           <Panel title="Resumen financiero">
             <dl className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -342,11 +423,9 @@ export default function DashboardScreen() {
           <Panel title="Resumen del mes">
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {[
-                { label: 'Efectivo del mes', icon: Wallet, value: fmt(summary?.monthlyStats?.cash) },
                 { label: 'Facturación', icon: FileText, value: fmt(summary?.monthlyStats?.revenue) },
                 { label: 'Compras del mes', icon: Package, value: fmt(summary?.monthlyStats?.purchases) },
                 { label: 'Pagos a proveedores', icon: Truck, value: fmt(summary?.monthlyStats?.supplierPayments) },
-                { label: 'Ventas por cajas', icon: Calculator, value: fmt(summary?.monthlyStats?.boxSales) },
                 { label: 'Consumo interno', icon: ShoppingCart, value: fmt(summary?.monthlyStats?.internalConsumption) },
               ].map((item) => (
                 <li key={item.label} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-[13px]">
@@ -358,14 +437,42 @@ export default function DashboardScreen() {
                 </li>
               ))}
             </ul>
+            {/* Cómo te pagaron: lo que hay que cuadrar con la caja, MP y el posnet */}
+            <p className="mt-4 mb-2 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+              Cómo te pagaron{filterMode === 'day' ? ' en el día' : filterMode === 'range' ? ' en el período' : ''}
+            </p>
+            {payTotal > 0 && (
+              <div className="flex h-2 rounded-full overflow-hidden gap-0.5 mb-2">
+                {payRows.filter(([, v]) => v > 0).map(([m, v]) => (
+                  <span key={m} className={METHOD[m]?.dot || 'bg-slate-300'} style={{ flex: v }} />
+                ))}
+              </div>
+            )}
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {payRows.map(([m, v]) => (
+                <li key={m} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+                  <span className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300 min-w-0">
+                    <span className={`w-2.5 h-2.5 rounded-[3px] shrink-0 ${METHOD[m]?.dot || 'bg-slate-300'}`} />
+                    <span className="truncate">{METHOD[m]?.label || m}</span>
+                  </span>
+                  <span className="flex items-baseline gap-2 shrink-0">
+                    <span className="font-semibold text-slate-900 dark:text-white">{fmt(v)}</span>
+                    <span className="w-9 text-right text-[12px] text-slate-400">{payTotal > 0 ? `${Math.round((v / payTotal) * 100)}%` : ''}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </Panel>
 
-          <Panel title="Mejores clientes" bodyClassName="overflow-y-auto custom-scrollbar max-h-[300px]">
+          <Panel
+            title="Mejores clientes"
+            action={dashboardData?.topClients?.length > 5 ? <button onClick={() => navigate('/clients')} className="text-[12.5px] font-semibold text-rose-700 hover:text-rose-800 cursor-pointer">Ver todos →</button> : undefined}
+          >
             {(!dashboardData?.topClients || dashboardData.topClients.length === 0) ? (
               <EmptyState icon={Users} title="Sin ventas a cuenta corriente" description="Cuando vendas a clientes con cuenta corriente, los que más compran aparecen acá." />
             ) : (
               <ol className="divide-y divide-slate-100 dark:divide-slate-800">
-                {dashboardData.topClients.map((client: any, i: number) => (
+                {dashboardData.topClients.slice(0, 5).map((client: any, i: number) => (
                   <li key={client.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-[12px] font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
@@ -381,12 +488,15 @@ export default function DashboardScreen() {
             )}
           </Panel>
 
-          <Panel title="Productos más vendidos" bodyClassName="overflow-y-auto custom-scrollbar max-h-[300px]">
+          <Panel
+            title="Productos más vendidos"
+            action={dashboardData?.topProducts?.length > 5 ? <button onClick={() => navigate('/reports')} className="text-[12.5px] font-semibold text-rose-700 hover:text-rose-800 cursor-pointer">Ver todos →</button> : undefined}
+          >
             {(!dashboardData?.topProducts || dashboardData.topProducts.length === 0) ? (
               <EmptyState icon={Package} title="Sin ventas en el período" description="Los productos que más salen van a aparecer acá, con su stock actual." />
             ) : (
               <ol className="divide-y divide-slate-100 dark:divide-slate-800">
-                {dashboardData.topProducts.map((p: any, i: number) => (
+                {dashboardData.topProducts.slice(0, 5).map((p: any, i: number) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-[12px] font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
