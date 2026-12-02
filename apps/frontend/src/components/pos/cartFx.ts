@@ -5,10 +5,21 @@
  * - startCartRowDrag: sacar una fila arrastrándola afuera del ticket (se desarma en partículas).
  * - printTicketFx: al confirmar la venta, una COPIA del ticket sale como un papel impreso;
  *   el ticket real ya se vació, así que la venta siguiente no espera nada.
- * Con "reducir movimiento" del sistema no hay animaciones (las acciones pasan igual).
+ * Se apagan solo con el interruptor "Animaciones de la caja" de Configuración → Este equipo
+ * (prendido de fábrica). Antes seguían el "reducir movimiento" de Windows, que muchas PCs de
+ * comercio tienen activado sin saberlo ("mejor rendimiento") y no veían las monedas (2026-12-02).
+ * Con el interruptor apagado las acciones pasan igual, sin efectos.
  */
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const POS_FX_KEY = 'pos_animaciones';
+/** ¿Están prendidas las animaciones de la caja en esta PC? (de fábrica, sí) */
+export function posAnimationsOn() {
+  try { return localStorage.getItem(POS_FX_KEY) !== '0'; } catch { return true; }
+}
+export function setPosAnimations(on: boolean) {
+  try { if (on) localStorage.removeItem(POS_FX_KEY); else localStorage.setItem(POS_FX_KEY, '0'); } catch { /* sin almacenamiento */ }
+}
+const reducedMotion = () => !posAnimationsOn();
 const CART_SELECTOR = '[data-tour="pos-cart"]';
 
 export function bumpNumber(el: Element | null | undefined, dir: 1 | -1) {

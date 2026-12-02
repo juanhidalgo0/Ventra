@@ -30,6 +30,7 @@ import { usePlanStore } from '../../stores/planStore';
 import { effectiveIntents } from '../../utils/gettingStarted';
 import { VentriImg, getVentriCaja, saveVentriCaja, type VentriCaja } from '../common/Ventri';
 import { SETTINGS_SECTIONS, FEATURE_GROUPS, normalizeSettingsTab, type SettingsTab } from './settingsSections';
+import { posAnimationsOn, setPosAnimations } from '../pos/cartFx';
 import { SectionHeader, SettingsCard, GroupLabel, SettingRow, ToggleRow, Field, DangerAction, inputCls, toastSaved } from './SettingsUI';
 import { undoable } from '../../utils/undo';
 
@@ -113,6 +114,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     const saved = localStorage.getItem('hourly_rate');
     return saved ? String(Number(saved) || 0) : '1500';
   });
+  // Animaciones de la caja (monedas al cobrar): de esta PC, prendidas de fábrica
+  const [posFx, setPosFx] = useState(posAnimationsOn);
   // Modo rendimiento: es de esta PC (no viaja a las otras)
   const [performanceMode, setPerformanceMode] = useState(() => {
     const saved = localStorage.getItem('performance_mode');
@@ -1098,6 +1101,12 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     description="Saca animaciones y efectos. Recomendado para PCs viejas o lentas."
                     checked={performanceMode}
                     onChange={changePerformanceMode}
+                  />
+                  <ToggleRow
+                    title="Animaciones de la caja"
+                    description="Las monedas que entran a la caja al cobrar y los efectos del ticket. Son livianas; apagalas solo si esta PC se pone lenta."
+                    checked={posFx}
+                    onChange={(on) => { setPosAnimations(on); setPosFx(on); toastSaved(); }}
                   />
                 </SettingsCard>
               )}
