@@ -34,6 +34,18 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.132',
+    fecha: '2026-12-03',
+    items: [
+      {
+        tipo: 'mejora',
+        titulo: 'Productos más claros en la caja',
+        detalle: 'Las tarjetas de los productos ya no se ven apagadas cuando no hay stock. Cada una muestra cuánto te queda y, abajo del nombre, el código de barras. Si no llevás el stock y te queda en negativo, no se muestra nada.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.131',
     fecha: '2026-12-02',
     items: [
