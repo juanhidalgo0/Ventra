@@ -2057,14 +2057,15 @@ export default function POSScreen() {
     }).format(rounded);
   };
 
-  // Stock legible de un vistazo: punto de color + texto ("Sin stock", "Quedan 3")
-  // El stock se muestra solo cuando importa: "Sin stock" en 0 y "Quedan N" de 1 a 5. Con stock de
-  // sobra no hace falta, y en negativo tampoco: muchos comercios no controlan stock y van quedando en negativo.
+  // Stock legible de un vistazo: punto de color + texto ("Sin stock", "Quedan 3", "Stock 24").
+  // En negativo no se muestra nada: muchos comercios no controlan stock y van quedando en negativo.
+  // Las tarjetas nunca se opacan por el stock.
   const formatStockBadge = (stock: number, unlimitedStock?: boolean, pieceSize?: number, unit?: string) => {
     if (unlimitedStock) return null;
     const num = Number(stock) || 0;
     if (num === 0) return { text: 'Sin stock', dot: 'bg-red-500', tone: 'text-red-600 dark:text-red-400' };
-    if (num < 0 || num > 5) return null;
+    if (num < 0) return null;
+    const plenty = num > 5;
     let formatted: string;
     // Ferretería: si el producto se vende por pieza madre (rollo/barra), mostrar
     // "N piezas + sobrante" en vez del número crudo, para saber cuándo abrir una nueva.
@@ -2083,18 +2084,18 @@ export default function POSScreen() {
       formatted = Math.round(num).toLocaleString('es-AR');
     }
 
-    return { text: `Quedan ${formatted}`, dot: 'bg-amber-500', tone: 'text-amber-700 dark:text-amber-400' };
+    return plenty
+      ? { text: `Stock ${formatted}`, dot: 'bg-emerald-500', tone: 'text-slate-700 dark:text-slate-200' }
+      : { text: `Quedan ${formatted}`, dot: 'bg-amber-500', tone: 'text-amber-700 dark:text-amber-400' };
   };
   // Distribuidora: el stock se ve siempre (al tomar un pedido hay que saber si alcanza), con los bultos
   const stockBadgeOf = (product: any) => {
     const low = formatStockBadge(product.stock, product.unlimitedStock, product.pieceSize, product.unit);
-    if (!sellsByPack || product.unlimitedStock || low) return low;
     const num = Number(product.stock) || 0;
+    if (!sellsByPack || product.unlimitedStock || num <= 5) return low;
     const size = Math.round(Number(product.unitsPerPack) || 1);
     const packs = size > 1 && num >= size ? ` · ${Math.floor(num / size).toLocaleString('es-AR')} b.` : '';
-    return num < 0
-      ? { text: `Stock ${Math.round(num).toLocaleString('es-AR')}`, dot: 'bg-red-500', tone: 'text-red-600 dark:text-red-400' }
-      : { text: `Stock ${Math.round(num).toLocaleString('es-AR')}${packs}`, dot: 'bg-emerald-500', tone: 'text-slate-700 dark:text-slate-200' };
+    return { text: `Stock ${Math.round(num).toLocaleString('es-AR')}${packs}`, dot: 'bg-emerald-500', tone: 'text-slate-700 dark:text-slate-200' };
   };
   /** Bulto con el precio de este cliente, para el botón de la tarjeta (null si no tiene bulto) */
   const cardPack = (product: any) => {
@@ -2842,12 +2843,12 @@ export default function POSScreen() {
                             onPointerDown={(e) => startProductDrag(e, product.name, product.id, (shiftKey) => handleProductAdd(product, { shiftKey } as any))}
                             style={{ contain: 'content', contentVisibility: 'auto' }}
                             title={[product.name, product.barcode || product.sku, product.category?.name].filter(Boolean).join(' · ')}
-                            className={`group p-3 text-left transition-[transform,border-color,background-color] duration-fast ease-out-soft active:scale-[0.98] select-none flex flex-col justify-between h-[172px] rounded-xl overflow-hidden ${
+                            className={`group p-3 text-left transition-[transform,border-color,background-color] duration-fast ease-out-soft active:scale-[0.98] select-none flex flex-col justify-between h-[186px] rounded-xl overflow-hidden ${
                               selectedProductIndex === navIndex
                                 // El elegido con las flechas se ve de lejos (borde y anillo marcados)
                                 ? 'border-2 border-rose-600 dark:border-rose-400 bg-rose-50 dark:bg-rose-950/40 shadow-md ring-4 ring-rose-500/30'
                                 : 'bg-white dark:bg-slate-800/95 border border-slate-200/60 dark:border-slate-700/60 hover:border-slate-300 dark:hover:border-slate-500 hover:-translate-y-0.5 shadow-xs'
-                            }${!gastro && product.stock <= 0 && !product.unlimitedStock ? ' opacity-60 hover:opacity-90' : ''}`}
+                            }`}
                           >
                             {/* Foto de borde a borde, entera (sin recortar): los productos tienen formas muy distintas */}
                             <div className={`-mx-3 -mt-3 mb-1.5 h-[78px] flex-shrink-0 flex items-center justify-center relative overflow-hidden border-b ${gastro && !product.imageUrl ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900/40' : product.imageUrl ? 'bg-white border-slate-100 dark:border-slate-700/60' : 'bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-700/60'}`}>
@@ -2888,7 +2889,7 @@ export default function POSScreen() {
                                 </span>
                               )}
 
-                              {/* Stock: solo cuando queda poco (en gastronomía se cocina a pedido: no se muestra) */}
+                              {/* Stock (en negativo no se muestra; en gastronomía se cocina a pedido: tampoco) */}
                               {!gastro && stockBadge && (
                                 <span className={`absolute top-2 right-2 z-10 inline-flex items-center gap-1 text-[10.5px] font-semibold px-1.5 py-[3px] rounded-md leading-none bg-white/95 dark:bg-slate-900/90 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700 ${stockBadge.tone}`}>
                                   <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${stockBadge.dot}`} />
@@ -2897,11 +2898,16 @@ export default function POSScreen() {
                               )}
                             </div>
 
-                            {/* Nombre (el código de barras y la categoría están en el cartelito al pasar el mouse) */}
+                            {/* Nombre y código de barras (la categoría está en el cartelito al pasar el mouse) */}
                             <div className="flex-1 min-w-0">
                               <h3 className="text-[13.5px] sm:text-sm font-semibold text-slate-900 dark:text-white line-clamp-2 leading-tight max-h-[36px] overflow-hidden">
                                 {product.name}
                               </h3>
+                              {!gastro && (product.barcode || product.sku) && (
+                                <p className="mt-1 text-[11px] font-mono font-medium text-slate-400 dark:text-slate-500 leading-none truncate">
+                                  {product.barcode || product.sku}
+                                </p>
+                              )}
                             </div>
 
                             {/* Bottom: Price & Add Button */}
