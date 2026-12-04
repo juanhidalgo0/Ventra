@@ -3735,6 +3735,7 @@ exports.ventraClientError = onRequest({ cors: true, maxInstances: 3, memory: "25
   const version = /^\d+\.\d+\.\d+/.test(String(b.version || "")) ? clip(b.version, 20) : null;
   const where = ["pc", "web", "celular"].includes(b.where) ? b.where : "pc";
   const tenant = /^[\w@.+-]{3,80}$/.test(String(b.tenant || "")) ? String(b.tenant) : null;
+  const user = clip(b.user, 60).replace(/[<>]/g, "").trim() || null;
   // Huella: el mensaje sin números ni textos citados + la primera línea de la pila sin posiciones
   const frame = (stack.split("\n").find((l) => /\bat\b|@/.test(l)) || "").replace(/:\d+:\d+/g, "").replace(/\?[^)\s]*/g, "").replace(/[a-f0-9]{8,}/gi, "#").replace(/-[A-Za-z0-9_]{8}\.js/g, ".js").trim();
   const norm = message.replace(/\d+/g, "N").replace(/(["'`])[^"'`]{0,80}\1/g, "S");
@@ -3747,8 +3748,9 @@ exports.ventraClientError = onRequest({ cors: true, maxInstances: 3, memory: "25
       const add = (arr, v) => { const a = Array.isArray(arr) ? arr : []; return v && !a.includes(v) && a.length < 20 ? [...a, v] : a; };
       const upd = {
         count: admin.firestore.FieldValue.increment(1), lastAt: admin.firestore.FieldValue.serverTimestamp(),
-        lastVersion: version, lastWhere: where, lastPath: clip(b.path, 120),
+        lastVersion: version, lastWhere: where, lastPath: clip(b.path, 120), lastTenant: tenant, lastUser: user,
         versions: add(cur && cur.versions, version), tenants: add(cur && cur.tenants, tenant),
+        users: add(cur && cur.users, user && tenant ? `${user} (${tenant})` : user),
       };
       if (!cur) Object.assign(upd, { message, stack, firstAt: admin.firestore.FieldValue.serverTimestamp(), resolved: false });
       else if (cur.resolved) Object.assign(upd, { resolved: false, reopened: true });

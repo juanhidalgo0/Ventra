@@ -1603,7 +1603,8 @@
         var where = { pc:'PC', web:'Caja web', celular:'Celular' }[e.lastWhere] || e.lastWhere || '';
         return '<div class="err-row' + (e.resolved ? ' res' : '') + '"><div class="err-top"><div style="min-width:0;flex:1"><div class="err-msg">' + esc(e.message) + '</div>' +
           '<div class="small" style="margin-top:4px">' + int(e.count) + (e.count === 1 ? ' vez' : ' veces') + ' · ' + (e.tenants || []).length + ((e.tenants || []).length === 1 ? ' comercio' : ' comercios') + ' · última ' + ago(e.lastAt) + ' · primera ' + ago(e.firstAt) + (where ? ' · ' + where : '') + (e.lastPath ? ' · ' + esc(e.lastPath) : '') + (e.reopened && !e.resolved ? ' · <b>volvió a pasar</b>' : '') + '</div>' +
-          '<div class="small">Versiones: ' + ((e.versions || []).map(esc).join(', ') || '—') + (e.tenants && e.tenants.length ? ' · ' + e.tenants.slice(0, 4).map(esc).join(', ') + (e.tenants.length > 4 ? '…' : '') : '') + '</div></div>' +
+          '<div class="small">Versiones: ' + ((e.versions || []).map(esc).join(', ') || '—') + (e.tenants && e.tenants.length ? ' · ' + e.tenants.slice(0, 4).map(esc).join(', ') + (e.tenants.length > 4 ? '…' : '') : '') + '</div>' +
+          (e.users && e.users.length ? '<div class="small">Usuarios: ' + e.users.slice(0, 4).map(esc).join(', ') + (e.users.length > 4 ? '…' : '') + '</div>' : '') + '</div>' +
           '<button class="btn sm" data-err="' + esc(e.id) + '" data-res="' + (e.resolved ? '0' : '1') + '">' + (e.resolved ? 'Reabrir' : 'Arreglado') + '</button></div>' +
           (e.stack ? '<details><summary class="small" style="cursor:pointer;margin-top:6px">Ver dónde falló</summary><pre>' + esc(e.stack) + '</pre></details>' : '') + '</div>';
       }).join('') : '<p class="small">' + (errFilter === 'open' ? 'No hay errores abiertos 👌' : 'Ninguno marcado como arreglado.') + '</p>';

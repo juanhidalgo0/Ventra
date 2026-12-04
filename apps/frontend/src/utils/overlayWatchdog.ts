@@ -59,8 +59,11 @@ export function unblockStuckOverlays(reason: string): number {
 
   for (const el of found) {
     console.warn(`[Ventra] Pantalla trabada por una capa invisible (${reason}). Se desactiva:`, describe(el), el);
+    // Solo se apaga, nunca se saca del DOM: la capa es de React y, si la sacamos nosotros,
+    // al cerrarse la ventana React no la encuentra y rompe la caja ("removeChild ... not a child").
     el.style.pointerEvents = 'none';
-    el.remove();
+    el.style.visibility = 'hidden';
+    el.dataset.ventraGhost = '1';
   }
   return found.size;
 }

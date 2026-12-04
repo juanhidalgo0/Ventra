@@ -204,6 +204,13 @@ const cmpVersion = (a, b) => {
  * Avisos para el dueño de Ventra. Cada uno con una clave estable: el que vigila (index.js) no repite
  * la misma clave en 7 días. rows: [{ a (cuenta del panel), h (health), activity, sync, aiUsd, followUp }]
  */
+/** "mensaje — comercio, cajero" para el aviso de errores nuevos */
+function errorLine(e) {
+  const tenant = e.lastTenant || (Array.isArray(e.tenants) && e.tenants[0]) || "";
+  const who = [tenant, e.lastUser].filter(Boolean).join(", ");
+  return String(e.message || "").slice(0, 80) + (who ? ` — ${who}` : "");
+}
+
 function alerts({ rows = [], errors = [], now = Date.now(), aiLimitPct = 30, fx = 1500 }) {
   const out = [];
   const today = new Date(now).toISOString().slice(0, 10);
@@ -235,7 +242,7 @@ function alerts({ rows = [], errors = [], now = Date.now(), aiLimitPct = 30, fx 
     if (followUp && followUp.date && followUp.date <= today && !followUp.done) out.push({ key: `follow:${a.uid}:${followUp.date}`, level: "info", uid: a.uid, title: `Seguimiento: ${who}`, body: followUp.text || "Te lo anotaste para hoy." });
   });
   const fresh = errors.filter((e) => !e.resolved && e.firstAt && now - Date.parse(e.firstAt) < DAY);
-  if (fresh.length) out.push({ key: `errors:${today}`, level: "warn", title: `${fresh.length} error(es) nuevo(s) en las cajas`, body: fresh.slice(0, 3).map((e) => String(e.message || "").slice(0, 80)).join(" · ") });
+  if (fresh.length) out.push({ key: `errors:${today}`, level: "warn", title: `${fresh.length} error(es) nuevo(s) en las cajas`, body: fresh.slice(0, 3).map(errorLine).join(" · ") });
   return out;
 }
 

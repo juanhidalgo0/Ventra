@@ -35,9 +35,15 @@ export function reportError(error: unknown, extra?: string) {
     sent++;
     const plan = usePlanStore.getState();
     const tenant = plan.isDemo ? 'demo' : (plan.email || String((window as any).__VENTRA_TENANT || '') || null);
+    // Quién estaba usando la caja (cajero logueado), para saber a quién preguntarle
+    let user: string | null = null;
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || 'null');
+      if (u) user = [u.fullName || u.username, u.role].filter(Boolean).join(' · ').slice(0, 60) || null;
+    } catch { /* sin usuario */ }
     const body = JSON.stringify({
       message, stack: String(e.stack || '').slice(0, 1500), version: APP_VERSION || null,
-      where: where(), tenant, path: location.hash.split('?')[0].slice(0, 120),
+      where: where(), tenant, user, path: location.hash.split('?')[0].slice(0, 120),
     });
     // text/plain: sin preflight de CORS; keepalive: sale aunque la pantalla se cierre
     fetch(URL, { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
