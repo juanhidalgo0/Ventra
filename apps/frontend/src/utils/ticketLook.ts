@@ -9,7 +9,25 @@ import { STORE_SETTINGS_EVENT } from '../services/storeSettings';
  */
 const WIDTH_KEY = 'ventra_ticket_width';
 export type TicketWidth = 80 | 58;
-export const getTicketWidth = (): TicketWidth => { try { return localStorage.getItem(WIDTH_KEY) === '58' ? 58 : 80; } catch { return 80; } };
+/**
+ * Ancho que dice el nombre de la impresora ("POS-58", "XP-58IIH", "58mm Series" → 58;
+ * "POS-80", "XP-80C" → 80). null si el nombre no lo dice.
+ */
+export const widthFromPrinterName = (name: string): TicketWidth | null => {
+  const n = (name || '').toLowerCase();
+  if (/(^|\D)5[78](\D|$)/.test(n)) return 58;
+  if (/(^|\D)80(\D|$)/.test(n)) return 80;
+  return null;
+};
+/** El elegido en Configuración; si nunca se eligió, el que dice el nombre de la impresora; si no, 80 */
+export const getTicketWidth = (): TicketWidth => {
+  try {
+    const saved = localStorage.getItem(WIDTH_KEY);
+    if (saved === '58') return 58;
+    if (saved === '80') return 80;
+    return widthFromPrinterName(localStorage.getItem('ventra_ticket_printer') || '') || 80;
+  } catch { return 80; }
+};
 export const setTicketWidth = (w: TicketWidth) => {
   try { localStorage.setItem(WIDTH_KEY, String(w)); } catch { /* sin espacio */ }
   window.dispatchEvent(new CustomEvent(STORE_SETTINGS_EVENT, { detail: ['ticket_width'] }));

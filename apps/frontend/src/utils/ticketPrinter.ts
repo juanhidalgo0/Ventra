@@ -4,8 +4,9 @@
  * (la común, A4). Cada PC elige las suyas. En el navegador no se puede imprimir sin preguntar,
  * así que ahí se sigue usando window.print().
  */
-import { getTicketWidth } from './ticketLook';
+import { getTicketWidth, widthFromPrinterName, type TicketWidth } from './ticketLook';
 import { markSilentPrint } from './printing';
+import { findTicketToPrint, ticketToEscPos, bytesToBase64 } from './escposTicket';
 
 const invoke = () => {
   const t = (window as any).__TAURI__;
@@ -15,6 +16,26 @@ const invoke = () => {
 const KEY = 'ventra_ticket_printer';
 const AUTO_KEY = 'ventra_auto_print_invoice';
 const REPORT_KEY = 'ventra_report_printer';
+const MODE_KEY = 'ventra_ticket_mode';
+const WIDTH_KEY = 'ventra_ticket_width';
+
+/**
+ * Cómo le llega el ticket a la impresora:
+ * - directo: dibujado en ESC/POS y mandado tal cual (no depende del driver ni del papel de Windows)
+ * - windows: como una hoja, por el driver (sirve para impresoras que no son térmicas)
+ * - auto: directo si la impresora tiene nombre de térmica; si no, por Windows. Si uno falla, el otro.
+ */
+export type TicketMode = 'auto' | 'raw' | 'windows';
+export const getTicketMode = (): TicketMode => {
+  try { const m = localStorage.getItem(MODE_KEY); return m === 'raw' || m === 'windows' ? m : 'auto'; } catch { return 'auto'; }
+};
+export const setTicketMode = (m: TicketMode) => { try { localStorage.setItem(MODE_KEY, m); } catch { /* sin espacio */ } };
+
+/** Nombres de las térmicas de siempre: genéricas chinas, Xprinter, Epson TM, 3nStar, Bixolon, Star… */
+export const looksThermal = (name: string) =>
+  widthFromPrinterName(name) !== null ||
+  /(^|[^a-z])(pos|tm-?[a-z]?\d+|tsp|srp|ct-s|thermal|t[eé]rmica|receipt|ticket|xprinter|3nstar|gadnic|bixolon|sewoo|citizen|hasar|nictom|zjiang|gprinter|rongta|star)([^a-z]|$)/i.test(name) ||
+  /^(pos|xp|tm|tsp|srp)[-\s]?\d/i.test(name);
 
 export const canPrintSilently = () => !!invoke();
 
@@ -48,9 +69,50 @@ export async function printSilently(kind: 'ticket' | 'report' = 'ticket', report
     await inv('silent_print', reportPage ? { printer, pageWidthMm: reportPage.width, pageHeightMm: reportPage.height } : { printer });
     return;
   }
-  // Ticket: la hoja es del ancho del rollo y del largo del ticket, sin márgenes. Si no se le
-  // dice, WebView2 usa hoja carta con 1 cm de margen y en la térmica salía achicado o en blanco.
-  const page = await ticketPageSize();
+  // Ticket: el nombre de verdad (la predeterminada de Windows si no se eligió) para saber
+  // el ancho del rollo y si es térmica
+  const name = printer || (await inv('default_printer').catch(() => '')) || '';
+  const width = ticketWidthFor(name);
+  const mode = getTicketMode();
+  const rawFirst = mode === 'raw' || (mode === 'auto' && looksThermal(name));
+  const first = rawFirst ? () => printRaw(inv, printer, width) : () => printWithSheet(inv, printer, width);
+  const second = rawFirst ? () => printWithSheet(inv, printer, width) : () => printRaw(inv, printer, width);
+  try {
+    await first();
+  } catch (err) {
+    // A prueba de fallas: si un camino da error se prueba el otro antes de avisar
+    console.warn('[ticket] falló la impresión, pruebo el otro modo', err);
+    // (a una impresora común no se le manda ESC/POS: sacaría hojas con símbolos)
+    if (!rawFirst && !looksThermal(name)) throw err;
+    try { await second(); } catch { throw err; }
+  }
+}
+
+/** Ancho elegido en Configuración; si nunca se eligió, el que dice el nombre de la impresora */
+function ticketWidthFor(name: string): TicketWidth {
+  try {
+    const saved = localStorage.getItem(WIDTH_KEY);
+    if (saved === '58' || saved === '80') return Number(saved) as TicketWidth;
+  } catch { /* sin acceso */ }
+  return widthFromPrinterName(name) || getTicketWidth();
+}
+
+type Invoke = (cmd: string, args?: any) => Promise<any>;
+
+/** Directo en ESC/POS, sin el driver de Windows */
+async function printRaw(inv: Invoke, printer: string | null, width: TicketWidth) {
+  const el = findTicketToPrint();
+  if (!el) throw new Error('No encontré el ticket para imprimir');
+  const bytes = await ticketToEscPos(el, width);
+  await inv('print_raw', { printer, data: bytesToBase64(bytes) });
+}
+
+/**
+ * Como hoja por el driver: del ancho del rollo y del largo del ticket, sin márgenes. Si no se le
+ * dice, WebView2 usa hoja carta con 1 cm de margen y en la térmica salía achicado o en blanco.
+ */
+async function printWithSheet(inv: Invoke, printer: string | null, width: TicketWidth) {
+  const page = await ticketPageSize(width);
   const style = document.createElement('style');
   style.textContent = `@media print { @page { size: ${page.width}mm ${page.height}mm; margin: 0 !important; } }`;
   document.head.appendChild(style);
@@ -64,7 +126,7 @@ export async function printSilently(kind: 'ticket' | 'report' = 'ticket', report
 }
 
 /** Lo que puede estar por imprimirse como ticket (ver ticketPrintCss) */
-const TICKET_SELECTORS = ['#printable-receipt', '#printable-receipt-test', '#printable-quote'];
+const TICKET_SELECTORS = ['#printable-receipt', '#printable-receipt-test', '#printable-quote', '#printable-receipt-history'];
 const PX_TO_MM = 25.4 / 96;
 
 /**
@@ -72,8 +134,7 @@ const PX_TO_MM = 25.4 / 96;
  * una copia fuera de la vista con la misma letra y márgenes que al imprimir. Si no se puede
  * medir, va el largo de siempre (297 mm).
  */
-async function ticketPageSize(): Promise<{ width: number; height: number }> {
-  const width = getTicketWidth();
+async function ticketPageSize(width: TicketWidth = getTicketWidth()): Promise<{ width: number; height: number }> {
   const narrow = width === 58;
   let tallest = 0;
   const els = TICKET_SELECTORS.flatMap((s) => Array.from(document.querySelectorAll<HTMLElement>(s)));

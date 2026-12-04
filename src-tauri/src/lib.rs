@@ -236,6 +236,86 @@ fn list_printers() -> Vec<String> {
     Vec::new()
 }
 
+/// Nombre de la impresora predeterminada de Windows (vacío si no hay)
+#[tauri::command]
+fn default_printer() -> String {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        return default_printer_name().unwrap_or_default();
+    }
+    #[cfg(not(target_os = "windows"))]
+    String::new()
+}
+
+#[cfg(target_os = "windows")]
+unsafe fn default_printer_name() -> Option<String> {
+    use windows::core::PWSTR;
+    use windows::Win32::Graphics::Printing::GetDefaultPrinterW;
+    let mut len: u32 = 0;
+    let _ = GetDefaultPrinterW(None, &mut len);
+    if len == 0 { return None; }
+    let mut buf = vec![0u16; len as usize];
+    if !GetDefaultPrinterW(Some(PWSTR(buf.as_mut_ptr())), &mut len).as_bool() { return None; }
+    Some(String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1)]))
+}
+
+/// Manda bytes tal cual a la impresora (datatype RAW): el ticket ya armado en ESC/POS, el idioma
+/// de las térmicas. No pasa por el driver ni arma hoja, así que no depende del tamaño de papel
+/// del driver (con algunas Xprinter de 58 mm el ticket por hoja no salía y otras apps sí imprimían).
+/// Sin nombre usa la impresora predeterminada. `data` va en base64.
+#[tauri::command]
+async fn print_raw(printer: Option<String>, data: String) -> Result<(), String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.as_bytes()).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "windows")]
+    {
+        return tauri::async_runtime::spawn_blocking(move || unsafe { raw_to_printer(printer, &bytes) })
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (printer, bytes);
+        Err("Impresión directa no disponible".into())
+    }
+}
+
+#[cfg(target_os = "windows")]
+unsafe fn raw_to_printer(printer: Option<String>, bytes: &[u8]) -> Result<(), String> {
+    use windows::core::{HSTRING, PCWSTR, PWSTR};
+    use windows::Win32::Graphics::Printing::*;
+    let name: String = match printer.filter(|p| !p.trim().is_empty()) {
+        Some(n) => n,
+        None => default_printer_name().ok_or_else(|| "No hay impresora predeterminada".to_string())?,
+    };
+    let hname = HSTRING::from(name.as_str());
+    let mut h = PRINTER_HANDLE::default();
+    OpenPrinterW(PCWSTR(hname.as_ptr()), &mut h, None).map_err(|_| format!("No se encontró la impresora {}", name))?;
+    let mut doc_name: Vec<u16> = "Ticket Ventra".encode_utf16().chain(std::iter::once(0)).collect();
+    let mut datatype: Vec<u16> = "RAW".encode_utf16().chain(std::iter::once(0)).collect();
+    let info = DOC_INFO_1W {
+        pDocName: PWSTR(doc_name.as_mut_ptr()),
+        pOutputFile: PWSTR::null(),
+        pDatatype: PWSTR(datatype.as_mut_ptr()),
+    };
+    let result = (|| {
+        if StartDocPrinterW(h, 1, &info) == 0 { return Err("La impresora no aceptó el ticket".to_string()); }
+        let mut ok = StartPagePrinter(h).as_bool();
+        let mut sent = 0usize;
+        while ok && sent < bytes.len() {
+            let mut written: u32 = 0;
+            let chunk = &bytes[sent..];
+            ok = WritePrinter(h, chunk.as_ptr() as *const _, chunk.len() as u32, &mut written).as_bool() && written > 0;
+            sent += written as usize;
+        }
+        let _ = EndPagePrinter(h);
+        let _ = EndDocPrinter(h);
+        if ok { Ok(()) } else { Err("No se pudo mandar el ticket a la impresora".to_string()) }
+    })();
+    let _ = ClosePrinter(h);
+    result
+}
+
 /// Imprime la página actual (con su CSS de impresión, igual que window.print) directo a la
 /// impresora, sin el cuadro de Windows. Sin nombre usa la impresora predeterminada.
 ///
@@ -719,7 +799,7 @@ Detalle: {}", e));
                  }
              }
          })
-         .invoke_handler(tauri::generate_handler![save_performance_mode, set_zoom, get_backend_port, toggle_fullscreen, open_auth_window, open_browser, restart_app, stop_backend_for_update, list_printers, silent_print]);
+         .invoke_handler(tauri::generate_handler![save_performance_mode, set_zoom, get_backend_port, toggle_fullscreen, open_auth_window, open_browser, restart_app, stop_backend_for_update, list_printers, default_printer, silent_print, print_raw]);
 
     let app = builder
         .build(tauri::generate_context!())
