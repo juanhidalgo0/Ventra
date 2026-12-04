@@ -34,6 +34,31 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.133',
+    fecha: '2026-12-04',
+    items: [
+      {
+        tipo: 'arreglo',
+        titulo: 'El ticket sale en cualquier impresora térmica',
+        detalle: 'Ahora la caja le manda el ticket directo a la térmica, en su propio idioma, sin depender de la hoja de Windows. Funciona con Xprinter, Epson, 3nStar, las genéricas de 58 y 80 mm y más.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'Si no sale de una forma, prueba la otra',
+        detalle: 'Si la impresora no acepta el ticket, la caja prueba sola el otro camino antes de avisarte. En Configuración → Impresoras podés elegir "Directo a la térmica" o "Por Windows".',
+        plan: 'caja',
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'El ancho del ticket se pone solo',
+        detalle: 'Al elegir la impresora, si es de 58 o de 80 mm, el ticket se arma a ese ancho sin que tengas que tocar nada.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.132',
     fecha: '2026-12-03',
     items: [
