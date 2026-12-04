@@ -34,6 +34,18 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.134',
+    fecha: '2026-12-04',
+    items: [
+      {
+        tipo: 'arreglo',
+        titulo: 'La caja ya no se corta al cerrar una ventana',
+        detalle: 'En algunos casos, al cerrar una ventana después de que la caja se destrababa sola, la pantalla se cortaba. Ya no pasa: se destraba y seguís vendiendo.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.133',
     fecha: '2026-12-04',
     items: [
