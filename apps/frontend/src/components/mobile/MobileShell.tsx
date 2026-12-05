@@ -173,8 +173,22 @@ export default function MobileShell({ children, tabs: staffTabs }: { children: R
   const distrib = useBusinessStore((s) => !!s.features.preorders);
   const workorders = useBusinessStore((s) => !!s.features.workorders);
   const consultorio = useBusinessStore((s) => isConsultorio(s.profile));
-  const planTabs = usePlanStore((s) => (consultorio && s.features.agenda ? NUTRI_TABS : s.features.caja ? (distrib ? DISTRIB_TABS : workorders ? WORKORDER_TABS : TABS) : isAgendaOnly(s.features) ? AGENDA_TABS : TIENDA_TABS));
+  // Lo que el comercio usa (bienvenida o Configuración): si no vende en el mostrador, la barra es la de
+  // la tienda o la de la agenda aunque el plan incluya la caja (la caja sigue entrando desde "Más").
+  const intents = useBusinessStore((s) => s.intents);
+  const noCounter = !!intents && !intents.includes('mostrador');
+  const planTabs = usePlanStore((s) => (consultorio && s.features.agenda ? NUTRI_TABS
+    : noCounter && intents!.includes('online') && s.features.tienda ? TIENDA_TABS
+    : noCounter && intents!.includes('turnos') && s.features.agenda ? AGENDA_TABS
+    : s.features.caja ? (distrib ? DISTRIB_TABS : workorders ? WORKORDER_TABS : TABS) : isAgendaOnly(s.features) ? AGENDA_TABS : TIENDA_TABS));
   const tabs: Tab[] = staffTabs || planTabs;
+  // Sin mostrador, abrir la app lleva al inicio de la tienda o de la agenda (no al de la caja)
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    if (!staffTabs && noCounter && (pathname === '/inicio' || pathname === '/pos') && tabs[0].path !== pathname) navigate(tabs[0].path, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const focus = useFocus((s) => s.n > 0);
   const active = tabFor(tabs, pathname);
   const inTab = isTab(tabs, pathname) || NATIVE_MOBILE_PATHS.includes(pathname) || pathname.startsWith('/settings/') || pathname.startsWith('/pacientes/');
