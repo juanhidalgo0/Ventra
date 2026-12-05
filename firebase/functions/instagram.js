@@ -1034,6 +1034,9 @@ const postView = (d) => {
     id: d.id, type: p.type, caption: p.caption || "", note: p.note || "", media: (p.media || []).map((m) => ({ url: m.url, kind: m.kind })),
     coverUrl: p.coverUrl || null, status: p.status, publishAt: iso(p.publishAt), publishedAt: iso(p.publishedAt),
     permalink: p.permalink || null, error: p.error || null, approvedBy: p.approvedBy || null, createdAt: iso(p.createdAt),
+    // Lo que arma el plan semanal (social.js): por qué, y cómo va en Facebook y Threads
+    source: p.source || null, why: p.why || null, reuseOf: p.reuseOf || null,
+    networks: p.networks ? Object.fromEntries(Object.entries(p.networks).map(([k, n]) => [k, { status: n.status || null, error: n.error || null, permalink: n.permalink || null }])) : null,
   };
 };
 

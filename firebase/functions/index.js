@@ -3271,21 +3271,54 @@ exports.ventraIgInbox = onDocumentCreated({
 exports.ventraIgTick = onSchedule({
   schedule: "every 5 minutes", timeZone: "America/Argentina/Buenos_Aires", memory: "256MiB", timeoutSeconds: 300, maxInstances: 1,
 }, async () => {
+  // El video del reel reusado se pide recién cuando le toca salir (el de Instagram vence)
+  await social.prepareDue(db).catch((err) => logger.warn("Redes: preparar reels", err.message));
   const r = await instagram.tick(db);
   if (!r.skipped) logger.info("Instagram: vuelta", r);
+  // Facebook y Threads van aparte: si fallan, Instagram sigue igual (y al revés)
+  const cross = await social.crossPost(db, { notify: adminNotify }).catch((err) => { logger.warn("Redes: Facebook/Threads", err.message); return "error"; });
+  if (cross !== "nada") logger.info("Redes: Facebook/Threads", cross);
+});
+
+// ─── Plan semanal de redes (ver social.js) ───
+// Todos los días a las 9: si pasaron 6,5 días del último plan, Claude arma la semana (carruseles con
+// capturas reales y el reel que mejor funcionó) para IG, Facebook y Threads. Si falla, queda el plan
+// anterior, avisa al admin y mañana reintenta. 2 GiB: las láminas se dibujan con Chromium.
+const social = require("./social");
+const socialDeps = () => ({
+  apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
+  bucket: admin.storage().bucket(),
+  render: require("./promo-images/render").render,
+  notify: adminNotify,
+});
+exports.ventraSocialPlan = onSchedule({
+  schedule: "0 9 * * *", timeZone: "America/Argentina/Buenos_Aires", memory: "2GiB", timeoutSeconds: 540, maxInstances: 1, secrets: [VENTRA_ANTHROPIC_KEY],
+}, async () => {
+  try {
+    const r = await social.dailyPlan(db, socialDeps());
+    logger.info("Redes: plan", r.skipped || `${r.created} publicaciones`);
+  } catch (err) {
+    logger.error("Redes: no se armó la semana", err);
+  } finally {
+    await require("./promo-images/render").close();
+  }
 });
 
 // 512 MiB trae el doble de procesador: el panel arranca en frío bastante más rápido
-exports.ventraInstagram = onRequest({ cors: VENTRA_ORIGINS, memory: "512MiB", maxInstances: 5, secrets: [VENTRA_ANTHROPIC_KEY] }, async (req, res) => {
+// 2 GiB y 9 min por "Armar la semana ahora" (Claude + Chromium); lo demás del panel tarda lo mismo
+exports.ventraInstagram = onRequest({ cors: VENTRA_ORIGINS, memory: "2GiB", timeoutSeconds: 540, maxInstances: 5, secrets: [VENTRA_ANTHROPIC_KEY] }, async (req, res) => {
   const user = await verifyUser(req);
   if (!isAdmin(user)) return res.status(403).json({ error: "Sin acceso" });
   try {
     if (req.method === "GET") {
       const key = String(VENTRA_ANTHROPIC_KEY.value() || "").trim();
-      return res.status(200).json(await instagram.overview(db, { aiReady: key.startsWith("sk-ant-") }));
+      const [ig, redes] = await Promise.all([instagram.overview(db, { aiReady: key.startsWith("sk-ant-") }), social.overview(db)]);
+      return res.status(200).json({ ...ig, social: redes });
     }
     if (req.method !== "POST") return res.status(405).end();
-    const out = await instagram.adminAction(db, req.body || {}, user);
+    const isSocial = /^social/.test(String((req.body || {}).action || ""));
+    const out = isSocial ? await social.adminAction(db, req.body || {}, user, socialDeps()).finally(() => require("./promo-images/render").close())
+      : await instagram.adminAction(db, req.body || {}, user);
     await db.collection("ventra_admin_log").add({
       admin: user.email, action: `instagram.${(req.body || {}).action}`, id: String((req.body || {}).id || ""), at: admin.firestore.FieldValue.serverTimestamp(),
     });

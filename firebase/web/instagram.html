@@ -119,6 +119,8 @@
   .post-body{ padding:14px 16px 16px; display:flex; flex-direction:column; gap:4px; flex:1; }
   .post-meta{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .post .why{ font-size:12.5px; color:var(--ink-2); background:var(--gray-bg); border-radius:10px; padding:8px 10px; margin-top:6px; overflow-wrap:anywhere; }
+  .post .nets{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .post .nets a.pill{ text-decoration:none; }
+  #socialCard .steps{ margin:8px 0 4px; }
   .post .caption-ro{ white-space:pre-wrap; font-size:13px; margin-top:8px; overflow-wrap:anywhere; max-height:220px; overflow-y:auto; }
   .post-actions{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   .chars{ font-size:11.5px; color:var(--ink-3); text-align:right; }
@@ -259,6 +261,52 @@
       <div class="posts" id="posts"></div>
     </section>
 
+    <section class="card" id="socialCard">
+      <div class="card-head"><h2>Plan semanal y otras redes</h2><span id="planPill"></span></div>
+      <div class="toggle" style="border-top:0;padding-top:0">
+        <div style="flex:1;min-width:0">
+          <div class="t">Armar la semana solo</div>
+          <div class="small">Cada 7 días la IA arma carruseles con capturas reales de Ventra y repite los reels que mejor anduvieron. Con el piloto automático prendido se programan solos; si no, quedan en "Para aprobar".</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
+            <label class="small" style="display:flex;align-items:center;gap:6px">Carruseles por semana <input type="number" id="spCarousels" min="0" max="5" style="width:64px"></label>
+            <label class="small" style="display:flex;align-items:center;gap:6px">Reels repetidos <input type="number" id="spReels" min="0" max="2" style="width:64px"></label>
+          </div>
+          <div class="field" style="margin-top:8px"><label for="spInstr">Pedidos para la IA (opcional)</label><textarea id="spInstr" maxlength="1000" placeholder="Ej.: esta semana más cosas para almacenes"></textarea></div>
+          <div class="post-actions"><button class="btn sm" id="spSave" type="button">Guardar</button><button class="btn sm primary" id="spNow" type="button">Armar la semana ahora</button></div>
+          <div class="small" id="planState" style="margin-top:6px"></div>
+          <div id="planError"></div>
+        </div>
+        <label class="switch"><input type="checkbox" id="spAuto" aria-label="Armar la semana solo"><span></span></label>
+      </div>
+      <div class="toggle">
+        <div style="flex:1;min-width:0">
+          <div class="t">Facebook <span id="fbPill"></span></div>
+          <div class="small">Lo que sale en Instagram se publica también en la página de Facebook de Ventra (fotos y carruseles; los reels repetidos como video).</div>
+          <ol class="steps small" id="fbSteps">
+            <li>Abrí <b>developers.facebook.com/tools/explorer</b>, elegí la app <b>Ventra</b>.</li>
+            <li>En permisos agregá <b>pages_show_list</b>, <b>pages_read_engagement</b> y <b>pages_manage_posts</b> y tocá <b>Generate Access Token</b>.</li>
+            <li>Copiá el token y pegalo acá. El panel saca solo el de la página, que no vence.</li>
+          </ol>
+          <div class="field"><label for="fbToken">Token de Facebook</label><input id="fbToken" type="password" autocomplete="off" placeholder="EAA…"></div>
+          <div class="post-actions"><button class="btn sm primary" id="fbConnect" type="button">Conectar</button><button class="btn sm danger hidden" id="fbOff" type="button">Desconectar</button></div>
+        </div>
+      </div>
+      <div class="toggle">
+        <div style="flex:1;min-width:0">
+          <div class="t">Threads <span id="thPill"></span></div>
+          <div class="small">El mismo contenido, con un texto corto (hasta 500 letras).</div>
+          <ol class="steps small" id="thSteps">
+            <li>En la app de Threads del celular: <b>Configuración → Cuenta → Permisos de sitios web → Invitaciones</b> y aceptá la de Ventra.</li>
+            <li>En <b>developers.facebook.com</b>, app Ventra → <b>Casos de uso</b> → Threads → <b>Configuración</b> → <b>Generador de tokens de usuario</b>: generá el de ventra.ok.</li>
+            <li>Pegalo acá. Si tenés a mano la clave secreta de Threads (misma página), pegala también y el token dura 60 días y se renueva solo.</li>
+          </ol>
+          <div class="field"><label for="thToken">Token de Threads</label><input id="thToken" type="password" autocomplete="off" placeholder="THAA…"></div>
+          <div class="field"><label for="thSecret">Clave secreta de Threads (opcional)</label><input id="thSecret" type="password" autocomplete="off"></div>
+          <div class="post-actions"><button class="btn sm primary" id="thConnect" type="button">Conectar</button><button class="btn sm danger hidden" id="thOff" type="button">Desconectar</button></div>
+        </div>
+      </div>
+    </section>
+
     <section class="card">
       <div class="card-head"><h2>Lo que respondió el bot</h2><span class="small">Últimos movimientos</span></div>
       <div class="list" id="activity"></div>
@@ -382,12 +430,36 @@
       $('posts').innerHTML = list.length ? list.map(postCard).join('') : '<div class="empty">' + ({ draft:'No hay borradores para aprobar.', scheduled:'No hay nada programado.', published:'Todavía no se publicó nada desde acá.', failed:'Sin errores.' })[tab] + '</div>';
 
       renderPerf(d);
+      renderSocial(d.social);
 
       $('activity').innerHTML = d.activity.length ? d.activity.map(function(a){
         var who = a.kind === 'comment' ? 'Comentario de @' + (a.username || 'alguien') : 'Mensaje directo';
         var st = ({ replied:['Respondió','ok'], handoff:['Te lo pasó','warn'], skipped:['Lo ignoró','off'], 'human-needed':['Para vos','warn'], paused:['En pausa','off'], limit:['Tope del día','warn'], off:['Apagado','off'], error:['Error','bad'], human:['Respondiste vos','ok'] })[a.status] || [a.status, 'off'];
         return '<div class="row"><div class="body"><div class="small">' + esc(who) + ' · ' + esc(ago(a.at)) + '</div><p>' + esc(a.text || '(sin texto)') + '</p>' + (a.reply ? '<div class="reply">' + esc(a.reply) + '</div>' : '') + (a.privateReply ? '<div class="reply"><span class="small">Por privado:</span> ' + esc(a.privateReply) + '</div>' : '') + (a.why && a.status === 'error' ? '<div class="small">' + esc(a.why) + '</div>' : '') + '</div><span class="pill ' + st[1] + '">' + esc(st[0]) + '</span></div>';
       }).join('') : '<div class="empty">Todavía no respondió nada.</div>';
+    }
+
+    var NET_STATUS = { pending:['espera','off'], processing:['publicando','ok'], published:['publicada','ok'], failed:['error','bad'], skipped:['sin conectar','off'] };
+    function renderSocial(s){
+      if (!s) { $('socialCard').classList.add('hidden'); return; }
+      $('socialCard').classList.remove('hidden');
+      $('spAuto').checked = !!s.autoPlan;
+      $('spCarousels').value = s.carousels; $('spReels').value = s.reels;
+      if (document.activeElement !== $('spInstr')) $('spInstr').value = s.instructions || '';
+      $('planPill').innerHTML = s.autoPlan ? '<span class="pill ok">Prendido</span>' : '<span class="pill off">Apagado</span>';
+      var st = [];
+      if (s.lastPlan) st.push('Última semana armada ' + esc(ago(s.lastPlan.at)) + ': ' + s.lastPlan.posts + ' publicaciones' + (s.lastPlan.usd ? ' (US$ ' + s.lastPlan.usd.toFixed(2) + ')' : '') + (s.lastPlan.resumen ? ' · ' + esc(s.lastPlan.resumen) : ''));
+      else st.push('Todavía no se armó ninguna semana.');
+      if (s.autoPlan && s.nextPlanAt) st.push('La próxima: ' + esc(fwhen(s.nextPlanAt)) + ' (se revisa todos los días a las 9).');
+      $('planState').innerHTML = st.join('<br>');
+      $('planError').innerHTML = s.lastPlanError ? '<div class="alert"><b>No se pudo armar la semana</b> (' + esc(ago(s.lastPlanErrorAt)) + '): ' + esc(s.lastPlanError) + '. Quedó la anterior y se vuelve a intentar mañana.</div>' : '';
+      var fb = s.facebook || {}, th = s.threads || {};
+      $('fbPill').innerHTML = fb.connected ? '<span class="pill ok">' + esc(fb.name || 'Conectada') + '</span>' : '<span class="pill off">Sin conectar</span>';
+      $('thPill').innerHTML = th.connected ? '<span class="pill ok">@' + esc(th.username || 'conectada') + '</span>' : '<span class="pill off">Sin conectar</span>';
+      $('fbSteps').classList.toggle('hidden', !!fb.connected); $('thSteps').classList.toggle('hidden', !!th.connected);
+      $('fbOff').classList.toggle('hidden', !fb.connected); $('thOff').classList.toggle('hidden', !th.connected);
+      $('fbConnect').textContent = fb.connected ? 'Cambiar token' : 'Conectar';
+      $('thConnect').textContent = th.connected ? 'Cambiar token' : 'Conectar';
     }
 
     var INTENT = { listo_para_comprar:'Quiere comprar', interesado:'Interesado', consulta:'Consulta', soporte:'Ya es cliente', ninguna:'Charla o elogio' };
@@ -450,7 +522,13 @@
       var html = '<article class="post" data-id="' + esc(p.id) + '"><div class="media">' + media + '</div><div class="post-body">' +
         '<div class="post-meta"><span class="pill ' + st[1] + '">' + esc(st[0]) + '</span><b>' + esc(TYPE[p.type] || p.type) + '</b><span class="small">' + esc(when) + '</span>' + (p.approvedBy === 'piloto automático' ? '<span class="small">· piloto automático</span>' : '') + '</div>';
       if (p.note) html += '<div class="why">' + esc(p.note) + '</div>';
+      if (p.reuseOf && !p.media.length) html += '<div class="small">Repite un reel que anduvo bien: el video se baja de Instagram unos minutos antes de publicarse.</div>';
       if (p.error) html += '<div class="alert">' + esc(p.error) + '</div>';
+      if (p.networks) html += '<div class="nets">' + ['facebook', 'threads'].filter(function(k){ return p.networks[k]; }).map(function(k){
+        var n = p.networks[k], s = NET_STATUS[n.status] || [n.status || '—', 'off'];
+        var label = (k === 'facebook' ? 'Facebook' : 'Threads') + ': ' + s[0];
+        return (n.permalink ? '<a class="pill ' + s[1] + '" href="' + esc(n.permalink) + '" target="_blank" rel="noopener">' + esc(label) + '</a>' : '<span class="pill ' + s[1] + '"' + (n.error ? ' title="' + esc(n.error) + '"' : '') + '>' + esc(label) + '</span>');
+      }).join(' ') + '</div>';
       if (editable) {
         if (p.type !== 'story') html += '<div class="field"><label for="cap-' + esc(p.id) + '">Texto</label><textarea id="cap-' + esc(p.id) + '" data-cap maxlength="2200">' + esc(p.caption) + '</textarea><div class="chars" data-chars>' + p.caption.length + ' / 2200</div></div>';
         html += '<div class="field"><label for="when-' + esc(p.id) + '">Cuándo (hora de Argentina)</label><input type="datetime-local" id="when-' + esc(p.id) + '" data-when value="' + esc(toArInput(p.publishAt)) + '"></div>';
@@ -541,6 +619,28 @@
       act({ action:'connect', token:token, appSecret:$('secretIn').value.trim() || undefined }, 'Instagram conectado', $('connectBtn'))
         .then(function(){ $('tokenIn').value = ''; $('secretIn').value = ''; });
     });
+    function saveSocial(okMsg){
+      return act({ action:'socialSettings', autoPlan:$('spAuto').checked, carousels:$('spCarousels').value, reels:$('spReels').value, instructions:$('spInstr').value }, okMsg || 'Guardado');
+    }
+    $('spAuto').addEventListener('change', function(){ saveSocial($('spAuto').checked ? 'La semana se arma sola' : 'Plan semanal apagado'); });
+    $('spSave').addEventListener('click', function(){ saveSocial(); });
+    $('spNow').addEventListener('click', function(){
+      if (!confirm('¿Armar la semana ahora? Tarda 2 a 4 minutos y usa la IA (unos centavos de dólar).')) return;
+      toast('Armando la semana… no cierres la página');
+      act({ action:'socialPlanNow' }, 'Semana armada: mirá las publicaciones', $('spNow'));
+    });
+    function connectNet(network){
+      var tok = $(network === 'facebook' ? 'fbToken' : 'thToken').value.trim();
+      if (!tok) return toast('Pegá el token', true);
+      var body = { action:'socialConnect', network:network, token:tok };
+      if (network === 'threads' && $('thSecret').value.trim()) body.appSecret = $('thSecret').value.trim();
+      act(body, (network === 'facebook' ? 'Facebook' : 'Threads') + ' conectado', $(network === 'facebook' ? 'fbConnect' : 'thConnect'))
+        .then(function(){ $('fbToken').value = ''; $('thToken').value = ''; $('thSecret').value = ''; });
+    }
+    $('fbConnect').addEventListener('click', function(){ connectNet('facebook'); });
+    $('thConnect').addEventListener('click', function(){ connectNet('threads'); });
+    $('fbOff').addEventListener('click', function(){ if (confirm('¿Dejar de publicar en Facebook?')) act({ action:'socialDisconnect', network:'facebook' }, 'Facebook desconectado'); });
+    $('thOff').addEventListener('click', function(){ if (confirm('¿Dejar de publicar en Threads?')) act({ action:'socialDisconnect', network:'threads' }, 'Threads desconectado'); });
     document.addEventListener('click', function(e){
       var b = e.target.closest('[data-copy]'); if (!b) return;
       var text = $(b.getAttribute('data-copy')).textContent;
@@ -590,7 +690,7 @@
           { id:'p1', type:'carousel', caption:'¿Tu kiosco cierra la caja a ojo? 👀\n\nCon Ventra el arqueo te dice al peso cuánto tiene que haber.\n\nProbalo gratis, link en la bio.\n\n#kiosco #almacen #sistemadeventas', note:'Carrusel de dolor → solución para dueños de kiosco. Martes 19 h es el mejor horario de las últimas semanas.', media:[{ url:img('Cierre de caja', '#08362A'), kind:'image' }, { url:img('Arqueo al peso', '#167160'), kind:'image' }, { url:img('Probalo gratis', '#0A4736'), kind:'image' }], status:'draft', publishAt:iso(now + 3 * 864e5), createdAt:iso(now - 3600e3) },
           { id:'p2', type:'image', caption:'Turnos que se confirman solos por WhatsApp. 💬\n#peluqueria #turnosonline', note:'Para peluquerías: recordatorio automático (Agenda Pro).', media:[{ url:img('Chau faltazos', '#167160'), kind:'image' }], status:'draft', publishAt:null, createdAt:iso(now - 7200e3) },
           { id:'p3', type:'image', caption:'Tu tienda online con el mismo stock que tu local.', note:'Prueba H2: pieza para emprendedores que venden por Instagram.', media:[{ url:img('Tienda online', '#0E5E48'), kind:'image' }], status:'approved', approvedBy:'piloto automático', publishAt:iso(now + 864e5), createdAt:iso(now - 864e5) },
-          { id:'p4', type:'image', caption:'Ventra: caja, tienda y turnos.', note:'', media:[{ url:img('Ventra', '#06261D'), kind:'image' }], status:'published', publishAt:iso(now - 2 * 864e5), publishedAt:iso(now - 2 * 864e5), permalink:'https://www.instagram.com/', createdAt:iso(now - 4 * 864e5) }
+          { id:'p4', type:'image', caption:'Ventra: caja, tienda y turnos.', note:'', media:[{ url:img('Ventra', '#06261D'), kind:'image' }], status:'published', publishAt:iso(now - 2 * 864e5), publishedAt:iso(now - 2 * 864e5), permalink:'https://www.instagram.com/', networks:{ facebook:{ status:'published', permalink:'https://www.facebook.com/' }, threads:{ status:'skipped', error:'Threads no está conectado' } }, createdAt:iso(now - 4 * 864e5) }
         ],
         activity:[
           { kind:'dm', text:'Hola! cuánto sale para una peluquería?', reply:'¡Hola! Para turnos te conviene Ventra Agenda, $9.900 por mes. Si querés que el recordatorio por WhatsApp salga solo, Agenda Pro a $19.900. Podés probarlo gratis en https://app.ventra.store', status:'replied', at:iso(now - 25 * 60000) },
@@ -600,6 +700,9 @@
         ],
         handoffs:[ { thread:'t2', why:'Posible venta', lastText:'Dale, ¿cómo pago el plan Full?', at:iso(now - 40 * 60000) }, { thread:'t1', why:'El bot pidió una persona', lastText:'Me cobraron dos veces este mes', at:iso(now - 5 * 3600e3) } ],
         insightsError:null,
+        social:{ autoPlan:true, carousels:3, reels:1, instructions:'', lastPlanAt:iso(now - 2 * 864e5), nextPlanAt:iso(now + 4.5 * 864e5), lastPlanError:null, lastPlanErrorAt:null,
+          lastPlan:{ at:iso(now - 2 * 864e5), resumen:'Cierre de caja, 3 cosas para mirar todos los días y el reel de turnos', posts:4, usd:0.42 },
+          facebook:{ connected:true, name:'Ventra' }, threads:{ connected:false, username:null } },
         followers:(function(){ var a = []; for (var i = 30; i >= 0; i--) a.push({ day:new Date(now - i * 864e5).toISOString().slice(0, 10), n:1180 + Math.round((30 - i) * 7.4 + Math.sin(i) * 6) }); return a; })(),
         media:[
           { id:'m1', type:'reel', caption:'Chau faltazos: el turno se confirma solo por WhatsApp', at:iso(now - 2 * 864e5), permalink:'https://www.instagram.com/', likes:212, comments:18, metrics:{ reach:9800, views:15400, saved:96, shares:71, total_interactions:397, follows:44 }, ours:true },
@@ -618,6 +721,9 @@
         Object.assign(sr, { enabled:body.enabled, mediaId:body.mediaId || null, days:body.days });
         if (changed || body.restart) sr.current = null;
       }
+      if (body.action === 'socialSettings') Object.assign(demo.social, { autoPlan:body.autoPlan, carousels:Number(body.carousels), reels:Number(body.reels), instructions:body.instructions });
+      if (body.action === 'socialConnect') demo.social[body.network] = body.network === 'facebook' ? { connected:true, name:'Ventra' } : { connected:true, username:'ventra.ok' };
+      if (body.action === 'socialDisconnect') demo.social[body.network] = { connected:false };
       if (body.action === 'resolve') demo.handoffs = demo.handoffs.filter(function(h){ return h.thread !== body.thread; });
       if (p && (body.action === 'update' || body.action === 'approve')) { if (body.caption != null) p.caption = body.caption; if (body.publishAt) p.publishAt = new Date(body.publishAt).toISOString(); if (body.action === 'approve') { p.status = 'approved'; if (!p.publishAt) p.publishAt = iso(now); } }
       if (p && body.action === 'unapprove') p.status = 'draft';
