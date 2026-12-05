@@ -158,7 +158,34 @@ async function updateAmount(token, acc, amount, reason, fetchImpl) {
   }
 }
 
+/**
+ * Suscripción con la tarjeta cargada en /empezar (Card Payment Brick): sin salir de ventra.store ni
+ * entrar a Mercado Pago, y sin la pantalla "Algo salió mal" del checkout de MP. Sale del plan de la
+ * cuenta (misma prueba gratis y mismo monto) y queda autorizada en el momento.
+ */
+async function subscribeWithCard(token, { planId, cardToken, email, uid }, fetchImpl) {
+  return mpFetch(token, "POST", "/preapproval", {
+    preapproval_plan_id: planId,
+    card_token_id: cardToken,
+    payer_email: email,
+    external_reference: uid,
+    status: "authorized",
+  }, fetchImpl);
+}
+
+/** Texto para el cliente cuando Mercado Pago no acepta la tarjeta. Pura. */
+function cardErrorMessage(err) {
+  const t = String((err && err.message) || "").toLowerCase();
+  if (/insufficient|fondos/.test(t)) return "La tarjeta no tiene saldo suficiente. Probá con otra.";
+  if (/expir|vencid/.test(t)) return "La tarjeta está vencida. Probá con otra.";
+  if (/security_code|cvv|código de seguridad/.test(t)) return "El código de seguridad no es correcto. Revisalo y probá de nuevo.";
+  if (/card_token|token/.test(t)) return "Se venció el tiempo para cargar la tarjeta. Cargala de nuevo.";
+  if (/rejected|rechaz|cc_rejected|invalid card|not.*allowed/.test(t)) return "El banco rechazó la tarjeta. Probá con otra o pagá con tu cuenta de Mercado Pago.";
+  return "No pudimos cobrar con esa tarjeta. Probá con otra o pagá con tu cuenta de Mercado Pago.";
+}
+
 module.exports = {
+  subscribeWithCard, cardErrorMessage,
   PLANS_COLLECTION, REUSE_MS, mpFetch, planBody, offerOf, reusablePlan, createPlan, cleanInitPoint, cancelPlan,
   subscriptionsOfPlan, liveSubscriptionOfPlan, uidOfSubscription, subscriptionAction, offerMatches, payerTrialId, updateAmount,
 };

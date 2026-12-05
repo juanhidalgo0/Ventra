@@ -128,6 +128,8 @@ exports.createVentraSubscription = onRequest(
 
     // payerEmail ya no se usa (lo mandaban las páginas viejas que quedaron abiertas): se ignora
     const { plan, rubro, utm, meta, ref: refCode } = req.body || {};
+    // Tarjeta cargada en /empezar (Card Payment Brick): se suscribe acá mismo, sin ir a Mercado Pago
+    const cardToken = /^[A-Za-z0-9_-]{8,120}$/.test(String((req.body || {}).cardToken || "")) ? String(req.body.cardToken) : null;
     const planInfo = VENTRA_PLANS[plan];
     if (planInfo && planInfo.legacy) return res.status(400).json({ error: "Ventra Caja ya no está disponible: la caja viene con Ventra Full." });
     if (!planInfo || (planInfo.adminOnly && !isAdmin(user))) return res.status(400).json({ error: "Plan inválido" });
@@ -258,6 +260,21 @@ exports.createVentraSubscription = onRequest(
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true });
 
+      if (cardToken) {
+        let sub;
+        try {
+          sub = await subscriptionPlans.subscribeWithCard(accessToken, { planId, cardToken, email: user.email, uid: user.uid });
+        } catch (err) {
+          logger.warn(`Ventra: Mercado Pago no aceptó la tarjeta de ${user.uid}`, err.message);
+          return res.status(402).json({ code: "CARD_REJECTED", error: subscriptionPlans.cardErrorMessage(err) });
+        }
+        const r = await applyPreapproval(String(sub.id), accessToken);
+        logger.info(`Ventra: ${user.uid} se suscribió con tarjeta en la web (${sub.id}, ${sub.status}, ${r && r.action})`);
+        if (r && r.action === "trial_denied") {
+          return res.status(409).json({ code: "TRIAL_USED", error: "Esa tarjeta ya se usó para una prueba gratis en otro comercio. No se te cobró nada: podés suscribirte sin prueba." });
+        }
+        return res.status(200).json({ subscribed: true, status: sub.status, trialDays: trial ? trialDays : 0, amount });
+      }
       res.status(200).json({ initPoint, trialDays: trial ? trialDays : 0, referred: !!referral, amount });
     } catch (err) {
       logger.error("Ventra: error creando la suscripción:", err);

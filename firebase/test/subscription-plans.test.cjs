@@ -75,5 +75,16 @@ const ts = (ms) => ({ toMillis: () => ms });
   ] }) });
   assert.strictEqual((await sp.liveSubscriptionOfPlan("t", "p1", search)).id, "b");
 
+  // Tarjeta en la página: sale del plan, autorizada, sin pasar por el checkout de MP
+  let sent = null;
+  const post = async (url, opts) => { sent = { url, body: JSON.parse(opts.body) }; return { ok: true, status: 201, text: async () => JSON.stringify({ id: "s7", status: "authorized" }) }; };
+  const made = await sp.subscribeWithCard("t", { planId: "p1", cardToken: "tok", email: "a@gmail.com", uid: "u1" }, post);
+  assert.strictEqual(made.id, "s7");
+  assert.ok(sent.url.endsWith("/preapproval"));
+  assert.deepStrictEqual(sent.body, { preapproval_plan_id: "p1", card_token_id: "tok", payer_email: "a@gmail.com", external_reference: "u1", status: "authorized" });
+  assert.match(sp.cardErrorMessage(new Error("MP POST /preapproval → 400 cc_rejected_insufficient_amount")), /saldo/);
+  assert.match(sp.cardErrorMessage(new Error("MP → 400 Card token service not found")), /Cargala de nuevo/);
+  assert.match(sp.cardErrorMessage(new Error("algo raro")), /Probá con otra/);
+
   console.log("subscription-plans: ok");
 })().catch((e) => { console.error(e); process.exit(1); });

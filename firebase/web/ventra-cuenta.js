@@ -178,12 +178,13 @@
     } catch(e){ return undefined; }
   }
   // Sin correo de Mercado Pago: cada alta tiene su plan y paga con la cuenta de MP que quiera
-  function startCheckout(user, plan, rubro, ref){
+  // cardToken: la tarjeta cargada en /empezar (se suscribe sin ir a Mercado Pago)
+  function startCheckout(user, plan, rubro, ref, cardToken){
     return user.getIdToken().then(function(token){
       return fetch(CREATE_SUBSCRIPTION_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ plan: plan, rubro: rubro || currentRubro() || undefined, utm: signupUtm() || undefined, meta: pixelCookies(), ref: ref || referralCode() })
+        body: JSON.stringify({ plan: plan, cardToken: cardToken || undefined, rubro: rubro || currentRubro() || undefined, utm: signupUtm() || undefined, meta: pixelCookies(), ref: ref || referralCode() })
       });
     }).then(function(res){ return res.json().then(function(data){ return { ok: res.ok, data: data }; }); });
   }

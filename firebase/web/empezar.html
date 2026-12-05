@@ -137,6 +137,11 @@
   .err{ display:none; margin-top:12px; color:#C2410C; font-size:14.5px; font-weight:550; }
   .err.on{ display:block; }
   .safe{ text-align:center; font-size:13px; color:var(--ink-3); margin-top:12px; }
+  #cardBox .fl{ margin-bottom:4px; }
+  #cardBrick{ min-height:120px; margin:0 -6px; }
+  .or{ display:flex; align-items:center; gap:12px; margin:20px 0 16px; color:var(--ink-3); font-size:13.5px; font-weight:600; }
+  .or::before, .or::after{ content:''; flex:1; height:1px; background:var(--line); }
+  .mp.alt{ --bg:#fff; --fg:#007EB5; border:1.5px solid #009EE3; }
 
   /* Qué pasa después */
   .next{ margin-top:36px; }
@@ -246,19 +251,27 @@
     <h1 id="t4">Último paso: tu prueba gratis</h1>
     <p class="sub" id="paySub">Cargás la tarjeta en Mercado Pago y usás Ventra 7 días gratis: hoy no se cobra nada. Si te sirve, sigue solo mes a mes; si no, te das de baja desde Mi cuenta y no pagás nada.</p>
     <div class="trust"><span class="faces" aria-hidden="true"><img src="/paulos-logo.jpg" alt="" width="30" height="30"><img src="/magdalena-logo.jpg" alt="" width="30" height="30"><img class="logo-dark" src="/escabiados-logo.webp" alt="" width="30" height="30"><img src="/danys-logo.jpg" alt="" width="30" height="30"><img src="/hamburguesas-lp-logo.jpg" alt="" width="30" height="30"></span><span>Ya lo usan <b>Paulos, Escabiados, Dany's, Hamburguesas La Plata, Distribuidora Magdalena</b> y muchos más</span></div>
-    <form class="box" id="payForm" novalidate>
+    <div class="box" id="payForm">
       <div class="sum">
         <span><b id="sumName">—</b><small id="sumWho"></small></span>
         <span class="pr" id="sumPrice">—</span>
       </div>
-      <button type="submit" class="btn btn-block mp" id="payBtn">Ir a pagar con Mercado Pago</button>
+      <!-- Tarjeta acá mismo (Card Payment Brick de Mercado Pago): sin salir de Ventra ni entrar a MP -->
+      <div id="cardBox" hidden>
+        <p class="fl" id="cardTitle">Con tarjeta de crédito o débito</p>
+        <div id="cardBrick" aria-live="polite"><p class="safe" id="cardLoading">Cargando el formulario seguro de la tarjeta…</p></div>
+        <p class="err" id="cardErr" role="alert"></p>
+        <p class="safe">Los datos de la tarjeta los guarda Mercado Pago, no Ventra. Te avisamos por mail antes de cada cobro.</p>
+        <div class="or" aria-hidden="true"><span>o</span></div>
+      </div>
+      <button type="button" class="btn btn-block mp" id="payBtn">Ir a pagar con Mercado Pago</button>
       <p class="err" id="payErr" role="alert"></p>
       <p class="safe" id="paySafe">La tarjeta se carga en la página de Mercado Pago. Te avisamos por mail antes del primer cobro.</p>
-      <div class="hint">
+      <div class="hint" id="mpHint">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
         <span>Entrás a <b>Mercado Pago con la cuenta que quieras</b>. Al terminar te llega un mail de Ventra confirmando: si Mercado Pago muestra un error pero te llegó el mail, ya está hecho.</span>
       </div>
-    </form>
+    </div>
     <div class="box" id="payDone" hidden>
       <p class="sub" id="payDoneText" style="margin:0 0 14px">¡Listo! Ya quedaste suscripto.</p>
       <a class="btn btn-block" id="payDoneBtn" href="/cuenta.html">Ir a Mi cuenta</a>
@@ -280,7 +293,7 @@
   </div>
 </footer>
 
-<script src="/ventra-cuenta.js?v=11"></script>
+<script src="/ventra-cuenta.js?v=12"></script>
 <script src="/en-la-app.js?v=1"></script>
 <script>
 (function(){
@@ -429,8 +442,71 @@
       ? 'La cuenta de Mercado Pago con la que pagaste ya había usado la prueba gratis, así que esa suscripción se canceló sin cobrarte nada. Podés suscribirte acá: se cobra cada mes y lo das de baja cuando quieras.'
       : 'Te suscribís con Mercado Pago. Se cobra solo cada mes y lo das de baja cuando quieras.';
     $('sumPrice').innerHTML = trialOk ? '$0 hoy <small class="then">después ' + money(p.amount) + ' / mes</small>' : money(p.amount) + ' <small>/ mes</small>';
+    if (CARD) {
+      // Tarjeta acá mismo arriba; Mercado Pago queda como la otra forma
+      $('paySub').textContent = $('paySub').textContent.replace('Cargás la tarjeta en Mercado Pago', 'Cargás tu tarjeta').replace('Te suscribís con Mercado Pago', 'Te suscribís con tu tarjeta o con Mercado Pago');
+      $('payBtn').textContent = 'Pagar con mi cuenta de Mercado Pago';
+      $('payBtn').classList.add('alt');
+      $('paySafe').hidden = true;
+      renderCard();
+      return;
+    }
     $('payBtn').textContent = trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Ir a pagar ' + money(p.amount) + ' con Mercado Pago';
     $('paySafe').textContent = trialOk ? 'La tarjeta se carga en la página de Mercado Pago. Te avisamos por mail antes del primer cobro.' : 'El pago se hace en la página de Mercado Pago. Después volvés acá solo.';
+  }
+
+  // ── Tarjeta en la página (Card Payment Brick de Mercado Pago) ──
+  // La clave pública de Ventra en Mercado Pago (no es secreta: es la que usa el formulario del
+  // navegador). Sin ella, el último paso queda solo con el botón de Mercado Pago.
+  var MP_PUBLIC_KEY = 'APP_USR-084c702d-bf27-4c17-b2cb-c422b340e67c';
+  var CARD = !!MP_PUBLIC_KEY;
+  var brick = null, brickKey = '';
+  function loadMpSdk(){
+    if (window.MercadoPago) return Promise.resolve();
+    return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = 'https://sdk.mercadopago.com/js/v2'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function cardErr(msg){ var e = $('cardErr'); e.textContent = msg || ''; e.classList.toggle('on', !!msg); }
+  function cardLabel(){ return trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Suscribirme por ' + money(PLANS[st.plan].amount) + ' por mes'; }
+  function renderCard(){
+    if (!CARD || !user || !PLANS[st.plan]) return;
+    $('cardBox').hidden = false;
+    var label = cardLabel(), key = st.plan + '|' + label;
+    if (key === brickKey) return; // ya está armado con este plan y este botón
+    brickKey = key;
+    loadMpSdk().then(function(){
+      var mp = window.__ventraMp || (window.__ventraMp = new window.MercadoPago(MP_PUBLIC_KEY, { locale: 'es-AR' }));
+      var prev = brick; brick = null;
+      return Promise.resolve(prev && prev.unmount ? prev.unmount() : null).then(function(){
+        return mp.bricks().create('cardPayment', 'cardBrick', {
+          initialization: { amount: PLANS[st.plan].amount, payer: { email: user.email || '' } },
+          customization: {
+            paymentMethods: { maxInstallments: 1 },
+            visual: { hideFormTitle: true, texts: { formSubmit: label }, style: { customVariables: { baseColor: '#1E8A63', borderRadiusLarge: '16px', borderRadiusMedium: '12px' } } }
+          },
+          callbacks: {
+            onReady: function(){ var l = $('cardLoading'); if (l) l.remove(); },
+            onError: function(err){ console.error('Ventra tarjeta:', err); },
+            onSubmit: function(data){ return payWithCard(data); }
+          }
+        });
+      });
+    }).then(function(c){ brick = c; }).catch(function(err){
+      // Sin el formulario (bloqueador, sin internet): queda el botón de Mercado Pago
+      console.error('Ventra: no cargó el formulario de tarjeta', err);
+      brickKey = ''; $('cardBox').hidden = true;
+    });
+  }
+  function payWithCard(data){
+    cardErr(''); payErr('');
+    return window.ventraCuenta.startCheckout(user, st.plan, st.rubro, st.ref, data && data.token).then(function(r){
+      var d = r.data || {};
+      if (d.subscribed) { track('signup_pago'); st.paying = true; save(); checkTrial(); return; }
+      if (d.code === 'TRIAL_USED') checkTrial(); // el botón pasa a suscribirse sin prueba
+      throw new Error(d.error || 'No pudimos cobrar con esa tarjeta. Probá con otra o pagá con tu cuenta de Mercado Pago.');
+    }).catch(function(err){
+      cardErr(err && err.message && !/fetch|network/i.test(err.message) ? err.message : 'No pudimos conectarnos. Probá de nuevo en un momento.');
+      throw err;
+    });
   }
   if (st.ref) {
     fetch('https://us-central1-ventra-9cba5.cloudfunctions.net/ventraReferralCheck?code=' + encodeURIComponent(st.ref))
@@ -480,8 +556,7 @@
   // Volvió desde Mercado Pago con "atrás" (la página sale de la memoria del navegador): se revisa de nuevo
   window.addEventListener('pageshow', function(e){ if (e.persisted && user && st.step === 4) { $('payBtn').disabled = false; payTexts(); checkTrial(); } });
   function payErr(msg){ var e = $('payErr'); e.textContent = msg || ''; e.classList.toggle('on', !!msg); }
-  $('payForm').addEventListener('submit', function(e){
-    e.preventDefault();
+  $('payBtn').addEventListener('click', function(){
     var btn = $('payBtn'), label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Abriendo Mercado Pago…'; payErr('');
     window.ventraCuenta.startCheckout(user, st.plan, st.rubro, st.ref).then(function(r){
