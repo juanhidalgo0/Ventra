@@ -118,7 +118,7 @@ function content(step, p, { firstMail = false } = {}) {
   const empezar = `https://ventra.store/empezar?${utm(step)}`;
   const demo = `https://app.ventra.store/?${utm(step)}`;
   const pending = p.pendingPlan
-    ? [`Vimos que elegiste <b>${esc(p.pendingPlan)}</b> pero el pago en Mercado Pago no se terminó. Si te dio error con el correo: en el último paso poné el correo de tu cuenta de Mercado Pago, aunque sea distinto del de Google.`]
+    ? [`Vimos que elegiste <b>${esc(p.pendingPlan)}</b> pero el pago en Mercado Pago no se terminó. Podés terminarlo cuando quieras con la cuenta de Mercado Pago que uses: no hace falta que sea la misma de Google.`]
     : [];
   switch (step) {
     case "bienvenida":

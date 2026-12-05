@@ -251,16 +251,18 @@
         <span><b id="sumName">—</b><small id="sumWho"></small></span>
         <span class="pr" id="sumPrice">—</span>
       </div>
-      <label class="fl" for="mpEmail">Tu correo de Mercado Pago</label>
-      <input class="inp" id="mpEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tucorreo@ejemplo.com" required>
-      <div class="hint">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-        <span>Poné el correo con el que entrás a <b>Mercado Pago</b>. Si es otro distinto, Mercado Pago rechaza el pago.</span>
-      </div>
       <button type="submit" class="btn btn-block mp" id="payBtn">Ir a pagar con Mercado Pago</button>
       <p class="err" id="payErr" role="alert"></p>
       <p class="safe" id="paySafe">La tarjeta se carga en la página de Mercado Pago. Te avisamos por mail antes del primer cobro.</p>
+      <div class="hint">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span>Entrás a <b>Mercado Pago con la cuenta que quieras</b>. Al terminar te llega un mail de Ventra confirmando: si Mercado Pago muestra un error pero te llegó el mail, ya está hecho.</span>
+      </div>
     </form>
+    <div class="box" id="payDone" hidden>
+      <p class="sub" id="payDoneText" style="margin:0 0 14px">¡Listo! Ya quedaste suscripto.</p>
+      <a class="btn btn-block" id="payDoneBtn" href="/cuenta.html">Ir a Mi cuenta</a>
+    </div>
   </section>
 
   <div class="next" id="next" hidden>
@@ -278,7 +280,7 @@
   </div>
 </footer>
 
-<script src="/ventra-cuenta.js?v=10"></script>
+<script src="/ventra-cuenta.js?v=11"></script>
 <script src="/en-la-app.js?v=1"></script>
 <script>
 (function(){
@@ -413,6 +415,7 @@
   var trialOk = true;
   var trialDays = 7;
   var paidUntilMs = 0; // vencimiento de quien ya paga, para decirle que no pierde días
+  var trialDenied = false; // pagó con una cuenta de MP que ya había usado la prueba
   function payTexts(){
     var p = PLANS[st.plan];
     $('t4').textContent = trialOk ? 'Último paso: tu prueba gratis' : 'Último paso: el pago';
@@ -422,6 +425,8 @@
       // Ya pagaba (por ejemplo por transferencia): el cobro de hoy se suma desde su vencimiento
       ? 'Te suscribís con Mercado Pago y se cobra solo cada mes. No perdés días: el mes que pagás hoy se suma desde tu vencimiento del ' +
         new Date(paidUntilMs).toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + '. Lo das de baja cuando quieras.'
+      : trialDenied
+      ? 'La cuenta de Mercado Pago con la que pagaste ya había usado la prueba gratis, así que esa suscripción se canceló sin cobrarte nada. Podés suscribirte acá: se cobra cada mes y lo das de baja cuando quieras.'
       : 'Te suscribís con Mercado Pago. Se cobra solo cada mes y lo das de baja cuando quieras.';
     $('sumPrice').innerHTML = trialOk ? '$0 hoy <small class="then">después ' + money(p.amount) + ' / mes</small>' : money(p.amount) + ' <small>/ mes</small>';
     $('payBtn').textContent = trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Ir a pagar ' + money(p.amount) + ' con Mercado Pago';
@@ -441,14 +446,29 @@
         track('signup_ref');
       }).catch(function(){});
   }
+  // Ya quedó suscripto (volvió con "atrás" desde Mercado Pago, o MP le mostró un error aunque se
+  // hizo): en vez del botón de pagar, el aviso de que ya está. Así no paga dos veces.
+  function showDone(d){
+    var done = !!d && !!d.mpPreapprovalId && (d.status === 'active' || d.status === 'paused');
+    $('payForm').hidden = done; $('payDone').hidden = !done;
+    if (!done) return;
+    var trialEnd = d.trialEndsAt && d.trialEndsAt.toDate ? d.trialEndsAt.toDate() : null;
+    $('t4').textContent = '¡Listo, ya estás adentro!';
+    $('payDoneText').textContent = trialEnd && d.paidUntil && d.paidUntil.toMillis && d.paidUntil.toMillis() === trialEnd.getTime()
+      ? 'Mercado Pago confirmó tu tarjeta y empezó tu prueba gratis: usá Ventra completo hasta el ' + trialEnd.toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + '. Hoy no se cobró nada.'
+      : 'Mercado Pago confirmó tu suscripción. Ya podés usar Ventra.';
+  }
   function checkTrial(){
-    if (!user || st.plan === 'prueba' || !window.firebase || !firebase.firestore) return;
+    if (!user || !window.firebase || !firebase.firestore) return;
     firebase.firestore().collection('ventra_accounts').doc(user.uid).get().then(function(doc){
       var d = doc.exists ? doc.data() : {};
-      var was = trialOk, wasUntil = paidUntilMs;
-      trialOk = !(d.paidUntil || d.trialUsed || d.trialStartedAt);
+      if (st.paying) showDone(d);
+      if (st.plan === 'prueba') return;
+      var was = trialOk, wasUntil = paidUntilMs, wasDenied = trialDenied;
+      trialOk = !(d.paidUntil || d.trialUsed || d.trialStartedAt || d.trialDenied);
+      trialDenied = d.status === 'trial_denied';
       paidUntilMs = d.paidUntil && d.paidUntil.toMillis ? d.paidUntil.toMillis() : 0;
-      if ((was !== trialOk || wasUntil !== paidUntilMs) && !$('payBtn').disabled) payTexts();
+      if ((was !== trialOk || wasUntil !== paidUntilMs || wasDenied !== trialDenied) && !$('payBtn').disabled) payTexts();
     }).catch(function(){});
   }
   function renderPay(){
@@ -456,28 +476,26 @@
     $('sumName').textContent = p.name;
     $('sumWho').textContent = user && user.email ? 'Cuenta: ' + user.email : '';
     payTexts(); checkTrial();
-    var inp = $('mpEmail');
-    if (!inp.value) inp.value = st.mpEmail || (user && user.email) || '';
   }
+  // Volvió desde Mercado Pago con "atrás" (la página sale de la memoria del navegador): se revisa de nuevo
+  window.addEventListener('pageshow', function(e){ if (e.persisted && user && st.step === 4) { $('payBtn').disabled = false; payTexts(); checkTrial(); } });
   function payErr(msg){ var e = $('payErr'); e.textContent = msg || ''; e.classList.toggle('on', !!msg); }
-  $('mpEmail').addEventListener('input', function(){ this.removeAttribute('aria-invalid'); payErr(''); });
   $('payForm').addEventListener('submit', function(e){
     e.preventDefault();
-    var inp = $('mpEmail'), mail = inp.value.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { inp.setAttribute('aria-invalid', 'true'); inp.focus(); return payErr('Revisá el correo: no parece válido.'); }
-    st.mpEmail = mail; save();
     var btn = $('payBtn'), label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Abriendo Mercado Pago…'; payErr('');
-    window.ventraCuenta.startCheckout(user, st.plan, mail, st.rubro, st.ref).then(function(r){
+    window.ventraCuenta.startCheckout(user, st.plan, st.rubro, st.ref).then(function(r){
       if (r.data && r.data.code === 'ALREADY_SUBSCRIBED') {
         btn.disabled = false; btn.textContent = label;
+        if (r.data.subscribed) { st.paying = true; save(); return checkTrial(); }
         $('payErr').innerHTML = ''; payErr(r.data.error);
         var a = document.createElement('a'); a.href = '/cuenta.html'; a.textContent = ' Ir a Mi cuenta'; a.style.textDecoration = 'underline'; $('payErr').appendChild(a);
         return;
       }
       if (!r.ok || !r.data.initPoint) throw new Error((r.data && r.data.error) || 'Error');
       track('signup_pago');
-      try { sessionStorage.removeItem(KEY); } catch(err){}
+      // Se queda en el paso del pago: si vuelve desde Mercado Pago, ve si ya quedó suscripto
+      st.paying = true; save();
       location.href = r.data.initPoint;
     }).catch(function(err){
       console.error('Ventra checkout error:', err);

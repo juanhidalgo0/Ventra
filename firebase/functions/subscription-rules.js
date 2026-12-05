@@ -39,7 +39,8 @@ function nextPaidUntil(currentPaidUntil, paymentDate, months = 1) {
 // con la tarjeta cargada y el primer cobro en TRIAL_DAYS días (start_date): ese día empieza el primer
 // mes pago, así los días de prueba no se descuentan del plan. Mientras dura, `paidUntil` es el fin
 // de la prueba; el primer cobro lo extiende un mes desde ahí (nextPaidUntil).
-// Una sola prueba por cuenta de Google y por correo de Mercado Pago (colección ventra_trials).
+// Una sola prueba por cuenta de Google y por cuenta de Mercado Pago que paga (colección
+// ventra_trials: el correo, o "mp:<payer_id>" desde los planes de subscription-plans.js).
 const TRIAL_DAYS = 7;
 
 /** ¿Le corresponde la prueba a esta cuenta? `usedEmails`: si alguno de sus correos ya la usó. Pura. */

@@ -144,5 +144,7 @@ const NOW = Date.now();
   if (!g.payerBusy({ status: "pending_payment", mpPreapprovalId: "x", updatedAt: now - 60e3 }, now)) throw new Error("pagando recién sí");
   if (g.payerBusy({ status: "pending_payment", mpPreapprovalId: "x", updatedAt: now - 5 * 3600e3 }, now)) throw new Error("pendiente vieja no");
   if (g.payerBusy({ status: "cancelled", mpPreapprovalId: "x" }, now)) throw new Error("cancelada no");
+  if (!g.payerBusy({ status: "pending_payment", mpPlanId: "p", updatedAt: now - 60e3 }, now)) throw new Error("pagando recién con el plan sí");
+  if (g.payerBusy({ status: "active", mpPlanId: "p" }, now)) throw new Error("plan sin suscripción todavía no cobra");
   console.log("store-groups payerBusy: ok");
 }

@@ -99,8 +99,10 @@ function mirrorUntil(payerUntilMs, memberUntilMs) {
  * menos de 2 horas)? Entonces otra cuenta del grupo no puede suscribirse: cobraría dos veces. Pura.
  */
 function payerBusy(payer, nowMs = Date.now()) {
-  if (!payer || !payer.mpPreapprovalId) return false;
-  if (payer.status === "active" || payer.status === "paused") return true;
+  // Con el plan de cada cuenta (subscription-plans.js) la suscripción se conoce recién al pagar:
+  // mientras tanto solo está el plan
+  if (!payer || !(payer.mpPreapprovalId || payer.mpPlanId)) return false;
+  if (payer.mpPreapprovalId && (payer.status === "active" || payer.status === "paused")) return true;
   return payer.status === "pending_payment" && nowMs - ms(payer.updatedAt) < 2 * 3600e3;
 }
 

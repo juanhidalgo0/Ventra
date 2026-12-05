@@ -70,9 +70,9 @@ const user = (uid, ageMs, extra = {}) => ({ uid, email: `${uid}@gmail.com`, name
     assert.ok(se.emailFor("bienvenida", { email: "a@gmail.com", name: "Martina Gómez" }).html.includes("¡Hola Martina!"));
     assert.ok(se.emailFor("bienvenida", { email: "a@gmail.com" }).html.includes("app.ventra.store"));
   });
-  await t("pagó a medias: el mail le explica lo del correo de Mercado Pago", () => {
+  await t("pagó a medias: el mail lo invita a terminar con cualquier cuenta de Mercado Pago", () => {
     const m = se.emailFor("bienvenida", { email: "a@gmail.com", pendingPlan: "Ventra Full" });
-    assert.ok(m.html.includes("Ventra Full") && m.html.includes("correo de tu cuenta de Mercado Pago"));
+    assert.ok(m.html.includes("Ventra Full") && m.html.includes("con la cuenta de Mercado Pago que uses"));
   });
 
   // ─── Baja ───

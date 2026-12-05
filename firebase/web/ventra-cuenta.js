@@ -177,12 +177,13 @@
       return r && r.code && Date.now() - r.at < 30 * 864e5 ? r.code : undefined;
     } catch(e){ return undefined; }
   }
-  function startCheckout(user, plan, payerEmail, rubro, ref){
+  // Sin correo de Mercado Pago: cada alta tiene su plan y paga con la cuenta de MP que quiera
+  function startCheckout(user, plan, rubro, ref){
     return user.getIdToken().then(function(token){
       return fetch(CREATE_SUBSCRIPTION_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ plan: plan, payerEmail: payerEmail, rubro: rubro || currentRubro() || undefined, utm: signupUtm() || undefined, meta: pixelCookies(), ref: ref || referralCode() })
+        body: JSON.stringify({ plan: plan, rubro: rubro || currentRubro() || undefined, utm: signupUtm() || undefined, meta: pixelCookies(), ref: ref || referralCode() })
       });
     }).then(function(res){ return res.json().then(function(data){ return { ok: res.ok, data: data }; }); });
   }

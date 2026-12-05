@@ -345,7 +345,8 @@
     var params = new URLSearchParams(location.search);
     // Volver de pagar un paquete de recordatorios (?pack=…) no es volver de suscribirse
     var fromPack = params.has('pack');
-    var fromCheckout = !fromPack && (params.has('preapproval_id') || params.has('status'));
+    // ?pago=1 es la vuelta del plan de suscripción de cada cuenta (subscription-plans.js)
+    var fromCheckout = !fromPack && (params.has('preapproval_id') || params.has('status') || params.has('pago'));
 
     // Mismas reglas que la app: vigente → gracia de 7 días → solo lectura
     function stateOf(paidUntil){
@@ -388,6 +389,7 @@
       var notice = $('notice'), text = '';
       if (s.state === 'GRACE') text = 'Tu suscripción venció. Ventra sigue funcionando ' + (s.days === 1 ? '1 día más' : s.days + ' días más') + '. Los días de gracia que uses se descuentan del próximo mes.';
       else if (s.state === 'READ_ONLY') text = 'Terminaron los días de gracia: Ventra está en modo solo lectura y no permite vender. Renová para volver a usarlo normalmente.';
+      else if (s.state === 'UNPAID' && data.status === 'trial_denied') text = 'La cuenta de Mercado Pago con la que pagaste ya había usado la prueba gratis, así que esa suscripción se canceló sola y no se te cobró nada. Podés suscribirte sin prueba con el botón de abajo.';
       else if (s.state === 'UNPAID') text = waitingTrial
         ? (fromCheckout ? '¡Gracias! Estamos esperando que Mercado Pago confirme tu tarjeta para empezar la prueba gratis; suele tardar unos segundos.' : 'Para empezar la prueba gratis falta cargar la tarjeta en Mercado Pago. Hoy no se cobra nada.')
         : fromCheckout ? '¡Gracias por suscribirte! Estamos esperando la confirmación de Mercado Pago; puede tardar unos minutos.' : 'Todavía no se acreditó el primer pago de tu suscripción.';
@@ -407,8 +409,9 @@
         notice.className = 'notice THANKS';
       }
       notice.textContent = text; notice.classList.toggle('hidden', !text);
-      $('renewBtn').classList.toggle('hidden', !(s.state === 'GRACE' || s.state === 'READ_ONLY' || cancelled));
-      $('renewBtn').textContent = cancelled ? 'Volver a suscribirme' : 'Renovar suscripción';
+      var denied = s.state === 'UNPAID' && data.status === 'trial_denied';
+      $('renewBtn').classList.toggle('hidden', !(s.state === 'GRACE' || s.state === 'READ_ONLY' || cancelled || denied));
+      $('renewBtn').textContent = denied ? 'Suscribirme' : cancelled ? 'Volver a suscribirme' : 'Renovar suscripción';
       if (PLANS[data.plan] && data.plan !== 'caja') $('renewBtn').href = '/empezar?plan=' + data.plan;
       var welcome = renderStart(data, s.state, agendaOnly, storeOnly, inTrial);
 

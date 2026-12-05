@@ -17,8 +17,9 @@ const crypto = require("crypto");
 const zlib = require("zlib");
 // El SDK de Mercado Pago pesa: se carga recién en las funciones de suscripción, no al arrancar todas
 const mpPreApproval = (accessToken) => { const { MercadoPagoConfig, PreApproval } = require("mercadopago"); return new PreApproval(new MercadoPagoConfig({ accessToken })); };
-const { GRACE_DAYS, nextPaidUntil, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, trialEligible, trialDates, trialEnd, trialKey } = require("./subscription-rules");
+const { GRACE_DAYS, nextPaidUntil, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, trialEligible, trialEnd, trialKey } = require("./subscription-rules");
 const subscriptionPayments = require("./subscription-payments");
+const subscriptionPlans = require("./subscription-plans");
 const referrals = require("./referrals");
 const cloudSync = require("./sync");
 const syncArchive = require("./archive");
@@ -114,8 +115,9 @@ const cleanUtm = (utm) => {
 };
 
 // La landing lo llama cuando el usuario (logueado con Google) elige un plan.
-// Crea/actualiza su cuenta y una suscripción recurrente de Mercado Pago, y
-// devuelve la URL de pago.
+// Crea/actualiza su cuenta y un plan de suscripción de Mercado Pago solo para ella, y devuelve
+// el link de pago. Con el plan, quien paga entra con la cuenta de MP que quiera: no se le pide
+// el correo (ver subscription-plans.js). La suscripción se conoce cuando MP avisa (webhook).
 exports.createVentraSubscription = onRequest(
   { cors: VENTRA_ORIGINS, secrets: [VENTRA_MP_ACCESS_TOKEN] },
   async (req, res) => {
@@ -124,23 +126,14 @@ exports.createVentraSubscription = onRequest(
     const user = await verifyUser(req);
     if (!user || !user.email) return res.status(401).json({ error: "Iniciá sesión para suscribirte" });
 
-    const { plan, payerEmail, rubro, utm, meta, ref: refCode } = req.body || {};
+    // payerEmail ya no se usa (lo mandaban las páginas viejas que quedaron abiertas): se ignora
+    const { plan, rubro, utm, meta, ref: refCode } = req.body || {};
     const planInfo = VENTRA_PLANS[plan];
     if (planInfo && planInfo.legacy) return res.status(400).json({ error: "Ventra Caja ya no está disponible: la caja viene con Ventra Full." });
     if (!planInfo || (planInfo.adminOnly && !isAdmin(user))) return res.status(400).json({ error: "Plan inválido" });
 
-    // Mercado Pago ata la suscripción a un correo y después exige que quien paga
-    // entre con la cuenta de MP registrada con ESE correo. El de Google casi nunca
-    // es el mismo, y el checkout rechaza con "el correo no coincide con la
-    // suscripción". Por eso se pregunta cuál usa en Mercado Pago; si no lo indica,
-    // se cae al de Google, que es lo que hacíamos siempre.
-    const correoMp = String(payerEmail || "").trim().toLowerCase();
-    if (correoMp && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correoMp)) {
-      return res.status(400).json({ error: "El correo de Mercado Pago no es válido" });
-    }
-    const correoPagador = correoMp || user.email;
-
-    const preapproval = mpPreApproval(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim());
+    const accessToken = String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim();
+    const preapproval = mpPreApproval(accessToken);
     // Con una suscripción vigente, crear otra haría que Mercado Pago cobre las dos: el cambio de
     // plan va por Mi cuenta (changeVentraPlan). Se confirma con Mercado Pago, porque el aviso de
     // una baja puede no haber llegado: si la vieja ya no cobra, se sigue como siempre.
@@ -179,13 +172,30 @@ exports.createVentraSubscription = onRequest(
       await accountRef.set({ status: live.status || "cancelled", updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
     }
 
+    // Ya pagó con el link anterior y el aviso de Mercado Pago no llegó todavía (o MP le mostró
+    // "Algo salió mal" aunque quedó suscripto y lo intenta de nuevo): se anota esa suscripción y
+    // no se arma otra, que cobraría dos veces.
+    if (prev.mpPlanId && prev.status === "pending_payment") {
+      const live = await subscriptionPlans.liveSubscriptionOfPlan(accessToken, prev.mpPlanId).catch((err) => {
+        logger.warn(`Ventra: no se pudo revisar el plan ${prev.mpPlanId} de ${user.uid}`, err.message);
+        return null;
+      });
+      if (live) {
+        await applyPreapproval(String(live.id), accessToken);
+        return res.status(409).json({
+          code: "ALREADY_SUBSCRIBED", subscribed: true,
+          error: "¡Ya quedaste suscripto! Mercado Pago confirmó tu tarjeta: no hace falta que lo hagas de nuevo.",
+        });
+      }
+    }
+
     // Prueba gratis (subscription-rules.js): la tarjeta queda cargada y el primer cobro es en TRIAL_DAYS
-    // días. Una sola por cuenta de Google y por correo de Mercado Pago. El plan oculto de prueba
-    // siempre la tiene, para poder probar el circuito completo.
+    // días. Una sola por cuenta de Google y por cuenta de Mercado Pago (esa se controla cuando MP
+    // avisa quién pagó: applyPreapproval). El plan oculto de prueba siempre la tiene, para poder
+    // probar el circuito completo.
     let trial = false;
     try {
-      const refs = [...new Set([user.email, correoPagador])].map((e) => db.collection("ventra_trials").doc(trialKey(e)));
-      const used = (await db.getAll(...refs)).some((snap) => snap.exists);
+      const used = !!prev.trialDenied || (await db.collection("ventra_trials").doc(trialKey(user.email)).get()).exists;
       trial = plan === "prueba" || trialEligible(prev, used);
     } catch (err) {
       logger.warn(`Ventra: no se pudo revisar la prueba gratis de ${user.uid}`, err.message);
@@ -197,7 +207,7 @@ exports.createVentraSubscription = onRequest(
     if (!referral && refCode) {
       try {
         referral = await referrals.attachReferral(db, {
-          rawCode: refCode, invitedUid: user.uid, invitedAcc: prev, invitedEmails: [user.email, correoPagador], rubro: SIGNUP_RUBROS.has(rubro) ? rubro : null,
+          rawCode: refCode, invitedUid: user.uid, invitedAcc: prev, invitedEmails: [user.email, prev.mpEmail].filter(Boolean), rubro: SIGNUP_RUBROS.has(rubro) ? rubro : null,
         });
       } catch (err) {
         logger.warn(`Ventra: no se pudo anotar la invitación de ${user.uid}`, err.message);
@@ -206,32 +216,39 @@ exports.createVentraSubscription = onRequest(
     const trialDays = trial && referral && plan !== "prueba" ? REFERRAL_TRIAL_DAYS : TRIAL_DAYS;
 
     try {
-      const response = await preapproval.create({
-        body: {
-          reason: trial ? `Suscripción ${reasonName} (${trialDays} días gratis)` : `Suscripción ${reasonName}`,
-          external_reference: user.uid,
-          payer_email: correoPagador,
-          back_url: "https://ventra.store/cuenta.html",
-          auto_recurring: {
-            frequency: 1,
-            frequency_type: "months",
-            transaction_amount: amount,
-            currency_id: "ARS",
-            ...(trial ? trialDates(Date.now(), trialDays) : {}),
-          },
-          status: "pending",
-        },
-      });
+      const offer = subscriptionPlans.offerOf({ plan, amount, trialDays: trial ? trialDays : 0 });
+      let planId, initPoint;
+      if (subscriptionPlans.reusablePlan(prev, offer)) {
+        // Mismo pedido que hace un rato: el mismo link (si paga dos veces, el segundo se da de baja solo)
+        planId = prev.mpPlanId; initPoint = prev.mpPlanInitPoint;
+      } else {
+        const created = await subscriptionPlans.createPlan(accessToken, subscriptionPlans.planBody({
+          reason: trial ? `${reasonName} (${trialDays} días gratis)` : reasonName,
+          amount, trialDays: offer.trialDays, uid: user.uid,
+          backUrl: "https://ventra.store/cuenta.html?pago=1",
+        }));
+        planId = created.id; initPoint = created.initPoint;
+        await db.collection(subscriptionPlans.PLANS_COLLECTION).doc(planId).set({
+          uid: user.uid, plan, amount, trialDays: offer.trialDays, createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        // El link anterior que quedó sin pagar se apaga: si lo abre después, no se suscribe dos veces
+        if (prev.mpPlanId && prev.mpPlanId !== planId && (prev.status === "pending_payment" || prev.status === "trial_denied")) {
+          await subscriptionPlans.cancelPlan(accessToken, prev.mpPlanId);
+        }
+      }
 
       await db.collection("ventra_accounts").doc(user.uid).set({
         email: user.email,
-        mpEmail: correoPagador,
         plan,
         planName: planInfo.name,
         status: "pending_payment",
-        mpPreapprovalId: response.id,
-        // La prueba arranca cuando Mercado Pago autoriza la tarjeta (ver el webhook)
-        trialOffer: trial ? { preapprovalId: String(response.id), days: trialDays } : admin.firestore.FieldValue.delete(),
+        mpPlanId: planId,
+        mpPlanInitPoint: initPoint,
+        mpPlanOffer: offer,
+        mpPlanAt: subscriptionPlans.reusablePlan(prev, offer) ? prev.mpPlanAt : admin.firestore.FieldValue.serverTimestamp(),
+        trialDenied: admin.firestore.FieldValue.delete(),
+        // La prueba arranca cuando Mercado Pago autoriza la tarjeta (ver applyPreapproval)
+        trialOffer: trial ? { planId, days: trialDays } : admin.firestore.FieldValue.delete(),
         ...(referral && referral.referredCode ? referral : {}),
         // Solo si vino de una landing por rubro: un cambio de plan desde la home no lo borra
         ...(SIGNUP_RUBROS.has(rubro) ? { signupRubro: rubro } : {}),
@@ -241,10 +258,6 @@ exports.createVentraSubscription = onRequest(
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true });
 
-      // MP viene agregando `activation=true` al init_point desde agosto de 2026 y con
-      // ese parámetro el checkout abre "Esta página no existe" (bug abierto en su SDK).
-      // Se quita antes de mandárselo a la persona; sin él, el link abre normal.
-      const initPoint = String(response.init_point || "").replace(/([?&])activation=true&?/, "$1").replace(/[?&]$/, "");
       res.status(200).json({ initPoint, trialDays: trial ? trialDays : 0, referred: !!referral, amount });
     } catch (err) {
       logger.error("Ventra: error creando la suscripción:", err);
@@ -301,11 +314,9 @@ exports.changeVentraPlan = onRequest({ cors: VENTRA_ORIGINS, secrets: [VENTRA_MP
     // Cuenta que paga un grupo de comercios: el monto sigue siendo el del grupo
     const group = acc.groupId ? await storeGroups.groupOf(db, user.uid).catch(() => null) : null;
     const amount = storeGroups.subscriptionAmount(planInfo.amount, group, user.uid);
-    const preapproval = mpPreApproval(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim());
-    await preapproval.update({
-      id: acc.mpPreapprovalId,
-      body: { reason: `Suscripción ${planInfo.name}${amount !== planInfo.amount && group ? ` · ${group.members.length} comercios` : ""}`, auto_recurring: { transaction_amount: amount, currency_id: "ARS" } },
-    });
+    const where = await subscriptionPlans.updateAmount(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim(), acc, amount,
+      `Suscripción ${planInfo.name}${amount !== planInfo.amount && group ? ` · ${group.members.length} comercios` : ""}`);
+    if (where === "plan") logger.warn(`Ventra: el monto de ${user.uid} se cambió en su plan de MP (la suscripción no lo aceptó)`);
     await ref.set({
       plan, planName: planInfo.name,
       planChanges: admin.firestore.FieldValue.arrayUnion({ from: acc.plan || null, to: plan, at: new Date().toISOString() }),
@@ -340,6 +351,8 @@ exports.cancelVentraSubscription = onRequest({ cors: VENTRA_ORIGINS, secrets: [V
       return res.status(502).json({ error: "Mercado Pago no respondió. Probá de nuevo en un momento o escribinos por WhatsApp." });
     }
   }
+  // Su plan de MP también: con ese link ya no se puede volver a suscribir (ni repetir la prueba gratis)
+  if (acc.mpPlanId) await subscriptionPlans.cancelPlan(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim(), acc.mpPlanId);
   await ref.set({
     status: "cancelled",
     cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -379,46 +392,7 @@ exports.ventraMercadopagoWebhook = onRequest({ secrets: [VENTRA_MP_ACCESS_TOKEN,
 
   try {
     if (type === "subscription_preapproval" && id) {
-      const preapproval = mpPreApproval(accessToken);
-      const sub = await preapproval.get({ id });
-      const uid = sub.external_reference;
-      if (uid) {
-        const ref = db.collection("ventra_accounts").doc(uid);
-        let trialStarted = null; // cuenta con la que arrancó la prueba, para avisarle a Meta
-        await db.runTransaction(async (tx) => {
-          trialStarted = null;
-          const acc = (await tx.get(ref)).data() || {};
-          const upd = {
-            status: sub.status === "authorized" ? "active" : sub.status,
-            mpPreapprovalId: id,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          };
-          // Tarjeta autorizada con prueba gratis: Ventra anda desde ya hasta el primer cobro
-          const offer = acc.trialOffer;
-          if (sub.status === "authorized" && offer && offer.preapprovalId === String(id) && !acc.trialStartedAt) {
-            const end = trialEnd(sub, Date.now(), Number(offer.days) || TRIAL_DAYS);
-            const endTs = admin.firestore.Timestamp.fromDate(end);
-            const cur = acc.paidUntil ? acc.paidUntil.toDate() : null;
-            if (!cur || cur < end) upd.paidUntil = endTs;
-            Object.assign(upd, { trialStartedAt: admin.firestore.FieldValue.serverTimestamp(), trialEndsAt: endTs, trialUsed: true, trialOffer: admin.firestore.FieldValue.delete() });
-            for (const e of new Set([acc.email, acc.mpEmail, sub.payer_email].filter(Boolean))) {
-              tx.set(db.collection("ventra_trials").doc(trialKey(e)), { uid, at: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
-            }
-            logger.info(`Ventra: cuenta ${uid} empieza la prueba gratis hasta ${end.toISOString()}`);
-            trialStarted = acc;
-          }
-          // Baja hecha desde Mercado Pago: queda anotada igual que la del botón de Mi cuenta
-          if (sub.status === "cancelled" && acc.status !== "cancelled" && !acc.cancelledAt) {
-            upd.cancelledAt = admin.firestore.FieldValue.serverTimestamp();
-            upd.cancelledFrom = "mercadopago";
-          }
-          tx.set(ref, upd, { merge: true });
-        });
-        logger.info(`Ventra: cuenta ${uid} -> ${sub.status}`);
-        if (trialStarted) {
-          await metaCapi.send({ token: META_CAPI_TOKEN.value(), eventName: "StartTrial", eventId: `trial-${id}`, uid, acc: trialStarted });
-        }
-      }
+      await applyPreapproval(String(id), accessToken, META_CAPI_TOKEN.value());
     } else if (type === "subscription_authorized_payment" && id) {
       await creditAuthorizedPayment(String(id), accessToken);
     }
@@ -428,6 +402,110 @@ exports.ventraMercadopagoWebhook = onRequest({ secrets: [VENTRA_MP_ACCESS_TOKEN,
 
   res.status(200).send("OK");
 });
+
+/**
+ * Anota en la cuenta el estado real de una suscripción de Mercado Pago (aviso del webhook, el
+ * control de cada hora o un segundo intento de pago). La cuenta sale del external_reference
+ * (suscripciones viejas, con correo) o del plan de la cuenta (ver subscription-plans.js).
+ *  - Una segunda suscripción autorizada mientras la primera cobra se da de baja sola.
+ *  - La prueba gratis es una por cuenta de Mercado Pago: si esa cuenta ya la usó en otro comercio,
+ *    la suscripción se da de baja y la cuenta queda para suscribirse sin prueba.
+ * Devuelve { uid, action } o null si la suscripción no es de ninguna cuenta.
+ */
+async function applyPreapproval(id, accessToken, metaToken) {
+  const preapproval = mpPreApproval(accessToken);
+  const sub = await preapproval.get({ id });
+  const uid = await subscriptionPlans.uidOfSubscription(db, sub);
+  if (!uid) {
+    logger.info(`Ventra: suscripción ${id} (${sub.status}) sin cuenta de Ventra`);
+    return null;
+  }
+  const ref = db.collection("ventra_accounts").doc(uid);
+  const before = (await ref.get()).data() || {};
+  // La que tiene la cuenta es otra: hace falta saber si sigue cobrando
+  let currentLive = null;
+  if (before.mpPreapprovalId && String(before.mpPreapprovalId) !== id && sub.status === "authorized") {
+    const cur = await preapproval.get({ id: before.mpPreapprovalId }).catch(() => null);
+    currentLive = cur ? cur.status : null;
+  }
+  const first = subscriptionPlans.subscriptionAction(before, id, sub.status, currentLive);
+  if (first === "duplicate") {
+    await preapproval.update({ id, body: { status: "cancelled" } })
+      .catch((err) => logger.error(`Ventra: no se pudo dar de baja la suscripción repetida ${id} de ${uid}`, err));
+    await ref.set({
+      mpIgnored: admin.firestore.FieldValue.arrayUnion(id),
+      duplicateSubscriptions: admin.firestore.FieldValue.arrayUnion({ id, at: new Date().toISOString() }),
+    }, { merge: true });
+    logger.warn(`Ventra: ${uid} se suscribió dos veces; la suscripción ${id} se dio de baja sola (sigue ${before.mpPreapprovalId})`);
+    return { uid, action: "duplicate" };
+  }
+  if (first === "ignore") {
+    logger.info(`Ventra: aviso de la suscripción ${id} (${sub.status}) de ${uid} ignorado: la cuenta usa ${before.mpPreapprovalId || "otra"}`);
+    return { uid, action: "ignore" };
+  }
+
+  const payerKey = subscriptionPlans.payerTrialId(sub.payer_id);
+  const payerTrialRef = payerKey ? db.collection("ventra_trials").doc(trialKey(payerKey)) : null;
+  let trialStarted = null; // cuenta con la que arrancó la prueba, para avisarle a Meta
+  let trialDenied = false;
+  let action = "apply";
+  await db.runTransaction(async (tx) => {
+    trialStarted = null; trialDenied = false;
+    const acc = (await tx.get(ref)).data() || {};
+    const payerTrial = payerTrialRef ? await tx.get(payerTrialRef) : null;
+    action = subscriptionPlans.subscriptionAction(acc, id, sub.status, currentLive);
+    if (action !== "apply") return;
+    const upd = {
+      status: sub.status === "authorized" ? "active" : sub.status === "pending" ? "pending_payment" : sub.status,
+      mpPreapprovalId: id,
+      ...(sub.payer_id ? { mpPayerId: String(sub.payer_id) } : {}),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    // Tarjeta autorizada con prueba gratis: Ventra anda desde ya hasta el primer cobro
+    const offer = acc.trialOffer;
+    if (sub.status === "authorized" && subscriptionPlans.offerMatches(offer, id, sub) && !acc.trialStartedAt) {
+      // Esa cuenta de Mercado Pago ya usó la prueba en otro comercio (el plan oculto de prueba no cuenta)
+      if (acc.plan !== "prueba" && payerTrial && payerTrial.exists && payerTrial.data().uid !== uid) {
+        trialDenied = true;
+        tx.set(ref, {
+          status: "trial_denied", trialDenied: true, trialUsed: true,
+          trialOffer: admin.firestore.FieldValue.delete(),
+          mpIgnored: admin.firestore.FieldValue.arrayUnion(id),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        return;
+      }
+      const end = trialEnd(sub, Date.now(), Number(offer.days) || TRIAL_DAYS);
+      const endTs = admin.firestore.Timestamp.fromDate(end);
+      const cur = acc.paidUntil ? acc.paidUntil.toDate() : null;
+      if (!cur || cur < end) upd.paidUntil = endTs;
+      Object.assign(upd, { trialStartedAt: admin.firestore.FieldValue.serverTimestamp(), trialEndsAt: endTs, trialUsed: true, trialOffer: admin.firestore.FieldValue.delete() });
+      for (const e of new Set([acc.email, acc.mpEmail, sub.payer_email].filter(Boolean))) {
+        tx.set(db.collection("ventra_trials").doc(trialKey(e)), { uid, at: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
+      if (payerTrialRef && acc.plan !== "prueba") tx.set(payerTrialRef, { uid, at: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      logger.info(`Ventra: cuenta ${uid} empieza la prueba gratis hasta ${end.toISOString()}`);
+      trialStarted = acc;
+    }
+    // Baja hecha desde Mercado Pago: queda anotada igual que la del botón de Mi cuenta
+    if (sub.status === "cancelled" && acc.status !== "cancelled" && !acc.cancelledAt) {
+      upd.cancelledAt = admin.firestore.FieldValue.serverTimestamp();
+      upd.cancelledFrom = "mercadopago";
+    }
+    tx.set(ref, upd, { merge: true });
+  });
+  if (trialDenied) {
+    await preapproval.update({ id, body: { status: "cancelled" } })
+      .catch((err) => logger.error(`Ventra: no se pudo dar de baja la suscripción ${id} sin prueba de ${uid}`, err));
+    logger.warn(`Ventra: ${uid} pagó con una cuenta de MP que ya usó la prueba gratis: suscripción ${id} dada de baja`);
+    return { uid, action: "trial_denied" };
+  }
+  logger.info(`Ventra: cuenta ${uid} -> ${sub.status} (${action})`);
+  if (trialStarted && metaToken) {
+    await metaCapi.send({ token: metaToken, eventName: "StartTrial", eventId: `trial-${id}`, uid, acc: trialStarted });
+  }
+  return { uid, action };
+}
 
 // Aviso "payment": si el pago es de una suscripción de Ventra (cobrado con la cuenta de Ventra),
 // acredita los cobros aprobados de esa suscripción y devuelve true. Un pago de un comercio no se
@@ -473,6 +551,25 @@ exports.ventraSubscriptionReconcile = require("firebase-functions/v2/scheduler")
         logger.warn(`Ventra: no se pudieron revisar los cobros de ${doc.id}`, err.message);
       }
     }
+    // Altas con el link del plan que pagaron y cuyo aviso de Mercado Pago no llegó: se buscan las
+    // suscripciones de su plan (los primeros 3 días, después el link ya no se reusa)
+    const pending = await db.collection("ventra_accounts").where("status", "==", "pending_payment").get();
+    let adopted = 0;
+    for (const doc of pending.docs) {
+      const acc = doc.data();
+      const at = acc.mpPlanAt && acc.mpPlanAt.toMillis ? acc.mpPlanAt.toMillis() : 0;
+      if (!acc.mpPlanId || Date.now() - at > subscriptionPlans.REUSE_MS) continue;
+      try {
+        const live = await subscriptionPlans.liveSubscriptionOfPlan(accessToken, acc.mpPlanId);
+        if (live) {
+          const r = await applyPreapproval(String(live.id), accessToken, META_CAPI_TOKEN.value());
+          if (r && r.action === "apply") { adopted++; logger.warn(`Ventra: ${doc.id} se suscribió y el aviso de MP no había llegado (${live.id})`); }
+        }
+      } catch (err) {
+        logger.warn(`Ventra: no se pudo revisar el plan de ${doc.id}`, err.message);
+      }
+    }
+    if (adopted) logger.warn(`Ventra: ${adopted} alta(s) anotadas sin aviso de MP`);
     if (extra.size) await cfgRef.set({ uids: [], lastManualRunAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
     if (credited.length) logger.warn(`Ventra: cobros de suscripción acreditados sin aviso de MP: ${credited.join(" | ")}`);
     logger.info(`Ventra: control de cobros de suscripciones, ${checked} cuentas revisadas, ${credited.length} con cobros nuevos`);
@@ -492,8 +589,9 @@ async function creditAuthorizedPayment(authorizedPaymentId, accessToken) {
     // Rechazado: queda anotado para avisarle al cliente por mail (ventraPaymentIssueEmail), una vez por cobro
     if (paymentStatus === "rejected" && ap.preapproval_id) {
       const sub = await mpPreApproval(accessToken).get({ id: ap.preapproval_id }).catch(() => null);
-      if (sub && sub.external_reference) {
-        await db.collection("ventra_accounts").doc(sub.external_reference).collection("payment_issues").doc(String(authorizedPaymentId)).create({
+      const issueUid = sub ? await subscriptionPlans.uidOfSubscription(db, sub).catch(() => null) : null;
+      if (issueUid) {
+        await db.collection("ventra_accounts").doc(issueUid).collection("payment_issues").doc(String(authorizedPaymentId)).create({
           status: paymentStatus, detail: (ap.payment && ap.payment.status_detail) || null, amount: ap.transaction_amount || null,
           at: admin.firestore.FieldValue.serverTimestamp(),
         }).catch(() => {}); // ya existía: MP avisa varias veces el mismo cobro
@@ -504,7 +602,8 @@ async function creditAuthorizedPayment(authorizedPaymentId, accessToken) {
 
   const preapproval = mpPreApproval(accessToken);
   const sub = await preapproval.get({ id: ap.preapproval_id });
-  const uid = sub.external_reference;
+  // Suscripciones viejas: external_reference; las del plan de cada cuenta: ventra_mp_plans
+  const uid = await subscriptionPlans.uidOfSubscription(db, sub);
   if (!uid) return;
 
   const accountRef = db.collection("ventra_accounts").doc(uid);
@@ -2176,7 +2275,7 @@ exports.ventraAdmin = onRequest(
               const payer = (await db.collection("ventra_accounts").doc(g.payerUid).get()).data() || {};
               if (payer.mpPreapprovalId && payer.status === "active") {
                 try {
-                  await mpPreApproval(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim()).update({ id: payer.mpPreapprovalId, body: { auto_recurring: { transaction_amount: g.price, currency_id: "ARS" } } });
+                  await subscriptionPlans.updateAmount(String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim(), payer, g.price);
                   mp = "updated";
                 } catch (e) {
                   logger.error("Ventra grupos: Mercado Pago no aceptó el precio nuevo", gid, e);
