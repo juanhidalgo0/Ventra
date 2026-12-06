@@ -586,7 +586,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
     // Promociones y Combos de la caja (go-promos.ts). Los combos van últimos: GO ya tiene lo que incluyen
     const promos = promosForGo(await this.activePromos(), all);
     for (const c of promos.combos) {
-      const dataFp = fp([c.name, c.price, c.regular, c.items, syncStock ? c.stock : '']);
+      const dataFp = fp([c.name, c.price, c.regular, c.items, syncStock ? c.stock : '', Math.round(Math.log2(c.sold + 1) * 2)]);
       if (sentMap.get(c.id)?.data_fp !== dataFp) changed.push({ r: { id: c.id }, dataFp, imageFp: null, withImage: false, combo: c });
     }
     const offersFp = fp([l.comercio_id, promos.offers]);
@@ -604,8 +604,8 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
         const upserts: any[] = [];
         for (const c of batch) {
           if (c.combo) {
-            const { id, name, price, items, regular, stock } = c.combo;
-            upserts.push({ ventraId: id, name, price, combo: { items, regular }, ...(syncStock ? { stock } : {}) });
+            const { id, name, price, items, regular, stock, sold } = c.combo;
+            upserts.push({ ventraId: id, name, price, sold, combo: { items, regular }, ...(syncStock ? { stock } : {}) });
             continue;
           }
           let image: string | undefined;

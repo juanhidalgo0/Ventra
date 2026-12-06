@@ -9,7 +9,7 @@
  */
 export const PROMO_PREFIX = 'promo:';
 
-export type GoCombo = { id: string; name: string; price: number; regular: number; stock: number; items: { ventraId: string; qty: number; name: string; price: number }[] };
+export type GoCombo = { id: string; name: string; price: number; regular: number; stock: number; /** Veces que se vendió en la caja: GO muestra primero los más vendidos */ sold: number; items: { ventraId: string; qty: number; name: string; price: number }[] };
 export type GoOffer = { id: string; name: string; type: '2x1' | 'percentage'; value: number | null; ventraIds: string[] };
 export type GoPromoState = { id: string; name: string; inGo: boolean; reason: string };
 type Row = { id: string; name: string; sale_price: any; stock: any; unlimited_stock: any; published: boolean };
@@ -52,6 +52,8 @@ export function promosForGo(promos: any[], rows: Row[], now = Date.now()) {
       if (Math.floor(left / units) <= 0) { state.reason = 'Se agotó el cupo de la promo'; continue; }
       combos.push({
         id: PROMO_PREFIX + pr.id, name: state.name, price, stock: times,
+        // La caja cuenta las unidades vendidas con la promo (3 por cada Fernet + 2 Cocas)
+        sold: Math.round(num(pr.soldStock) / units),
         regular: parts.reduce((s, p) => s + num(p.r!.sale_price) * p.q, 0),
         items: parts.map((p) => ({ ventraId: p.id, qty: p.q, name: p.r!.name, price: num(p.r!.sale_price) })),
       });

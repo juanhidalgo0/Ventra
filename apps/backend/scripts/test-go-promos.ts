@@ -108,6 +108,15 @@ async function main() {
     assert.strictEqual(all.length, 1);
     assert.strictEqual(all[0].price, 33000);
   });
+  await t('las veces que se vendió llegan a GO (sin reenviar en cada venta)', async () => {
+    await prisma.promotion.update({ where: { id: p1.id }, data: { soldStock: 270 } });
+    await go.reconcile();
+    assert.strictEqual((await combos())[0].popularity, 90);
+    calls.length = 0;
+    await prisma.promotion.update({ where: { id: p1.id }, data: { soldStock: 273 } });
+    await go.reconcile();
+    assert.strictEqual(calls.length, 0);
+  });
   await t('oculto desde el panel de GO, la caja no lo vuelve a mostrar', async () => {
     const [c] = await combos();
     await col.doc(c.id).update({ hiddenInGo: true, isAvailable: false });
