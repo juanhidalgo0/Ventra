@@ -1,16 +1,19 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as admin from 'firebase-admin';
 import * as path from 'path';
 import * as fs from 'fs';
-import { Jimp } from 'jimp';
 import { PrismaService } from '../../database/prisma.service';
 import { EventsGateway } from '../../websockets/events.gateway';
 import { GoService } from '../go/go.service';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const Jimp = lazyModule<typeof import('jimp').Jimp>(() => require('jimp').Jimp);
+const admin = lazyModule<typeof import('firebase-admin')>(() => require('firebase-admin'));
 
 @Injectable()
 export class FirebaseSyncService implements OnModuleInit {
-  private firestore: admin.firestore.Firestore | null = null;
+  private firestore: import('firebase-admin').firestore.Firestore | null = null;
   private isInitialized = false;
   private comercioId = '';
   private categoryCache: { [key: string]: string } = {};
@@ -657,7 +660,7 @@ export class FirebaseSyncService implements OnModuleInit {
       if (snapshot.empty) return 0;
       
       const allowedSet = new Set(allowedBarcodes);
-      const docsToDelete: admin.firestore.DocumentReference[] = [];
+      const docsToDelete: import('firebase-admin').firestore.DocumentReference[] = [];
       
       snapshot.docs.forEach(doc => {
         const data = doc.data();

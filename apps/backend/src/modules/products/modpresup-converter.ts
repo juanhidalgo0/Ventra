@@ -1,5 +1,8 @@
-import MDBReader from 'mdb-reader';
 import { computeCost, round2 } from './ventra-format';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesada: se carga la primera vez que se usa
+const MDBReader = lazyModule<typeof import('mdb-reader').default>(() => require('mdb-reader').default);
 
 /**
  * Convierte la base de productos de modpresup (Access .mdb, normalmente

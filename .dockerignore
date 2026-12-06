@@ -1,65 +1,45 @@
-# Anything not listed here gets uploaded to the remote builder on every deploy.
-# Be explicit and generous — a slow deploy is annoying, a leaked credential or
-# customer database backup sent to a third-party build service is not.
+# LISTA BLANCA: al armado de fly (Dockerfile y Dockerfile.cloud) solo viaja lo que está
+# abajo con "!". Todo lo demás queda afuera, también lo que se agregue mañana a la raíz:
+# bases de comercios (backups-recuperados), la llave de licencias, .env, secretos de la
+# caja de prueba (apps/backend/ventra-*.json), fotos de boletas, docs, worktrees…
+# Si un Dockerfile empieza a copiar algo nuevo, agregalo acá con "!".
+*
 
-node_modules
+!package.json
+
+!apps/backend/package.json
+!apps/backend/package-lock.json
+!apps/backend/tsconfig.json
+!apps/backend/nest-cli.json
+!apps/backend/src
+!apps/backend/prisma/schema.prisma
+!apps/backend/prisma/seed.ts
+!apps/backend/prisma/migrations
+
+!apps/frontend/package.json
+!apps/frontend/package-lock.json
+!apps/frontend/index.html
+!apps/frontend/tsconfig.json
+!apps/frontend/vite.config.ts
+!apps/frontend/tailwind.config.js
+!apps/frontend/postcss.config.js
+!apps/frontend/src
+!apps/frontend/public
+
+# La vista del cliente trae la página pública de la tienda (import ?raw)
+!firebase/tienda/index.html
+
+!apps/cloud-host
+
+# Aunque estén dentro de una carpeta permitida, nunca
 **/node_modules
-dist
 **/dist
-apps/desktop
-src-tauri
-*.rar
-*.dll
-*.DBF
-.git
-
-# Backend: local runtime data, secrets, backups, and dev scratch files —
-# none of this belongs in a build context. Backups alone were ~2.8GB and
-# the single biggest reason the last deploy's context upload took 35+ minutes.
-apps/backend/backups
-apps/backend/uploads
-apps/backend/scratch
-apps/backend/test_dist
-apps/backend/*.db
-apps/backend/*.db-journal
-apps/backend/*.db-wal
-apps/backend/*.db-shm
-apps/backend/prisma/*.db
-apps/backend/prisma/*.db-journal
-apps/backend/prisma/*.db-wal
-apps/backend/prisma/*.db-shm
-apps/backend/prisma/terminals.json
-apps/backend/*.log
-apps/backend/.env
-apps/backend/.env.*
-apps/backend/firebase-credentials.json
-apps/backend/godelivery_comercio_id.txt
-apps/backend/tsconfig.tsbuildinfo
-apps/backend/test_*.js
-apps/backend/scratch_*.js
-apps/backend/inspect_*.js
-apps/backend/check_*.js
-apps/backend/merge_*.js
-apps/backend/compress_*.js
-apps/backend/query-*.js
-apps/backend/import_debug.log
-
-# Frontend: build cache
-apps/frontend/tsconfig.tsbuildinfo
-
-# Root-level secrets and scratch — never needed by the image.
-PASSWORDS.txt
-updaterPASSWORD.txt
-github-recovery-codes.txt
-reset.txt
-*.key
-*.key.pub
-errores
-scratch
-app-error.txt
-release-token.txt
-*-token.txt
-apps/backend/_backups-dev
-marketing
-*.jpeg
-VentraLOGO.png
+**/*.db
+**/*.db-*
+**/*.log
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.bak
+apps/cloud-host/*.test.cjs

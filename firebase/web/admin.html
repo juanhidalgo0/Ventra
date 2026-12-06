@@ -1032,7 +1032,30 @@
       else if (!n.ok) card('bad', 'Base en la nube (Neon)', 'No responde: ' + esc(n.error));
       else { var p = 100 * n.bytes / n.limitBytes; card(p > 90 ? 'bad' : p > 70 ? 'warn' : '', 'Base en la nube (Neon)', mb(n.bytes) + ' de ' + mb(n.limitBytes) + ' (' + Math.round(p) + '%)', p); }
       var h = s.cloudHost;
-      if (h) card(h.ok ? '' : 'bad', 'Cajas en la nube (fly.io)', h.ok ? 'Funcionando · ' + h.openBoxes + (h.openBoxes === 1 ? ' caja abierta' : ' cajas abiertas') : 'No responde: ' + esc(h.error));
+      // Una máquina: si se llena la memoria, se caen todas sus cajas juntas
+      var hostCard = function(name, x, extra){
+        var hm = x.memory, hd = x.disk;
+        var memPct = hm ? hm.usadaPct : null, diskPct = hd ? hd.usadoPct : null;
+        var worst = Math.max(memPct || 0, diskPct || 0);
+        var lvl = x.refused || worst >= 85 ? 'bad' : worst >= 75 ? 'warn' : '';
+        var det = (extra || '') + int(x.openBoxes) + (x.openBoxes === 1 ? ' caja abierta' : ' cajas abiertas') + (x.maxBoxes ? ' (tope ' + x.maxBoxes + ')' : '');
+        if (hm) det += ' · memoria ' + memPct + '% (' + int(hm.libreMB) + ' MB libres de ' + int(hm.totalMB) + ')';
+        if (hd) det += ' · disco ' + diskPct + '% (' + int(hd.libreMB) + ' MB libres)';
+        if (x.refused) det += ' · <b>' + x.refused + ' no pudieron abrir por falta de memoria</b>';
+        if (x.evicted) det += ' · ' + x.evicted + ' apagadas antes de tiempo para hacer lugar';
+        card(lvl, name, det, hm ? memPct : null);
+      };
+      if (h && !h.ok) card('bad', 'Cajas en la nube (fly.io)', 'No responde: ' + esc(h.error));
+      else if (h && h.machines && h.machines.length) {
+        // Varias máquinas (cada comercio vive en una): una tarjeta por máquina
+        if (h.webError) card('bad', 'Cajas en la nube (fly.io)', 'web.ventra.store no responde: ' + esc(h.webError));
+        h.machines.forEach(function(m){
+          var name = 'Caja web · máquina ' + esc(m.id) + (m.region ? ' (' + esc(m.region) + ')' : '') + (m.draining ? ' · achicando' : '');
+          if (!m.alive) return card('bad', name, 'Sin pulso desde ' + ago(new Date(m.lastBeat).toISOString()) + '. Sus ' + int(m.homes) + ' comercios se pasan solos a otra máquina al próximo pedido.');
+          hostCard(name, m, int(m.homes) + (m.homes === 1 ? ' comercio vive acá · ' : ' comercios viven acá · '));
+        });
+      }
+      else if (h) hostCard('Cajas en la nube (fly.io)', h);
       var b = s.backup;
       if (b) card(b.ok ? '' : 'bad', 'Copia de seguridad nocturna', b.ok ? 'Última ' + ago(b.at) + ' · ' + mb(b.bytes) + ' · ' + b.count + ' guardadas' : esc(b.error));
       var f = s.firestore;
@@ -2357,7 +2380,10 @@
         accounts: accounts,
         system: {
           neon: { ok:true, bytes: 318 * 1048576, limitBytes: 512 * 1048576 },
-          cloudHost: { ok:true, openBoxes: 1 },
+          cloudHost: { ok:true, openBoxes: 6, maxBoxes: 7, memory: { totalMB: 1985, libreMB: 452, usadaPct: 77 }, disk: { totalMB: 2950, libreMB: 1780, usadoPct: 40 }, refused: 0, evicted: 2, machines: [
+            { id: '3d8d9e1f2a7b48', region: 'gru', alive: true, homes: 41, openBoxes: 6, maxBoxes: 7, memory: { totalMB: 1985, libreMB: 452, usadaPct: 77 }, disk: { totalMB: 2950, libreMB: 1780, usadoPct: 40 }, refused: 0, evicted: 2 },
+            { id: '9080e4ea1c3d27', region: 'gru', alive: true, homes: 18, openBoxes: 2, maxBoxes: 7, memory: { totalMB: 1985, libreMB: 1410, usadaPct: 29 }, disk: { totalMB: 2950, libreMB: 2600, usadoPct: 12 }, refused: 0, evicted: 0 },
+          ] },
           backup: { ok:true, at: iso(now - 7 * 3600000), bytes: 41 * 1048576, count: 30 },
           firestore: { ok:true },
           staleDevices: 1,

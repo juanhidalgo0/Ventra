@@ -1,4 +1,7 @@
-import * as XLSX from 'xlsx';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const XLSX = lazyModule<typeof import('xlsx')>(() => require('xlsx'));
 
 /**
  * Formato propio de Ventra para importar/exportar productos (.xlsx).
@@ -252,7 +255,7 @@ const textCell = (val: any): string | null => {
 };
 
 export function parseVentraWorkbook(buffer: Buffer): ParseResult {
-  let wb: XLSX.WorkBook;
+  let wb: import('xlsx').WorkBook;
   try {
     wb = XLSX.read(buffer, { type: 'buffer', raw: false, cellText: false });
   } catch {

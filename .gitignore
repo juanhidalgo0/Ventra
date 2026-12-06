@@ -59,6 +59,9 @@ apps/backend/_backups-dev/
 apps/backend/uploads/
 apps/backend/ventra-notify.json
 apps/backend/ventra-sync-status.json
+# Todo lo que la caja de prueba escribe en su carpeta: fotos de boletas, rastro del POS, colas, secretos
+apps/backend/ventra-*/
+apps/backend/ventra-*.json
 apps/backend/scratch/
 apps/backend/scratch_*.js
 apps/backend/test_db.js

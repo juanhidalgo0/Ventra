@@ -24,6 +24,8 @@
 // A mano: node scripts/archivar-nube.js (modo prueba) / --ejecutar
 // ═══════════════════════════════════════════════════
 const zlib = require("zlib");
+const gzipAsync = require("util").promisify(zlib.gzip);
+const gunzipAsync = require("util").promisify(zlib.gunzip);
 const crypto = require("crypto");
 const { run, oldExpr, ARCHIVE_TABLES } = require("./sync");
 
@@ -170,12 +172,13 @@ async function read(sql, bucket, tenantId, id) {
   const [a] = await run(sql, `SELECT path FROM sync_archives WHERE tenant_id = $1 AND id = $2`, [tenantId, String(id || "")]);
   if (!a) return null;
   const [buf] = await bucket.file(a.path).download({ decompress: false });
-  const file = JSON.parse(zlib.gunzipSync(buf).toString("utf8"));
+  // Sin bloquear: ventraSync atiende muchos pedidos a la vez en la misma instancia
+  const file = JSON.parse((await gunzipAsync(buf)).toString("utf8"));
   const rows = file.rows || [];
   const live = await run(sql, `SELECT tbl || '|' || id AS k FROM sync_rows WHERE tenant_id = $1
     AND (tbl, id) IN (SELECT * FROM unnest($2::text[], $3::text[]))`, [tenantId, rows.map((r) => r.t), rows.map((r) => r.id)]);
   const inNeon = new Set(live.map((r) => r.k));
-  return zlib.gzipSync(JSON.stringify({ ok: true, month: file.month, rows: rows.filter((r) => !inNeon.has(`${r.t}|${r.id}`)) }));
+  return gzipAsync(JSON.stringify({ ok: true, month: file.month, rows: rows.filter((r) => !inNeon.has(`${r.t}|${r.id}`)) }));
 }
 
 /** Bajas de las tablas que se archivan, para aplicarlas después de los archivos (de a tandas). */

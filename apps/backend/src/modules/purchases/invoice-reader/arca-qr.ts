@@ -1,6 +1,8 @@
-import { Jimp } from 'jimp';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const jsQR = require('jsqr');
+import { lazyModule } from '../../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const Jimp = lazyModule<typeof import('jimp').Jimp>(() => require('jimp').Jimp);
+const jsQR = lazyModule<any>(() => require('jsqr'));
 
 /**
  * QR de la factura electrónica de ARCA (plan-boletas-ia.md, tanda 1.4).

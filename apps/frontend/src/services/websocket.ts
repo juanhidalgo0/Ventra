@@ -9,8 +9,11 @@ function currentToken(): string {
 class WebSocketService {
   private socket: Socket | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Pestaña de la caja web dormida (services/webSleep): no se conecta hasta que alguien vuelva */
+  private paused = false;
 
   connect() {
+    if (this.paused) return;
     if (this.socket) {
       // Ya existe (por ejemplo, rechazado antes de iniciar sesión): se reintenta con el token
       // actual sin perder los oyentes que ya tiene registrados
@@ -53,11 +56,14 @@ class WebSocketService {
       clearTimeout(this.retryTimer);
       this.retryTimer = setTimeout(async () => {
         await import('./api').then(({ default: api }) => api.get('/auth/me', { silent: true } as any)).catch(() => {});
-        if (this.socket === socket && !socket.connected) socket.connect();
+        if (this.socket === socket && !socket.connected && !this.paused) socket.connect();
       }, 5000);
     });
   }
 
+  /** Corta la conexión sin perder los oyentes registrados */
+  pause() { this.paused = true; clearTimeout(this.retryTimer); this.socket?.disconnect(); }
+  resume() { if (!this.paused) return; this.paused = false; if (this.socket || currentToken()) this.connect(); }
   disconnect() { clearTimeout(this.retryTimer); this.socket?.disconnect(); this.socket = null; }
   on(event: string, callback: (...args: any[]) => void) { this.socket?.on(event, callback); }
   off(event: string, callback?: (...args: any[]) => void) { this.socket?.off(event, callback); }

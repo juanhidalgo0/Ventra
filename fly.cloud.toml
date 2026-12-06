@@ -1,6 +1,8 @@
 # Ventra en la web (cajas en la nube). Separado de la demo (fly.toml).
 app = 'ventra-cloud'
 primary_region = 'gru'
+# Red de seguridad gratis: si un pico pasa la memoria, usa disco un rato en vez de cerrar cajas
+swap_size_mb = 1024
 
 [build]
   dockerfile = 'Dockerfile.cloud'
@@ -16,9 +18,12 @@ primary_region = 'gru'
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = 'suspend'
+  # Varias máquinas (apps/cloud-host/router.js): cada comercio vive en una y fly no puede apagarla
+  # por su cuenta (sus cajas, las que publican en GO y el bot del dueño se cortarían). Para sumar
+  # capacidad: fly scale count N -c fly.cloud.toml. Para sacar una, primero "draining" (docs/plan-escalar.md).
+  auto_stop_machines = 'off'
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
 
   [http_service.concurrency]
     type = 'connections'

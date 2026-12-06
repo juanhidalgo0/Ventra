@@ -1,8 +1,11 @@
 import { BadRequestException, HttpException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import axios from 'axios';
-import { Jimp } from 'jimp';
 import { PrismaService } from '../../database/prisma.service';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const Jimp = lazyModule<typeof import('jimp').Jimp>(() => require('jimp').Jimp);
 
 const FUNCTIONS_URL = process.env.VENTRA_FUNCTIONS_URL || 'https://us-central1-ventra-9cba5.cloudfunctions.net';
 

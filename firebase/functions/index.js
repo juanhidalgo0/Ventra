@@ -15,6 +15,7 @@ const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const zlib = require("zlib");
+const gzipAsync = require("util").promisify(zlib.gzip);
 // El SDK de Mercado Pago pesa: se carga recién en las funciones de suscripción, no al arrancar todas
 const mpPreApproval = (accessToken) => { const { MercadoPagoConfig, PreApproval } = require("mercadopago"); return new PreApproval(new MercadoPagoConfig({ accessToken })); };
 const { GRACE_DAYS, nextPaidUntil, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, trialEligible, trialEnd, trialKey } = require("./subscription-rules");
@@ -1004,7 +1005,7 @@ async function deviceTenant(deviceId, deviceSecret) {
     deviceCache.delete(id);
     return null;
   }
-  if (deviceCache.size > 5000) deviceCache.clear();
+  if (deviceCache.size > 5000) { deviceCache.clear(); deviceKind.clear(); }
   deviceCache.set(id, { at: Date.now(), secretHash: hash, uid: device.data().uid, kind: device.data().kind || "pc" });
   deviceKind.set(id, device.data().kind || "pc");
   return device.data().uid;
@@ -1013,6 +1014,9 @@ async function deviceTenant(deviceId, deviceSecret) {
 const imagePath = (uid, productId) => `tenants/${uid}/products/${String(productId).replace(/[^A-Za-z0-9_-]/g, "_")}`;
 
 exports.ventraSync = onRequest(
+  // Firebase le da 1 CPU y 80 pedidos a la vez por instancia sin pedirlo (hasta 1.600 en total con 20): cada
+  // instancia atiende muchos pedidos JUNTOS. Nada compartido entre pedidos se puede pisar (cachés por equipo y el
+  // contador de uso) y lo pesado va asincrónico. Prueba: firebase/test/sync-concurrency.test.cjs.
   { cors: true, secrets: [NEON_DATABASE_URL], memory: "512MiB", timeoutSeconds: 120, maxInstances: 20 },
   async (req, res) => {
     if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
@@ -1137,7 +1141,8 @@ exports.ventraSync = onRequest(
       if (json.length > 64 * 1024 && /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""))) {
         res.set("Content-Type", "application/json; charset=utf-8");
         res.set("Content-Encoding", "gzip");
-        return res.status(200).send(zlib.gzipSync(json, { level: 6 }));
+        // Sin bloquear a los otros pedidos que atiende la misma instancia
+        return res.status(200).send(await gzipAsync(json, { level: 6 }));
       }
       return res.status(200).type("application/json").send(json);
     } catch (err) {
@@ -1205,7 +1210,7 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
     return res.status(401).json({ error: "Anfitrión no autorizado" });
   }
 
-  const { idToken, supportTicket, needCredentials, botUid, staffTicket, staffDevice, staffLabel, staffLogin, groupTicket } = req.body || {};
+  const { idToken, supportTicket, needCredentials, botUid, hostUid, machine, staffTicket, staffDevice, staffLabel, staffLogin, groupTicket } = req.body || {};
   let user;
   let supportAdmin = null; let supportReadOnly = false;
   let staffDeviceId = null;
@@ -1297,6 +1302,18 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
       logger.error("Ventra: no se pudo validar el celular del empleado", err);
       return res.status(500).json({ error: "No se pudo validar el celular" });
     }
+  } else if (hostUid) {
+    // Caja web en varias máquinas (cloud-route.js): el comercio se mudó (o es nuevo) y su máquina de
+    // casa arma la caja. Solo la máquina asignada puede: así nunca quedan dos cajas web activas.
+    if (!/^[A-Za-z0-9_-]{6,128}$/.test(String(hostUid))) return res.status(400).json({ error: "Comercio inválido" });
+    const home = await db.collection("ventra_cloud_homes").doc(String(hostUid)).get();
+    if (!home.exists || !machine || home.data().machine !== String(machine)) return res.status(409).json({ error: "Este comercio vive en otra máquina" });
+    // "move": solo si ya tenía caja web (la entrada de empleados no da de alta una caja que el dueño nunca abrió)
+    if (req.body.move) {
+      const had = await db.collection("ventra_devices").where("uid", "==", String(hostUid)).where("kind", "==", "cloud").limit(1).get();
+      if (had.empty) return res.status(404).json({ error: "Este comercio todavía no tiene caja web" });
+    }
+    user = { uid: String(hostUid), email: null };
   } else if (botUid) {
     // El bot de WhatsApp del dueño (wa-owner.js → ventra-api) usa la caja en la nube del comercio:
     // el anfitrión ya probó el secreto y el teléfono del dueño ya está vinculado a este comercio
@@ -1356,6 +1373,31 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
     logger.info(`Ventra: caja en la nube para ${user.uid}`);
   }
   return res.status(200).json(result);
+});
+
+// ─── Caja web en varias máquinas (cloud-route.js) ───
+// Cada anfitrión pregunta dónde vive un comercio (resolve, con caché) y manda su pulso cada minuto (beat).
+exports.ventraCloudRoute = onRequest({ secrets: [CLOUD_HOST_SECRET], memory: "256MiB", concurrency: 40, cpu: 1, maxInstances: 5 }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  const given = Buffer.from(String(req.get("x-cloud-secret") || "").trim());
+  const expected = Buffer.from(String(CLOUD_HOST_SECRET.value() || "").trim());
+  if (!expected.length || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    return res.status(401).json({ error: "Anfitrión no autorizado" });
+  }
+  const cloudRoute = require("./cloud-route");
+  const body = req.body || {};
+  try {
+    if (body.action === "resolve") {
+      const r = await cloudRoute.resolve(db, admin, { uid: String(body.uid || ""), machine: String(body.machine || ""), local: !!body.local });
+      if (r.movedFrom) logger.warn(`Caja web: ${body.uid} se muda de ${r.movedFrom} a ${r.machine}`);
+      return res.status(200).json(r);
+    }
+    if (body.action === "beat") return res.status(200).json(await cloudRoute.beat(db, admin, body));
+    return res.status(400).json({ error: "Acción desconocida" });
+  } catch (err) {
+    if (!err.status) logger.error("Caja web: ruteo", err);
+    return res.status(err.status || 500).json({ error: err.message || "Error" });
+  }
 });
 
 // ─── Celulares de empleados (caja web sin la cuenta de Google del dueño) ───
@@ -1636,10 +1678,23 @@ async function systemHealth(config) {
       return { bytes: Number(bytes), limitBytes: Number(config.neonLimitMB) > 0 ? Number(config.neonLimitMB) * 1048576 : NEON_FREE_BYTES };
     }),
     check(async () => {
-      const r = await fetch(`${CLOUD_APP_URL}/_ventra/health`);
-      if (!r.ok) throw new Error(`respondió ${r.status}`);
-      const d = await r.json();
-      return { openBoxes: d.cajas };
+      const map = (d) => ({ openBoxes: d.cajas, maxBoxes: d.maxCajas || null, memory: d.memoria || null, disk: d.disco || null, refused: d.rechazadas || 0, evicted: d.apagadasPorMemoria || 0, since: d.desde || null });
+      // Con varias máquinas, cada una manda su pulso (cloud-route.js); la dirección pública cae en cualquiera
+      const machines = await require("./cloud-route").machines(db).catch(() => []);
+      let pub = null, webError = null;
+      try {
+        const r = await fetch(`${CLOUD_APP_URL}/_ventra/health`);
+        if (!r.ok) throw new Error(`respondió ${r.status}`);
+        pub = await r.json();
+      } catch (err) {
+        if (!machines.length) throw err;
+        webError = err.message;
+      }
+      if (!machines.length) return map(pub);
+      return {
+        ...(pub ? map(pub) : {}), webError,
+        machines: machines.map((m) => ({ id: m.id, region: m.region, alive: m.alive, draining: m.draining, homes: m.homes, lastBeat: m.lastBeat, ...(m.health ? map(m.health) : {}) })),
+      };
     }),
     check(async () => {
       // Sin "fields": con ese filtro la librería de Storage devuelve los archivos sin metadata
@@ -3377,10 +3432,11 @@ exports.ventraIgHook = onRequest({ maxInstances: 5, memory: "256MiB", secrets: [
     .catch((err) => { logger.error("Instagram: error en el webhook", err); if (!res.headersSent) res.status(500).end(); }));
 
 exports.ventraIgInbox = onDocumentCreated({
-  document: "ventra_ig_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY], memory: "256MiB", timeoutSeconds: 120, maxInstances: 5,
+  document: "ventra_ig_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY, VENTRA_RESEND_KEY], memory: "256MiB", timeoutSeconds: 120, maxInstances: 5,
 }, async (event) => {
   if (!event.data) return;
-  await instagram.processInbox(db, event.data, { apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim() })
+  // notify: si deja su WhatsApp o quiere comprar, aviso al celular y mail al dueño (adminNotify)
+  await instagram.processInbox(db, event.data, { apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(), notify: adminNotify })
     .catch((err) => logger.error("Instagram: error procesando", event.params.itemId, err));
 });
 
@@ -3476,8 +3532,12 @@ exports.ventraSignupEmails = onSchedule({ schedule: "every 15 minutes", timeZone
     sendWaTemplate: whatsapp.configured(waToken) ? (to, template, params) => whatsapp.sendTemplate(waToken, to, template, params) : null,
   });
   if (g.sent || g.failed) logger.info(`Avisos de gracia: ${g.sent} enviado(s) (${g.wa} por WhatsApp), ${g.failed} con error, ${g.inGrace} en gracia`);
+  // Eligió plan y no terminó de cargar la tarjeta: un mail "te quedó a un paso"
+  const pago = await signupEmails.pagoRun(db, { apiKey, admin, logger, exclude: ADMIN_EMAILS })
+    .catch((err) => { logger.warn("Mail de pago a medias", err.message); return { error: err.message }; });
+  if (pago.sent || pago.failed) logger.info(`Pago a medias: ${pago.sent} enviado(s), ${pago.failed} con error, ${pago.pending} pendientes`);
   const now = Date.now();
-  await signupEmails.saveRun(db, admin, now, r, g);
+  await signupEmails.saveRun(db, admin, now, r, g, { pago });
   // Una vez por día (pasada de las 4) se borran los registros viejos de envíos
   if (new Date(now - 3 * 3600e3).getUTCHours() === 4 && new Date(now).getUTCMinutes() < 15) await signupEmails.pruneLog(db, admin, now).catch(() => {});
 });
@@ -3785,6 +3845,36 @@ async function adminWatch({ dryRun = false, weeklyNow = false } = {}) {
 exports.ventraAdminWatch = onSchedule({ schedule: "0 9 * * *", timeZone: notify.TZ, secrets: [NEON_DATABASE_URL, VENTRA_RESEND_KEY], memory: "1GiB", timeoutSeconds: 300 }, async () => {
   const r = await adminWatch();
   logger.info(`Admin: ${r.alerts} aviso(s), ${r.nuevos} nuevo(s), ${r.enviados} enviado(s)${r.semanal ? " + resumen semanal" : ""}`);
+});
+
+// Cada 15 minutos: memoria, disco y caídas de la caja web (cada máquina de fly, por su pulso en
+// cloud-route.js). Avisa por push y mail antes de que se llene; el mismo aviso se repite cada 3 h.
+exports.ventraCloudWatch = onSchedule({ schedule: "every 15 minutes", timeZone: notify.TZ, secrets: [VENTRA_RESEND_KEY], memory: "256MiB", timeoutSeconds: 60 }, async () => {
+  const cloudWatch = require("./cloud-watch");
+  const stateRef = db.collection("ventra_config").doc("cloudWatch");
+  const prev = (await stateRef.get()).data() || {};
+  let health = null, error = null;
+  try {
+    const r = await fetch(`${CLOUD_APP_URL}/_ventra/health`, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(`respondió ${r.status}`);
+    health = await r.json();
+  } catch (err) {
+    error = err.message;
+  }
+  // Con varias máquinas (pulso en ventra_cloud_machines) se mira cada una; si no, la de siempre
+  const machines = await require("./cloud-route").machines(db).catch(() => []);
+  const { alerts, state } = machines.length ? cloudWatch.fleetAlerts(machines, prev, health, error) : cloudWatch.cloudAlerts(health, prev, error);
+  await stateRef.set({ ...state, at: admin.firestore.FieldValue.serverTimestamp(), last: health ? { cajas: health.cajas, memoria: health.memoria || null, disco: health.disco || null, maquinas: machines.length || 1 } : { error } });
+  for (const al of alerts) {
+    const ref = db.collection(ADMIN_ALERTS).doc(al.key.replace(/[/:]/g, "_"));
+    const snap = await ref.get();
+    const sent = snap.exists && snap.data().sentAt && snap.data().sentAt.toMillis ? snap.data().sentAt.toMillis() : 0;
+    if (Date.now() - sent < cloudWatch.REPEAT_MS) continue;
+    await adminNotify({ title: al.title, body: al.body, tag: `admin-${al.key}`, badge: [al.level === "bad" ? "Urgente" : "Aviso", al.level === "bad" ? "danger" : "warn"], url: "https://ventra.store/admin#resumen" }).catch((err) => logger.warn("Caja web: no se pudo avisar", err.message));
+    await ref.set({ key: al.key, title: al.title, body: al.body, level: al.level, uid: null, sentAt: admin.firestore.FieldValue.serverTimestamp() });
+    logger.warn(`Caja web: ${al.title} · ${al.body}`);
+  }
+  if (health) logger.info(`Caja web: ${health.cajas} cajas, memoria ${health.memoria ? health.memoria.usadaPct + "%" : "?"}, disco ${health.disco ? health.disco.usadoPct + "%" : "?"}`);
 });
 
 // Alta nueva (eligió plan en /empezar): aviso al momento, con plan, rubro y de dónde vino

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { installWebSleep, isWebAsleep } from './webSleep';
 
 const getBaseUrl = () => {
   const savedIp = localStorage.getItem('server_ip');
@@ -46,7 +47,7 @@ export const onPendingRequests = (l: (n: number) => void) => {
 };
 
 api.interceptors.request.use((config) => {
-  if ((config.method || 'get').toLowerCase() === 'get' && !(config as any)._counted && !(config as any).silent) {
+  if ((config.method || 'get').toLowerCase() === 'get' && !(config as any)._counted && !(config as any).silent && !isWebAsleep()) {
     (config as any)._counted = true;
     setPending(1);
   }
@@ -183,5 +184,8 @@ function goToLogin() {
   if (hash.startsWith('#/setup') || hash.startsWith('#/login')) return;
   window.location.hash = '#/login';
 }
+
+// Caja web: una pestaña olvidada deja de consultar, así la caja de la nube se puede apagar
+installWebSleep(api);
 
 export default api;

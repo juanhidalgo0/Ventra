@@ -1,3 +1,4 @@
+import { lazyModule } from '../../../common/lazy-module';
 /**
  * Texto de un PDF con su posición en la hoja, agrupado en renglones.
  * Sirve para las facturas electrónicas y remitos que traen el texto adentro (los generan
@@ -9,10 +10,10 @@
 const g = globalThis as any;
 g.DOMMatrix ??= class DOMMatrix {};
 g.Path2D ??= class Path2D {};
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-(globalThis as any).pdfjsWorker = require('pdfjs-dist/legacy/build/pdf.worker.js');
+const pdfjs = lazyModule<any>(() => {
+  g.pdfjsWorker = require('pdfjs-dist/legacy/build/pdf.worker.js');
+  return require('pdfjs-dist/legacy/build/pdf.js');
+});
 
 export interface PdfCell {
   text: string;

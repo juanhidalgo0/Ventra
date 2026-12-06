@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { Jimp } from 'jimp';
 import { PrismaService } from '../../database/prisma.service';
 import { EventsGateway } from '../../websockets/events.gateway';
 import { isBarcode } from '../purchases/invoice-reader/barcode-check';
 import { SharedCatalogService } from './shared-catalog.service';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const Jimp = lazyModule<typeof import('jimp').Jimp>(() => require('jimp').Jimp);
 
 /**
  * Fotos desde un catálogo en PDF (el que manda un proveedor o el del sistema anterior): cada foto
@@ -20,10 +23,10 @@ import { SharedCatalogService } from './shared-catalog.service';
 const g = globalThis as any;
 g.DOMMatrix ??= class DOMMatrix {};
 g.Path2D ??= class Path2D {};
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-(globalThis as any).pdfjsWorker = require('pdfjs-dist/legacy/build/pdf.worker.js');
+const pdfjs = lazyModule<any>(() => {
+  g.pdfjsWorker = require('pdfjs-dist/legacy/build/pdf.worker.js');
+  return require('pdfjs-dist/legacy/build/pdf.js');
+});
 
 const MAX_PAGES = 200;
 const MAX_IMAGES = 3000;

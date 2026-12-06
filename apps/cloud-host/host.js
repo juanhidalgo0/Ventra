@@ -16,6 +16,8 @@
 //   PORT, DATA_DIR, BACKEND_MAIN, FRONTEND_DIR, VENTRA_FUNCTIONS_URL,
 //   CLOUD_HOST_SECRET (compartido con la función), SESSION_SECRET, IDLE_MINUTES,
 //   DEV_TENANT (solo pruebas locales: entra sin Google con ese comercio)
+//   Varias máquinas (router.js): FLY_MACHINE_ID / MACHINE_ID, FLY_APP_NAME, FLY_REGION,
+//   CLOUD_ROUTING=off para apagarlo, CLOUD_PEERS (solo pruebas: {"id":"http://127.0.0.1:puerto"})
 // ═══════════════════════════════════════════════════════════════════
 const http = require('http');
 const net = require('net');
@@ -125,16 +127,109 @@ function waitHttp(port, timeoutMs) {
   });
 }
 
+// ── Memoria y disco ────────────────────────────────────
+// Todas las cajas comparten una sola máquina. Sin control, con muchas prendidas a la vez la
+// máquina se queda sin memoria y Linux mata procesos: se caen TODAS las cajas juntas (la web,
+// los celulares de los empleados, el bot del dueño y GO). Por eso:
+//  - con poca memoria libre (o con MAX_TENANTS prendidas), antes de prender otra se apagan las
+//    que llevan más tiempo sin uso;
+//  - si aun así queda menos de MEM_HARD_FREE_MB, la caja nueva no se prende (503 "probá en un
+//    minuto"): mejor que un comercio espere a que se caigan todos.
+const MB = 1048576;
+const TENANT_HEAP_MB = Number(process.env.TENANT_HEAP_MB || 384);
+// Memoria "de paso" de cada caja: con 4 MB, bajar el catálogo entero llega a 250 MB en vez de 375 y tarda lo mismo
+const TENANT_SEMI_MB = Number(process.env.TENANT_SEMI_MB || 4);
+const MEM_SOFT_FREE = Number(process.env.MEM_SOFT_FREE_MB || 450) * MB;
+const MEM_HARD_FREE = Number(process.env.MEM_HARD_FREE_MB || 280) * MB;
+const EVICT_MIN_IDLE_MS = Number(process.env.EVICT_MIN_IDLE_MINUTES || 5) * 60 * 1000;
+const LOG_MAX_BYTES = 20 * MB; // backend.log de cada caja: se rota al prenderla
+const hostStats = { since: new Date().toISOString(), refused: 0, evicted: 0, lastRefusedAt: null, lastEvictedAt: null };
+
+function readProc(file) { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } }
+/** Memoria de la máquina: MemAvailable de Linux (lo que de verdad se puede usar); fuera de Linux, os.freemem */
+function memInfo() {
+  const raw = readProc('/proc/meminfo');
+  const kb = (k) => { const m = raw && raw.match(new RegExp(`^${k}:\\s+(\\d+) kB`, 'm')); return m ? Number(m[1]) * 1024 : null; };
+  const total = kb('MemTotal') || require('os').totalmem();
+  const available = kb('MemAvailable') ?? require('os').freemem();
+  return { total, available };
+}
+/** Memoria que ocupa de verdad un proceso (VmRSS), o null si no se puede leer */
+function procRss(pid) {
+  const m = (readProc(`/proc/${pid}/status`) || '').match(/^VmRSS:\s+(\d+) kB/m);
+  return m ? Number(m[1]) * 1024 : null;
+}
+function diskInfo() {
+  try {
+    const s = fs.statfsSync(CFG.dataDir);
+    return { total: s.blocks * s.bsize, available: s.bavail * s.bsize };
+  } catch { return null; }
+}
+// Tope de cajas prendidas a la vez (además del de memoria). Por defecto, lo que entra en la
+// máquina dejando 400 MB para el anfitrión y el sistema, a ~150 MB por caja: en reposo después de
+// usarse ocupa unos 140 (eran 175), y los picos de 250 los cubre la memoria libre mínima.
+const MAX_TENANTS = Number(process.env.MAX_TENANTS) || Math.max(3, Math.floor((memInfo().total - 400 * MB) / (150 * MB)));
+
+/** Se puede apagar para hacer lugar: sin uso hace un rato, ya arrancada, no publica en GO y no está bajando todo */
+function evictable(uid, t, now) {
+  if (!t.started || now - t.lastUsed < EVICT_MIN_IDLE_MS || keepsAlive(uid) || isSyncingInFull(uid)) return false;
+  const st = tenantStatus(uid);
+  // Subiendo o bajando cambios ahora mismo: que termine
+  return !(st && st.phase === 'syncing' && now - Date.parse(st.at) < 60 * 1000);
+}
+
+/** Apaga cajas sin uso (la que hace más tiempo que no se usa primero) hasta que haya lugar. */
+async function makeRoom(forUid) {
+  for (;;) {
+    const mem = memInfo();
+    if (tenants.size < MAX_TENANTS && mem.available >= MEM_SOFT_FREE) return true;
+    const now = Date.now();
+    const victim = [...tenants.entries()].filter(([uid, t]) => uid !== forUid && evictable(uid, t, now)).sort((a, b) => a[1].lastUsed - b[1].lastUsed)[0];
+    if (!victim) break;
+    const [uid, t] = victim;
+    log(`Memoria: apago la caja de ${uid} (sin uso hace ${Math.round((now - t.lastUsed) / 60000)} min) para hacer lugar · ${tenants.size} prendidas, ${Math.round(mem.available / MB)} MB libres`);
+    hostStats.evicted++; hostStats.lastEvictedAt = new Date().toISOString();
+    const gone = new Promise((resolve) => { t.proc.once('exit', resolve); setTimeout(resolve, 5000); });
+    stopTenant(uid);
+    await gone;
+  }
+  // No quedó nada para apagar: el tope de cantidad es orientativo, la memoria no
+  return memInfo().available >= MEM_HARD_FREE;
+}
+
+function rotateLog(file) {
+  try { if (fs.statSync(file).size > LOG_MAX_BYTES) fs.renameSync(file, file + '.1'); } catch { /* no existe todavía */ }
+}
+
+const starting = new Map(); // uid -> Promise<number> mientras se hace lugar y se prende
+
 /** Devuelve el puerto de la caja del comercio, levantándola si hace falta. */
 function ensureTenant(uid) {
   const t = tenants.get(uid);
   if (t) { t.lastUsed = Date.now(); return t.ready; }
+  if (starting.has(uid)) return starting.get(uid);
   if (!fs.existsSync(credsFile(uid))) return Promise.reject(Object.assign(new Error('Caja sin dar de alta'), { status: 401 }));
+  const p = (async () => {
+    if (!(await makeRoom(uid))) {
+      hostStats.refused++; hostStats.lastRefusedAt = new Date().toISOString();
+      log(`ALERTA memoria: no se prende la caja de ${uid} · ${tenants.size} prendidas, ${Math.round(memInfo().available / MB)} MB libres`);
+      throw Object.assign(new Error('Ventra en la nube está con mucha carga en este momento. Probá de nuevo en un minuto.'), { status: 503 });
+    }
+    return spawnTenant(uid);
+  })();
+  starting.set(uid, p);
+  const done = () => { if (starting.get(uid) === p) starting.delete(uid); };
+  p.then(done, done);
+  return p;
+}
+
+function spawnTenant(uid) {
   const port = freePort();
   const supportKey = crypto.randomBytes(32).toString('hex');
   const dir = tenantDir(uid);
+  rotateLog(path.join(dir, 'backend.log'));
   const out = fs.openSync(path.join(dir, 'backend.log'), 'a');
-  const proc = spawn(process.execPath, ['--max-old-space-size=384', CFG.backendMain], {
+  const proc = spawn(process.execPath, [`--max-old-space-size=${TENANT_HEAP_MB}`, `--max-semi-space-size=${TENANT_SEMI_MB}`, CFG.backendMain], {
     cwd: dir,
     stdio: ['ignore', out, out],
     env: {
@@ -150,8 +245,10 @@ function ensureTenant(uid) {
       CLOUD_HOST_SECRET: '', SESSION_SECRET: '',
     },
   });
-  const entry = { proc, port, supportKey, lastUsed: Date.now() };
-  entry.ready = waitHttp(port, 90000).then(() => { log(`Caja de ${uid} lista en :${port}`); return port; });
+  // El descriptor ya lo heredó el proceso: el anfitrión no lo necesita (si no, quedaba uno abierto por arranque)
+  fs.closeSync(out);
+  const entry = { proc, port, supportKey, lastUsed: Date.now(), started: false };
+  entry.ready = waitHttp(port, 90000).then(() => { entry.started = true; log(`Caja de ${uid} lista en :${port}`); return port; });
   entry.ready.catch((err) => { log(`Caja de ${uid} no arrancó: ${err.message}`); stopTenant(uid); });
   proc.on('exit', (code) => {
     if (tenants.get(uid) === entry) tenants.delete(uid);
@@ -181,27 +278,172 @@ function isSyncingInFull(uid) {
 // prendida, si no los pedidos y los precios no viajan mientras nadie la usa
 const keepsAlive = (uid) => fs.existsSync(path.join(tenantDir(uid), 'go-keepalive'));
 
-// Apaga las cajas sin uso
+// Apaga las cajas sin uso. Y si la memoria se achicó con las cajas ya prendidas (una caja crece
+// mientras baja datos), apaga antes de tiempo las que llevan un rato sin uso.
 setInterval(() => {
   for (const [uid, t] of tenants) {
     if (Date.now() - t.lastUsed <= CFG.idleMs || isSyncingInFull(uid) || keepsAlive(uid)) continue;
     log(`Apagando la caja de ${uid} (sin uso)`);
     stopTenant(uid);
   }
+  const mem = memInfo();
+  if (mem.available < MEM_SOFT_FREE) {
+    log(`ALERTA memoria: quedan ${Math.round(mem.available / MB)} MB libres con ${tenants.size} cajas prendidas`);
+    makeRoom(null).catch(() => {});
+  }
 }, 60 * 1000).unref();
 
+/** Estado de la máquina para /_ventra/health (lo lee el panel de admin y el aviso de cada 15 min). Sin datos de comercios. */
+function hostHealth() {
+  const mem = memInfo();
+  const disk = diskInfo();
+  let tenantsRss = 0, measured = 0;
+  for (const t of tenants.values()) { const r = t.proc && t.proc.pid ? procRss(t.proc.pid) : null; if (r != null) { tenantsRss += r; measured++; } }
+  const keep = [...tenants.keys()].filter(keepsAlive).length;
+  return {
+    ok: true,
+    cajas: tenants.size,
+    maxCajas: MAX_TENANTS,
+    siemprePrendidas: keep,
+    memoria: {
+      totalMB: Math.round(mem.total / MB),
+      libreMB: Math.round(mem.available / MB),
+      usadaPct: Math.round(100 * (1 - mem.available / mem.total)),
+      cajasMB: measured ? Math.round(tenantsRss / MB) : null,
+      anfitrionMB: Math.round(process.memoryUsage().rss / MB),
+      minimaMB: Math.round(MEM_HARD_FREE / MB),
+    },
+    disco: disk ? { totalMB: Math.round(disk.total / MB), libreMB: Math.round(disk.available / MB), usadoPct: Math.round(100 * (1 - disk.available / disk.total)) } : null,
+    rechazadas: hostStats.refused,
+    ultimaRechazada: hostStats.lastRefusedAt,
+    apagadasPorMemoria: hostStats.evicted,
+    ultimaApagada: hostStats.lastEvictedAt,
+    desde: hostStats.since,
+    version: APP_VERSION,
+    maquina: router.self || null,
+    region: process.env.FLY_REGION || null,
+    ...(router.enabled ? { ruteo: { ...router.stats } } : {}),
+  };
+}
+
 // Al arrancar (y cada minuto, por si una se cayó) levanta las que publican en GO
-function startKeepAlive() {
+async function startKeepAlive() {
   let dirs = [];
   try { dirs = fs.readdirSync(CFG.dataDir); } catch { return; }
   for (const uid of dirs) {
     if (tenants.has(uid) || !/^[A-Za-z0-9_-]{6,128}$/.test(uid) || !keepsAlive(uid)) continue;
+    // Con varias máquinas: solo las que viven en esta
+    if (router.enabled && !(await router.isHere(uid).catch(() => false))) continue;
     log(`Levantando la caja de ${uid} (publica en GO)`);
     ensureTenant(uid).catch((err) => log(`La caja de ${uid} (GO) no arrancó: ${err.message}`));
   }
 }
-setTimeout(startKeepAlive, 5000).unref();
-setInterval(startKeepAlive, 60 * 1000).unref();
+setTimeout(() => startKeepAlive().catch(() => {}), 5000).unref();
+setInterval(() => startKeepAlive().catch(() => {}), 60 * 1000).unref();
+
+// ── Varias máquinas (router.js) ────────────────────────
+const UID_RE = /^[A-Za-z0-9_-]{6,128}$/;
+const MOVING_MSG = 'Tu caja se está pasando a otra máquina. Probá de nuevo en un minuto.';
+const MOVED_KEEP_MS = 7 * 24 * 3600e3;
+const hasCreds = (uid) => fs.existsSync(credsFile(uid));
+function localUids() {
+  try { return fs.readdirSync(CFG.dataDir).filter((d) => UID_RE.test(d) && hasCreds(d)); } catch { return []; }
+}
+/**
+ * La caja de un comercio que ahora vive en otra máquina: se apaga y su carpeta se aparta (no se
+ * borra enseguida, por si quedaba algo sin subir). Si vuelve a esta máquina arranca de cero desde
+ * la nube: la credencial vieja ya no sirve (la otra máquina dio de alta una nueva).
+ */
+async function retireTenant(uid) {
+  const t = tenants.get(uid);
+  if (t) {
+    const gone = new Promise((resolve) => { t.proc.once('exit', resolve); setTimeout(resolve, 5000); });
+    stopTenant(uid);
+    await gone;
+  }
+  if (tenants.has(uid) || starting.has(uid) || !fs.existsSync(tenantDir(uid))) return;
+  try {
+    fs.renameSync(tenantDir(uid), `${tenantDir(uid)}.moved-${Date.now()}`);
+    log(`Ruteo: carpeta de ${uid} apartada (vive en otra máquina)`);
+  } catch (err) { log(`Ruteo: no se pudo apartar la carpeta de ${uid}: ${err.message}`); }
+}
+/** Carpetas apartadas hace más de una semana: se borran */
+function purgeMoved() {
+  let dirs = [];
+  try { dirs = fs.readdirSync(CFG.dataDir); } catch { return; }
+  for (const d of dirs) {
+    const m = d.match(/\.moved-(\d+)$/);
+    if (m && Date.now() - Number(m[1]) > MOVED_KEEP_MS) fs.rm(path.join(CFG.dataDir, d), { recursive: true, force: true }, () => {});
+  }
+}
+setTimeout(purgeMoved, 30 * 1000).unref();
+setInterval(purgeMoved, 6 * 3600e3).unref();
+
+const router = require('./router').createRouter({
+  machineId: process.env.CLOUD_ROUTING === 'off' ? '' : (process.env.MACHINE_ID || process.env.FLY_MACHINE_ID || ''),
+  region: process.env.FLY_REGION || null,
+  functionsUrl: CFG.functionsUrl,
+  hostSecret: CFG.hostSecret,
+  appName: process.env.FLY_APP_NAME || 'ventra-cloud',
+  port: CFG.port,
+  peers: (() => { try { return JSON.parse(process.env.CLOUD_PEERS || 'null'); } catch { return null; } })(),
+  mode: process.env.CLOUD_REPLAY || (process.env.FLY_MACHINE_ID ? 'fly' : 'forward'),
+  log,
+  hasCreds,
+  localUids,
+  runningUids: () => [...tenants.keys()],
+  keepAliveUids: () => [...tenants.keys()].filter(keepsAlive),
+  health: () => hostHealth(),
+  onNotHome: (uid) => { retireTenant(uid).catch(() => {}); },
+  onStart: (uid) => {
+    (hasCreds(uid) ? Promise.resolve(true) : setupMovedTenant(uid))
+      .then((ok) => ok && ensureTenant(uid))
+      .then(() => log(`Ruteo: caja de ${uid} (publica en GO) prendida en esta máquina`))
+      .catch((err) => log(`Ruteo: la caja de ${uid} (GO) no arrancó acá: ${err.message}`));
+  },
+  onElsewhere: (uid) => { if (!tenants.has(uid)) retireTenant(uid).catch(() => {}); },
+});
+router.startBeats(Number(process.env.ROUTE_BEAT_MS) || 60 * 1000);
+
+const settingUp = new Map();
+/**
+ * El comercio vive en esta máquina pero su caja no está (se mudó, o entró por otra máquina por
+ * primera vez): se da de alta acá y se rearma desde la nube. move=true: solo si ya tenía caja web.
+ */
+function setupMovedTenant(uid, move = false) {
+  if (!router.enabled) return Promise.resolve(false);
+  if (hasCreds(uid)) return Promise.resolve(true);
+  if (settingUp.has(uid)) return settingUp.get(uid);
+  const p = (async () => {
+    try {
+      const r = await fetch(`${CFG.functionsUrl}/ventraCloudAccess`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cloud-secret': CFG.hostSecret },
+        body: JSON.stringify({ hostUid: uid, machine: router.self, needCredentials: true, ...(move ? { move: true } : {}) }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.deviceId || data.uid !== uid) {
+        if (r.status === 409) router.forget(uid);
+        log(`Ruteo: no se pudo armar la caja de ${uid} en esta máquina: ${data.error || r.status}`);
+        return false;
+      }
+      fs.mkdirSync(tenantDir(uid), { recursive: true });
+      fs.writeFileSync(credsFile(uid), JSON.stringify({ deviceId: data.deviceId, deviceSecret: data.deviceSecret }), { mode: 0o600 });
+      log(`Ruteo: caja de ${uid} dada de alta en esta máquina; se rearma desde la nube`);
+      return true;
+    } catch (err) {
+      log(`Ruteo: no se pudo armar la caja de ${uid}: ${err.message}`);
+      return false;
+    }
+  })();
+  settingUp.set(uid, p);
+  const done = () => settingUp.delete(uid);
+  p.then(done, done);
+  return p;
+}
+
+/** ¿Hay que dar de alta la caja acá? Solo si el comercio vive en esta máquina. */
+const needsSetupHere = async (uid) => !hasCreds(uid) && (await router.isHere(uid));
 
 // ── Entrada con Google ─────────────────────────────────
 /**
@@ -221,7 +463,8 @@ async function createSession(auth) {
   if (auth.staffTicket || auth.staffDevice) {
     const staff = data.staffDevice || auth.staffDevice;
     // Comercio que nunca entró a web.ventra.store: el celular ya habilitado da de alta su caja
-    if (!fs.existsSync(credsFile(uid))) {
+    // (con varias máquinas, solo si vive en esta; si no, la arma su máquina al primer pedido)
+    if (await needsSetupHere(uid)) {
       const r = await fetch(`${CFG.functionsUrl}/ventraCloudAccess`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cloud-secret': CFG.hostSecret },
         body: JSON.stringify({ staffDevice: staff, needCredentials: true }),
@@ -239,7 +482,7 @@ async function createSession(auth) {
   if (auth.groupTicket) {
     // Cambio de comercio dentro de un grupo: el mismo pase (segundo uso, enseguida) da de alta la
     // caja en la nube del comercio de destino si nunca entró nadie a la web
-    if (!fs.existsSync(credsFile(uid))) {
+    if (await needsSetupHere(uid)) {
       const r = await cloudAccess(true);
       const setup = await r.json().catch(() => ({}));
       if (!r.ok || !setup.deviceId || setup.uid !== uid) throw Object.assign(new Error(setup.error || 'No se pudo preparar la caja de ese comercio'), { status: r.status || 500 });
@@ -254,7 +497,7 @@ async function createSession(auth) {
   if (auth.supportTicket) {
     // Comercio que nunca entró a web.ventra.store: el mismo pase (segundo y último uso)
     // da de alta su caja en la nube, así soporte puede entrar igual
-    if (!fs.existsSync(credsFile(uid))) {
+    if (await needsSetupHere(uid)) {
       const r = await cloudAccess(true);
       const setup = await r.json().catch(() => ({}));
       if (!r.ok || !setup.deviceId || setup.uid !== uid) {
@@ -270,7 +513,7 @@ async function createSession(auth) {
   }
 
   // Primera vez: se da de alta la caja en la nube de este comercio
-  if (!fs.existsSync(credsFile(uid))) {
+  if (await needsSetupHere(uid)) {
     const r = await cloudAccess(true);
     data = await r.json().catch(() => ({}));
     if (!r.ok || !data.deviceId) throw Object.assign(new Error(data.error || 'No se pudo preparar tu caja'), { status: r.status || 500 });
@@ -407,14 +650,15 @@ function tenantLogin(port, username, password, ip) {
  * Devuelve { session, auth }: la sesión del celular (como la del QR) y la entrada a la app ya hecha,
  * así el empleado no tiene que volver a poner usuario y clave adentro.
  */
-async function staffPasswordLogin({ code, username, password }, req) {
+async function staffPasswordLogin({ code, username, password }, req, route) {
   const ip = clientIp(req);
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   username = String(username || '').trim().toUpperCase().slice(0, 60);
   password = String(password || '');
   if (!/^[A-Z2-9]{6}$/.test(code)) throw Object.assign(new Error('El código del comercio tiene 6 letras y números. Pedíselo al dueño.'), { status: 400 });
   if (!username || !password) throw Object.assign(new Error('Poné tu usuario y tu clave'), { status: 400 });
-  if (!staffIpAllowed(ip)) throw Object.assign(new Error('Demasiados intentos desde esta conexión. Esperá 15 minutos.'), { status: 429 });
+  // Si lo pasó otra máquina del ruteo, ya contó el intento
+  if (!router.isHop(req.headers) && !staffIpAllowed(ip)) throw Object.assign(new Error('Demasiados intentos desde esta conexión. Esperá 15 minutos.'), { status: 429 });
   const key = `${code}:${username}`;
   const fail = staffFails.get(key);
   if (fail && fail.until > Date.now()) {
@@ -424,7 +668,9 @@ async function staffPasswordLogin({ code, username, password }, req) {
 
   const { uid } = await staffAccessCall({ staffLogin: { code, username } });
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(String(uid))) throw Object.assign(new Error('Comercio inválido'), { status: 400 });
-  if (!fs.existsSync(credsFile(uid))) throw Object.assign(new Error('La caja web de este comercio todavía no está preparada: el dueño tiene que entrar una vez a web.ventra.store con su cuenta.'), { status: 409 });
+  // El comercio vive en otra máquina: se le pasa el pedido entero
+  if (route && (await route(uid))) return null;
+  if (!hasCreds(uid) && !(await setupMovedTenant(uid, true))) throw Object.assign(new Error('La caja web de este comercio todavía no está preparada: el dueño tiene que entrar una vez a web.ventra.store con su cuenta.'), { status: 409 });
   if (!isBootstrapped(uid)) {
     ensureTenant(uid).catch(() => {});
     throw Object.assign(new Error('La caja de tu comercio se está preparando. Probá de nuevo en unos minutos.'), { status: 503 });
@@ -468,6 +714,7 @@ async function staffPasswordLogin({ code, username, password }, req) {
 function upstreamHeaders(req, port, supportKey) {
   const headers = { ...req.headers, host: `127.0.0.1:${port}` };
   delete headers[SUPPORT_HEADER];
+  delete headers[router.HOP_HEADER];
   if (supportKey) headers[SUPPORT_HEADER] = supportKey;
   return headers;
 }
@@ -490,6 +737,63 @@ function proxyUpgrade(req, socket, head, port) {
   });
   up.on('error', () => socket.destroy());
   socket.on('error', () => up.destroy());
+}
+
+/** Pasa el pedido a la máquina donde vive el comercio, por la red privada (body: si ya se leyó). */
+function forwardHttp(req, res, machine, uid, body) {
+  const u = router.peerUrl(machine);
+  const headers = { ...req.headers, [router.HOP_HEADER]: router.hopValue };
+  if (body != null) { headers['content-length'] = String(Buffer.byteLength(body)); delete headers['transfer-encoding']; }
+  const up = http.request({ host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port) || 80, method: req.method, path: req.url, headers }, (r) => {
+    res.writeHead(r.statusCode || 502, r.headers);
+    r.pipe(res);
+  });
+  up.on('error', (err) => {
+    router.forget(uid);
+    log(`Ruteo: la máquina ${machine} no atendió a ${uid}: ${err.message}`);
+    if (!res.headersSent) sendJson(res, 503, { message: MOVING_MSG }); else res.destroy();
+  });
+  if (body != null) up.end(body); else req.pipe(up);
+}
+
+function forwardUpgrade(req, socket, head, machine, uid) {
+  const u = router.peerUrl(machine);
+  let connected = false;
+  const up = net.connect(Number(u.port) || 80, u.hostname.replace(/^\[|\]$/g, ''), () => {
+    connected = true;
+    const headers = { ...req.headers, [router.HOP_HEADER]: router.hopValue };
+    up.write([`${req.method} ${req.url} HTTP/1.1`, ...Object.entries(headers).map(([k, v]) => `${k}: ${v}`), '', ''].join('\r\n'));
+    if (head && head.length) up.write(head);
+    up.pipe(socket); socket.pipe(up);
+  });
+  // Solo si no se pudo conectar (un websocket que se corta después no dice nada de la máquina)
+  up.on('error', () => { if (!connected) router.forget(uid); socket.destroy(); });
+  socket.on('error', () => up.destroy());
+}
+
+/**
+ * Si el comercio vive en otra máquina, le pasa el pedido y devuelve true. Pedidos comunes:
+ * fly-replay (no pasan por acá). Websockets, cuerpos grandes o ya leídos: por la red privada.
+ */
+async function sendElsewhere(uid, req, res, body) {
+  if (!router.enabled) return false;
+  const home = await router.homeOf(uid);
+  if (home === router.self) return false;
+  if (router.isHop(req.headers)) {
+    // Las dos máquinas no coinciden (una se enteró antes de la mudanza): que esta vuelva a preguntar
+    router.forget(uid);
+    sendJson(res, 503, { message: MOVING_MSG });
+    return true;
+  }
+  if (body == null && router.canReplay(req)) {
+    router.stats.replays++;
+    res.writeHead(204, { 'fly-replay': `instance=${home}`, 'Cache-Control': 'no-store' });
+    res.end();
+    return true;
+  }
+  router.stats.forwards++;
+  forwardHttp(req, res, home, uid, body);
+  return true;
 }
 
 // ── Archivos de la app web ─────────────────────────────
@@ -540,6 +844,11 @@ function sendGroupError(res, code, message) {
 function sendSupportError(res, code, message) {
   res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Soporte Ventra</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8fafc;font:15px/1.5 system-ui,sans-serif;color:#0f172a;padding:16px;box-sizing:border-box"><div style="max-width:420px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px"><h1 style="margin:0 0 8px;font-size:18px">No se pudo entrar al sistema</h1><p style="margin:0 0 16px;color:#475569">${escHtml(message)}</p><a href="https://ventra.store/admin" style="display:inline-block;padding:10px 16px;border-radius:10px;background:#0E6E52;color:#fff;text-decoration:none;font-weight:600">Volver al panel</a></div></body></html>`);
+}
+
+function sameSecret(a, b) {
+  const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || ''));
+  return y.length > 0 && x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 function sendJson(res, code, obj) {
@@ -594,7 +903,7 @@ function isPublicAsset(url) {
 const server = http.createServer(async (req, res) => {
   const url = req.url || '/';
   try {
-    if (url === '/_ventra/health') return sendJson(res, 200, { ok: true, cajas: tenants.size });
+    if (url === '/_ventra/health') return sendJson(res, 200, hostHealth());
     if (url.startsWith('/_ventra/login')) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(LOGIN_HTML); }
     if (url === '/_ventra/session' && req.method === 'POST') {
       const { idToken } = JSON.parse((await readBody(req)) || '{}');
@@ -666,8 +975,11 @@ const server = http.createServer(async (req, res) => {
     if (url === '/_ventra/staff-login' && req.method === 'POST') {
       try {
         let body = {};
-        try { body = JSON.parse((await readBody(req, 4096)) || '{}'); } catch { throw Object.assign(new Error('Pedido inválido'), { status: 400 }); }
-        const { session, auth } = await staffPasswordLogin(body, req);
+        let raw = '';
+        try { raw = await readBody(req, 4096); body = JSON.parse(raw || '{}'); } catch { throw Object.assign(new Error('Pedido inválido'), { status: 400 }); }
+        const out = await staffPasswordLogin(body, req, (uid) => sendElsewhere(uid, req, res, raw));
+        if (!out) return; // lo atendió la máquina del comercio
+        const { session, auth } = out;
         setCookie(res, signSession(session), STAFF_DAYS * 86400);
         res.setHeader('Cache-Control', 'no-store');
         return sendJson(res, 200, { ok: true, auth });
@@ -679,7 +991,13 @@ const server = http.createServer(async (req, res) => {
     // El bot de WhatsApp del dueño (solo la función de Ventra, con el secreto compartido)
     if (url === '/_ventra/bot' && req.method === 'POST') {
       // Hasta 12 MB: las fotos de boletas viajan en el cuerpo
-      const r = await bot.handle(req.headers, await readBody(req, 12 * 1024 * 1024));
+      const raw = await readBody(req, 12 * 1024 * 1024);
+      if (router.enabled && sameSecret(req.headers['x-cloud-secret'], CFG.hostSecret)) {
+        let uid = '';
+        try { uid = String(JSON.parse(raw || '{}').uid || ''); } catch { /* lo contesta el bot */ }
+        if (UID_RE.test(uid) && (await sendElsewhere(uid, req, res, raw))) return;
+      }
+      const r = await bot.handle(req.headers, raw);
       return sendJson(res, r.status, r.json);
     }
 
@@ -702,9 +1020,12 @@ const server = http.createServer(async (req, res) => {
       if (isApi) return sendJson(res, 401, { message: 'Iniciá sesión con Google' });
       res.writeHead(302, { Location: '/_ventra/login' }); return res.end();
     }
+    // Con varias máquinas: todo lo del comercio lo atiende la máquina donde vive
+    if (await sendElsewhere(session.uid, req, res)) return;
     // Estado de la caja mientras se prepara (lo consulta la pantalla "Preparando tu caja")
-    // Sesión válida pero la caja no está dada de alta (por ejemplo, se borró): hay que entrar de nuevo
-    if (!fs.existsSync(credsFile(session.uid))) {
+    // Sesión válida pero la caja no está dada de alta: si el comercio se mudó a esta máquina, se arma
+    // acá sola; si no (por ejemplo, se borró), hay que entrar de nuevo
+    if (!hasCreds(session.uid) && !(await setupMovedTenant(session.uid))) {
       if (url === '/_ventra/status') return sendJson(res, 200, { ready: false, needLogin: true });
       if (isApi) return sendJson(res, 401, { message: 'Volvé a entrar con Google' });
       setCookie(res, '', 0); res.writeHead(302, { Location: '/_ventra/login' }); return res.end();
@@ -785,13 +1106,22 @@ const server = http.createServer(async (req, res) => {
 server.on('upgrade', async (req, socket, head) => {
   try {
     const session = readSession(req);
-    if (!session || !req.url.startsWith('/socket.io/') || !isBootstrapped(session.uid)) return socket.destroy();
+    if (!session || !req.url.startsWith('/socket.io/')) return socket.destroy();
+    if (router.enabled) {
+      const home = await router.homeOf(session.uid);
+      if (home !== router.self) {
+        if (router.isHop(req.headers)) { router.forget(session.uid); return socket.destroy(); }
+        router.stats.forwards++;
+        return forwardUpgrade(req, socket, head, home, session.uid);
+      }
+    }
+    if (!isBootstrapped(session.uid)) return socket.destroy();
     proxyUpgrade(req, socket, head, await ensureTenant(session.uid));
   } catch { socket.destroy(); }
 });
 
 fs.mkdirSync(CFG.dataDir, { recursive: true });
-server.listen(CFG.port, () => log(`Escuchando en :${CFG.port}${CFG.devTenant ? ` (modo prueba, comercio ${CFG.devTenant})` : ''}`));
+server.listen(CFG.port, () => log(`Escuchando en :${CFG.port}${CFG.devTenant ? ` (modo prueba, comercio ${CFG.devTenant})` : ''}${router.enabled ? ` · máquina ${router.self}` : ''} · hasta ${MAX_TENANTS} cajas, ${Math.round(memInfo().total / MB)} MB de memoria`));
 
 const shutdown = () => { for (const uid of [...tenants.keys()]) stopTenant(uid); setTimeout(() => process.exit(0), 1500); };
 process.on('SIGTERM', shutdown);

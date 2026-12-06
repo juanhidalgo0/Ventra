@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { createHash } from 'crypto';
-import { Jimp } from 'jimp';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const Jimp = lazyModule<typeof import('jimp').Jimp>(() => require('jimp').Jimp);
 
 /**
  * Búsqueda de fotos para productos sin código de barras (ferretería).

@@ -6,7 +6,6 @@ import { SyncImageService } from './sync-image.service';
 import { SharedCatalogService } from './shared-catalog.service';
 import { DBFFile, DELETED } from 'dbffile';
 import * as path from 'path';
-import * as XLSX from 'xlsx';
 import { parse } from 'csv-parse/sync';
 import * as fs from 'fs';
 import { randomUUID } from 'crypto';
@@ -14,6 +13,10 @@ import { PRODUCT_WITHOUT_IMAGE, productIdFromImageLink, productImageLink } from 
 import { consumeLotsFefo } from './lots.util';
 import { withKitStock } from './kit-stock';
 import { PosTrailService } from '../pos-trail/pos-trail.service';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const XLSX = lazyModule<typeof import('xlsx')>(() => require('xlsx'));
 
 function getSearchVariants(token: string): string[] {
   const t = token.trim();

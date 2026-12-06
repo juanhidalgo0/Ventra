@@ -80,6 +80,15 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
 
   private get host() { return os.hostname(); }
 
+  /**
+   * ¿Esta caja es la que publica? En la nube hay UNA sola caja web por comercio (al darla de alta la
+   * anterior se da de baja), pero puede mudarse de máquina (apps/cloud-host): la que publicaba en la
+   * nube sigue siendo esta aunque el nombre de la máquina cambió. Si no, GO quedaba 10 min sin publicar.
+   */
+  private isMine(l: { poller_host: string | null; poller_kind?: string | null }) {
+    return l.poller_host === this.host || (IS_CLOUD && l.poller_kind === 'cloud');
+  }
+
   async onModuleInit() {
     await this.prisma.ensureInitialized();
     await this.ensureTables();
@@ -174,7 +183,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
 
   private async isMainPc() {
     const l = await this.getLink();
-    return !!l && l.poller_host === this.host;
+    return !!l && this.isMine(l);
   }
 
   private async bridge(action: string, body: Record<string, unknown> = {}, key?: string) {
@@ -262,7 +271,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
     if (!l) return { linked: false };
     const [pub]: any[] = await this.prisma.$queryRawUnsafe(`SELECT COUNT(*) AS n FROM go_published`);
     let store: any = null;
-    if (l.poller_host === this.host) {
+    if (this.isMine(l)) {
       try {
         store = (await this.bridge('status', {}, l.api_key)).store;
         // GO puede cambiar el modo o el nombre: se guardan para mostrarlos en todas las cajas
@@ -285,7 +294,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
       publishMode: l.publish_mode,
       publishCategories: safeJson(l.publish_categories, []),
       syncStock: !!l.sync_stock,
-      isMainPc: l.poller_host === this.host,
+      isMainPc: this.isMine(l),
       mainPc: l.poller_host,
       thisPc: this.host,
       linkedAt: l.linked_at,
@@ -532,9 +541,10 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
   private async claimPublisher(l: Link): Promise<boolean> {
     const now = Date.now();
     const seen = num(l.poller_seen_ms);
-    if (l.poller_host === this.host) {
-      if (now - seen > 2 * 60_000) {
-        await this.prisma.$executeRawUnsafe(`UPDATE go_link SET poller_seen_ms = ?, poller_kind = ? WHERE id = 'main'`, now, IS_CLOUD ? 'cloud' : 'pc');
+    if (this.isMine(l)) {
+      // La caja web que se mudó de máquina anota el nombre nuevo
+      if (now - seen > 2 * 60_000 || l.poller_host !== this.host) {
+        await this.prisma.$executeRawUnsafe(`UPDATE go_link SET poller_host = ?, poller_seen_ms = ?, poller_kind = ? WHERE id = 'main'`, this.host, now, IS_CLOUD ? 'cloud' : 'pc');
         await this.getLink(true);
       }
       return true;
@@ -671,7 +681,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
     if (process.env.VENTRA_NODE_KIND !== 'cloud') return;
     const file = path.join(process.cwd(), 'go-keepalive');
     try {
-      if (l && l.poller_host === this.host) fs.writeFileSync(file, String(Date.now()));
+      if (l && this.isMine(l)) fs.writeFileSync(file, String(Date.now()));
       else if (fs.existsSync(file)) fs.unlinkSync(file);
     } catch { /* sin disco: el anfitrión la apaga como antes */ }
   }

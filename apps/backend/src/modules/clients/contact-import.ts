@@ -1,4 +1,7 @@
-import * as XLSX from 'xlsx';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const XLSX = lazyModule<typeof import('xlsx')>(() => require('xlsx'));
 
 /**
  * Lectura de planillas de clientes o proveedores que vienen de otro sistema (Excel o CSV).

@@ -1,6 +1,9 @@
 /** Renglones de una planilla Excel o CSV de proveedor, listos para el lector de boletas */
-import * as XLSX from 'xlsx';
 import type { Row } from './invoice-parser';
+import { lazyModule } from '../../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const XLSX = lazyModule<typeof import('xlsx')>(() => require('xlsx'));
 
 /** CSV de sistemas viejos: suelen venir en Latin-1 y separados por ";" */
 function decodeCsv(buffer: Buffer): string {
@@ -15,7 +18,7 @@ function csvSeparator(text: string): string {
   return options[0][1] > 0 ? options[0][0] : ',';
 }
 
-function sheetToRows(sheet: XLSX.WorkSheet): Row[] {
+function sheetToRows(sheet: import('xlsx').WorkSheet): Row[] {
   const grid: unknown[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
   return grid.map((cols) => {
     const cells = cols.map((v, i) => ({ text: v === null || v === undefined ? '' : String(v).trim(), raw: v, x: i, x2: i + 0.9 }));
