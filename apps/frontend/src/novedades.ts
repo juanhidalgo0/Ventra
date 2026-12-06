@@ -34,6 +34,18 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.137',
+    fecha: '2026-12-06',
+    items: [
+      {
+        tipo: 'mejora',
+        titulo: 'Tus promos más vendidas, primero en GO',
+        detalle: 'Si vendés por GO Delivery, las promos que más salen en tu caja aparecen adelante en tu tienda de GO. Tus clientes también pueden verlas todas juntas, con lo que ahorran en cada una.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.136',
     fecha: '2026-12-06',
     items: [
