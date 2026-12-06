@@ -34,6 +34,43 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.136',
+    fecha: '2026-12-06',
+    items: [
+      {
+        tipo: 'nuevo',
+        titulo: 'Tus promos y combos aparecen solos en GO',
+        detalle: 'Si vendés por GO Delivery, lo que cargás en Promociones y Combos se publica solo en tu tienda de GO. Cuando cobrás el pedido, el combo entra al ticket a su precio.',
+        plan: 'caja',
+        pedido: true,
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'Probá un pedido en tu tienda cuando quieras',
+        detalle: 'Desde "Ver como cliente" ya podés hacer un pedido de prueba aunque el local esté cerrado. No se le manda a nadie.',
+        plan: 'tienda',
+      },
+      {
+        tipo: 'arreglo',
+        titulo: 'Tu tienda sabe que cerrás después de medianoche',
+        detalle: 'Si abrís, por ejemplo, de 20:30 a 00:30, ahora figura abierta todo ese rato. Y el botón de WhatsApp anda aunque hayas cargado tu número sin el 549.',
+        plan: 'tienda',
+      },
+      {
+        tipo: 'mejora',
+        titulo: 'Las compras cargadas, más cuidadas',
+        detalle: 'Borrar una compra ya cargada, que te saca stock, ahora solo lo pueden hacer el administrador o el encargado. Las boletas por revisar las sigue descartando cualquiera.',
+        plan: 'caja',
+      },
+      {
+        tipo: 'arreglo',
+        titulo: 'Ya podés mandarle a cada paciente su link',
+        detalle: 'El link del portal del paciente no se podía crear. Ya funciona.',
+        rubros: ['NUTRICION'],
+      },
+    ],
+  },
+  {
     version: '1.0.135',
     fecha: '2026-12-06',
     items: [
