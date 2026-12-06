@@ -379,6 +379,21 @@ function purgeMoved() {
 setTimeout(purgeMoved, 30 * 1000).unref();
 setInterval(purgeMoved, 6 * 3600e3).unref();
 
+// Copias viejas de la base que llenan el disco (ver trim-backups.js): al arrancar y cada 6 horas
+const { trimBackups } = require('./trim-backups');
+function trimAllBackups() {
+  let dirs = [];
+  try { dirs = fs.readdirSync(CFG.dataDir).filter((d) => UID_RE.test(d)); } catch { return; }
+  const total = { files: 0, bytes: 0 };
+  for (const d of dirs) {
+    const r = trimBackups(path.join(CFG.dataDir, d, 'backups'));
+    total.files += r.files; total.bytes += r.bytes;
+  }
+  if (total.files) log(`Disco: borré ${total.files} copias viejas (${Math.round(total.bytes / MB)} MB)`);
+}
+setTimeout(trimAllBackups, Number(process.env.TRIM_DELAY_MS) || 60 * 1000).unref();
+setInterval(trimAllBackups, 6 * 3600e3).unref();
+
 const router = require('./router').createRouter({
   machineId: process.env.CLOUD_ROUTING === 'off' ? '' : (process.env.MACHINE_ID || process.env.FLY_MACHINE_ID || ''),
   region: process.env.FLY_REGION || null,
