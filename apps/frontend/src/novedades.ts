@@ -34,6 +34,18 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.135',
+    fecha: '2026-12-06',
+    items: [
+      {
+        tipo: 'arreglo',
+        titulo: 'Un ticket ya no se puede cobrar dos veces',
+        detalle: 'Si después de cobrar se cerraba "¡Venta registrada!" con Esc, el ticket quedaba armado en la caja y se podía volver a cobrar con otro medio de pago. El cierre de caja esperaba plata que nunca entró. Ahora Esc termina la venta igual que "Nueva venta", y el cobro no se cierra mientras se está guardando.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.134',
     fecha: '2026-12-04',
     items: [
