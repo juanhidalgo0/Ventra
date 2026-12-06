@@ -134,7 +134,7 @@ function SaleClientPicker({ onPick }: { onPick: (client: any | null) => void }) 
   );
 }
 
-export default function PaymentModal({ total, sessionId, onClose, onSuccess, isDebtPayment, debtClient, onSurchargeChange, onServicesChange, practice }: { total: number; sessionId: string; onClose: () => void; onSuccess: () => void; isDebtPayment?: boolean; debtClient?: any; onSurchargeChange?: (surcharge: number) => void; /** Total de los cargos por servicio, para mostrarlo en la caja */ onServicesChange?: (amount: number) => void; /** Modo práctica del recorrido: muestra un cobro en efectivo y nunca registra la venta */ practice?: boolean }) {
+export default function PaymentModal({ total, sessionId, onClose, onSuccess, onSaleRegistered, isDebtPayment, debtClient, onSurchargeChange, onServicesChange, practice }: { total: number; sessionId: string; onClose: () => void; onSuccess: () => void; /** La venta ya quedó registrada (antes de la pantalla de "Venta registrada"): la caja no debe dejar ese ticket armado */ onSaleRegistered?: (sale: any) => void; isDebtPayment?: boolean; debtClient?: any; onSurchargeChange?: (surcharge: number) => void; /** Total de los cargos por servicio, para mostrarlo en la caja */ onServicesChange?: (amount: number) => void; /** Modo práctica del recorrido: muestra un cobro en efectivo y nunca registra la venta */ practice?: boolean }) {
   const storeName = (localStorage.getItem('gd_store_name') || 'Ventra POS').toUpperCase();
   const { cart, getCartItemsWithDiscounts, getCheckoutPayload, products, setLastSale } = usePOSStore();
   useAutoTour('payment', !isDebtPayment && !practice);
@@ -252,6 +252,21 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
   applySurchargeEditorRef.current = serviceEditor ? applyServiceEditor : applySurchargeEditor;
 
   const processingRef = useRef(false);
+  /**
+   * Id de esta venta, elegido en la caja al abrir el cobro. Si el pedido se manda dos veces (la
+   * respuesta tardó o se cortó y se reintentó, o se guardó sin conexión), el servidor registra una
+   * sola venta con este id.
+   */
+  const saleIdRef = useRef<string>((typeof crypto !== 'undefined' && 'randomUUID' in crypto) ? crypto.randomUUID() : `pos-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+  /**
+   * Cerrar el cobro (cruz, clic afuera o Escape). Mientras la venta se está guardando o se cobra en
+   * la maquinita no se cierra: si se cerrara, la venta se registra igual y el ticket queda armado
+   * para cobrarlo otra vez (así se duplicaban ventas con otro medio de pago).
+   */
+  const requestClose = () => {
+    if (processingRef.current || pointCharge) return;
+    onClose();
+  };
   // Confirmación del consumo propio (dentro del cobro, con el estilo de la app). Mientras está
   // abierta, Enter confirma y Escape cancela: no finalizan la venta ni cierran el cobro.
   const [askConsumption, setAskConsumption] = useState(false);
@@ -536,7 +551,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
       
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        requestClose();
         return;
       }
 
@@ -613,7 +628,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
       } else if (e.key === 'F7') {
         e.preventDefault();
         setShowA5(true);
-      } else if (e.key === 'Enter') {
+      } else if (e.key === 'Enter' || (e.key === 'Escape' && !showInvoice)) {
+        // Escape también termina la venta: antes cerraba la ventana y dejaba el ticket cobrado
+        // armado en la caja, listo para cobrarlo de nuevo.
         e.preventDefault();
         handleNewSale();
       } else if ((e.key === 'f' || e.key === 'F') && fiscalEnabled && !showInvoice && !invoice && autoInvoice !== 'waiting' && autoInvoice !== 'queued') {
@@ -865,6 +882,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
 
         // 2. Register a real sale in the database to record expected money (cash/posnet/mixed) and generate a ticket
         const response = await api.post('/sales', {
+          clientSaleId: saleIdRef.current,
           sessionId,
           clientId: debtClient.id,
           payments,
@@ -885,6 +903,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
       } else {
         const { appliedPromosInfo } = getCartItemsWithDiscounts();
         const response = await api.post('/sales', { 
+          clientSaleId: saleIdRef.current,
           sessionId, 
           items: adjustedItems, 
           payments,
@@ -910,6 +929,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
         setCreatedSale(saleData);
       }
 
+      if (saleData) onSaleRegistered?.(saleData);
+
       // Play sale confirmation chime
       playSaleSuccessSound();
 
@@ -927,7 +948,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
 
         const offlinePayload = {
           // Id de la venta desde la caja: si se manda dos veces, el servidor la registra una sola
-          clientSaleId: (typeof crypto !== 'undefined' && 'randomUUID' in crypto) ? crypto.randomUUID() : `off-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+          // El mismo que el envío que falló: si el servidor llegó a guardarla, no queda repetida
+          clientSaleId: saleIdRef.current,
           sessionId,
           items: adjustedItems,
           payments,
@@ -965,6 +987,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           isOffline: true
         };
         setCreatedSale(dummySale);
+        onSaleRegistered?.(dummySale);
         playSaleSuccessSound();
         setLastSale(dummySale);
         setShowSuccess(true);
@@ -1226,7 +1249,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
     <MotionDiv 
       {...(perfMode ? {} : { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })}
       className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={requestClose}
     >
       <MotionDiv
         {...(perfMode ? {} : { initial: { scale: 0.95, opacity: 0 }, animate: { scale: 1, opacity: 1 }, exit: { scale: 0.95, opacity: 0 } })}
@@ -1254,7 +1277,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, isD
           >
             <HelpCircle className="w-5 h-5" />
           </button>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors">
+          <button onClick={requestClose} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors">
             <X className="w-5 h-5" />
           </button>
           </div>

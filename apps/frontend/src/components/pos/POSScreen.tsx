@@ -1041,7 +1041,8 @@ export default function POSScreen() {
         selectionQueryRef.current = null;
         setQtyPromptProduct(null);
         setShowQuickSale(false);
-        setShowPayment(false); 
+        // El cobro maneja su propio Escape: se cierra si no se está guardando la venta y, en
+        // "¡Venta registrada!", termina la venta. Cerrarlo desde acá dejaba el ticket cobrado armado.
         setShowGastos(false); 
         setShowProveedores(false); 
         setShowCierre(false);
@@ -1379,6 +1380,33 @@ export default function POSScreen() {
   useEffect(() => { sessionToArqueoRef.current = sessionToArqueo; }, [sessionToArqueo]);
   useEffect(() => { generateZRef.current = generateZAfterArqueo; }, [generateZAfterArqueo]);
   const [askConfirm, confirmDialog] = useConfirm();
+
+  /**
+   * Venta ya registrada cuyo ticket todavía no se terminó. Se termina con "Nueva venta", Enter o
+   * Escape en "¡Venta registrada!"; si el cobro se cierra por cualquier otro lado, se termina igual.
+   * Antes el ticket cobrado quedaba armado y se podía cobrar otra vez con otro medio de pago
+   * (ventas duplicadas en Paulos, dic-2026).
+   */
+  const chargedSaleRef = useRef<any>(null);
+  const showPaymentRef = useRef(false);
+  showPaymentRef.current = showPayment;
+  const finishSale = () => {
+    chargedSaleRef.current = null;
+    ventriVentaHecha(); // festejos de Ventri (primera venta, la 100…), ver VentriCaja
+    cashInFx(formatPrice(getFinalTotal() + activePaymentSurcharge + activeServices)); // "la plata entra a la caja" (copias, no frena)
+    applySoldStock(usePOSStore.getState().cart);
+    clearCart();
+    setShowPayment(false);
+    setActivePaymentSurcharge(0); setActiveServices(0);
+    scheduleCatalogRefresh();
+    loadCurrentSession();
+    focusSearch();
+  };
+  const finishSaleRef = useRef(finishSale);
+  finishSaleRef.current = finishSale;
+  useEffect(() => {
+    if (!showPayment && chargedSaleRef.current) finishSaleRef.current();
+  }, [showPayment]);
   // Genera el Cierre Z y muestra el cartel para imprimirlo (al salir de él se cierra la sesión)
   const generateZNow = async () => {
     const heldMsg = localHeldBlock('Z');
@@ -3654,17 +3682,12 @@ export default function POSScreen() {
               setActivePaymentSurcharge(0); setActiveServices(0);
               focusSearch(); 
             }} 
-            onSuccess={() => { 
-              ventriVentaHecha(); // festejos de Ventri (primera venta, la 100…), ver VentriCaja
-              cashInFx(formatPrice(getFinalTotal() + activePaymentSurcharge + activeServices)); // "la plata entra a la caja" (copias, no frena)
-              applySoldStock(usePOSStore.getState().cart);
-              clearCart(); 
-              setShowPayment(false); 
-              setActivePaymentSurcharge(0); setActiveServices(0);
-              scheduleCatalogRefresh();
-              loadCurrentSession(); 
-              focusSearch(); 
-            }} 
+            onSaleRegistered={(sale) => {
+              chargedSaleRef.current = sale;
+              // El cobro ya no estaba abierto: el ticket se termina ahora mismo
+              if (!showPaymentRef.current) finishSaleRef.current();
+            }}
+            onSuccess={finishSale} 
           />
         )}
         {showOnlineOrders && <OnlineOrdersScreen key="online-orders" modal onClose={() => setShowOnlineOrders(false)} />}
