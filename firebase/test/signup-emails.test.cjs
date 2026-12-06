@@ -240,6 +240,45 @@ const user = (uid, ageMs, extra = {}) => ({ uid, email: `${uid}@gmail.com`, name
     assert.ok(se.emailFor("ayuda", p, {}).html.includes("último mail"));
   });
 
+  // ─── Pago a medias ───
+  const pend = (agoMs, extra = {}) => ({ status: "pending_payment", email: "ana@gmail.com", planName: "Ventra Full", mpPlanAt: ts(NOON - agoMs), trialOffer: { planId: "p1", days: 7 }, ...extra });
+  await t("pago a medias: desde 1 h y hasta 30 días, una sola vez", () => {
+    assert.strictEqual(se.pagoDue(pend(30 * 60e3), {}, NOON), false, "antes de 1 h no");
+    assert.strictEqual(se.pagoDue(pend(2 * H), {}, NOON), true);
+    assert.strictEqual(se.pagoDue(pend(20 * D), {}, NOON), true, "los viejos también se rescatan");
+    assert.strictEqual(se.pagoDue(pend(31 * D), {}, NOON), false);
+    assert.strictEqual(se.pagoDue(pend(2 * H), { sent: { pago: ts(NOON - D) } }, NOON), false, "una sola vez");
+    assert.strictEqual(se.pagoDue(pend(2 * H), { unsubscribed: true }, NOON), false, "con baja no");
+  });
+  await t("pago a medias: no si ya pagó, ni de noche, ni pegado a otro mail", () => {
+    assert.strictEqual(se.pagoDue(pend(2 * H, { status: "active" }), {}, NOON), false);
+    assert.strictEqual(se.pagoDue(pend(2 * H, { paidUntil: ts(NOON + D) }), {}, NOON), false, "cambio de plan de alguien que ya paga");
+    assert.strictEqual(se.pagoDue(pend(2 * H), {}, NIGHT), false);
+    assert.strictEqual(se.pagoDue(pend(2 * H), { lastAt: ts(NOON - H) }, NOON), false);
+    assert.strictEqual(se.pagoDue(pend(2 * H), { lastAt: ts(NOON - 4 * H) }, NOON), true);
+  });
+  await t("pago a medias: el mail dice el plan, los días gratis y la carga sin costo", () => {
+    const m = se.pagoEmailFor({ ...pend(2 * H), name: "ANA PEREZ" }, { unsubUrl: "https://baja" });
+    assert.strictEqual(m.subject, "Te quedó a un paso tu prueba gratis de Ventra");
+    assert.ok(m.html.includes("¡Hola Ana!") && m.html.includes("Ventra Full") && m.html.includes("7 días gratis"));
+    assert.ok(m.html.includes("sin costo") && m.html.includes("https://baja") && m.html.includes("/empezar?"));
+    const sinPrueba = se.pagoEmailFor({ ...pend(2 * H), trialOffer: null });
+    assert.ok(!sinPrueba.html.includes("días gratis") && sinPrueba.subject === "Te quedó a un paso tu alta en Ventra");
+  });
+  await t("pago a medias: la pasada manda una vez y saltea al admin", async () => {
+    const db = fakeDb({ ventra_accounts: {
+      a: pend(2 * H), b: pend(2 * H, { email: "juanhidalgobass@gmail.com" }), c: pend(2 * H, { status: "active" }),
+    } });
+    const sent = [];
+    const deps = { apiKey: "re_x", admin: fakeAdmin, now: NOON, logger: { warn() {} }, send: async (k, m) => { sent.push(m); return { id: "re_" + sent.length }; }, exclude: ["juanhidalgobass@gmail.com"] };
+    const r = await se.pagoRun(db, deps);
+    assert.deepStrictEqual([r.sent, r.pending, r.due], [1, 1, 1]);
+    assert.deepStrictEqual(sent[0].to, ["ana@gmail.com"]);
+    assert.ok(sent[0].headers["List-Unsubscribe"]);
+    assert.strictEqual((await se.pagoRun(db, { ...deps, now: NOON + H })).sent, 0, "no repite");
+    assert.strictEqual((await se.pagoRun(fakeDb({ ventra_accounts: { a: pend(2 * H) } }), { ...deps, apiKey: "" })).skipped, "sin configurar");
+  });
+
   console.log(`\n${ok} bien, ${bad} con falla`);
   process.exit(bad ? 1 : 0);
 })();

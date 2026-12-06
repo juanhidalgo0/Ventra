@@ -61,7 +61,13 @@ export class PurchasesController {
   }
 
   @Delete(':id')
-  async deleteOne(@Param('id') id: string) {
+  async deleteOne(@Param('id') id: string, @Request() req: any) {
+    // Descartar una boleta "Por revisar" (todavía no cargó nada) lo puede hacer cualquiera. Borrar una
+    // compra ya cargada le saca el stock y la deuda con el proveedor: solo administrador o encargado.
+    const p: any = await (this.prisma as any).purchase.findUnique({ where: { id }, select: { status: true } });
+    if (p && p.status !== 'PENDING' && !['ADMIN', 'SUPERVISOR'].includes(req.user?.role)) {
+      throw new ForbiddenException('Solo el administrador o el encargado pueden borrar una compra ya cargada');
+    }
     const out = await this.purchasesService.deleteOne(id);
     removePhotos(id);
     return out;

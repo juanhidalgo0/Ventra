@@ -76,6 +76,16 @@
   var token = (location.hash || '').replace(/^#/, '').trim();
   var data = null;
 
+  // Número para wa.me con el 549 aunque el comercio lo haya cargado sin él (misma cuenta que waPhone en index.html)
+  function waPhone(phone) {
+    var d = String(phone || '').replace(/\D/g, '');
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    var n = d;
+    if (n.indexOf('54') === 0 && n.length >= 12) { n = n.slice(2); if (n.charAt(0) === '9' && n.length === 11) n = n.slice(1); }
+    if (n.charAt(0) === '0') n = n.slice(1);
+    if (n.length === 12) for (var p = 2; p <= 4; p++) if (n.substr(p, 2) === '15') { n = n.slice(0, p) + n.slice(p + 2); break; }
+    return n.length === 10 ? '549' + n : d;
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(n, d) { return Number(n).toLocaleString('es-AR', { maximumFractionDigits: d == null ? 1 : d }); }
   function longDate(k) { var p = k.split('-').map(Number); var dt = new Date(Date.UTC(p[0], p[1] - 1, p[2], 12)); return WEEKDAYS[dt.getUTCDay()] + ' ' + p[2] + ' de ' + MONTHS[p[1] - 1]; }
@@ -125,7 +135,7 @@
     var actions = '';
     if (d.video) actions += '<a class="btn primary" href="' + esc(d.video) + '" target="_blank" rel="noopener">Entrar a la videollamada</a>';
     if (b.bookingUrl) actions += '<a class="btn ghost" href="' + esc(b.bookingUrl) + '" target="_blank" rel="noopener">Reservar turno</a>';
-    if (b.phone) actions += '<a class="btn wa" href="https://wa.me/' + esc(String(b.phone).replace(/\D/g, '')) + '" target="_blank" rel="noopener">Escribir por WhatsApp</a>';
+    if (b.phone) actions += '<a class="btn wa" href="https://wa.me/' + esc(waPhone(b.phone)) + '" target="_blank" rel="noopener">Escribir por WhatsApp</a>';
     if (d.nextControl || actions) {
       html += '<section class="card">';
       if (d.nextControl) {

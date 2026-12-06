@@ -27,16 +27,15 @@ export class ClientsController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() data: any, @Request() req: any) { return this.clientsService.update(id, data, req.user?.role === 'ADMIN'); }
 
+  // Quién hizo el movimiento sale siempre de la sesión: el navegador no puede anotarlo a nombre de otro
   @Post(':id/movement')
   addMovement(@Param('id') id: string, @Body() data: any, @Request() req: any) {
-    const userId = req.user?.sub;
-    return this.clientsService.addMovement(id, { ...data, userId: data.userId || userId });
+    return this.clientsService.addMovement(id, { type: data?.type, amount: data?.amount, description: data?.description, saleId: data?.saleId, userId: req.user?.sub });
   }
 
   @Post(':id/movements')
   addMovements(@Param('id') id: string, @Body() data: any, @Request() req: any) {
-    const userId = req.user?.sub;
-    return this.clientsService.addMovement(id, { ...data, userId: data.userId || userId });
+    return this.clientsService.addMovement(id, { type: data?.type, amount: data?.amount, description: data?.description, saleId: data?.saleId, userId: req.user?.sub });
   }
 
   @Delete(':id')

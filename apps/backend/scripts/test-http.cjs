@@ -68,6 +68,48 @@ const check = (name, cond, extra = '') => { if (cond) { ok++; console.log(`ok   
   const bigElse = await post('/auth/login', { username: 'A'.repeat(200 * 1024), password: 'x' });
   check('otras rutas mantienen el tope de tamaño (413)', bigElse.status === 413, `status ${bigElse.status}`);
 
+  // ── Permisos y plata, con usuarios de verdad (la base ya quedó con todas sus columnas al arrancar) ──
+  process.env.DATABASE_URL = `file:${path.join(dir, 'test.db').replace(/\\/g, '/')}`;
+  const { PrismaClient } = require(path.join(root, 'node_modules', '@prisma', 'client'));
+  const bcrypt = require(path.join(root, 'node_modules', 'bcrypt'));
+  const prisma = new PrismaClient();
+  try {
+    const users = {};
+    for (const [username, role] of [['PRUEBA.CAJERO', 'CASHIER'], ['PRUEBA.ADMIN', 'ADMIN']]) {
+      users[role] = await prisma.user.upsert({ where: { username }, update: { passwordHash: await bcrypt.hash('246810', 4), role, isActive: true }, create: { username, fullName: username, role, passwordHash: await bcrypt.hash('246810', 4) } });
+    }
+    const tokenOf = async (username) => (await post('/auth/login', { username, password: '246810' })).body.accessToken;
+    const cajero = await tokenOf('PRUEBA.CAJERO');
+    const jefe = await tokenOf('PRUEBA.ADMIN');
+    check('entran el cajero y el administrador de prueba', !!cajero && !!jefe);
+    const call = (method, p, token, body) => fetch(base + p, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined })
+      .then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+
+    // Borrar compras: una boleta "Por revisar" la descarta cualquiera; una compra cargada, solo administrador o encargado
+    const sup = await prisma.supplier.create({ data: { name: 'Proveedor de prueba' } });
+    const pend = await prisma.purchase.create({ data: { supplierId: sup.id, userId: users.CASHIER.id, total: 100, status: 'PENDING' } });
+    const done = await prisma.purchase.create({ data: { supplierId: sup.id, userId: users.CASHIER.id, total: 100, status: 'COMPLETED' } });
+    check('cajero descarta una boleta "Por revisar"', (await call('DELETE', `/purchases/${pend.id}`, cajero)).status === 200);
+    const r1 = await call('DELETE', `/purchases/${done.id}`, cajero);
+    check('cajero NO borra una compra cargada (403)', r1.status === 403 && !!(await prisma.purchase.findUnique({ where: { id: done.id } })), JSON.stringify(r1));
+    check('administrador sí la borra', (await call('DELETE', `/purchases/${done.id}`, jefe)).status === 200);
+
+    // Cuenta corriente: el monto y el tipo se validan, y el usuario sale de la sesión
+    const cli = await prisma.client.create({ data: { name: 'Cliente de prueba', balance: 1000 } });
+    for (const [name, body] of [['monto negativo', { type: 'PAYMENT', amount: -500 }], ['monto en cero', { type: 'PAYMENT', amount: 0 }], ['monto que no es número', { type: 'PAYMENT', amount: 'mucho' }], ['tipo inventado', { type: 'REGALO', amount: 100 }]]) {
+      const r = await call('POST', `/clients/${cli.id}/movement`, cajero, body);
+      check(`cuenta corriente: ${name} → 400`, r.status === 400, JSON.stringify(r));
+    }
+    check('cuenta corriente: el saldo no se movió con los pedidos inválidos', (await prisma.client.findUnique({ where: { id: cli.id } })).balance === 1000);
+    const pay = await call('POST', `/clients/${cli.id}/movement`, cajero, { type: 'PAYMENT', amount: '300', userId: users.ADMIN.id });
+    check('cuenta corriente: un pago válido baja la deuda', pay.status === 201 && (await prisma.client.findUnique({ where: { id: cli.id } })).balance === 700, JSON.stringify(pay));
+    check('cuenta corriente: queda a nombre del cajero aunque mande otro userId', pay.body.userId === users.CASHIER.id, JSON.stringify(pay.body));
+  } catch (err) {
+    check('permisos y plata', false, err.stack || String(err));
+  } finally {
+    await prisma.$disconnect();
+  }
+
   child.kill();
   console.log(`\n${ok} bien, ${bad} mal`);
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* Windows puede tener la base abierta un momento */ }

@@ -208,7 +208,8 @@ export async function deleteOwnTemplate(storeId: string, id: string) {
 export const portalUrl = (token: string) => `https://tienda.ventra.store/paciente#${token}`;
 
 function randomToken(): string {
-  const bytes = new Uint8Array(18);
+  // 24 letras: la regla de nutri_portal pide 20 o más (con 18 no se podía crear el link)
+  const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => 'abcdefghijkmnopqrstuvwxyz23456789'[b % 33]).join('');
 }

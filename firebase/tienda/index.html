@@ -667,8 +667,14 @@ function mergeRanges(list){
 function openStatus(hours){
   if(!hours || !hours.length) return null;
   var now=new Date(), d=now.getDay(), m=now.getHours()*60+now.getMinutes(), today=dayRanges(hours[d]);
+  /* Turnos que pasan la medianoche (20:30 a 00:30): de ayer siguen abiertos hasta su cierre; de hoy, desde su apertura */
+  var ayer=dayRanges(hours[(d+6)%7]);
+  for(var y=0;y<ayer.length;y++){
+    if(toMin(ayer[y].to)<=toMin(ayer[y].from) && m<toMin(ayer[y].to)) return {open:true,text:'Abierto · cierra '+ayer[y].to};
+  }
   for(var i=0;i<today.length;i++){
-    if(m>=toMin(today[i].from) && m<toMin(today[i].to)) return {open:true,text:'Abierto · cierra '+today[i].to};
+    var f=toMin(today[i].from), t=toMin(today[i].to);
+    if(t>f ? (m>=f && m<t) : m>=f) return {open:true,text:'Abierto · cierra '+today[i].to};
   }
   for(var j=0;j<today.length;j++){
     if(m<toMin(today[j].from)) return {open:false,text:(j>0?'Cerrado · vuelve a abrir ':'Cerrado · abre hoy ')+today[j].from};
@@ -1236,7 +1242,8 @@ function ordersPaused(){
   return {until:u,text:long?'Por un rato no estamos tomando pedidos':'Volvemos a tomar pedidos a las '+pad2(d.getHours())+':'+pad2(d.getMinutes())};
 }
 /* ¿Se puede enviar el pedido ahora? (cocina abierta y pedidos no pausados) */
-function cantOrder(){ var k=kitchenClosed(); if(k) return 'Ahora estamos cerrados ('+k.text.replace(/^Cerrado · /,'')+'). Podés dejar el pedido armado y enviarlo cuando abramos.'; var pz=ordersPaused(); if(pz) return 'Estamos con muchos pedidos. '+pz.text+'. Podés dejar el pedido armado y enviarlo en un rato.'; return null; }
+/* En la vista previa de la app (__PREVIEW_SLUG) el comercio prueba su tienda: puede pedir aunque esté cerrado; no se envía nada */
+function cantOrder(){ if(window.__PREVIEW_SLUG) return null; var k=kitchenClosed(); if(k) return 'Ahora estamos cerrados ('+k.text.replace(/^Cerrado · /,'')+'). Podés dejar el pedido armado y enviarlo cuando abramos.'; var pz=ordersPaused(); if(pz) return 'Estamos con muchos pedidos. '+pz.text+'. Podés dejar el pedido armado y enviarlo en un rato.'; return null; }
 /* Mitad y mitad: en gastronomía, las pizzas (o las categorías que elija el comercio) se piden con dos gustos.
    Se cobra la mitad de cada una, redondeado para arriba a múltiplos de $1.000 (22.500 → 23.000).
    Misma cuenta que halfPrice en firebase/functions/order-check.js y makeHalf en la caja. */
@@ -1297,7 +1304,7 @@ function bookDesc(c){
   return d||(k?k+' · Reservá tu turno online':'Reservá tu turno online, en un minuto.');
 }
 function waBtn(c,cls,text){
-  var wa=String(c.whatsappNumber||'').replace(/\D/g,'');
+  var wa=waPhone(c.whatsappNumber);
   return wa?'<a class="btn '+cls+'" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">'+ic('wa')+text+'</a>':'';
 }
 function wsBarHtml(){
@@ -1354,13 +1361,13 @@ function render(){
     + '</div>'
     + '<div class="hero-actions">'
     +   (agendaOn()?'<button class="btn btn-brand btn-book" data-act="book-open">'+ic('clock')+'Reservar turno</button>':'')
-    +   (c.whatsappNumber?'<a class="btn btn-wa" href="https://wa.me/'+esc(String(c.whatsappNumber).replace(/\D/g,''))+'" target="_blank" rel="noopener">'+ic('wa')+'Consultar</a>':'')
+    +   (c.whatsappNumber?'<a class="btn btn-wa" href="https://wa.me/'+esc(waPhone(c.whatsappNumber))+'" target="_blank" rel="noopener">'+ic('wa')+'Consultar</a>':'')
     +   shareAndSocial(c)
     + '</div>')
     + promoStripHtml()
     + wsBarHtml()
     + (S.table?'<div class="table-bar">'+ic('store')+'<span>Estás en la Mesa '+esc(S.table)+'. Pedí desde acá y te lo llevamos a la mesa.</span></div>':'')
-    + (kitchenClosed()?'<div class="closed-bar">'+ic('clock')+'<span>Ahora estamos cerrados ('+esc(st.text.replace(/^Cerrado · /,''))+'). Podés ver la carta y armar tu pedido; lo enviás cuando abramos.</span></div>'
+    + (kitchenClosed()?'<div class="closed-bar">'+ic('clock')+'<span>Ahora estamos cerrados ('+esc(st.text.replace(/^Cerrado · /,''))+'). '+(window.__PREVIEW_SLUG?'Como es una prueba, podés hacer el pedido igual.':'Podés ver la carta y armar tu pedido; lo enviás cuando abramos.')+'</span></div>'
       :ordersPaused()?'<div class="closed-bar">'+ic('clock')+'<span>Estamos con muchos pedidos. '+esc(ordersPaused().text)+'.</span></div>':'')
     +'</div></div></section>';
 
@@ -1561,7 +1568,7 @@ function fbUrl(v){
 function footerHtml(){
   var c=S.cfg, st=openStatus(c.hours), bo=bookOnly();
   var ig=(c.instagram||'').replace(/^@/,'').trim();
-  var wa=String(c.whatsappNumber||'').replace(/\D/g,'');
+  var wa=waPhone(c.whatsappNumber);
   var fb=fbUrl(c.facebook);
   // Solo turnos: el logo, el nombre y WhatsApp ya están en la portada, abajo no se repiten
   var actions=(wa&&!bo?'<a class="btn btn-wa" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener">'+ic('wa')+'WhatsApp</a>':'')
@@ -1737,7 +1744,7 @@ function renderCheckout(){
     if(!S.client && !w.publicOrders){
       el.innerHTML='<div class="grab"></div><div class="sheet-head"><button class="sheet-close" data-act="back-cart" aria-label="Volver">'+ic('back')+'</button><h3 class="display">Pedidos para comercios</h3><button class="sheet-close" data-act="close" aria-label="Cerrar">'+ic('x')+'</button></div>'
         +'<div class="sheet-body"><div class="note">Para hacer pedidos en '+esc(c.businessName)+' necesitás tu link de cliente. Pedíselo por WhatsApp y entrás con tus datos ya cargados.</div></div>'
-        +'<div class="sheet-foot">'+(c.whatsappNumber?'<a class="btn btn-wa btn-block" href="https://wa.me/'+esc(String(c.whatsappNumber).replace(/\D/g,''))+'?text='+encodeURIComponent('Hola! Quiero hacer pedidos: ¿me pasan mi link de cliente?')+'" target="_blank" rel="noopener">'+ic('wa')+'Pedir mi link</a>':'')+'</div>';
+        +'<div class="sheet-foot">'+(c.whatsappNumber?'<a class="btn btn-wa btn-block" href="https://wa.me/'+esc(waPhone(c.whatsappNumber))+'?text='+encodeURIComponent('Hola! Quiero hacer pedidos: ¿me pasan mi link de cliente?')+'" target="_blank" rel="noopener">'+ic('wa')+'Pedir mi link</a>':'')+'</div>';
       return;
     }
     modes.push({v:'REPARTO',t:'Te lo llevamos',s:nextRun(clientLoc())?'Reparto '+nextRun(clientLoc()):'En el próximo reparto'});
@@ -1881,7 +1888,7 @@ async function sendOrder(btn){
   if(S.payment) L.push('*Pago:* '+S.payment+(S.payment==='Transferencia'&&c.transferAlias?' (alias '+c.transferAlias+')':''));
   L.push('*A nombre de:* '+name);
   if(note) L.push('*Aclaración:* '+note);
-  var url='https://wa.me/'+String(c.whatsappNumber||'').replace(/\D/g,'')+'?text='+encodeURIComponent(L.join('\n'));
+  var url='https://wa.me/'+waPhone(c.whatsappNumber)+'?text='+encodeURIComponent(L.join('\n'));
 
   // "Solo la app": si se guardó, llega al celular del comercio sin pasar por WhatsApp
   var viaApp=channel==='APP' && saved;
@@ -1934,7 +1941,7 @@ function bookedWa(o){
   if(name) L.push('*Nombre:* '+name);
   if(o.paid) L.push('*'+(o.sena?'Seña pagada':'Pagado')+' con Mercado Pago:* '+money(o.paid));
   if(o.id) L.push('','Ver, cambiar o cancelar mi turno: '+manageUrl(o.id,o.code,o.link));
-  return S.cfg.whatsappNumber?'https://wa.me/'+String(S.cfg.whatsappNumber).replace(/\D/g,'')+'?text='+encodeURIComponent(L.join('\n')):'';
+  return S.cfg.whatsappNumber?'https://wa.me/'+waPhone(S.cfg.whatsappNumber)+'?text='+encodeURIComponent(L.join('\n')):'';
 }
 function calBtn(style){ return '<button class="btn btn-ghost btn-block" style="height:48px;'+(style||'')+'" data-act="cal-add">'+ic('clock')+'Agregar a mi calendario</button>'; }
 function payBtn(url,amount){ return '<a class="btn btn-brand btn-block" style="height:52px;font-size:15.5px" href="'+esc(url)+'">Pagar '+money(amount)+' con Mercado Pago</a>'; }
@@ -2083,6 +2090,11 @@ function arNational(phone){
   if(d.charAt(0)==='0') d=d.slice(1);
   if(d.length===12) for(var p=2;p<=4;p++) if(d.substr(p,2)==='15'){ d=d.slice(0,p)+d.slice(p+2); break; }
   return d;
+}
+/* Número para wa.me: 549 + área + número si es argentino (aunque el comercio lo haya cargado sin 549); si no, sus dígitos */
+function waPhone(phone){
+  var ar=arNational(phone); if(ar.length===10) return '549'+ar;
+  var d=String(phone==null?'':phone).replace(/\D/g,''); return d.indexOf('00')===0?d.slice(2):d;
 }
 /* WhatsApp que sirve: argentino con código de área (10 dígitos, sin 15 adelante) o de otro país con + */
 function phoneOk(phone){

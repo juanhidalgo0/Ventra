@@ -269,6 +269,106 @@ async function signupEmailsRun(db, deps) {
   return { sent, failed, candidates: list.length, due };
 }
 
+// ─── Pago a medias ───
+// Eligió el plan, se generó el pago y no se terminó de cargar la tarjeta (status "pending_payment").
+// Un solo mail, desde 1 h después y hasta 30 días: "te quedó a un paso". Usa el mismo estado
+// (ventra_signup_emails/{uid}): la misma baja, y nunca pegado a otro mail (PAGO_GAP_MS).
+
+const PAGO = { afterMs: HOUR, maxAgeMs: 30 * DAY, gapMs: 3 * HOUR };
+
+/** ¿Le toca el mail de pago a medias? Pura. a = ventra_accounts/{uid}, state = ventra_signup_emails/{uid}. */
+function pagoDue(a, state = {}, nowMs = Date.now()) {
+  if (!a || a.status !== "pending_payment" || hasPlan({ ...a, status: null }) || !EMAIL_RE.test(String(a.email || "").trim())) return false;
+  if (state.unsubscribed || (state.sent && state.sent.pago)) return false;
+  if ((state.tries && state.tries.pago) >= MAX_TRIES) return false;
+  const since = ms(a.mpPlanAt) || ms(a.updatedAt);
+  if (!since) return false;
+  const age = nowMs - since;
+  if (age < PAGO.afterMs || age > PAGO.maxAgeMs) return false;
+  if (state.lastAt && nowMs - ms(state.lastAt) < PAGO.gapMs) return false;
+  if (state.sending && nowMs - ms(state.sending.at) < 10 * 60 * 1000) return false;
+  const m = localMin(nowMs);
+  return m >= SEND_FROM_MIN && m < SEND_TO_MIN;
+}
+
+/** El mail de pago a medias. Pura. */
+function pagoEmailFor(a, { unsubUrl } = {}) {
+  const step = "pago";
+  const hola = firstName(a.name || "") ? `¡Hola ${firstName(a.name)}!` : "¡Hola!";
+  const plan = esc(a.planName || "tu plan");
+  const days = a.trialOffer && Number(a.trialOffer.days);
+  const baja = unsubUrl || "#";
+  return kit.render({
+    subject: days ? "Te quedó a un paso tu prueba gratis de Ventra" : "Te quedó a un paso tu alta en Ventra",
+    preheader: days ? `Hoy no se cobra nada: ${days} días gratis.` : "Terminala en un minuto, sin salir de la página.",
+    title: `${hola} Te quedó a un paso`,
+    paras: [
+      `Elegiste <b>${plan}</b>, pero no se terminó de cargar la tarjeta, así que tu cuenta todavía no está andando.`,
+      ...(days ? [`Hoy no se cobra nada: tenés <b>${days} días gratis</b> y recién después Mercado Pago cobra el primer mes. Sin permanencia: te das de baja cuando quieras desde Mi cuenta.`] : []),
+      "Ahora la tarjeta se carga ahí mismo, en la página, sin salir a Mercado Pago. Y si ya tenés tus productos en otro sistema o en una planilla, te los pasamos sin costo.",
+    ],
+    cta: ["Terminar mi alta", `https://ventra.store/empezar?${utm(step)}`],
+    help: "¿Te trabaste en algún paso? Escribinos por WhatsApp y lo terminamos juntos.",
+    footer: `Te escribimos porque empezaste tu alta en <a href="https://ventra.store/?${utm(step)}" style="color:#8A958F">ventra.store</a> con ${esc(a.email)}.<br>¿No querés recibir más estos mails? <a href="${esc(baja)}" style="color:#8A958F">Darme de baja</a>.`,
+    footerText: `Te escribimos porque empezaste tu alta en ventra.store con ${a.email}.\nDarme de baja: ${baja}`,
+  });
+}
+
+/** Tarea programada: manda el mail de pago a medias a quien le toca. deps como signupEmailsRun. */
+async function pagoRun(db, deps) {
+  const { apiKey, admin, exclude = [], logger = console } = deps;
+  const send = deps.send || sendEmail;
+  const now = deps.now || Date.now();
+  const keyOk = !!(apiKey && apiKey.startsWith("re_"));
+  const skip = new Set(exclude.map((e) => String(e).toLowerCase()));
+  const snap = await db.collection("ventra_accounts").where("status", "==", "pending_payment").get();
+  const accs = snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((a) => !skip.has(String(a.email || "").trim().toLowerCase()));
+  if (!accs.length) return { sent: 0, failed: 0, pending: 0, due: 0 };
+  const states = {};
+  (await db.getAll(...accs.map((a) => db.collection(COLLECTION).doc(a.uid)))).forEach((s) => { states[s.id] = s.exists ? s.data() : {}; });
+  const due = accs.filter((a) => pagoDue(a, states[a.uid], now));
+  if (!keyOk) return { sent: 0, failed: 0, pending: accs.length, due: due.length, skipped: "sin configurar" };
+  let sent = 0, failed = 0;
+  for (const a of due) {
+    const ref = db.collection(COLLECTION).doc(a.uid);
+    const claimed = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(ref);
+      if (!pagoDue(a, cur.exists ? cur.data() : {}, now)) return false;
+      tx.set(ref, { email: String(a.email).trim().toLowerCase(), sending: { step: "pago", at: admin.firestore.Timestamp.fromMillis(now) } }, { merge: true });
+      return true;
+    });
+    if (!claimed) continue;
+    const unsubUrl = unsubLink(apiKey, a.uid);
+    let built = null;
+    try {
+      // El nombre sale de la cuenta de Google
+      const u = admin.auth ? await admin.auth().getUser(a.uid).catch(() => null) : null;
+      built = pagoEmailFor({ ...a, name: (u && u.displayName) || "" }, { unsubUrl });
+      const data = await send(apiKey, {
+        from: FROM, to: [String(a.email).trim()], subject: built.subject, html: built.html, text: built.text,
+        headers: { "List-Unsubscribe": `<${unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+        tags: [{ name: "kind", value: "sin_plan" }, { name: "step", value: "pago" }],
+      });
+      await ref.set({ sent: { pago: admin.firestore.Timestamp.fromMillis(now) }, lastAt: admin.firestore.Timestamp.fromMillis(now), lastId: data.id || null, sending: admin.firestore.FieldValue.delete() }, { merge: true });
+      await logSend(db, admin, now, { kind: "sin_plan", step: "pago", uid: a.uid, to: a.email, channel: "mail", ok: true, id: data.id, msg: built });
+      sent++;
+    } catch (err) {
+      const setup = isSetupError(err);
+      const fatal = !setup && err.status && err.status < 500 && err.status !== 429;
+      await ref.set({
+        sending: admin.firestore.FieldValue.delete(),
+        ...(setup ? {} : { tries: { pago: admin.firestore.FieldValue.increment(fatal ? MAX_TRIES : 1) } }),
+        lastError: String(err.message).slice(0, 200),
+      }, { merge: true }).catch(() => {});
+      logger.warn("Mail de pago a medias: no se pudo mandar", { uid: a.uid, error: err.message });
+      await logSend(db, admin, now, { kind: "sin_plan", step: "pago", uid: a.uid, to: a.email, channel: "mail", ok: false, error: err.message, msg: built });
+      failed++;
+      if (setup) return { sent, failed, pending: accs.length, due: due.length, skipped: `Resend: ${String(err.message).slice(0, 120)}` };
+    }
+  }
+  return { sent, failed, pending: accs.length, due: due.length };
+}
+
 // ─── Registro para el admin ───
 // Cada envío (bien o con error) queda en ventra_email_log (mail-kit.logSend); cada pasada, en ventra_config/emailBot.
 const LOG_KEEP_DAYS = 120;
@@ -520,4 +620,5 @@ module.exports = {
   STEPS, MAX_AGE_DAYS, COLLECTION, FROM, GRACE_WA_TEMPLATE,
   prospects, nextStep, emailFor, content, unsubToken, validToken, unsubLink, signupEmailsRun, handleUnsub, hasPlan, localMin,
   graceStep, graceEmailFor, graceWaParams, graceEmailsRun, report, saveRun, pruneLog, LOG, viewEmail,
+  PAGO, pagoDue, pagoEmailFor, pagoRun,
 };

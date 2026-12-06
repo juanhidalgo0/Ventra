@@ -593,7 +593,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                   <span>Es la misma página donde te reservan turnos: el logo, los colores, la portada y los horarios también se cambian desde <b>Agenda → Configurar → Mi página</b>, y lo que cambies en un lado se ve en el otro.</span>
                 </p>
               )}
-              <div className="grid grid-cols-1 xl:grid-cols-[1fr,1.1fr] gap-7">
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-7">
                 <div className="space-y-5">
                   <div className="grid grid-cols-2 gap-3">
                     <ColorField label="Color principal" value={config.primaryColor} onChange={(v) => update({ primaryColor: v })} />

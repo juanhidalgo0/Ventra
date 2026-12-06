@@ -766,6 +766,74 @@ async function clear() {
     ok(ov.storyRepeat && ov.storyRepeat.current && ov.storyRepeat.current.count === 1 && ov.storyRepeat.days === 3 && !ov.storyRepeat.enabled, "el panel muestra el estado", ov.storyRepeat);
   }
 
+  console.log("Segundo mensaje y avisos de interesados");
+  {
+    const H = 3600e3, T = admin.firestore.Timestamp, now = Date.now();
+    const base = (agoH, extra = {}) => ({
+      lastInboundAt: T.fromMillis(now - agoH * H), lead: { intent: "interesado", rubro: "kiosco" },
+      messages: [{ by: "user", text: "¿Cuánto cuesta?", at: T.fromMillis(now - agoH * H) }, { by: "bot", text: "Full $24.900", at: T.fromMillis(now - agoH * H + 10e3) }],
+      ...extra,
+    });
+    ok(ig.followUpDue(base(21), now), "a las 21 h sin respuesta toca el segundo mensaje");
+    ok(!ig.followUpDue(base(10), now) && !ig.followUpDue(base(23.5), now), "antes de las 20 h o pasadas las 23 h, no");
+    ok(!ig.followUpDue(base(21, { lead: { intent: "ninguna" } }), now), "sin interés, no");
+    const human = base(21);
+    human.messages.push({ by: "human", text: "Hola!", at: T.fromMillis(now - 20.5 * H) });
+    ok(!ig.followUpDue(human, now), "si contestó el dueño a mano, no");
+    const back2 = base(21);
+    back2.messages.push({ by: "user", text: "gracias", at: T.fromMillis(now - 20.8 * H) });
+    ok(!ig.followUpDue(back2, now), "si la persona fue la última en hablar, no");
+    ok(!ig.followUpDue(base(21, { followUpAt: T.fromMillis(now - 2 * 864e5) }), now), "uno por semana como mucho");
+    ok(!ig.followUpDue(base(21, { leadPhone: "2211234567" }), now), "si ya dejó su WhatsApp, no");
+    ok(!ig.followUpDue(base(21, { needsHuman: true, needsHumanWhy: "Mandó un adjunto" }), now)
+      && ig.followUpDue(base(21, { needsHuman: true, needsHumanWhy: "Posible venta" }), now), "esperando a una persona no; posible venta sí");
+    ok(/productos sin costo/.test(ig.followUpText({ lead: { rubro: "almacén" } })) && /agenda/.test(ig.followUpText({ lead: { rubro: "barbería" } })), "el texto cambia según el rubro");
+    ok(ig.phoneIn("mi cel es 221 555-1234") === "2215551234" && !ig.phoneIn("sale $24.900?") && !ig.phoneIn("7790895000997") && !ig.phoneIn("tengo 5.500 productos"), "reconoce teléfonos y no precios ni códigos");
+
+    // De punta a punta con tick
+    await ig.adminAction(db, { action: "bots", dm: true, comments: false }, adminUser);
+    const threads = db.collection("ventra_ig_threads");
+    await threads.doc("9001").set(base(21));
+    await threads.doc("9002").set(base(5));
+    const before = calls.length;
+    let r = await ig.tick(db);
+    const fu = calls.slice(before).filter((c) => c.p === "me/messages");
+    ok(r.followUps === "1 seguimiento(s)" && fu.length === 1 && fu[0].body.recipient.id === "9001", "tick manda uno solo, al que le toca", { r: r.followUps, n: fu.length });
+    const btns = fu[0] && fu[0].body.message.attachment.payload.buttons;
+    ok(btns && btns[0].url.startsWith("https://wa.me/") && btns[1].url.includes("/empezar?utm_source=instagram&utm_medium=seguimiento"), "con los botones de WhatsApp y Empezar", btns);
+    const t1 = await thread("9001");
+    ok(t1.followUpAt && t1.followUps === 1 && t1.messages.slice(-1)[0].followUp === true, "queda anotado en la charla", t1);
+    r = await ig.tick(db);
+    ok(r.followUps === "0 seguimiento(s)", "la vuelta siguiente no lo repite", r.followUps);
+    await deliver(echoEvent("9001", "mid.fu.echo", ig.followUpText(t1)));
+    const e = await processId(inboxId("mid.fu.echo"));
+    ok(e.status === "bot-echo" && !(await thread("9001")).pausedUntil, "su eco no se toma como respuesta a mano", e.status);
+    await cfgRef.set({ followUp: false }, { merge: true });
+    ok((await ig.tick(db)).followUps === "apagado", "se puede apagar");
+    await cfgRef.set({ followUp: true }, { merge: true });
+
+    // Aviso al dueño
+    const alerts = [];
+    const notify = async (m) => { alerts.push(m); };
+    const run = async (from, mid, text, ai) => {
+      await deliver(dmEvent(from, mid, text));
+      state.aiQueue.push({ action: "reply", dm: "", botones: [], ...ai });
+      await ig.processInbox(db, await db.collection("ventra_ig_inbox").doc(inboxId(mid)).get(), { apiKey: "sk-ant-test", notify });
+    };
+    await run("9101", "mid.wa1", "Dale, mi WhatsApp es 221 555-1234", { text: "¡Gracias! Te escribe alguien del equipo por WhatsApp.", topic: "empezar", rubro: "almacén", intent: "listo_para_comprar" });
+    const t2 = await thread("9101");
+    ok(t2.leadPhone === "2215551234" && t2.needsHuman === true && t2.needsHumanWhy === "Dejó su WhatsApp", "guarda el número y lo marca para una persona", t2);
+    ok(alerts.length === 1 && /WhatsApp/.test(alerts[0].title) && alerts[0].body.includes("2215551234"), "un solo aviso al dueño (aunque además quiera comprar)", alerts);
+    await run("9102", "mid.hot1", "¿Cómo pago?", { text: "Te dejo el botón para empezar.", botones: ["empezar"], topic: "pago", rubro: "kiosco", intent: "listo_para_comprar" });
+    ok(alerts.length === 2 && /quiere comprar/.test(alerts[1].title), "quiere comprar: aviso", alerts[1]);
+    await run("9102", "mid.hot2", "¿Y con débito?", { text: "Sí, con débito también.", topic: "pago", rubro: "kiosco", intent: "listo_para_comprar" });
+    ok(alerts.length === 2, "no repite el aviso de la misma charla en 24 h", alerts.length);
+    await run("9103", "mid.cons", "¿Anda en celular?", { text: "Sí, en el navegador.", topic: "celular", rubro: "", intent: "consulta" });
+    ok(alerts.length === 2, "una consulta común no avisa");
+    const ho = (await ig.overview(db, { aiReady: true })).handoffs.find((h) => h.thread === "9101");
+    ok(ho && ho.why === "Dejó su WhatsApp: 2215551234" && ho.phone === "2215551234", "el panel muestra el número en Para atender", ho);
+  }
+
   console.log(`\n${passed} bien, ${failed} mal`);
   process.exit(failed ? 1 : 0);
 })().catch((err) => { console.error(err); process.exit(1); });

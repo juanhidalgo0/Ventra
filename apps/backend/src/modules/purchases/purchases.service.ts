@@ -7,8 +7,6 @@ import { FirebaseSyncService } from '../products/firebase-sync.service';
 import { SyncImageService } from '../products/sync-image.service';
 import { splitInvoiceCodes } from './invoice-reader/barcode-check';
 import axios from 'axios';
-import { Jimp } from 'jimp';
-import * as XLSX from 'xlsx';
 import { PRODUCT_WITHOUT_IMAGE } from '../../database/product-select';
 import { createPurchaseLot } from '../products/lots.util';
 import { InvoiceReadError, isPdfFile, isSheetFile, readInvoiceFile, type ParsedInvoice } from './invoice-reader';
@@ -16,6 +14,11 @@ import { readArcaQr, qrKind, qrTotalPesos, type ArcaQr } from './invoice-reader/
 import { applyBonuses, handQtyOf, olderThanLast, daysOld, raiseSummary, supplierByProducts } from './invoice-reader/bonus';
 import { explainLine, cleanBox } from './invoice-reader/explain';
 import { movePhotos, savePhotos, photoCount } from './invoice-reader/invoice-photos';
+import { lazyModule } from '../../common/lazy-module';
+
+// Pesadas: se cargan la primera vez que se usan
+const Jimp = lazyModule<typeof import('jimp').Jimp>(() => require('jimp').Jimp);
+const XLSX = lazyModule<typeof import('xlsx')>(() => require('xlsx'));
 
 /** "2026-02-21" → "21/02/2026" */
 const fmtDate = (d: any) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(d || ''); };

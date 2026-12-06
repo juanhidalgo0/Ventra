@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { normalizeAddresses } from './client-addresses';
 import { normalizeDiscounts } from './client-discounts';
@@ -131,6 +131,11 @@ export class ClientsService {
   }
 
   async addMovement(clientId: string, data: { type: 'DEBT' | 'PAYMENT', amount: number, description?: string, saleId?: string, userId: string }) {
+    // Antes todo lo que no era DEBT restaba, y un monto negativo o no numérico movía la deuda al revés
+    if (data.type !== 'DEBT' && data.type !== 'PAYMENT') throw new BadRequestException('Tipo de movimiento inválido');
+    const amount = Number(data.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) throw new BadRequestException('El monto tiene que ser mayor a cero');
+    data = { ...data, amount: Math.round(amount * 100) / 100, description: data.description == null ? undefined : String(data.description).slice(0, 500) };
     return this.prisma.$transaction(async (tx) => {
       const client = await tx.client.findUnique({ where: { id: clientId } });
       if (!client) throw new NotFoundException('Cliente no encontrado');
