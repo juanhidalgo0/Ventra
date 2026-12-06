@@ -1,11 +1,13 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, InternalServerErrorException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { GoService } from '../go/go.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 
 @Controller('promotions')
 @UseGuards(JwtAuthGuard)
 export class PromotionsController {
-  constructor(private prisma: PrismaService) {}
+  // go: los combos y las ofertas se actualizan en la tienda de GO en unos segundos
+  constructor(private prisma: PrismaService, private go: GoService) {}
 
   @Get()
   async findAll() {
@@ -35,7 +37,7 @@ export class PromotionsController {
   async create(@Body() data: any) {
     try {
       const { products, promoData } = this.clean(data);
-      return await this.prisma.$transaction(async (tx) => {
+      const saved = await this.prisma.$transaction(async (tx) => {
         const promotion = await tx.promotion.create({
           data: {
             ...promoData,
@@ -45,6 +47,8 @@ export class PromotionsController {
         });
         return promotion;
       });
+      this.go.touch();
+      return saved;
     } catch (error) {
       console.error('Error creating promotion:', error);
       throw this.toHttpError(error, 'Error al crear promoción');
@@ -55,7 +59,7 @@ export class PromotionsController {
   async update(@Param('id') id: string, @Body() data: any) {
     try {
       const { products, promoData } = this.clean(data);
-      return await this.prisma.$transaction(async (tx) => {
+      const saved = await this.prisma.$transaction(async (tx) => {
         // Delete old relations
         await tx.promotionProduct.deleteMany({ where: { promotionId: id } });
 
@@ -69,6 +73,8 @@ export class PromotionsController {
           include: { products: true }
         });
       });
+      this.go.touch();
+      return saved;
     } catch (error) {
       console.error('Error updating promotion:', error);
       throw this.toHttpError(error, 'Error al actualizar promoción');
@@ -109,9 +115,11 @@ export class PromotionsController {
 
   @Delete(':id')
   async delete(@Param('id') id: string) {
-    return this.prisma.promotion.update({ 
+    const saved = await this.prisma.promotion.update({ 
       where: { id }, 
       data: { isActive: false } 
     });
+    this.go.touch();
+    return saved;
   }
 }

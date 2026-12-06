@@ -21,6 +21,7 @@
     "test:precios": "npx tsx scripts/test-price-editor.ts",
     "test:repetidos": "npx tsx scripts/test-merge.ts",
     "test:organizar": "npx tsx scripts/test-organize.ts",
+    "test:go-promos": "npx tsx scripts/test-go-promos.ts",
     "test:http": "node scripts/test-http.cjs"
   },
   "dependencies": {

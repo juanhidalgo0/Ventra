@@ -7,6 +7,7 @@ import * as path from 'path';
 import { PrismaService } from '../../database/prisma.service';
 import { EventsGateway } from '../../websockets/events.gateway';
 import { AiService } from '../ai/ai.service';
+import { promosForGo, PROMO_PREFIX, type GoCombo } from './go-promos';
 
 /**
  * GO Delivery: el catálogo de la caja publicado en la app de GO y los pedidos que llegan de ahí.
@@ -70,6 +71,8 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
   private lastPushAt = 0;
   private lastPollAt = 0;
   private lastError = '';
+  /** Huella de las ofertas (2x1 y %) que ya se mandaron: al arrancar la caja se mandan una vez */
+  private offersFp = '';
 
   private classifyPausedUntil = 0;
 
@@ -350,6 +353,15 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
     return { ok: true, count: list.length };
   }
 
+  private activePromos() {
+    return this.prisma.promotion.findMany({ where: { isActive: true }, include: { products: true } });
+  }
+
+  /** Las promos de la caja y si se ven en GO (o por qué no) */
+  async listPromos() {
+    return promosForGo(await this.activePromos(), await this.candidates(await this.getLink())).states;
+  }
+
   /**
    * Todos los productos activos con su motivo de publicarse o no. La foto no se lee entera:
    * alcanza con una huella (largo, principio y final) para saber si cambió.
@@ -547,7 +559,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
     const stats = await this.salesStats();
     const sent: any[] = await this.prisma.$queryRawUnsafe(`SELECT id, data_fp, image_fp FROM go_published`);
     const sentMap = new Map(sent.map((s) => [s.id, s]));
-    const changed: { r: any; dataFp: string; imageFp: string | null; withImage: boolean }[] = [];
+    const changed: { r: any; dataFp: string; imageFp: string | null; withImage: boolean; combo?: GoCombo }[] = [];
     for (const r of wanted) {
       const st = stats.get(r.id);
       r.sold = st?.sold || 0;
@@ -561,10 +573,18 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
         changed.push({ r, dataFp, imageFp, withImage: !!imageFp && (!prev || (prev.image_fp || null) !== imageFp) });
       }
     }
-    const wantedIds = new Set(wanted.map((r) => r.id));
+    // Promociones y Combos de la caja (go-promos.ts). Los combos van últimos: GO ya tiene lo que incluyen
+    const promos = promosForGo(await this.activePromos(), all);
+    for (const c of promos.combos) {
+      const dataFp = fp([c.name, c.price, c.regular, c.items, syncStock ? c.stock : '']);
+      if (sentMap.get(c.id)?.data_fp !== dataFp) changed.push({ r: { id: c.id }, dataFp, imageFp: null, withImage: false, combo: c });
+    }
+    const offersFp = fp([l.comercio_id, promos.offers]);
+    const sendOffers = offersFp !== this.offersFp || Date.now() - this.lastFullAt > FULL_MS;
+    const wantedIds = new Set([...wanted.map((r) => r.id), ...promos.combos.map((c) => c.id)]);
     const deletes = sent.filter((s) => !wantedIds.has(s.id)).map((s) => s.id);
     const full = Date.now() - this.lastFullAt > FULL_MS;
-    if (!changed.length && !deletes.length && !full) return;
+    if (!changed.length && !deletes.length && !full && !sendOffers) return;
 
     try {
       // Tandas de hasta 200 productos y ~4 MB (las fotos van incrustadas)
@@ -573,6 +593,11 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
       const send = async (last: boolean) => {
         const upserts: any[] = [];
         for (const c of batch) {
+          if (c.combo) {
+            const { id, name, price, items, regular, stock } = c.combo;
+            upserts.push({ ventraId: id, name, price, combo: { items, regular }, ...(syncStock ? { stock } : {}) });
+            continue;
+          }
           let image: string | undefined;
           if (c.withImage) {
             const [row]: any[] = await this.prisma.$queryRawUnsafe(`SELECT image_url FROM products WHERE id = ?`, c.r.id);
@@ -596,6 +621,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
         if (last) {
           body.deletes = deletes;
           if (full) body.publishedIds = [...wantedIds];
+          if (sendOffers) body.offers = promos.offers;
         }
         const r = await this.bridge('catalog', body, l.api_key);
         const failed = new Set((r?.errors || []).map((e: any) => e.ventraId));
@@ -620,6 +646,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
         for (const id of deletes) await this.prisma.$executeRawUnsafe(`DELETE FROM go_published WHERE id = ?`, id);
       }
       if (full) this.lastFullAt = Date.now();
+      this.offersFp = offersFp;
       this.lastPushAt = Date.now();
       this.lastError = '';
       if (changed.length || deletes.length) this.logger.log(`Catálogo publicado en GO: ${changed.length} cambios, ${deletes.length} sacados`);
@@ -676,7 +703,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
     for (const o of r.orders || []) {
       // "No había": en "Lo que se vende" sale de la tienda hasta que se vuelva a vender en la caja
       for (const it of Array.isArray(o.items) ? o.items : []) {
-        if (it?.shopStatus !== 'missing' || !it.ventraId) continue;
+        if (it?.shopStatus !== 'missing' || !it.ventraId || String(it.ventraId).startsWith(PROMO_PREFIX)) continue;
         const at = num(o.completedAt) || num(o.createdAt) || Date.now();
         await this.prisma.$executeRawUnsafe(
           `INSERT INTO go_products (id, publish, missing_at, updated_at) VALUES (?, NULL, ?, CURRENT_TIMESTAMP)

@@ -57,6 +57,13 @@ export class GoController {
     return this.go.listProducts({ search, categoryId, only });
   }
 
+  /** Promociones y Combos: cuáles se ven en GO y por qué no las otras */
+  @Get('promos')
+  @Roles('ADMIN')
+  promos() {
+    return this.go.listPromos();
+  }
+
   /** Saca todos los productos de la tienda de GO (quedan sin publicar) */
   @Post('products/unpublish-all')
   @Roles('ADMIN')

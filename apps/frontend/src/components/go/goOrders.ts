@@ -48,7 +48,7 @@ export function useGoOpenOrders(enabled = true) {
 
 /** Carga el pedido en el carrito con los precios de la caja. Devuelve false si no se cargó. */
 export function loadGoOrderInCart(o: GoOrder): boolean {
-  const { products, addToCart, clearCart, cart, setActiveGoOrder } = usePOSStore.getState();
+  const { products, promotions, addToCart, addPromoToCart, clearCart, cart, setActiveGoOrder } = usePOSStore.getState();
   if (o.saleId) { toast.error('Este pedido ya se cobró en la caja.'); return false; }
   if (cart.length && !window.confirm('La caja tiene productos cargados. ¿Reemplazarlos por este pedido de GO?')) return false;
   clearCart();
@@ -59,6 +59,14 @@ export function loadGoOrderInCart(o: GoOrder): boolean {
     // El reemplazo lo eligió el repartidor en el local: se escanea como cualquier producto
     if (it.shopStatus === 'replaced') {
       manual.push(it.replacement ? `${it.qty} × ${it.replacement.name} (${money(it.replacement.price)} c/u)` : `el reemplazo de ${it.name}`);
+      continue;
+    }
+    // Combo de Promociones y Combos (backend: go-promos.ts): va al ticket como la promo, a su precio
+    if (String(it.ventraId || '').startsWith('promo:')) {
+      const promo = promotions.find((x: any) => `promo:${x.id}` === it.ventraId);
+      if (!promo) { manual.push(it.name); continue; }
+      for (let n = Math.max(1, Math.round(Number(it.qty) || 1)); n > 0; n--) addPromoToCart(promo, products);
+      loaded++;
       continue;
     }
     const p = products.find((x: any) => x.id === it.ventraId) || (it.barcode ? products.find((x: any) => x.barcode === it.barcode) : undefined);

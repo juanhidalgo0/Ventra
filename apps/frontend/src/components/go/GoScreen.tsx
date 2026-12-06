@@ -479,6 +479,8 @@ function PublishTab({ status, onChange }: { status: Status; onChange: (s: Status
   const [only, setOnly] = useState<'' | 'published' | 'hidden'>('');
   const [products, setProducts] = useState<GoProduct[] | null>(null);
   const [clearing, setClearing] = useState(false);
+  const [promos, setPromos] = useState<{ id: string; name: string; inGo: boolean; reason: string }[]>([]);
+  useEffect(() => { api.get('/go/promos').then(({ data }) => setPromos(Array.isArray(data) ? data : [])).catch(() => {}); }, [status.publishedCount]);
   const [confirm, confirmDialog] = useConfirm();
   const dirty = mode !== status.publishMode || syncStock !== !!status.syncStock || JSON.stringify([...selCats].sort()) !== JSON.stringify([...(status.publishCategories || [])].sort());
 
@@ -602,6 +604,20 @@ function PublishTab({ status, onChange }: { status: Status; onChange: (s: Status
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Guardar
           </button>
         </div>
+      </Card>
+
+      <Card title="Promociones y Combos en GO">
+        <p className="text-[12.5px] text-slate-500 -mt-1 mb-2">Lo que cargás en Promociones y Combos aparece solo en tu tienda de GO.</p>
+        {promos.length === 0 ? <p className="text-[13px] text-slate-500">No tenés promos activas.</p> : (
+          <div className="divide-y divide-slate-100">
+            {promos.map((p) => (
+              <div key={p.id} className="flex items-center gap-3 py-2">
+                <p className="flex-1 min-w-0 text-[13.5px] font-semibold text-slate-800 truncate" title={p.name}>{p.name}</p>
+                <span className={`text-[12.5px] text-right ${p.inGo ? 'font-bold text-emerald-700' : 'text-slate-500'}`}>{p.inGo ? 'En GO' : p.reason}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card title="Producto por producto" action={
