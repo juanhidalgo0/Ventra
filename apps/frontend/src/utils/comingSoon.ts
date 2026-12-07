@@ -15,8 +15,9 @@ export const COMING_SOON = {
   arcaInvoicing: false,
   /** Facturar autorizando a la CUIT de Ventra (delegación). Por ahora cada comercio usa su propio certificado */
   arcaDelegation: true,
-  /** Recordatorio de turnos por email (falta la clave de Resend y verificar el dominio ventra.store) */
-  emailReminders: true,
+  /** Emails de la agenda a los clientes: recordatorio, confirmación, cambios, reseña… (firebase/functions/agenda-emails.js).
+   *  Habilitado el 2026-12-07: salen por Resend desde turnos@ventra.store, el mismo dominio de los mails de Ventra */
+  emailReminders: false,
 } as const;
 
 /**

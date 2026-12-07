@@ -2749,12 +2749,6 @@ exports.agendaPayHook = onRequest({ maxInstances: 10, secrets: [VENTRA_MP_CLIENT
   res.status(200).send("OK");
 });
 
-/** Cada 5 minutos: los turnos que no se pagaron a tiempo liberan su horario. */
-exports.agendaExpireHolds = onSchedule({ schedule: "every 5 minutes", timeZone: "America/Argentina/Buenos_Aires" }, async () => {
-  const n = await agenda.expireHolds(db);
-  if (n) logger.info(`Agenda: ${n} turno(s) sin pagar a tiempo, horarios liberados`);
-});
-
 // ─── Recordatorios por WhatsApp (ver whatsapp.js) ───
 // Mientras no estén cargados de verdad, los tres secretos pueden tener un valor provisorio:
 // sin el número configurado en whatsapp.js no se manda nada.
@@ -2762,6 +2756,63 @@ const whatsapp = require("./whatsapp");
 const VENTRA_WA_TOKEN = defineSecret("VENTRA_WA_TOKEN");
 const VENTRA_WA_APP_SECRET = defineSecret("VENTRA_WA_APP_SECRET");
 const VENTRA_WA_VERIFY_TOKEN = defineSecret("VENTRA_WA_VERIFY_TOKEN");
+
+/** Cada 5 minutos: los turnos que no se pagaron a tiempo liberan su horario, y las ofertas de la lista de espera que no se tomaron pasan al siguiente. */
+exports.agendaExpireHolds = onSchedule({ schedule: "every 5 minutes", timeZone: "America/Argentina/Buenos_Aires", secrets: [VENTRA_WA_TOKEN, VENTRA_RESEND_KEY] }, async () => {
+  const n = await agenda.expireHolds(db);
+  if (n) logger.info(`Agenda: ${n} turno(s) sin pagar a tiempo, horarios liberados`);
+  const offers = await agendaPro.tick(db).catch((err) => { logger.warn("Lista de espera: error en la pasada", err.message); return []; });
+  for (const o of offers) await announceFreed(o.storeId, o).catch((err) => logger.warn("Lista de espera: no se pudo avisar", err.message));
+});
+
+// ─── Agenda Pro (ver agenda-pro.js y docs/plan-agenda-pro.md) ───
+const agendaPro = require("./agenda-pro");
+const agendaEmails = require("./agenda-emails");
+const resendKey = () => String(VENTRA_RESEND_KEY.value() || "").trim();
+const agendaProIo = (withEmail = false) => ({
+  whatsapp, quota: require("./reminder-quota"), usage, GRACE_DAYS: require("./subscription-rules").GRACE_DAYS, DAY_MS: require("./subscription-rules").DAY_MS,
+  // Emails al cliente (agenda-emails.js): solo en las funciones que tienen la clave de Resend
+  ...(withEmail ? {
+    emailOffer: (offer) => agendaEmails.sendWaitlistOffer(resendKey(), offer),
+    emailComeback: (storeId, store, c, link) => agendaEmails.sendComeback(db, resendKey(), resendKey(), storeId, store, c, link),
+  } : {}),
+});
+
+/** Anotarse en la lista de espera desde la página de turnos */
+exports.agendaWaitlist = onRequest({ cors: true, maxInstances: 5 }, (req, res) => agendaPro.join(db, req, res)
+  .catch((err) => { logger.error("Lista de espera: error al anotar", err); res.status(500).json({ error: "No se pudo anotar. Probá de nuevo." }); }));
+
+async function waitlistOnWrite(storeId, before, after) {
+  const becameActive = after && after.kind === "booking" && ["PENDING", "CONFIRMED", "AWAITING_PAYMENT"].includes(after.status)
+    && (!before || !["PENDING", "CONFIRMED", "AWAITING_PAYMENT"].includes(before.status));
+  if (becameActive) await agendaPro.onBooked(db, storeId, after);
+  const freed = agendaPro.freedBy(before, after);
+  if (!freed) return;
+  const offer = await agendaPro.onFreed(db, storeId, freed);
+  if (offer) await announceFreed(storeId, offer);
+}
+
+/** Lugar libre ofrecido: WhatsApp automático al anotado si se puede; el dueño (y el profesional) se enteran igual */
+async function announceFreed(storeId, offer) {
+  const auto = await agendaPro.notifyFreed(db, VENTRA_WA_TOKEN.value(), storeId, offer, agendaProIo(true));
+  await usage.flush(true).catch(() => {});
+  const who = String(offer.entry.name || "").split(" ")[0] || "el cliente";
+  const when = `${agenda.fmtDay(offer.entry.dateKey)} ${agenda.hhmm(offer.startMin)}`;
+  if (!offer.store.ownerUid) return;
+  await sendBookingPush(offer.store.ownerUid, storeId, { staffId: offer.staff.id }, {
+    title: `Se liberó ${when} con ${offer.staff.name || "el equipo"}`,
+    body: auto ? `Le avisamos por WhatsApp a ${who}, que estaba en la lista de espera.` : `${who} está en la lista de espera: tocá para avisarle por WhatsApp.`,
+    url: "/#/agenda?ver=espera", tag: "waitlist-" + offer.entryId,
+  });
+}
+
+/** Todos los días a las 11: "te toca" a los clientes a los que les toca volver (solo con la plantilla aprobada) */
+exports.agendaComebackRun = onSchedule({ schedule: "0 11 * * *", timeZone: "America/Argentina/Buenos_Aires", secrets: [VENTRA_WA_TOKEN, VENTRA_RESEND_KEY] }, async () => {
+  const r = await agendaPro.comebackRun(db, VENTRA_WA_TOKEN.value(), agendaProIo(true));
+  await usage.flush(true).catch(() => {});
+  logger.info(`Agenda: avisos de "te toca" · ${r.skipped || `${r.sent} enviado(s)`}`);
+});
+
 
 // ─── Costos del mes automáticos (panel de administración) ───
 // Cada noche lee lo que gastó Ventra en Google Cloud (exportación a BigQuery), Neon (API de
@@ -2849,7 +2900,15 @@ const emailReminders = require("./email-reminders");
 exports.agendaEmailReminders = onSchedule({ schedule: "every 15 minutes", timeZone: "America/Argentina/Buenos_Aires", secrets: [VENTRA_RESEND_KEY] }, async () => {
   const r = await emailReminders.emailRemindersRun(db, { apiKey: String(VENTRA_RESEND_KEY.value() || "").trim() });
   if (r.sent || r.failed) logger.info(`Email: pasada de recordatorios · ${r.sent} enviado(s), ${r.failed} con error`);
+  // Pedido de reseña de Google 2 h después del turno atendido (agenda-emails.js)
+  const rv = await agendaEmails.reviewRun(db, { apiKey: resendKey(), usage }).catch((err) => { logger.warn("Email: error en los pedidos de reseña", err.message); return {}; });
+  await usage.flush(true).catch(() => {});
+  if (rv.sent) logger.info(`Email: ${rv.sent} pedido(s) de reseña`);
 });
+
+/** Baja de los avisos de un comercio ("te toca volver"), con el link del pie o un toque en Gmail/Outlook */
+exports.agendaEmailBaja = onRequest({ invoker: "public", maxInstances: 5, memory: "256MiB", secrets: [VENTRA_RESEND_KEY] }, (req, res) =>
+  agendaEmails.handleUnsub(db, req, res, { secret: resendKey() }).catch((err) => { logger.error("Agenda: error en la baja", err); res.status(500).send("Probá de nuevo en un rato."); }));
 
 // ─── Paquetes de recordatorios (ver reminder-quota.js) ───
 // El comercio lo compra solo (desde Agenda → Configurar o Mi cuenta) y se acredita solo cuando
@@ -2941,7 +3000,7 @@ const paidNote = (d) => {
 };
 
 /** Cada cambio de un turno: actualiza lo ocupado del día y avisa al dueño si es una reserva online nueva. */
-exports.ventraBookingWritten = onDocumentWritten("ventra_stores/{storeId}/bookings/{bookingId}", async (event) => {
+exports.ventraBookingWritten = onDocumentWritten({ document: "ventra_stores/{storeId}/bookings/{bookingId}", secrets: [VENTRA_WA_TOKEN, VENTRA_RESEND_KEY] }, async (event) => {
   const before = event.data && event.data.before.exists ? event.data.before.data() : null;
   const after = event.data && event.data.after.exists ? event.data.after.data() : null;
   const { storeId } = event.params;
@@ -2954,6 +3013,15 @@ exports.ventraBookingWritten = onDocumentWritten("ventra_stores/{storeId}/bookin
   const keys = new Map();
   for (const b of [before, after]) { const k = agenda.clientKeyOf(b); if (k && !keys.has(k)) keys.set(k, b); }
   await Promise.all([...keys].map(([k, b]) => agenda.refreshClient(db, storeId, k, b).catch((err) => logger.warn("No se pudo actualizar el cliente de la agenda", { storeId, err: err.message }))));
+
+  // Lista de espera (agenda-pro.js): un horario que se libera se le ofrece al primero que encaje; al reservar, sus
+  // anotaciones de ese día se cierran
+  await waitlistOnWrite(storeId, before, after).catch((err) => logger.warn("Lista de espera: error", { storeId, err: err.message }));
+
+  // Email al cliente: confirmado, por confirmar, cambio de horario, cancelado, pago vencido, faltazo (agenda-emails.js)
+  await agendaEmails.onBookingWritten(db, storeId, event.params.bookingId, before, after, { apiKey: resendKey(), usage })
+    .catch((err) => logger.warn("Agenda: error en el email al cliente", { storeId, err: err.message }));
+  await usage.flush(true).catch(() => {});
 
   // El cliente cambió el horario desde el link de su turno (agenda.js reschedule): se avisa al dueño
   if (before && after && after.movedBy === "client" && after.status !== "CANCELLED" && (before.dateKey !== after.dateKey || before.startMin !== after.startMin)) {

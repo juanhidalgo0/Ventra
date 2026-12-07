@@ -30,6 +30,14 @@ const PELU_LIST: Booking[] = [
   t('h1', -7, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Mercado Pago', amount: 15000 } }),
   t('h2', -3, '16:00', 90, 's', COLOR, 'Caro Sosa', '221 555-0107', { status: 'DONE', payment: { method: 'Transferencia', amount: 38000 } }),
   t('h3', -1, '11:00', 45, 'm', BARBA, 'Lucas Torres', '221 555-0106', { status: 'DONE', payment: { method: 'Efectivo', amount: 12000 } }),
+  // Agenda Pro: historia para "te toca", "en riesgo" y la ficha
+  t('h4', -28, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 }, visitNote: 'Degradé en 1 a los costados, arriba tijera 3 cm. Raya al costado izquierdo.' }),
+  t('h5', -49, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
+  t('h6', -44, '18:00', 45, 'm', CORTE, 'Tomás Ríos', '221 555-0110', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
+  t('h7', -23, '18:00', 45, 'm', CORTE, 'Tomás Ríos', '221 555-0110', { status: 'DONE', payment: { method: 'Mercado Pago', amount: 15000 }, visitNote: 'Fade alto, línea marcada. Pide que no le toquen la barba.' }),
+  t('h8', -150, '12:00', 45, 's', CORTE, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
+  t('h9', -120, '12:00', 45, 's', CORTE, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
+  t('h10', -90, '12:00', 90, 's', COLOR, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Transferencia', amount: 38000 } }),
 ];
 let list: Booking[] = [
   { id: 'b1', kind: 'booking', dateKey: today, startMin: 600, endMin: 660, staffId: 'a', staffName: 'Mía', serviceId: 's1', serviceName: 'Asesoría de imagen', price: 25000, customerName: 'Carla Gómez', customerPhone: '11 5555-0004', status: 'CONFIRMED', source: 'online', code: 'K7PZ', remindedAt: 1, remindedBy: 'auto', reminder: { status: 'read' }, clientConfirmedAt: 1 },
@@ -44,11 +52,12 @@ let list: Booking[] = [
 if (PELU) list = PELU_LIST;
 const subs = new Set<() => void>();
 const notes: Record<string, string> = {};
+const clientPatch: Record<string, Partial<AgendaClient>> = {};
 // Lo que en producción hace la función ventraBookingWritten: el resumen de cada cliente
 const clientsNow = (): AgendaClient[] => {
   const groups = new Map<string, Booking[]>();
   for (const b of list) { const k = clientKeyOf(b); if (k) groups.set(k, [...(groups.get(k) || []), b]); }
-  return [...groups].map(([key, l]) => ({ key, note: notes[key] || '', ...aggregateClient(l, today)! }));
+  return [...groups].map(([key, l]) => ({ key, note: notes[key] || '', ...aggregateClient(l, today)!, ...clientPatch[key] }));
 };
 const emit = () => subs.forEach((f) => f());
 
@@ -159,3 +168,9 @@ export async function createDaysOff(_s: string, b: { fromKey: string; toKey: str
   emit();
   return n;
 }
+
+// Agenda Pro (reelAgendaProMock.ts): leer y cambiar los turnos de prueba
+export const __bookings = () => list;
+export function __patchBooking(id: string, patch: Partial<Booking>) { list = list.map((b) => (b.id === id ? { ...b, ...patch } : b)); emit(); }
+export function __onChange(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
+export function __patchClient(key: string, patch: Partial<AgendaClient>) { clientPatch[key] = { ...clientPatch[key], ...patch }; emit(); }

@@ -20,6 +20,24 @@ service firebase.storage {
       allow delete: if isStoreOwner();
     }
 
+    // Fotos de la ficha de los clientes de la agenda (cómo quedó cada corte): privadas, solo el dueño y los
+    // profesionales con usuario propio de ese comercio (la misma comprobación que firestore.rules proStaff)
+    match /ventra_private/{storeId}/fichas/{file} {
+      function isOwner() {
+        return request.auth != null
+          && firestore.get(/databases/(default)/documents/ventra_stores/$(storeId)).data.get('ownerUid', null) == request.auth.uid;
+      }
+      function isPro() {
+        return request.auth != null && request.auth.token.get('vStore', null) == storeId
+          && request.auth.token.get('vStaff', null) is string
+          && firestore.get(/databases/(default)/documents/ventra_stores/$(storeId)/agenda_pros/$(request.auth.token.vStaff)).data.get('uid', null) == request.auth.uid;
+      }
+      allow read, delete: if isOwner() || isPro();
+      allow create: if (isOwner() || isPro())
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

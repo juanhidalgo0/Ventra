@@ -518,6 +518,13 @@
   .bk-sum{background:var(--line-2);border-radius:14px;padding:12px 14px;font-size:14px;display:grid;gap:6px;margin-bottom:14px}
   .bk-sum div{display:flex;gap:8px;align-items:center}
   .bk-sum svg.i{width:17px;height:17px;color:var(--brand)}
+  /* Lista de espera */
+  .wl-btn{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:13px 14px;border-radius:14px;border:1.5px dashed var(--line);background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+  .wl-btn svg{width:20px;height:20px;flex:none;color:var(--brand)}
+  .wl-btn span{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-2);line-height:1.35}
+  .wl-btn b{font-size:14.5px;color:var(--ink)}
+  .wl-btn.full{border-style:solid;border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,transparent)}
+  .slots.wl-parts{grid-template-columns:repeat(2,minmax(0,1fr))}
 
   /* Pie */
   footer{background:var(--surface);border-top:1px solid var(--line);padding:28px 0 calc(28px + var(--safe-b));font-size:14px;color:var(--ink-2)}
@@ -1398,7 +1405,10 @@ function render(){
   var conId=(new URLSearchParams(location.search).get('con')||'').replace(/[^\w-]/g,'').slice(0,40);
   S.onlyStaff=conId&&agendaOn()?agStaff().filter(function(x){ return x.id===conId; })[0]||null:null;
   if(S.onlyStaff){ var mine=agServices().filter(function(v){ return bkStaffFor(v).length>0; }); if(!mine.length) S.onlyStaff=null; }
-  if((location.hash==='#turnos'||PATH[1]==='turnos'||S.onlyStaff) && agendaOn()){
+  // Link con servicio (?s=), y día y hora (?d=&t=): "te toca corte" o el lugar libre de la lista de espera
+  var deep=agendaOn()?deepBooking():null;
+  if(deep) setTimeout(function(){ openDeep(deep); },200);
+  else if((location.hash==='#turnos'||PATH[1]==='turnos'||S.onlyStaff) && agendaOn()){
     var only=S.onlyStaff?agServices().filter(function(v){ return bkStaffFor(v).length>0; }):[];
     setTimeout(function(){ openBooking(only.length===1?only[0].id:null); },200);
   }
@@ -2058,8 +2068,9 @@ window.addEventListener('pageshow',function(e){ if(e.persisted && S.storeId){ cl
 /* ───────── turnos ─────────
    Misma lógica de horarios libres que firebase/functions/agenda.js (que valida la reserva). */
 var BOOK_URL='https://us-central1-ventra-9cba5.cloudfunctions.net/agendaBook';
-// Recordatorio por email todavía no habilitado (falta Resend): no se pide el email. Poner en false para volver a pedirlo
-var EMAIL_REMINDERS_SOON=true;
+// Emails al cliente (confirmación, recordatorio, cambios…): habilitados el 2026-12-07. En true no se pide el email
+var EMAIL_REMINDERS_SOON=false;
+function wantEmail(){ return !EMAIL_REMINDERS_SOON && !(AG().emailReminders&&AG().emailReminders.enabled===false); }
 var TZ_OFFSET_MIN=-180;
 function AG(){ return (S.cfg && S.cfg.agenda) || {}; }
 function agServices(){ return (AG().services||[]).filter(function(x){ return x && x.active!==false && x.name; }); }
@@ -2145,6 +2156,80 @@ function servicesHtml(){
     }).join('')+'</div></section>';
 }
 
+/* ── Links que abren la reserva ya armada (?s=<servicio>&d=<día>&t=<hora>, con ?con=<profesional>) ── */
+function deepBooking(){
+  var q=new URLSearchParams(location.search), sid=(q.get('s')||'').replace(/[^\w-]/g,'').slice(0,60);
+  var sv=sid&&agServices().filter(function(v){ return v.id===sid; })[0]; if(!sv) return null;
+  var d=q.get('d')||'', t=q.get('t')||'';
+  return {sv:sv,day:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:null,time:/^\d{2}:\d{2}$/.test(t)?toMin(t):null};
+}
+function openDeep(o){
+  var list=bkStaffFor(o.sv); if(!list.length){ openBooking(null); return; }
+  var stId=S.onlyStaff&&list.some(function(x){ return x.id===S.onlyStaff.id; })?S.onlyStaff.id:list.length===1?list[0].id:'ANY';
+  S.bk={step:'time',serviceId:o.sv.id,staffId:stId,day:o.day,time:null,dayPicked:!!o.day,want:o.day&&o.time!=null?{day:o.day,t:o.time}:null};
+  S.bkLast='time'; S.bkProgFrom=0; renderBooking(); openSheet('bookSheet');
+}
+/* El horario del link: si sigue libre se elige solo y pasa a los datos; si no, avisa y deja elegir otro */
+function bkTakeWant(slots){
+  var b=S.bk, w=b.want; if(!w||w.day!==b.day) return false;
+  b.want=null;
+  if(slots.indexOf(w.t)<0){ toast('Ese horario ya se ocupó. Elegí otro.'); return false; }
+  b.time=w.t; b.step='data'; renderBooking(); return true;
+}
+
+/* ── Lista de espera (función agendaWaitlist): sin lugar, el cliente se anota y le avisan si se libera ── */
+var WAITLIST_URL='https://us-central1-ventra-9cba5.cloudfunctions.net/agendaWaitlist';
+function waitlistOn(){ var w=AG().waitlist; return !(w&&w.enabled===false); }
+var WL_PARTS=[['any','Cualquier hora'],['morning','Mañana'],['afternoon','Tarde'],['evening','Noche']];
+function wlBtn(full){ return waitlistOn()&&S.bk.day&&!S.bk.move?'<button class="wl-btn'+(full?' full':'')+'" data-act="wl-open">'+ic('clock')+'<span><b>'+(full?'Avisame si se libera un lugar':'¿Ninguno te sirve?')+'</b>'+(full?'Te escribimos por WhatsApp apenas alguien cancele.':'Anotate y te avisamos si se libera otro.')+'</span></button>':''; }
+function renderWait(el,sv){
+  var b=S.bk, st=agStaff().filter(function(x){ return x.id===b.staffId; })[0], saved={};
+  try{ saved=JSON.parse(localStorage.getItem('ventra_customer')||'{}'); }catch(e){}
+  if(b.step==='waitdone'){
+    var pt=WL_PARTS.filter(function(x){ return x[0]===b.part; })[0];
+    el.innerHTML=bkHead('',false)+'<div class="sheet-body"><div class="done"><div class="done-ic">'+ic('check')+'</div>'
+      +'<h3 class="display">¡Estás en la lista!</h3>'
+      +'<p><b style="color:var(--ink)">'+esc(sv.name)+'</b>'+(st?' con '+esc(st.name):'')+'<br>'+esc(capFirst(dayText(b.day)))+(pt&&pt[0]!=='any'?', a la '+esc(pt[1].toLowerCase()):'')+'</p>'
+      +'<p>Si alguien cancela te escribimos por WhatsApp con el link para reservar. El primero que reserva se lo queda: no tardes.</p></div></div>'
+      +'<div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:50px" data-act="close">Listo</button></div>';
+    return;
+  }
+  el.innerHTML=bkHead('Lista de espera',true)+'<div class="sheet-body">'
+    +'<div class="bk-ctx" style="margin-bottom:14px">'+ic('clock')+'<span><b>'+esc(sv.name)+'</b>'+(st?' · con '+esc(st.name):' · con quien se libere')+' · '+esc(capFirst(dayText(b.day)))+'</span></div>'
+    +'<p class="bk-sub">¿A qué hora te sirve?</p><div class="slots wl-parts">'
+    +WL_PARTS.map(function(x){ return '<button class="slot'+((b.part||'any')===x[0]?' on':'')+'" data-act="wl-part" data-v="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'
+    +'<p class="bk-sub" style="margin-top:16px">Para avisarte</p>'
+    +'<div class="field" id="w-name"><label for="wName">Nombre y apellido</label><input id="wName" autocomplete="name" value="'+esc(saved.name||'')+'" placeholder="Juana Pérez"><div class="err">Escribí tu nombre.</div></div>'
+    +'<div class="field" id="w-phone"><label for="wPhone">WhatsApp</label><input id="wPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí tu WhatsApp con código de área, sin 0 ni 15 (ej. 11 2345 6789).</div></div>'
+    +(wantEmail()?'<div class="field" id="w-email"><label for="wEmail">Email (opcional, también te avisamos por acá)</label><input id="wEmail" type="email" inputmode="email" autocomplete="email" value="'+esc(saved.email||'')+'" placeholder="juana@gmail.com"><div class="err">Revisá tu email.</div></div>':'')
+    +'<p style="font-size:11.5px;line-height:1.45;color:var(--ink-3);margin:10px 0 0">Tus datos los recibe '+esc(S.cfg.businessName)+' solo para avisarte de este turno. <a href="https://ventra.store/privacidad.html#clientes" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Privacidad</a></p>'
+    +'</div><div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:52px;font-size:15.5px" data-act="wl-send">Anotarme en la lista</button></div>';
+}
+function wlPickPart(btn){
+  S.bk.part=btn.getAttribute('data-v');
+  document.querySelectorAll('#bookSheet [data-act="wl-part"]').forEach(function(x){ x.classList.toggle('on',x===btn); });
+}
+async function wlSend(btn){
+  var b=S.bk, name=$('#wName').value.trim(), phone=$('#wPhone').value.trim(), email=$('#wEmail')?$('#wEmail').value.trim():'', ok=true;
+  var emOk=!email||/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email);
+  if($('#w-email')) $('#w-email').classList.toggle('invalid',!emOk); if(!emOk) ok=false;
+  $('#w-name').classList.toggle('invalid',name.length<2); if(name.length<2) ok=false;
+  $('#w-phone').classList.toggle('invalid',!phoneOk(phone)); if(!phoneOk(phone)) ok=false;
+  if(!ok){ toast('Revisá los datos marcados'); return; }
+  try{ var prev=JSON.parse(localStorage.getItem('ventra_customer')||'{}'); localStorage.setItem('ventra_customer',JSON.stringify(Object.assign(prev,{name:name,phone:phone},email?{email:email}:{}))); }catch(e){}
+  btn.disabled=true; btn.innerHTML='<span class="spin" style="width:22px;height:22px;border-width:3px;border-color:rgba(255,255,255,.35);border-top-color:#fff"></span>';
+  try{
+    // Muestra o vista previa: no se guarda en ningún lado
+    if(S.cfg.isDemo||window.__PREVIEW_SLUG) await new Promise(function(r){ setTimeout(r,600); });
+    else{
+      var r=await fetch(WAITLIST_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,part:b.part||'any',name:name,phone:phone,email:email})});
+      var d=await r.json().catch(function(){ return {}; });
+      if(!r.ok) throw new Error(d.error||'No se pudo anotar');
+    }
+    b.step='waitdone'; renderBooking();
+  }catch(e){ toast(e.message||'No se pudo anotar. Probá de nuevo.'); btn.disabled=false; btn.innerHTML='Anotarme en la lista'; }
+}
+
 S.bk={step:'service'}; S.bkBusy={};
 function bkService(){ return agServices().filter(function(x){ return x.id===S.bk.serviceId; })[0]; }
 function bkStaffFor(sv){ return agStaff().filter(function(st){ return canDo(st,sv) && (!S.onlyStaff||st.id===S.onlyStaff.id); }); }
@@ -2204,7 +2289,7 @@ function bkHead(title,back){
     +'<button class="sheet-close" data-act="close" aria-label="Cerrar">'+ic('x')+'</button></div>'
     +(idx>=0?'<div class="bk-prog"><i style="width:'+(S.bkProgFrom||0)+'%"></i></div>':'');
 }
-var BK_ORDER=['service','staff','time','moveok','data','done'];
+var BK_ORDER=['service','staff','time','wait','waitdone','moveok','data','done'];
 /* Cada paso entra deslizándose (hacia la izquierda al avanzar, a la derecha al volver) */
 function renderBooking(){
   var b=S.bk, last=S.bkLast, changed=last!==b.step;
@@ -2255,6 +2340,7 @@ function renderBookingStep(){
     }
     return;
   }
+  if(b.step==='wait'||b.step==='waitdone'){ renderWait(el,sv); return; }
   if(b.step==='moveok'){
     var fr=b.move.from;
     el.innerHTML=bkHead('Cambiar tu turno',true)+'<div class="sheet-body">'
@@ -2277,7 +2363,7 @@ function renderBookingStep(){
       +'<p class="bk-sub">Para confirmarte el turno</p>'
       +'<div class="field" id="b-name"><label for="bName">Nombre y apellido</label><input id="bName" autocomplete="name" value="'+esc(saved.name||'')+'" placeholder="Juana Pérez"><div class="err">Escribí tu nombre.</div></div>'
       +'<div class="field" id="b-phone"><label for="bPhone">WhatsApp</label><input id="bPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí tu WhatsApp con código de área, sin 0 ni 15 (ej. 11 2345 6789).</div></div>'
-      +(EMAIL_REMINDERS_SOON||(AG().emailReminders&&AG().emailReminders.enabled===false)?'':'<div class="field" id="b-email"><label for="bEmail">Email (opcional, para recordarte el turno)</label><input id="bEmail" type="email" inputmode="email" autocomplete="email" value="'+esc(saved.email||'')+'" placeholder="juana@gmail.com"><div class="err">Revisá tu email.</div></div>')
+      +(EMAIL_REMINDERS_SOON||(AG().emailReminders&&AG().emailReminders.enabled===false)?'':'<div class="field" id="b-email"><label for="bEmail">Email (opcional: te mandamos la confirmación y el recordatorio)</label><input id="bEmail" type="email" inputmode="email" autocomplete="email" value="'+esc(saved.email||'')+'" placeholder="juana@gmail.com"><div class="err">Revisá tu email.</div></div>')
       +'<div class="field"><label for="bNote">Algo que quieras aclarar (opcional)</label><textarea id="bNote" placeholder="Ej: es para mi hija de 8 años"></textarea></div>'
       +(depositOf(sv)&&depositRequired()?'<p class="bk-sub" style="margin-top:6px">Seña para reservar</p><div class="bk-pay"><div class="bk-opt on"><span class="bk-opt-main"><b>'+money(depositOf(sv))+' con Mercado Pago</b><span>'
         +(sv.price>depositOf(sv)?'El resto ('+money(sv.price-depositOf(sv))+') lo pagás en el local. ':'')+'El turno queda confirmado al pagar la seña. Si después cancelás, la seña no se devuelve.</span></span></div></div>'
@@ -2339,13 +2425,15 @@ function bkFillSlots(fade){
     return;
   }
   var slots=slotsFor(b.day), html='';
-  if(!slots.length) html='<div class="empty" style="padding:40px 10px"><b>No quedan horarios este día</b>Probá con otro día.</div>';
+  if(bkTakeWant(slots)) return;
+  if(!slots.length) html='<div class="empty" style="padding:40px 10px 18px"><b>No quedan horarios este día</b>Probá con otro día.</div>'+wlBtn(true);
   else [['Mañana',0,720],['Tarde',720,1200],['Noche',1200,1440]].forEach(function(pt){
     var g=slots.filter(function(t){ return t>=pt[1]&&t<pt[2]; });
     if(!g.length) return;
     html+='<div class="slot-group">'+pt[0]+' <small>· '+g.length+(g.length===1?' horario':' horarios')+'</small></div><div class="slots">'
       +g.map(function(t){ return '<button class="slot'+(b.time===t?' on':'')+'" data-act="bk-time" data-v="'+t+'">'+hhmm(t)+'</button>'; }).join('')+'</div>';
   });
+  if(slots.length) html+=wlBtn(false);
   box.innerHTML='<div'+(fade?' class="bk-fade"':'')+'>'+html+'</div>';
 }
 /* Se cargan de antemano los próximos días: cambiar de día es instantáneo y se marcan los que no tienen lugar */
@@ -2431,6 +2519,7 @@ function bkBack(){
   var b=S.bk;
   if(b.move && b.step==='time'){ var mv=b.move; S.bk={step:'service'}; openManage(mv.id,mv.code); return; }
   if(b.step==='moveok'){ b.step='time'; b.time=null; }
+  else if(b.step==='wait'){ b.step='time'; }
   else if(b.step==='data'){ b.step='time'; }
   else if(b.step==='time'){ b.step=bkStaffFor(bkService()).length>1?'staff':'service'; b.time=null; if(b.step==='service') b.staffId=null; }
   else if(b.step==='staff'){ b.step='service'; }
@@ -2634,6 +2723,9 @@ document.addEventListener('click',function(e){
     case 'bk-back': bkBack(); break;
     case 'bk-confirm': confirmBooking(t); break;
     case 'bk-pay': bkPickPay(t); break;
+    case 'wl-open': S.bk.step='wait'; renderBooking(); break;
+    case 'wl-part': wlPickPart(t); break;
+    case 'wl-send': wlSend(t); break;
     case 'cal-add': addToCalendar(); break;
     case 'mg-move': startMove(); break;
     case 'mv-confirm': confirmMove(t); break;

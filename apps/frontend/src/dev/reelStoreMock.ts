@@ -206,3 +206,13 @@ export function refreshWholesaleStock(_delayMs = 2500) {}
 export async function syncWholesaleRouteDays(_routeDays: Record<string, number[]>): Promise<void> {}
 export async function wholesaleClientOf(_storeId: string, _token: string): Promise<any> { return null; }
 export function wholesaleTurnedOn(_enabled: boolean) {}
+
+// Llamadas de mesa (modo restaurante): en esta vista no hay
+export function subscribeToTableCalls(_storeId: string, onChange: (calls: any[]) => void): () => void {
+  setTimeout(() => onChange([]), 30);
+  return () => {};
+}
+export async function closeTableCall(_storeId: string, _id: string): Promise<void> {}
+export async function loadTableFeedback(_storeId: string, _days = 30): Promise<any[]> { return []; }
+export async function releaseOrderLock(_storeId: string, _orderId: string): Promise<void> {}
+export async function setStorePaused(_storeId: string, _ids: string[], _paused: boolean): Promise<void> {}

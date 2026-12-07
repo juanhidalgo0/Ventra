@@ -153,6 +153,21 @@ service cloud.firestore {
         allow read, write: if storeOwner();
         allow read: if deskUser();
       }
+      // Lista de espera de la agenda: la anota la función agendaWaitlist (la página no escribe acá); el dueño y la
+      // recepción la ven y sacan a alguien de la lista.
+      match /agenda_waitlist/{entryId} {
+        allow read, update, delete: if storeOwner() || deskUser();
+        allow create: if false;
+      }
+      // Ficha del cliente para todo el equipo (notas y fotos de cada corte, sin teléfono): la arma la nube con las
+      // notas de los turnos; la leen el dueño, la recepción y todos los profesionales. La nota general la escribe
+      // cualquiera del equipo (solo ese campo).
+      match /agenda_fichas/{clientId} {
+        allow read: if storeOwner() || proStaff();
+        allow write: if storeOwner();
+        allow update: if proStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note', 'noteBy', 'noteAt']);
+        allow create: if proStaff() && request.resource.data.keys().hasOnly(['key', 'name', 'note', 'noteBy', 'noteAt', 'visits']);
+      }
       // Consultorio de nutrición: datos de salud, solo el dueño. La historia clínica se guarda
       // (ley 26.529): el paciente no se borra, se archiva.
       match /nutri_patients/{patientId} {

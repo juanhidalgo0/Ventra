@@ -207,8 +207,11 @@ export function aggregateClient(bookings: Booking[], todayKey: string): Omit<Age
     firstDate: list[0].dateKey,
     lastVisit: done.length ? done[done.length - 1].dateKey : null,
     lastService: (done.length ? done[done.length - 1] : last).serviceName || '',
+    // El último email que dejó (para el "te toca volver" por email)
+    email: list.filter((b) => b.customerEmail).pop()?.customerEmail || '',
     next: coming[0] || null,
     upcoming: coming,
+    ...comebackOf(done),
   };
 }
 
@@ -388,4 +391,134 @@ export function staffBookingLink(storeUrl: string, staffId: string) {
   if (!storeUrl) return '';
   const [base, hash] = storeUrl.split('#');
   return `${base}${base.includes('?') ? '&' : '?'}con=${encodeURIComponent(staffId)}${hash ? `#${hash}` : ''}`;
+}
+
+// ─── Agenda Pro (docs/plan-agenda-pro.md) ───
+// Va en un bloque aparte: las interfaces de arriba se completan acá (TypeScript junta las del mismo nombre).
+
+export interface AgendaConfig {
+  /** Lista de espera en la página (sin el campo = prendida) */
+  waitlist?: { enabled: boolean };
+  /** "Te toca": aviso a los clientes a los que les toca volver. auto = lo manda Ventra (con la plantilla aprobada) */
+  comeback?: { auto?: boolean };
+  /** Emails a los clientes (los manda Ventra, gratis). Sin el campo = prendidos.
+   *  booking: confirmación, cambios, cancelación, lugar libre · review: pedido de reseña de Google · marketing: "te toca volver" */
+  emails?: { booking?: boolean; review?: boolean; marketing?: boolean };
+}
+
+export interface Booking {
+  /** Ficha: cómo se lo cortó / qué se hizo en esta visita (la ve todo el equipo) */
+  visitNote?: string;
+  /** Ficha: rutas de Storage (privadas) de las fotos de esta visita, hasta 3 */
+  visitPhotos?: string[];
+}
+
+export interface AgendaClient {
+  /** Cada cuántos días viene (mediana entre visitas atendidas); null con menos de 2 */
+  rhythmDays?: number | null;
+  /** Cuándo le tocaría volver (última visita + ritmo) */
+  dueDate?: string | null;
+  lastStaffId?: string | null;
+  lastStaffName?: string;
+  lastServiceId?: string | null;
+  /** Ya se le avisó que le tocaba volver para este dueDate */
+  dueNotifiedFor?: string;
+  /** El último email que dejó en un turno */
+  email?: string;
+}
+
+/** Anotado en la lista de espera (ventra_stores/{id}/agenda_waitlist): lo escribe la función agendaWaitlist */
+export interface WaitlistEntry {
+  id: string;
+  serviceId: string;
+  serviceName?: string;
+  staffId: string;
+  staffName?: string;
+  dateKey: string;
+  part: 'any' | 'morning' | 'afternoon' | 'evening';
+  name: string;
+  phone: string;
+  status: 'waiting' | 'offered' | 'booked' | 'gone';
+  offer?: { dateKey: string; startMin: number; staffId: string; staffName?: string; at?: any; via?: 'auto' | 'owner' };
+  createdAt?: any;
+}
+export const WAIT_PARTS: Record<WaitlistEntry['part'], string> = { any: 'Cualquier hora', morning: 'Mañana', afternoon: 'Tarde', evening: 'Noche' };
+
+/** Una visita en la ficha del cliente (agenda_fichas/{clave}.visits): la arma la nube con las notas de los turnos */
+export interface FichaVisit { bookingId: string; dateKey: string; staffId?: string; staffName?: string; serviceName?: string; note?: string; photos?: string[] }
+export interface ClientFicha { key: string; name?: string; note?: string; noteBy?: string; visits?: FichaVisit[] }
+
+// Misma lógica que rhythmOf / comebackOf / fichaVisitsOf de firebase/functions/agenda.js y comebackDue de agenda-pro.js.
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+export function rhythmOf(doneKeys: string[]): number | null {
+  const days = [...new Set(doneKeys)].sort();
+  const gaps: number[] = [];
+  for (let i = 1; i < days.length; i++) { const g = daysBetween(days[i - 1], days[i]); if (g >= 5) gaps.push(g); }
+  if (!gaps.length) return null;
+  const last = gaps.slice(-5).sort((a, b) => a - b);
+  const mid = last.length >> 1;
+  const med = last.length % 2 ? last[mid] : Math.round((last[mid - 1] + last[mid]) / 2);
+  return Math.min(120, Math.max(7, med));
+}
+export function comebackOf(done: Booking[]) {
+  const lastDone = done[done.length - 1];
+  const rhythmDays = rhythmOf(done.map((b) => b.dateKey));
+  return {
+    rhythmDays,
+    dueDate: rhythmDays && lastDone ? addDays(lastDone.dateKey, rhythmDays) : null,
+    lastStaffId: lastDone ? lastDone.staffId || null : null,
+    lastStaffName: lastDone ? lastDone.staffName || '' : '',
+    lastServiceId: lastDone ? lastDone.serviceId || null : null,
+  };
+}
+/** Le toca volver: en 2 días o ya venció (hasta 2 ritmos o 14 días), sin turno y sin aviso en este ciclo */
+export function comebackDue(c: AgendaClient, today: string) {
+  if (!c.dueDate || !c.rhythmDays || nextOf(c, today) || c.dueNotifiedFor === c.dueDate) return false;
+  return c.dueDate <= addDays(today, 2) && c.dueDate >= addDays(today, -Math.max(14, c.rhythmDays));
+}
+/** En riesgo: venía seguido (3+ visitas con ritmo) y pasaron 60 días o dos ritmos sin venir, sin turno */
+export function atRisk(c: AgendaClient, today: string) {
+  if (!c.lastVisit || (c.visits || 0) < 3 || !c.rhythmDays || nextOf(c, today)) return false;
+  return daysBetween(c.lastVisit, today) >= Math.min(60, c.rhythmDays * 2);
+}
+export const daysSince = (dateKey: string, today: string) => daysBetween(dateKey, today);
+
+const FICHA_MAX = 12;
+export function fichaVisitsOf(bookings: Booking[]): FichaVisit[] {
+  return bookings
+    .filter((b) => b.kind === 'booking' && (String(b.visitNote || '').trim() || (b.visitPhotos || []).length))
+    .sort((a, b) => b.dateKey.localeCompare(a.dateKey) || b.startMin - a.startMin)
+    .slice(0, FICHA_MAX)
+    .map((b) => ({
+      bookingId: b.id || '', dateKey: b.dateKey, staffId: b.staffId || '', staffName: b.staffName || '', serviceName: b.serviceName || '',
+      note: String(b.visitNote || '').slice(0, 600), photos: (b.visitPhotos || []).slice(0, 3),
+    }));
+}
+
+/** Link de la página que abre la reserva con servicio, profesional y (si se pasa) día y hora: igual que bookLink en agenda-pro.js */
+export function deepBookingLink(storeUrl: string, o: { staffId?: string | null; serviceId?: string | null; dateKey?: string; startMin?: number }) {
+  if (!storeUrl) return '';
+  const q = [o.staffId && o.staffId !== 'ANY' ? 'con=' + encodeURIComponent(o.staffId) : '', o.serviceId ? 's=' + encodeURIComponent(o.serviceId) : '',
+    o.dateKey ? 'd=' + o.dateKey : '', o.startMin != null && o.dateKey ? 't=' + hhmm(o.startMin) : ''].filter(Boolean).join('&');
+  if (!q) return storeUrl;
+  const [base, hash] = storeUrl.split('#');
+  return `${base}${base.includes('?') ? '&' : '?'}${q}${hash ? '#' + hash : ''}`;
+}
+
+const first = (n?: string) => String(n || '').trim().split(/\s+/)[0] || '';
+const dayWord = (dateKey: string) => { const l = dayLabel(dateKey); return l.startsWith('Hoy') ? 'hoy' : l.startsWith('Mañana') ? 'mañana' : 'el ' + l.toLowerCase(); };
+
+/** Mensaje "te toca" para mandar a mano por WhatsApp */
+export function comebackText(c: AgendaClient, businessName: string, link: string, today: string) {
+  const weeks = c.lastVisit ? Math.round(daysSince(c.lastVisit, today) / 7) : 0;
+  const ago = weeks >= 2 ? `Ya pasaron ${weeks} semanas de tu último ${c.lastStaffName ? `turno con ${first(c.lastStaffName)}` : 'turno'}` : 'Ya te toca volver';
+  return `Hola ${first(c.name)}! ${ago}${businessName ? ` en ${businessName}` : ''}. ¿Te reservo? Elegí el horario acá 👉 ${link}`;
+}
+/** Mensaje de lugar libre para un anotado de la lista de espera (igual que freedText en agenda-pro.js) */
+export function freedText(e: WaitlistEntry, businessName: string, link: string, offer: { dateKey: string; startMin: number; staffName?: string }) {
+  return `Hola ${first(e.name)}! Se liberó un turno en ${businessName || 'el local'}: ${dayWord(offer.dateKey)} a las ${hhmm(offer.startMin)}${offer.staffName ? ` con ${first(offer.staffName)}` : ''} (${e.serviceName || 'turno'}). ¿Lo tomás? Reservalo acá: ${link}`;
+}
+/** Mensaje para el que vino seguido y dejó de venir */
+export function missYouText(c: AgendaClient, businessName: string, link: string) {
+  return `Hola ${first(c.name)}! Hace un tiempo que no te vemos${businessName ? ` por ${businessName}` : ''}. ¿Te reservamos un turno? 👉 ${link}`;
 }

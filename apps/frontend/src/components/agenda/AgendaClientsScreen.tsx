@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../ui/Page';
 import toast from 'react-hot-toast';
-import { Search, Users, Phone, MessageCircle, CalendarDays, AlertTriangle, StickyNote } from 'lucide-react';
+import { Search, Users, Phone, MessageCircle, CalendarDays, AlertTriangle, StickyNote, Repeat, Check } from 'lucide-react';
+import { loadStoreConfig } from '../../services/onlineStore';
+import { markComebackSent } from '../../services/agendaPro';
+import { FichaPanel } from './ClientFicha';
+import { openExternal } from '../subscription/SubscriptionPanel';
+import { publicStoreUrl } from '../../utils/storeLinks';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
 import {
   subscribeClients, rebuildClients, fetchClientBookings, saveClientNote, localNow, dayLabel, hhmm, waPhone, nextOf,
+  comebackDue, atRisk, comebackText, missYouText, deepBookingLink, daysSince,
   type AgendaClient, type Booking,
 } from '../../services/agenda';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
@@ -12,7 +18,7 @@ import { useOwnerMobile } from '../../utils/ownerMobile';
 import { ScreenHeader, money } from '../mobile/ui';
 import { Modal, STATUS, label } from './agendaUi';
 
-type Filter = 'ALL' | 'NEXT' | 'NO_SHOW';
+type Filter = 'ALL' | 'NEXT' | 'NO_SHOW' | 'DUE' | 'RISK';
 
 const shortDay = (k: string) => { const [, m, d] = k.split('-'); return `${+d}/${+m}`; };
 // Números argentinos en cualquier formato (0, 15, +54 9…): ver waPhone en agendaCore
@@ -32,6 +38,12 @@ export default function AgendaClientsScreen() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
   const [open, setOpen] = useState<AgendaClient | null>(null);
+  // Para los links de "te toca" (su servicio y su barbero de siempre, si sigue atendiendo)
+  const [store, setStore] = useState<{ slug?: string; staffIds: string[]; services: string[] }>({ staffIds: [], services: [] });
+  useEffect(() => {
+    if (!storeId) return;
+    loadStoreConfig(storeId).then((c: any) => setStore({ slug: c?.subdomain, staffIds: (c?.agenda?.staff || []).filter((x: any) => x.active !== false).map((x: any) => x.id), services: (c?.agenda?.services || []).filter((x: any) => x.active !== false).map((x: any) => x.id) })).catch(() => {});
+  }, [storeId]);
 
   useEffect(() => { startOnlineOrdersSync(); }, []);
   useEffect(() => {
@@ -55,12 +67,24 @@ export default function AgendaClientsScreen() {
     const digits = term.replace(/\D/g, '');
     return all
       .filter((c) => (c.visits || 0) + (c.noShows || 0) + (c.next ? 1 : 0) > 0 || c.note)
-      .filter((c) => filter === 'ALL' || (filter === 'NEXT' ? !!nextOf(c, today) : (c.noShows || 0) > 0))
+      .filter((c) => filter === 'ALL' || (filter === 'NEXT' ? !!nextOf(c, today) : filter === 'DUE' ? comebackDue(c, today) && !!c.phone : filter === 'RISK' ? atRisk(c, today) && !!c.phone : (c.noShows || 0) > 0))
       .filter((c) => !term || c.name.toLowerCase().includes(term) || (digits.length >= 3 && c.phone.replace(/\D/g, '').includes(digits)))
       .sort((a, b) => lastActivity(b, today).localeCompare(lastActivity(a, today)) || a.name.localeCompare(b.name));
   }, [all, q, filter, today]);
   const fresh = all.filter((c) => c.firstDate?.startsWith(month)).length;
   const withNext = all.filter((c) => !!nextOf(c, today)).length;
+  const due = all.filter((c) => comebackDue(c, today) && c.phone).length;
+  const risk = all.filter((c) => atRisk(c, today) && c.phone).length;
+  const businessName = localStorage.getItem('gd_store_name') || '';
+  const linkFor = (c: AgendaClient) => deepBookingLink(publicStoreUrl(store.slug, 'turnos'), {
+    staffId: c.lastStaffId && store.staffIds.includes(c.lastStaffId) ? c.lastStaffId : null,
+    serviceId: c.lastServiceId && store.services.includes(c.lastServiceId) ? c.lastServiceId : null,
+  });
+  const sendComeback = (c: AgendaClient, kind: 'due' | 'risk') => {
+    const text = kind === 'due' ? comebackText(c, businessName, linkFor(c), today) : missYouText(c, businessName, linkFor(c));
+    openExternal(`https://wa.me/${waPhone(c.phone)}?text=${encodeURIComponent(text)}`);
+    if (storeId) markComebackSent(storeId, c).catch(() => {});
+  };
 
   const subtitle = clients === null ? 'Cargando…' : `${all.length} cliente${all.length === 1 ? '' : 's'}${fresh ? ` · ${fresh} nuevo${fresh === 1 ? '' : 's'} este mes` : ''}`;
 
@@ -73,20 +97,35 @@ export default function AgendaClientsScreen() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o teléfono" className="flex-1 min-w-0 bg-transparent text-medio outline-none" />
       </div>
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
-        {([['ALL', 'Todos'], ['NEXT', `Con turno${withNext ? ` (${withNext})` : ''}`], ['NO_SHOW', 'Faltaron alguna vez']] as const).map(([id, text]) => (
+        {([['ALL', 'Todos'], ['DUE', `Les toca volver${due ? ` (${due})` : ''}`], ['RISK', `En riesgo${risk ? ` (${risk})` : ''}`], ['NEXT', `Con turno${withNext ? ` (${withNext})` : ''}`], ['NO_SHOW', 'Faltaron alguna vez']] as const).map(([id, text]) => (
           <button key={id} onClick={() => setFilter(id)} className={`h-9 px-3.5 rounded-full text-cuerpo font-semibold border shrink-0 ${filter === id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{text}</button>
         ))}
       </div>
 
+      {filter === 'DUE' && <p className="px-1 text-chico text-slate-500">Clientes a los que, por cada cuánto vienen, ya les toca volver y no tienen turno. Mandales el link con su servicio y su barbero de siempre.</p>}
+      {filter === 'RISK' && <p className="px-1 text-chico text-slate-500">Venían seguido y hace rato que no vienen (60 días o el doble de lo que tardaban). Un mensaje a tiempo los recupera.</p>}
       <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
         {clients === null ? (
           <p className="px-4 py-10 text-center text-cuerpo text-slate-400">Cargando…</p>
         ) : shown.length === 0 ? (
           <div className="px-4 py-10 text-center">
             <Users className="w-9 h-9 text-slate-300 mx-auto" />
-            <p className="mt-2 text-cuerpo text-slate-500">{all.length ? 'Ningún cliente coincide con la búsqueda.' : 'Tus clientes aparecen acá solos a medida que reservan o cargás turnos.'}</p>
+            <p className="mt-2 text-cuerpo text-slate-500">{filter === 'DUE' ? 'Hoy no le toca volver a nadie. Se arma solo con cada cuánto viene cada cliente.' : filter === 'RISK' ? 'Ningún cliente habitual dejó de venir. ¡Bien ahí!' : all.length ? 'Ningún cliente coincide con la búsqueda.' : 'Tus clientes aparecen acá solos a medida que reservan o cargás turnos.'}</p>
           </div>
-        ) : shown.map((c) => (
+        ) : (filter === 'DUE' || filter === 'RISK') ? shown.map((c) => (
+          <div key={c.key} className="flex items-center gap-3 px-4 py-3">
+            <button onClick={() => setOpen(c)} className="flex-1 min-w-0 flex items-center gap-3 text-left">
+              <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center text-medio font-bold shrink-0">{(c.name || '?')[0].toUpperCase()}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-medio font-semibold text-slate-900 truncate">{c.name || 'Sin nombre'}</span>
+                <span className="block text-chico text-slate-500 truncate">
+                  {c.lastVisit ? `Vino hace ${daysSince(c.lastVisit, today)} días` : ''}{c.rhythmDays ? ` · suele venir cada ${c.rhythmDays} días` : ''}{c.lastStaffName ? ` · con ${c.lastStaffName.split(' ')[0]}` : ''}
+                </span>
+              </span>
+            </button>
+            <button onClick={() => sendComeback(c, filter === 'DUE' ? 'due' : 'risk')} className="h-10 px-3.5 rounded-xl bg-[#1FAF55] text-white text-cuerpo font-semibold flex items-center gap-1.5 shrink-0"><MessageCircle className="w-4 h-4" /> Avisar</button>
+          </div>
+        )) : shown.map((c) => (
           <button key={c.key} onClick={() => setOpen(c)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-50">
             <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center text-medio font-bold shrink-0">{(c.name || '?')[0].toUpperCase()}</span>
             <span className="flex-1 min-w-0">
@@ -156,6 +195,11 @@ function ClientDetail({ storeId, client: c, onClose }: { storeId: string; client
           ))}
         </div>
 
+        {c.rhythmDays ? (
+          <p className="flex items-start gap-2 rounded-xl bg-slate-50 text-slate-700 text-cuerpo px-3 py-2.5"><Repeat className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+            <span>Suele venir cada <b>{c.rhythmDays} días</b>{c.lastStaffName ? `, con ${c.lastStaffName}` : ''}.{c.dueDate && !nextOf(c, today) ? <> Le toca volver {c.dueDate <= today ? 'desde el' : 'el'} <b>{dayLabel(c.dueDate, true).toLowerCase()}</b>.</> : ''}{c.dueNotifiedFor && c.dueNotifiedFor === c.dueDate ? <span className="text-emerald-700"> <Check className="inline w-3.5 h-3.5" /> Ya le avisaste.</span> : ''}</span>
+          </p>
+        ) : null}
         {(c.noShows || 0) >= 2 && (
           <p className="flex items-start gap-2 rounded-xl bg-red-50 text-red-800 text-cuerpo px-3 py-2.5"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> Faltó {c.noShows} veces: conviene confirmarle el turno el día anterior.</p>
         )}
@@ -166,6 +210,8 @@ function ClientDetail({ storeId, client: c, onClose }: { storeId: string; client
             <a href={`tel:${c.phone}`} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Phone className="w-4 h-4" /> {c.phone}</a>
           </div>
         )}
+
+        <FichaPanel storeId={storeId} clientKey={c.key} byName={businessName || 'El dueño'} />
 
         <div>
           <label className={label}>Nota (solo la ves vos)</label>

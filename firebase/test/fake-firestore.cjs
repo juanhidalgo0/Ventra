@@ -45,12 +45,12 @@ function fakeDb(data = {}) {
     limit: (n) => query(name, filters, order, n),
     get: async () => {
       let ids = Object.keys(col(name)).filter((id) => filters.every(([f, op, v]) => {
-        const a = val(col(name)[id][f]), b = val(v);
-        return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : op === "<=" ? a <= b : a === b;
+        const a = val(String(f).split(".").reduce((o, k) => (o == null ? o : o[k]), col(name)[id])), b = val(v);
+        return op === "in" ? v.includes(a) : op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : op === "<=" ? a <= b : a === b;
       }));
       if (order) ids.sort((x, y) => (val(col(name)[x][order[0]]) - val(col(name)[y][order[0]])) * (order[1] === "desc" ? -1 : 1));
       const docs = ids.slice(0, lim).map((id) => snap(name, id));
-      return { docs, size: docs.length };
+      return { docs, size: docs.length, empty: !docs.length };
     },
   });
   let auto = 0;

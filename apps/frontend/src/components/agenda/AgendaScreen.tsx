@@ -41,6 +41,9 @@ import { COMING_SOON, comingSoon } from '../../utils/comingSoon';
 import PageLook from './PageLook';
 import { ProAccess, StaffExtras, DeskAccess, useAgendaPros } from './ProAccess';
 import { ComingSoonBadge } from '../common/ComingSoon';
+import { WaitlistBanner } from './Waitlist';
+import { VisitFicha } from './ClientFicha';
+import { AgendaProSettings, AgendaEmailSettings } from './ProSettings';
 
 /** Los turnos se cobran en la agenda (y no en la caja) sin caja en el plan, o en un consultorio, que no usa la caja. */
 const useChargesHere = () => {
@@ -421,6 +424,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
           </button>
         );
       })()}
+      {!proId && perms.phones && <WaitlistBanner storeId={storeId} agenda={agenda} businessName={businessName} slug={slug} />}
       {pending > 0 && (
         <button onClick={() => { const first = pendingList[0]; setDay(first.dateKey); setOpen(first); }}
           className="anim-rise ag-press w-full text-left bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-cuerpo text-amber-900 font-medium flex items-center gap-3">
@@ -695,6 +699,8 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
             </div>
           </div>
         )}
+
+        {b.status !== 'CANCELLED' && <VisitFicha storeId={storeId} booking={b} byName={(proId && agenda.staff.find((x) => x.id === proId)?.name) || (proKey ? 'Recepción' : businessName || 'El dueño')} />}
 
         <div>
           <p className={label}>Estado</p>
@@ -1002,6 +1008,7 @@ function NewBooking({ storeId, agenda, initialDay, onClose }: { storeId: string;
   const [custom, setCustom] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
   // Turno fijo: cada cuántas semanas (0 = no se repite) y cuántas veces en total
   const [every, setEvery] = useState(0);
@@ -1027,8 +1034,9 @@ function NewBooking({ storeId, agenda, initialDay, onClose }: { storeId: string;
     if (!service || !staff) return toast.error('Elegí servicio y profesional');
     if (t == null) return toast.error('Elegí el horario');
     if (!name.trim()) return toast.error('Escribí el nombre del cliente');
+    if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())) return toast.error('Revisá el email del cliente');
     if (custom && !slots.includes(t) && !(await ask({ title: '¿Cargarlo igual?', message: 'Ese horario se superpone con otro turno o está fuera del horario.', confirmLabel: 'Cargarlo igual', cancelLabel: 'Volver' }))) return;
-    const data = { dateKey: day, startMin: t, service, staff, customerName: name, customerPhone: phone, customerNote: note };
+    const data = { dateKey: day, startMin: t, service, staff, customerName: name, customerPhone: phone, customerEmail: email, customerNote: note };
     setBusy(true);
     try {
       if (!every) {
@@ -1094,6 +1102,7 @@ function NewBooking({ storeId, agenda, initialDay, onClose }: { storeId: string;
           <div><span className={label}>Cliente</span><input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre" /></div>
           <div><span className={label}>WhatsApp (opcional)</span><input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="11 5555-5555" /></div>
         </div>
+        <div><span className={label}>Email (opcional: le llega la confirmación y el recordatorio)</span><input className={input} value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="off" placeholder="cliente@gmail.com" /></div>
         <div><span className={label}>Nota (opcional)</span><input className={input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: es la primera vez que viene" /></div>
         <div>
           <span className={label}>Repetir</span>
@@ -1639,9 +1648,10 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
 
       <Card icon={BellRing} title="Recordatorios por WhatsApp">
         <WhatsAppReminders a={a} setA={setA} />
+        <AgendaProSettings a={a} setA={setA} />
       </Card>
 
-      <Card icon={BellRing} title="Recordatorio por email">
+      <Card icon={BellRing} title="Emails a tus clientes">
         {/* Gratis en todos los planes: lo manda la nube (firebase/functions/email-reminders.js) */}
         {COMING_SOON.emailReminders ? (
           <div className="flex items-center gap-4">
@@ -1663,6 +1673,7 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
           <Toggle on={a.emailReminders?.enabled !== false} onChange={(v) => setA({ ...a, emailReminders: { enabled: v } })} />
         </div>
         )}
+        {!COMING_SOON.emailReminders && <AgendaEmailSettings a={a} setA={setA} />}
       </Card>
 
       <div className={`fixed ${mobile ? 'left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4' : 'left-auto right-6 bottom-20'} z-30 transition-all duration-300 ease-out ${dirty ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>

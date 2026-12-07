@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:nutri": "npx tsx scripts/test-nutri.ts",
     "test:balanza": "npx tsx scripts/test-balanza.ts",
-    "test:descuentos": "npx tsx scripts/test-descuentos-cliente.ts"
+    "test:descuentos": "npx tsx scripts/test-descuentos-cliente.ts",
+    "test:agenda-pro": "npx tsx scripts/test-agenda-pro.ts"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

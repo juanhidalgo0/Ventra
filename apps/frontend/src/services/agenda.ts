@@ -151,12 +151,17 @@ function code(n = 4) {
 export async function createManualBooking(storeId: string, b: {
   dateKey: string; startMin: number; service: AgendaService; staff: AgendaStaff;
   customerName: string; customerPhone?: string; customerNote?: string;
+  /** Opcional: le llegan la confirmación y el recordatorio por email (agenda-emails.js) */
+  customerEmail?: string;
   /** Turno fijo: todos los de la serie comparten este id (ver createSeries) */
   seriesId?: string;
+  /** Sin email de "turno confirmado" (los turnos de una serie después del primero) */
+  quiet?: boolean;
 }) {
   await ensureVentraSession();
   const dur = Math.max(5, Number(b.service.durationMin) || 30);
   const phone = (b.customerPhone || '').trim();
+  const email = (b.customerEmail || '').trim().toLowerCase();
   const data = {
     kind: 'booking' as const,
     dateKey: b.dateKey, startMin: b.startMin, endMin: b.startMin + dur,
@@ -166,6 +171,7 @@ export async function createManualBooking(storeId: string, b: {
     customerName: b.customerName.trim(), customerNameKey: nameKeyOf(b.customerName), customerPhone: phone, customerPhoneKey: phoneKeyOf(phone), customerNote: (b.customerNote || '').trim(),
     code: code(), shortCode: code(8), status: 'CONFIRMED' as const, source: 'manual' as const,
     ...(b.seriesId ? { seriesId: b.seriesId } : {}),
+    ...(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) ? { customerEmail: email, ...(b.quiet ? { emails: { confirmed: true } } : {}) } : {}),
   };
   const ref = await addDoc(bookingsCol(storeId), { ...data, createdAt: serverTimestamp() });
   refreshClientOf(storeId, data as any);
@@ -191,7 +197,8 @@ export function seriesDates(b: { dateKey: string; startMin: number; service: Age
 
 export async function createSeries(storeId: string, b: Parameters<typeof createManualBooking>[1], days: string[]) {
   const seriesId = `s_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  for (const dateKey of days) await createManualBooking(storeId, { ...b, dateKey, seriesId });
+  // Un solo email de confirmación: el del primer turno (los demás le llegan con el recordatorio)
+  for (const [i, dateKey] of days.entries()) await createManualBooking(storeId, { ...b, dateKey, seriesId, quiet: i > 0 });
   return seriesId;
 }
 

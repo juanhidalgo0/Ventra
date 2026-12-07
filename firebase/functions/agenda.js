@@ -444,6 +444,24 @@ function clientKeyOf(b) {
   return name ? "n_" + name : null;
 }
 
+/** Días entre dos fechas 'YYYY-MM-DD' */
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+
+/**
+ * Cada cuántos días viene el cliente: la mediana de los últimos 5 intervalos entre visitas atendidas
+ * (dos visitas en la misma semana cuentan como una). null con menos de 2 visitas. Entre 7 y 120 días.
+ */
+function rhythmOf(doneKeys) {
+  const days = [...new Set(doneKeys)].sort();
+  const gaps = [];
+  for (let i = 1; i < days.length; i++) { const g = daysBetween(days[i - 1], days[i]); if (g >= 5) gaps.push(g); }
+  if (!gaps.length) return null;
+  const last = gaps.slice(-5).sort((a, b) => a - b);
+  const mid = last.length >> 1;
+  const med = last.length % 2 ? last[mid] : Math.round((last[mid - 1] + last[mid]) / 2);
+  return Math.min(120, Math.max(7, med));
+}
+
 function aggregateClient(bookings, todayKey) {
   const list = bookings.filter((b) => b.kind === "booking").sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startMin - b.startMin);
   if (!list.length) return null;
@@ -463,9 +481,26 @@ function aggregateClient(bookings, todayKey) {
     firstDate: list[0].dateKey,
     lastVisit: done.length ? done[done.length - 1].dateKey : null,
     lastService: (done.length ? done[done.length - 1] : last).serviceName || "",
+    // El último email que dejó (para el "te toca volver" por email)
+    email: (list.filter((b) => b.customerEmail).pop() || {}).customerEmail || "",
     next: coming[0] || null,
     // Los próximos: cuando pasa el primero, la app muestra el siguiente sin esperar a que se recalcule
     upcoming: coming,
+    // "Te toca": cada cuántos días viene, cuándo le tocaría volver y con quién/qué fue la última vez
+    ...comebackOf(done),
+  };
+}
+
+/** Ritmo del cliente y su última visita atendida (para "te toca corte" y "clientes en riesgo") */
+function comebackOf(done) {
+  const lastDone = done[done.length - 1];
+  const rhythmDays = rhythmOf(done.map((b) => b.dateKey));
+  return {
+    rhythmDays,
+    dueDate: rhythmDays && lastDone ? addDays(lastDone.dateKey, rhythmDays) : null,
+    lastStaffId: lastDone ? lastDone.staffId || null : null,
+    lastStaffName: lastDone ? lastDone.staffName || "" : "",
+    lastServiceId: lastDone ? lastDone.serviceId || null : null,
   };
 }
 
@@ -483,10 +518,11 @@ async function refreshClient(db, storeId, key, sample) {
     ? [await col.where("customerPhoneKey", "==", key.slice(1)).get()]
     : await Promise.all([col.where("customerNameKey", "==", key.slice(2)).get(), col.where("customerName", "==", (sample && sample.customerName) || "").get()]);
   const byId = new Map();
-  for (const s of snaps) for (const d of s.docs) byId.set(d.id, d.data());
+  for (const s of snaps) for (const d of s.docs) byId.set(d.id, { ...d.data(), id: d.id });
   const mine = [...byId.values()].filter((b) => clientKeyOf(b) === key);
   const ref = storeRef.collection("agenda_clients").doc(key);
   const agg = aggregateClient(mine, localNow().dateKey);
+  await writeFicha(storeRef, key, mine).catch((err) => logger.warn("Agenda: no se pudo actualizar la ficha", storeId, err.message));
   if (!agg) {
     // Sin turnos: se borra, salvo que el dueño le haya dejado una nota
     const cur = await ref.get();
@@ -494,6 +530,31 @@ async function refreshClient(db, storeId, key, sample) {
     return ref.delete().catch(() => {});
   }
   return ref.set({ ...agg, key, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+}
+
+/**
+ * Ficha del cliente para todo el equipo (agenda_fichas/{clave}): las últimas visitas con nota del corte o fotos,
+ * sin teléfono (la leen todos los profesionales del comercio). La nota general ("note") la escribe el equipo
+ * desde la app y acá no se toca. Misma forma que fichaVisitsOf en apps/frontend/src/services/agendaCore.ts.
+ */
+const FICHA_MAX = 12;
+function fichaVisitsOf(bookings) {
+  return bookings
+    .filter((b) => b.kind === "booking" && (String(b.visitNote || "").trim() || (b.visitPhotos || []).length))
+    .sort((a, b) => b.dateKey.localeCompare(a.dateKey) || b.startMin - a.startMin)
+    .slice(0, FICHA_MAX)
+    .map((b) => ({
+      bookingId: b.id || "", dateKey: b.dateKey, staffId: b.staffId || "", staffName: b.staffName || "", serviceName: b.serviceName || "",
+      note: String(b.visitNote || "").slice(0, 600), photos: (b.visitPhotos || []).slice(0, 3),
+    }));
+}
+async function writeFicha(storeRef, key, bookings) {
+  const ref = storeRef.collection("agenda_fichas").doc(key);
+  const visits = fichaVisitsOf(bookings);
+  const last = bookings.filter((b) => b.kind === "booking").sort((a, b) => a.dateKey.localeCompare(b.dateKey)).pop();
+  const cur = await ref.get();
+  if (!visits.length && !cur.exists) return;
+  return ref.set({ key, name: (last && last.customerName) || "", visits, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
 }
 
 const DAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -623,4 +684,4 @@ async function reschedule(db, res, storeId, ref, t, b, view) {
   return res.json({ ...view(), moved: true });
 }
 
-module.exports = { manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor };
+module.exports = { fichaVisitsOf, rhythmOf, daysBetween, comebackOf, nameKeyOf, ACTIVE, busyOf, canDo, toMin, manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor };

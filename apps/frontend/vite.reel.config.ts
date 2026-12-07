@@ -18,6 +18,7 @@ export default defineConfig({
       { find: /^(?:\.\.?\/)+(?:services\/)?onlineStore$/, replacement: path.resolve(__dirname, './src/dev/reelStoreMock.ts') },
       { find: /^(?:\.\.?\/)+(?:services\/)?ventraFirebase$/, replacement: path.resolve(__dirname, './src/dev/reelFirebaseMock.ts') },
       { find: /^(?:\.\.?\/)+(?:services\/)?agenda$/, replacement: path.resolve(__dirname, './src/dev/reelAgendaMock.ts') },
+      { find: /^(?:\.\.?\/)+(?:services\/)?agendaPro$/, replacement: path.resolve(__dirname, './src/dev/reelAgendaProMock.ts') },
       { find: /^(?:\.\.?\/)+(?:utils\/)?overlayWatchdog$/, replacement: path.resolve(__dirname, './src/dev/reelNoop.ts') },
     ],
   },
