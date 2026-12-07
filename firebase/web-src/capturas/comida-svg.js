@@ -1,0 +1,27 @@
+// Ilustraciones propias de comida (van como "fotos" de los productos del comercio inventado y en la página)
+const bg = (c, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="${c}"/>${inner}</svg>`;
+const sesamo = (pts) => pts.map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="3.6" fill="#FFF0CF" transform="rotate(${r} ${x} ${y})"/>`).join('');
+const pan = (y) => `<path d="M88 ${y}c0-66 50-98 112-98s112 32 112 98z" fill="#D98A3D"/><path d="M104 ${y - 24}c8-42 48-60 90-60" stroke="#EFB46C" stroke-width="10" fill="none" stroke-linecap="round"/>${sesamo([[160, y - 62, -20], [206, y - 74, 0], [250, y - 56, 24], [184, y - 40, 10], [230, y - 32, -14], [278, y - 30, 30]])}`;
+const base = (y) => `<path d="M90 ${y}h220v14c0 22-16 34-38 34H128c-22 0-38-12-38-34z" fill="#CF7F35"/>`;
+const carne = (y) => `<rect x="82" y="${y}" width="236" height="34" rx="17" fill="#5B3020"/><path d="M104 ${y + 10}h60M190 ${y + 14}h70" stroke="#7A4530" stroke-width="5" stroke-linecap="round"/>`;
+const queso = (y) => `<path d="M84 ${y}h232l-34 14-16 22-22-24-60 4-24 18-20-20z" fill="#F7B92E"/>`;
+const lechuga = (y) => `<path d="M78 ${y}q14 22 30 4 16 22 34 2 16 22 34 2 16 20 34 0 16 22 34-2 16 20 34-2 14 16 44-6v-10H78z" fill="#6FAF3A"/>`;
+const tomate = (y) => `<rect x="94" y="${y}" width="212" height="16" rx="8" fill="#D8392B"/>`;
+const panceta = (y) => `<path d="M80 ${y}q30-14 60 0t60 0 60 0 60 0v14q-30-14-60 0t-60 0-60 0-60 0z" fill="#B5362C"/><path d="M80 ${y + 7}q30-14 60 0t60 0 60 0 60 0" stroke="#F2C6A8" stroke-width="4" fill="none"/>`;
+const sombra = '<ellipse cx="200" cy="338" rx="130" ry="13" fill="#000" opacity=".16"/>';
+const cuna = (t) => `<circle cx="200" cy="200" r="138" fill="#C9833B"/><circle cx="200" cy="200" r="120" fill="#F4C95D"/>${t}<path d="M200 62v276M62 200h276M103 103l194 194M297 103 103 297" stroke="#C9833B" stroke-width="3" opacity=".55"/>`;
+const d = {
+  doble: bg('#FBE3C2', sombra + base(286) + carne(258) + queso(256) + panceta(232) + carne(204) + queso(202) + pan(204)),
+  clasica: bg('#F9D9A8', sombra + base(286) + carne(254) + queso(252) + tomate(238) + lechuga(222) + pan(224)),
+  veggie: bg('#DDEBC8', sombra + base(286) + '<rect x="82" y="252" width="236" height="34" rx="17" fill="#8C6A2E"/><circle cx="130" cy="268" r="5" fill="#6FAF3A"/><circle cx="190" cy="262" r="5" fill="#D8392B"/><circle cx="250" cy="270" r="5" fill="#6FAF3A"/>' + tomate(236) + lechuga(220) + pan(222)),
+  papas: bg('#FFE9A9', sombra + [[128, -14], [150, -7], [172, -3], [194, 2], [216, 5], [238, 9], [258, 15], [160, 4], [226, -4]].map(([x, r], i) => `<rect x="${x}" y="${96 + (i % 3) * 14}" width="20" height="150" rx="5" fill="${i % 2 ? '#F2B632' : '#F8C955'}" transform="rotate(${r} ${x + 10} 240)"/>`).join('') + '<path d="M106 204q94 44 188 0l-22 128q-72 18-144 0z" fill="#C8321F"/><path d="M150 250h100" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".9"/>'),
+  muzza: bg('#F6D3B6', cuna('<circle cx="160" cy="150" r="20" fill="#FFE9B0"/><circle cx="246" cy="172" r="24" fill="#FFE9B0"/><circle cx="178" cy="250" r="26" fill="#FFE9B0"/>' + [[200, 140], [150, 205], [250, 235], [205, 285], [270, 160]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#5E7A2B"/><circle cx="${x}" cy="${y}" r="3.6" fill="#C0392B"/>`).join(''))),
+  napo: bg('#F3CDB9', cuna([[160, 140], [244, 150], [140, 222], [206, 206], [268, 226], [190, 280]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="27" fill="#D8392B"/><circle cx="${x}" cy="${y}" r="19" fill="#EF6A55"/>`).join('') + '<circle cx="222" cy="262" r="6" fill="#4E7A2A"/><circle cx="184" cy="176" r="6" fill="#4E7A2A"/>')),
+  empanadas: bg('#F2DFC4', sombra + [[-60, 20, '#C9833B'], [60, 34, '#D5934A'], [0, -40, '#E0A35C']].map(([x, y, c]) => `<g transform="translate(${x} ${y})"><path d="M110 260a90 90 0 0 1 180 0z" fill="${c}"/><path d="M110 260a90 90 0 0 1 180 0" fill="none" stroke="#9C5E24" stroke-width="8" stroke-dasharray="4 14" stroke-linecap="round"/></g>`).join('')),
+  cola: bg('#F3D9D3', sombra + '<path d="M176 70h48v34c0 14 28 22 28 56v150c0 16-10 26-24 26h-56c-14 0-24-10-24-26V160c0-34 28-42 28-56z" fill="#3A1510"/><rect x="174" y="52" width="52" height="24" rx="6" fill="#C8321F"/><path d="M148 190h104v70H148z" fill="#C8321F"/><path d="M166 232q34-26 68-8" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M164 152v150" stroke="#6B2B22" stroke-width="8" stroke-linecap="round" opacity=".7"/>'),
+  birra: bg('#FBE7B8', sombra + '<path d="M128 132h130v180c0 14-10 24-24 24h-82c-14 0-24-10-24-24z" fill="#EBA62A"/><path d="M258 176h26c18 0 30 12 30 30v46c0 18-12 30-30 30h-26" fill="none" stroke="#D9C9A0" stroke-width="18"/><path d="M116 138c-8-32 22-44 36-34 8-28 48-30 60-8 22-14 56 2 52 34-2 20-22 24-34 14-8 18-34 18-42 2-10 14-28 14-36 0-12 12-32 10-36-8z" fill="#FFF8E6"/><path d="M158 180v118M194 190v108M228 180v118" stroke="#F6C765" stroke-width="10" stroke-linecap="round"/>'),
+  flan: bg('#F8E6CF', sombra + '<ellipse cx="200" cy="318" rx="140" ry="22" fill="#fff"/><path d="M128 160h144l26 150q-98 24-196 0z" fill="#F2BE57"/><path d="M124 168q8-28 76-28t76 28l6 34q-16 20-26-4-12 30-26-2-14 22-30-2-14 34-32 0-14 24-26-2-8 18-24 8z" fill="#8A4512"/><path d="M236 128q34-42 64-8-6 42-64 40z" fill="#B8712C"/>'),
+};
+// Versión sin fondo para usar en la página
+const sinFondo = (k) => d[k].replace(/<rect width="400" height="400" fill="[^"]*"\/>/, '');
+module.exports = { comida: d, sinFondo };

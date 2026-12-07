@@ -34,6 +34,42 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.138',
+    fecha: '2026-12-07',
+    items: [
+      {
+        tipo: 'nuevo',
+        titulo: 'Agenda para canchas',
+        detalle: 'Mirá todas tus canchas en una planilla y tocá un rato libre para cargar el turno. Podés cobrar distinto de noche o el fin de semana, y anotar a los que vienen siempre. Se elige en Agenda → Configurar → "¿A qué te dedicás?".',
+        plan: 'agenda',
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Agenda para lavaderos de autos',
+        detalle: 'El cliente elige qué vehículo trae y ya ve el precio. En el Playón seguís cada auto, del que llega al que está listo, y le avisás por WhatsApp con un toque.',
+        plan: 'agenda',
+      },
+      {
+        tipo: 'nuevo',
+        titulo: '¿Llueve? Suspendé con un botón',
+        detalle: 'En canchas y lavaderos, el botón Lluvia cierra el resto del día. A cada cliente le mandás su mensaje ya escrito, con el link para elegir otro horario.',
+        plan: 'agenda',
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Emails automáticos a tus clientes',
+        detalle: 'Si el cliente deja su email al reservar, le llegan solos la confirmación, el recordatorio y los cambios del turno. Los prendés o apagás en Configurar.',
+        plan: 'agenda',
+      },
+      {
+        tipo: 'nuevo',
+        titulo: 'Lista de espera',
+        detalle: 'Si un día está lleno, tu cliente se anota. Cuando se libera un lugar, la agenda te muestra a quién ofrecérselo.',
+        plan: 'agenda',
+      },
+    ],
+  },
+  {
     version: '1.0.137',
     fecha: '2026-12-06',
     items: [

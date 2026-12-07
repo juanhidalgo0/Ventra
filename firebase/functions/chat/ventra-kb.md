@@ -8,7 +8,7 @@ Actualizado: octubre 2026.
 Ventra es un sistema para comercios argentinos. Tiene tres productos que se pueden usar por separado o juntos:
 - **Caja (sistema de ventas)** para vender en un local: caja, stock, cuentas corrientes, promos y reportes. Viene con Ventra Full (no se vende sola).
 - **Tienda online** con link propio, donde los clientes arman el pedido y le llega ordenado al comercio por WhatsApp y al celular.
-- **Agenda de turnos** online, con recordatorios por WhatsApp (por email, próximamente).
+- **Agenda de turnos** online, con seña por Mercado Pago, emails automáticos y recordatorios por WhatsApp.
 Todo está conectado: la caja y la tienda comparten el mismo stock, y un turno se puede cobrar en la caja.
 Hay un comercio real usándolo todos los días: Maxikiosco Paulos (Instagram @kiosco_paulos), con más de 5.500 productos.
 
@@ -19,7 +19,7 @@ Se pagan mes a mes con Mercado Pago (suscripción). No hay permanencia ni contra
 |---|---|---|
 | Ventra Full | $24.900/mes | El plan para vender en un local: caja, arqueo y reporte Z, stock con código de barras, kits, promos y combos, cuentas corrientes, reportes, sin límite de cajas ni terminales. Además tienda online con el mismo stock y precios en vivo + agenda de turnos con 200 recordatorios automáticos por WhatsApp por mes. |
 | Ventra Tienda | $9.900/mes | Tienda online con pedidos por WhatsApp y al celular, retiro/envío, cupones. Incluye la agenda de turnos (recordatorio por WhatsApp con un toque). No incluye la caja del local. |
-| Ventra Agenda | $9.900/mes | Solo turnos: página de turnos propia, varios profesionales, ficha de clientes, cobros y recordatorio por WhatsApp con un toque (el recordatorio por email llega próximamente). Sin caja ni productos. |
+| Ventra Agenda | $9.900/mes | Solo turnos: página de turnos propia, varios profesionales, ficha de clientes, cobros y recordatorio por WhatsApp con un toque y emails automáticos de confirmación y recordatorio. Sin caja ni productos. |
 | Ventra Agenda Pro | $19.900/mes | Todo lo de Agenda + 200 recordatorios automáticos por WhatsApp por mes. Si se terminan, se compran paquetes de 100 por $7.500 desde la app. |
 
 Costo de implementación, instalación o alta: no hay. Lo único que se paga es el plan mensual (y las cuentas nuevas empiezan con 7 días gratis). No se cobra la instalación, ni la app de Windows, ni la ayuda para pasar los productos, ni una matrícula inicial. Si preguntan "¿cuál es el costo total?", es el precio del plan por mes, nada más (por ejemplo Ventra Full: $24.900 por mes). El lector de código de barras y la impresora de tickets, si no los tiene, los compra aparte donde quiera (Ventra no los vende).
@@ -29,7 +29,7 @@ No hay un plan solo de caja: la caja del local viene únicamente con Ventra Full
 Cómo elegir:
 - Tiene un local (kiosco, almacén, ferretería, ropa, bazar) → Full.
 - Vende por Instagram o WhatsApp y no necesita caja → Tienda.
-- Trabaja con turnos (consultorio, peluquería, barbería, uñas, estética, clases, canchas, veterinaria, taller, profesionales) → Agenda; si quiere que el recordatorio por WhatsApp salga solo → Agenda Pro.
+- Trabaja con turnos (consultorio, peluquería, barbería, uñas, tatuajes, estética, clases, canchas, lavadero de autos, veterinaria, taller, profesionales) → Agenda; si quiere que el recordatorio por WhatsApp salga solo → Agenda Pro.
 - Peluquería que también vende productos en el local → Full (caja + agenda con recordatorios).
 
 Cambio de plan: desde "Mi cuenta" (ventra.store/cuenta.html), sobre la misma suscripción de Mercado Pago. El plan nuevo rige al instante y el precio nuevo se cobra desde el próximo pago. Los productos, clientes y turnos se conservan.
@@ -137,8 +137,12 @@ Vencimiento: si un pago no entra, hay 7 días de gracia en los que todo funciona
 ## Agenda de turnos
 - Página de turnos propia (link ventra.store/nombre; si también tiene tienda, ventra.store/nombre/turnos abre directo la reserva), abierta las 24 horas. Los clientes no descargan nada: reservan desde el navegador del celular eligiendo servicio, profesional y horario libre.
 - Varios profesionales, cada uno con sus horarios y servicios. Vista del día y de la semana.
-- Servicios típicos del rubro ya cargados con su duración (peluquería, barbería, uñas, estética, salud/consultorio, clases, profesionales, mascotas, taller, canchas y deportes); el comercio pone sus precios.
-- Cobro online con Mercado Pago (PRÓXIMAMENTE, todavía no está disponible): el comercio conecta su cuenta de Mercado Pago desde la configuración de la agenda (en el celular se abre Mercado Pago y se toca "Autorizar"; en la computadora, con un QR) y elige cuánto se paga al reservar: una seña en porcentaje (por ejemplo, 50%), una seña fija en pesos o el turno completo. La seña es obligatoria para reservar online; con el turno completo el cliente puede elegir pagar en el local. El horario se guarda 10 minutos mientras paga, el turno queda confirmado cuando paga y la plata va directo a la cuenta de Mercado Pago del comercio. Si el cliente cancela, la seña no se devuelve (para eso es); si había pagado el turno completo, la devolución la hace el comercio desde Mercado Pago. Si el que cancela es el comercio, le devuelve lo pagado.
+- Servicios típicos del rubro ya cargados con su duración (peluquería, barbería, uñas, estética, salud/consultorio, clases, profesionales, mascotas, taller, tatuajes, canchas y deportes, lavadero de autos); el comercio pone sus precios.
+- Canchas (fútbol, pádel, tenis): planilla del día con una columna por cancha y colores según esté pagado, señado o falte cobrar; se toca un rato libre y se carga el turno. Precio distinto por día y hora (por ejemplo de noche o el fin de semana), turnos fijos de hasta 52 semanas, horarios que cierran después de medianoche, canchas que se juntan (si se reserva la de 11, se ocupan las de 5 que usa), extras (pelotas, paletas, parrilla) y cuánto pone cada jugador. El cliente reserva solo y le manda el mensaje armado al grupo.
+- Lavaderos de autos: precio y minutos según el vehículo (moto, auto, camioneta), extras, patente y modelo. Pantalla Playón para seguir cada auto, con aviso de "ya está listo" por WhatsApp con un toque, y se carga también al que llega sin turno.
+- Suspender por lluvia (canchas y lavaderos): cierra las canchas sin techo o el lavadero desde una hora y deja armado el WhatsApp de cada cliente con el link para elegir otro horario; la seña le sigue valiendo.
+- Estos modos vienen en todos los planes con agenda, se eligen en la configuración de la agenda ("¿A qué te dedicás?"). No controlan luces ni molinetes.
+- Cobro online con Mercado Pago (disponible en todos los planes con agenda): el comercio conecta su cuenta de Mercado Pago desde la configuración de la agenda (en el celular se abre Mercado Pago y se toca "Autorizar"; en la computadora, con un QR) y elige cuánto se paga al reservar: una seña en porcentaje (por ejemplo, 50%), una seña fija en pesos o el turno completo. La seña es obligatoria para reservar online; con el turno completo el cliente puede elegir pagar en el local. El horario se guarda 10 minutos mientras paga, el turno queda confirmado cuando paga y la plata va directo a la cuenta de Mercado Pago del comercio. Si el cliente cancela, la seña no se devuelve (para eso es); si había pagado el turno completo, la devolución la hace el comercio desde Mercado Pago. Si el que cancela es el comercio, le devuelve lo pagado.
 - El cliente recibe un link para ver o cancelar su turno; el horario cancelado vuelve a quedar libre.
 - Ficha de cada cliente: cuántas veces vino, última visita, ausencias, cuánto gastó y notas del dueño.
 - Cobros: se marca cada turno como cobrado y se ve cuánto entró por medio de pago y por profesional. Con Ventra Full, el turno se cobra en la caja junto con productos.
@@ -146,7 +150,7 @@ Vencimiento: si un pago no entra, hay 7 días de gracia en los que todo funciona
 - Se maneja todo desde el celular (en el navegador) o desde la compu.
 
 ## Recordatorios de turnos
-- **Por email (PRÓXIMAMENTE, todavía no está disponible; va a ser gratis en todos los planes con agenda)**: el cliente va a poder dejar su email al reservar y le va a llegar un recordatorio con el link para ver o cancelar el turno y el turno para agregar a su calendario.
+- **Por email (gratis en todos los planes con agenda)**: si el cliente deja su email al reservar, le llegan solos la confirmación, el recordatorio y los avisos de cambio o cancelación, con el link para ver o cancelar el turno y el turno para agregar a su calendario. Después de atenderlo se le puede pedir una reseña de Google. El comercio los prende o apaga en Configurar.
 - **Por WhatsApp con un toque (todos los planes con agenda)**: la app arma el mensaje de recordatorio de cada cliente y el dueño lo manda tocando un botón.
 - **Por WhatsApp automático (Agenda Pro y Full)**: sale solo desde el número de Ventra, con el nombre del negocio, el servicio, el día y la hora, y dos botones: "Confirmo" y "Necesito cambiarlo". El dueño elige cuándo sale: el día anterior a las 18 o a las 20 hs, o 1, 2 o 3 horas antes del turno. No se manda de noche (entre las 22 y las 8). Si el cliente escribe, se le pasa el WhatsApp del comercio.
 - Cupo: 200 recordatorios automáticos por mes en Agenda Pro y Full; se renuevan el 1° de cada mes y no se acumulan. Paquetes extra de 100 por $7.500, que se compran desde la app o Mi cuenta y se acreditan solos; los de paquete no vencen. Si se terminan, la agenda sigue funcionando y los recordatorios se mandan con un toque. Se avisa cuando quedan pocos.

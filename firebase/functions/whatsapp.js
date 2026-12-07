@@ -14,6 +14,7 @@ const crypto = require("crypto");
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const agenda = require("./agenda");
+const rubro = require("./agenda-rubro");
 const usage = require("./usage");
 const quota = require("./reminder-quota");
 const notify = require("./notify");
@@ -243,7 +244,7 @@ async function remindersRun(db, { token }) {
               { type: "body", parameters: [
                 param(String(b.customerName || "").split(" ")[0] || "cliente", 30),
                 param(store.businessName || "tu turno", 60),
-                param(`${b.serviceName || "Turno"}${b.staffName ? ` con ${b.staffName}` : ""}`, 80),
+                param(`${b.serviceName || "Turno"}${rubro.withWho((store.agenda || {}).kind, b.staffName)}`, 80),
                 param(dayText(b.dateKey, now), 40),
                 param(agenda.hhmm(b.startMin), 5),
               ].map((text) => ({ type: "text", text })) },

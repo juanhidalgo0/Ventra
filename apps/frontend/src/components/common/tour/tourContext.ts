@@ -101,6 +101,16 @@ export const AGENDA_WORDS: Record<AgendaKind, AgendaWords> = {
     consejo: { title: 'Cada cancha, su agenda', body: 'Cargá cada **cancha como si fuera un profesional**: tiene sus horarios y se reserva por separado.' },
     servicios: 'Ofrecé turnos de **1 hora y de 90 minutos**: así cada grupo reserva el tiempo que juega.',
   },
+  tatuajes: {
+    ...BASE, title: 'tu estudio', staff: 'tatuadores', staffUno: 'tatuador/a', ejemplo: 'una consulta o una sesión', bloqueo: 'una convención o un día para dibujar',
+    consejo: { title: 'Primero la consulta', body: 'Cargá una **consulta** corta: ahí ves la idea y el tamaño, y después le das la sesión que corresponde.' },
+    servicios: 'Cargá los tatuajes **por tamaño**, cada uno con sus horas: un chico y una sesión completa no ocupan lo mismo.',
+  },
+  lavadero: {
+    ...BASE, title: 'tu lavadero', staff: 'boxes', staffUno: 'box', ejemplo: 'un lavado', bloqueo: 'la lluvia o un arreglo',
+    consejo: { title: 'Cada box, su agenda', body: 'Cargá cada **box como si fuera un profesional**: así se reservan por separado y lavás varios autos a la vez.' },
+    servicios: 'Una camioneta lleva más que un auto: en cada lavado poné **el precio y los minutos de cada vehículo**.',
+  },
   otro: BASE,
 };
 

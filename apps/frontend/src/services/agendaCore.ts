@@ -1,4 +1,7 @@
 import type { DayHours } from './onlineStore';
+import { clashIds, withSpill, withWho, type AgendaRate, type AgendaSize, type AgendaExtra, type SizePrice, type WashStage } from './agendaRubro';
+
+export * from './agendaRubro';
 
 /**
  * Agenda de turnos: tipos y cuentas de horarios, sin Firebase (lo usan la app y el
@@ -313,10 +316,12 @@ export function freeStarts(agenda: AgendaConfig, staff: AgendaStaff, service: Ag
   const dur = Math.max(5, Number(service.durationMin) || 30);
   const busy = bookings.filter((b) => b.dateKey === dateKey && occupies(b) && b.id !== ignoreId);
   const out: number[] = [];
-  for (const r of staffRanges(staff.hours?.[weekday(dateKey)])) {
+  // Canchas: las que se arman juntando otras se ocupan entre sí, y la madrugada sale del horario del día anterior
+  const mine = clashIds(agenda, staff.id);
+  for (const r of withSpill(agenda, staff, weekday(dateKey), staffRanges(staff.hours?.[weekday(dateKey)]))) {
     for (let t = r.s; t + dur <= r.e; t += step) {
       if (t < minStart) continue;
-      const clash = busy.some((b) => (b.staffId === staff.id || b.staffId === 'ALL') && t < b.endMin + buf && b.startMin < t + dur + buf);
+      const clash = busy.some((b) => (b.staffId === 'ALL' || mine.includes(b.staffId)) && t < b.endMin + buf && b.startMin < t + dur + buf);
       if (!clash) out.push(t);
     }
   }
@@ -391,6 +396,36 @@ export function staffBookingLink(storeUrl: string, staffId: string) {
   if (!storeUrl) return '';
   const [base, hash] = storeUrl.split('#');
   return `${base}${base.includes('?') ? '&' : '?'}con=${encodeURIComponent(staffId)}${hash ? `#${hash}` : ''}`;
+}
+
+// ─── Canchas y lavaderos (agendaRubro.ts) ───
+
+export interface AgendaConfig { rates?: AgendaRate[]; sizes?: AgendaSize[]; extras?: AgendaExtra[] }
+export interface AgendaService {
+  /** Precio y minutos por tamaño de vehículo */
+  sizes?: Record<string, SizePrice>;
+  /** Canchas: cuántos juegan (para decir cuánto sale por persona) */
+  players?: number;
+}
+export interface AgendaStaff {
+  /** Cancha armada juntando estas otras */
+  uses?: string[];
+  /** Techada: no se suspende por lluvia */
+  roof?: boolean;
+  /** Detalle que ve el cliente ("Césped sintético, techada") */
+  role?: string;
+}
+export interface Booking {
+  sizeId?: string; sizeName?: string;
+  extras?: { id: string; name: string; price: number }[];
+  vehicle?: { plate?: string; model?: string };
+  stage?: WashStage;
+  /** Cuándo entró en cada estado (milisegundos) */
+  stageAt?: number;
+  /** Entró sin turno */
+  walkIn?: boolean;
+  /** Se le avisó que se suspendía por lluvia */
+  rainAt?: any;
 }
 
 // ─── Agenda Pro (docs/plan-agenda-pro.md) ───
@@ -515,8 +550,8 @@ export function comebackText(c: AgendaClient, businessName: string, link: string
   return `Hola ${first(c.name)}! ${ago}${businessName ? ` en ${businessName}` : ''}. ¿Te reservo? Elegí el horario acá 👉 ${link}`;
 }
 /** Mensaje de lugar libre para un anotado de la lista de espera (igual que freedText en agenda-pro.js) */
-export function freedText(e: WaitlistEntry, businessName: string, link: string, offer: { dateKey: string; startMin: number; staffName?: string }) {
-  return `Hola ${first(e.name)}! Se liberó un turno en ${businessName || 'el local'}: ${dayWord(offer.dateKey)} a las ${hhmm(offer.startMin)}${offer.staffName ? ` con ${first(offer.staffName)}` : ''} (${e.serviceName || 'turno'}). ¿Lo tomás? Reservalo acá: ${link}`;
+export function freedText(e: WaitlistEntry, businessName: string, link: string, offer: { dateKey: string; startMin: number; staffName?: string }, kind?: string | null) {
+  return `Hola ${first(e.name)}! Se liberó un turno en ${businessName || 'el local'}: ${dayWord(offer.dateKey)} a las ${hhmm(offer.startMin)}${kind ? withWho(kind, offer.staffName) : offer.staffName ? ` con ${first(offer.staffName)}` : ''} (${e.serviceName || 'turno'}). ¿Lo tomás? Reservalo acá: ${link}`;
 }
 /** Mensaje para el que vino seguido y dejó de venir */
 export function missYouText(c: AgendaClient, businessName: string, link: string) {

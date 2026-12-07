@@ -1,0 +1,52 @@
+body.r{ --ac:#B4235A; --ac-ink:#9C1C4D; --ac-50:#FCF1EE; --dk:#2B0E1C; --nude:#F7E4DC; }
+.u-kw svg{ width:15px; height:28px; display:block; }
+/* Arriba: el abanico de muestras abierto atrás del celular */
+.u-escena{ position:relative; }
+.u-panel{ position:relative; height:630px; margin-right:-40px; border-radius:36px; overflow:hidden; background:radial-gradient(420px 320px at 50% 60%, #fff 0, rgba(255,255,255,0) 70%), var(--nude); }
+.u-abanico{ position:absolute; inset:0; width:100%; height:100%; }
+.u-panel .r-fono{ position:absolute; left:50%; top:196px; margin-left:-145px; }
+.u-escena .a1{ position:absolute; left:-30px; bottom:44px; max-width:270px; }
+/* ¿Te suena? */
+.u-suena-in{ display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1fr); gap:80px; align-items:center; }
+.u-chat{ padding:30px 26px; border-radius:28px; background:#3D1729; display:grid; gap:8px; font-size:17px; line-height:1.4; }
+.u-chat p{ max-width:84%; padding:10px 16px; border-radius:18px; } .u-chat .ella{ background:#fff; color:var(--ink); justify-self:start; border-bottom-left-radius:5px; } .u-chat .yo{ background:#D8F5C6; color:#12300A; justify-self:end; border-bottom-right-radius:5px; }
+.u-suena .r-h2{ font-size:clamp(40px,6.2vw,80px); }
+/* La uña del día */
+.u-una{ padding:12px; border-radius:60px 170px 170px 60px / 70px; background:#fff; box-shadow:0 0 0 1px var(--line), 0 30px 60px -40px rgba(43,14,28,.5); }
+.u-dia{ position:relative; height:128px; border-radius:50px 158px 158px 50px / 64px; overflow:hidden; background:var(--nude); }
+.u-dia::after{ content:''; position:absolute; left:3%; right:6%; top:14px; height:22px; border-radius:20px; background:linear-gradient(90deg,rgba(255,255,255,.75),rgba(255,255,255,.12)); pointer-events:none; }
+.u-b{ position:absolute; top:0; bottom:0; border-right:2px solid rgba(255,255,255,.55); display:flex; align-items:flex-end; padding:0 0 22px 14px; font-size:16px; text-align:left; overflow:hidden; white-space:nowrap; }
+.u-b:first-child{ padding-left:30px; } .u-b b{ font-weight:700; } .u-b:hover{ filter:brightness(1.08); } .u-b:focus-visible{ outline-offset:-4px; }
+.u-b.entra{ animation:uPinta .5s var(--ease); } @keyframes uPinta{ from{ clip-path:inset(0 100% 0 0); } to{ clip-path:inset(0); } }
+.u-horas{ display:flex; justify-content:space-between; margin:12px 26px 0 22px; font-size:14.5px; color:var(--ink-2); }
+.u-abajo{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:28px; margin-top:34px; }
+.u-paleta{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+.u-paleta button{ display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:20px; border:1.5px solid var(--line); background:#fff; text-align:left; transition:border-color .2s, transform .2s; }
+.u-paleta button svg{ width:34px; height:63px; flex:none; transition:transform .25s var(--ease); } .u-paleta b{ display:block; font-size:18px; letter-spacing:-.02em; } .u-paleta small{ font-size:14.5px; color:var(--ink-2); }
+.u-paleta button:hover:not(:disabled){ border-color:var(--ac); } .u-paleta button:hover:not(:disabled) svg{ transform:translateY(-4px) rotate(-4deg); }
+.u-paleta button:disabled{ cursor:default; background:var(--paper); } .u-paleta button:disabled svg{ opacity:.35; } .u-paleta button:disabled b{ color:var(--ink-2); font-weight:600; }
+.u-res{ border-radius:24px; background:var(--dk); color:#fff; padding:26px; display:flex; flex-direction:column; align-items:flex-start; } .u-res p:first-child b{ display:block; font-size:52px; font-weight:800; letter-spacing:-.055em; line-height:1; } .u-res p:first-child span{ font-size:16.5px; color:rgba(255,255,255,.8); }
+.u-res #uDice{ margin:16px 0 18px; font-size:16.5px; line-height:1.4; flex:1; min-height:70px; } .u-res .btn{ background:transparent; color:#fff; border-color:rgba(255,255,255,.4); }
+/* Cartas con forma de uña */
+.u-recorrido{ background:var(--ac-50); }
+.u-cartas{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px; padding-bottom:44px; }
+.u-carta{ min-height:480px; border-radius:50% 50% 30px 30px / 210px 210px 30px 30px; padding:72px 34px 36px; display:flex; flex-direction:column; align-items:center; text-align:center; position:relative; }
+.u-carta::before{ content:''; position:absolute; left:26px; top:120px; width:12px; height:150px; border-radius:8px; background:linear-gradient(#fff,rgba(255,255,255,0)); opacity:.34; }
+.u-carta:nth-child(3n+2){ transform:translateY(44px) !important; }
+.u-dib{ height:150px; display:grid; place-items:center; margin-bottom:22px; } .u-carta > span{ font-size:15px; font-weight:600; opacity:.86; } .u-carta h3{ font-size:28px; line-height:1.06; margin:8px 0 12px; text-wrap:balance; } .u-carta p{ font-size:17px; line-height:1.45; }
+.u-story{ width:120px; height:120px; border-radius:50%; background:#fff; display:grid; place-items:center; box-shadow:0 0 0 5px #B4235A, 0 0 0 9px #F2A7B5; } .u-story svg{ height:88px; width:auto; }
+.u-tiempos{ width:170px; display:grid; gap:8px; } .u-tiempos i{ height:30px; border-radius:8px 18px 18px 8px; }
+.u-sena{ font-size:44px; font-weight:800; letter-spacing:-.05em; line-height:1; } .u-sena small{ display:block; font-size:16px; font-weight:500; letter-spacing:0; margin-bottom:6px; } .u-sena em{ display:block; width:max-content; margin:12px auto 0; padding:5px 14px; border-radius:9px; background:#D8F5C6; color:#12300A; font-size:15px; font-style:normal; letter-spacing:0; line-height:1.4; }
+.u-burb{ max-width:210px; padding:14px 18px; border-radius:20px 20px 5px 20px; background:#fff; font-size:17px; font-weight:600; line-height:1.35; }
+.u-ficha{ display:flex; align-items:center; gap:16px; text-align:left; background:#fff; color:var(--ink); border-radius:18px; padding:14px 20px 14px 14px; } .u-ficha svg{ height:84px; width:auto; } .u-ficha p{ font-size:15.5px; } .u-ficha b{ display:block; font-size:18px; }
+.u-sem{ display:flex; gap:8px; } .u-sem i{ width:54px; height:76px; border-radius:27px 27px 12px 12px; background:rgba(255,255,255,.5); display:grid; place-items:center; font-style:normal; font-size:24px; font-weight:800; } .u-sem .on{ background:#B4235A; color:#fff; }
+.u-cuenta{ padding-bottom:0 !important; }
+.u-ver{ background:var(--ac-50); }
+@media (max-width:1240px){ .u-panel{ margin-right:-16px; } .u-escena .a1{ left:-16px; } }
+@media (max-width:980px){ .u-panel{ margin:0; max-width:560px; } .u-escena .a1{ left:14px; bottom:24px; } .u-suena-in{ grid-template-columns:1fr; gap:40px; } .u-suena-in > div:last-child{ order:-1; } .u-abajo{ grid-template-columns:minmax(0,1fr); } }
+@media (max-width:820px){
+  .u-cartas{ display:flex; gap:16px; overflow-x:auto; scroll-snap-type:x mandatory; margin:0 -16px; padding:0 16px 8px; scrollbar-width:none; } .u-cartas::-webkit-scrollbar{ display:none; }
+  .u-carta{ flex:none; width:292px; min-height:490px; padding:66px 28px 34px; scroll-snap-align:center; } .u-carta:nth-child(3n+2){ transform:none !important; } .u-carta h3{ font-size:26px; }
+}
+@media (max-width:640px){ .u-paleta{ grid-template-columns:1fr 1fr; gap:10px; } .u-paleta button{ padding:12px; gap:10px; } .u-paleta button svg{ width:28px; height:52px; } .u-paleta small{ font-size:14px; } .u-dia{ height:96px; border-radius:36px 100px 100px 36px / 48px; } .u-una{ padding:8px; border-radius:44px 108px 108px 44px / 56px; } .u-b b{ display:none; } .u-horas{ margin:10px 14px 0; } }
+@media (max-width:560px){ .u-panel{ height:500px; } .u-panel .r-fono{ width:240px; margin-left:-120px; top:162px; } .u-chat{ padding:22px 16px; font-size:16px; } }

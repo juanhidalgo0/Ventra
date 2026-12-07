@@ -1,0 +1,10 @@
+[
+  {"id": "barberias", "page": "turnos-barberias", "url": "/turnos/barberias", "boton": "Para barberías", "plan": "Agenda", "dicen": "barbería, barber, barbero"},
+  {"id": "unas", "page": "turnos-unas", "url": "/turnos/unas", "boton": "Para uñas", "plan": "Agenda", "dicen": "uñas, nails, manicura"},
+  {"id": "tatuajes", "page": "turnos-tatuajes", "url": "/turnos/tatuajes", "boton": "Para tatuajes", "plan": "Agenda", "dicen": "tatuajes, tattoo, tatuador"},
+  {"id": "canchas", "page": "turnos-canchas", "url": "/turnos/canchas", "boton": "Para canchas", "plan": "Agenda", "dicen": "canchas de fútbol, pádel o tenis, complejo deportivo, papi fútbol"},
+  {"id": "lavaderos", "page": "turnos-lavaderos", "url": "/turnos/lavaderos", "boton": "Para lavaderos", "plan": "Agenda", "dicen": "lavadero de autos, car wash, detailing"},
+  {"id": "kioscos", "page": "sistema-kioscos", "url": "/sistema-de-ventas/kioscos", "boton": "Para kioscos", "plan": "Full", "dicen": "kiosco, maxikiosco, drugstore"},
+  {"id": "comida", "page": "tienda-comida", "url": "/tienda-online/comida", "boton": "Para casas de comida", "plan": "Tienda", "dicen": "casa de comida, rotisería, hamburguesería o pizzería que solo toma pedidos"},
+  {"id": "peluquerias", "page": "peluquerias", "url": "/peluquerias", "boton": "Para peluquerías", "plan": "Agenda", "dicen": "peluquería, estética, pestañas, cejas"}
+]

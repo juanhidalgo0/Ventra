@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSearchParams } from 'react-router-dom';
 import { Hourglass, ChevronRight, MessageCircle, X, Sparkles } from 'lucide-react';
-import { dayLabel, hhmm, waPhone, deepBookingLink, freedText, WAIT_PARTS, type WaitlistEntry, type AgendaConfig } from '../../services/agenda';
+import { dayLabel, hhmm, waPhone, deepBookingLink, freedText, withWho, isPlaceKind, WAIT_PARTS, type WaitlistEntry, type AgendaConfig } from '../../services/agenda';
 import { subscribeWaitlist, removeFromWaitlist, markWaitlistNotified } from '../../services/agendaPro';
 import { publicStoreUrl } from '../../utils/storeLinks';
 import { openExternal } from '../subscription/SubscriptionPanel';
@@ -37,20 +37,20 @@ export function WaitlistBanner({ storeId, agenda, businessName, slug }: { storeI
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </button>
       )}
-      {open && <WaitlistSheet storeId={storeId} list={list} businessName={businessName} slug={slug} onClose={() => setOpen(false)} />}
+      {open && <WaitlistSheet kind={agenda.kind} storeId={storeId} list={list} businessName={businessName} slug={slug} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 const first = (n?: string) => String(n || '').trim().split(/\s+/)[0];
 
-function WaitlistSheet({ storeId, list, businessName, slug, onClose }: { storeId: string; list: WaitlistEntry[]; businessName: string; slug?: string; onClose: () => void }) {
+function WaitlistSheet({ storeId, list, businessName, slug, kind, onClose }: { kind?: string; storeId: string; list: WaitlistEntry[]; businessName: string; slug?: string; onClose: () => void }) {
   const days = [...new Set(list.map((e) => e.dateKey))].sort();
   const storeUrl = publicStoreUrl(slug, 'turnos');
   const avisar = (e: WaitlistEntry) => {
     const o = e.offer;
     const link = deepBookingLink(storeUrl, o ? { staffId: o.staffId, serviceId: e.serviceId, dateKey: o.dateKey, startMin: o.startMin } : { staffId: e.staffId, serviceId: e.serviceId, dateKey: e.dateKey });
-    const text = o ? freedText(e, businessName, link, o) : `Hola ${first(e.name)}! Te escribimos de ${businessName || 'la agenda'} por tu lugar en la lista de espera para ${dayLabel(e.dateKey, true).toLowerCase()}. Mirá los horarios que hay acá: ${link}`;
+    const text = o ? freedText(e, businessName, link, o, kind) : `Hola ${first(e.name)}! Te escribimos de ${businessName || 'la agenda'} por tu lugar en la lista de espera para ${dayLabel(e.dateKey, true).toLowerCase()}. Mirá los horarios que hay acá: ${link}`;
     openExternal(`https://wa.me/${waPhone(e.phone)}?text=${encodeURIComponent(text)}`);
     if (o) markWaitlistNotified(storeId, e.id);
   };
@@ -71,9 +71,9 @@ function WaitlistSheet({ storeId, list, businessName, slug, onClose }: { storeId
                   <div className="flex items-start gap-3">
                     <span className="flex-1 min-w-0">
                       <span className="block text-medio font-semibold text-slate-900 truncate">{e.name}</span>
-                      <span className="block text-chico text-slate-500">{e.serviceName}{e.staffName ? ` · con ${e.staffName}` : ' · con cualquiera'} · {WAIT_PARTS[e.part] || 'Cualquier hora'}</span>
+                      <span className="block text-chico text-slate-500">{e.serviceName}{e.staffName ? (withWho(kind, e.staffName) && ` ·${withWho(kind, e.staffName)}`) : isPlaceKind(kind) ? '' : ' · con cualquiera'} · {WAIT_PARTS[e.part] || 'Cualquier hora'}</span>
                       {e.status === 'offered' && e.offer && (
-                        <span className="mt-1 flex items-center gap-1 text-chico font-semibold text-violet-700"><Sparkles className="w-3.5 h-3.5" /> Se liberó {hhmm(e.offer.startMin)}{e.offer.staffName ? ` con ${first(e.offer.staffName)}` : ''}{e.offer.via === 'auto' ? ' · le avisamos por WhatsApp' : ''}</span>
+                        <span className="mt-1 flex items-center gap-1 text-chico font-semibold text-violet-700"><Sparkles className="w-3.5 h-3.5" /> Se liberó {hhmm(e.offer.startMin)}{e.offer.staffName ? withWho(kind, isPlaceKind(kind) ? e.offer.staffName : first(e.offer.staffName)) : ''}{e.offer.via === 'auto' ? ' · le avisamos por WhatsApp' : ''}</span>
                       )}
                     </span>
                     <button onClick={() => quitar(e)} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center shrink-0" aria-label={`Sacar a ${e.name} de la lista`}><X className="w-4 h-4 text-slate-500" /></button>

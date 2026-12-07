@@ -23,6 +23,8 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { Readable } = require("stream");
+const { pipeline } = require("stream/promises");
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const shots = require("./social/shots");
@@ -469,8 +471,21 @@ async function dailyPlan(db, deps) {
 }
 
 // ─── Antes de publicar: el video del reel reusado ──
-/** El archivo de Instagram vence: se pide recién cuando le toca salir. */
-async function prepareDue(db) {
+/**
+ * Copia un video a Storage y devuelve su link. Meta no acepta los links de su propio CDN
+ * (los de Instagram): los rechaza en Instagram, Facebook y Threads.
+ */
+async function copyVideo(bucket, url, dest) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(120e3) });
+  if (!res.ok || !res.body) throw new Error(`Instagram no entregó el video (${res.status})`);
+  const token = crypto.randomUUID();
+  await pipeline(Readable.fromWeb(res.body), bucket.file(dest).createWriteStream({ resumable: false, metadata: { contentType: "video/mp4", metadata: { firebaseStorageDownloadTokens: token } } }));
+  const host = process.env.FIREBASE_STORAGE_EMULATOR_HOST ? `http://${process.env.FIREBASE_STORAGE_EMULATOR_HOST}` : "https://firebasestorage.googleapis.com";
+  return `${host}/v0/b/${bucket.name}/o/${encodeURIComponent(dest)}?alt=media&token=${token}`;
+}
+
+/** El archivo de Instagram vence: se copia a Storage recién cuando le toca salir. */
+async function prepareDue(db, { bucket } = {}) {
   const snap = await db.collection("ventra_ig_posts").where("status", "==", "approved").get();
   const due = snap.docs.filter((d) => d.data().reuseOf && !(d.data().media || []).length && ms(d.data().publishAt) <= Date.now() + 10 * 60e3);
   if (!due.length) return "nada";
@@ -482,8 +497,8 @@ async function prepareDue(db) {
       const own = await db.collection("ventra_ig_posts").where("mediaId", "==", p.reuseOf).limit(1).get();
       const file = own.empty ? null : (own.docs[0].data().media || []).find((m) => m.kind === "video");
       const info = await call(`https://graph.instagram.com/v25.0/${p.reuseOf}`, ig.token, "GET", { fields: "media_type,media_url,permalink,caption" });
-      const url = (file && file.url) || info.media_url;
-      if (!url || info.media_type !== "VIDEO") throw new Error("Ese reel ya no tiene video");
+      if (info.media_type !== "VIDEO" || !(file || info.media_url)) throw new Error("Ese reel ya no tiene video");
+      const url = (file && file.url) || await copyVideo(bucket, info.media_url, `ventra_ig/${d.id}/1.mp4`);
       // En Facebook y Threads va con el texto del reel original si la IA no escribió uno
       await d.ref.set({ media: [{ url, kind: "video" }], caption: p.caption || info.caption || "", permalinkOf: info.permalink || null }, { merge: true });
     } catch (err) {
@@ -642,7 +657,9 @@ async function adminAction(db, body, user, deps) {
       const me = await call(`${FB_GRAPH}/me`, token, "GET", { fields: "id,name" }).catch((err) => { throw bad(`Facebook no aceptó el token: ${err.message}`); });
       let page = { id: me.id, name: me.name, token };
       const acc = await call(`${FB_GRAPH}/me/accounts`, token, "GET", { fields: "id,name,access_token", limit: 50 }).catch(() => null);
-      if (acc && (acc.data || []).length) {
+      // Un perfil personal no puede publicar: hace falta que el token incluya la página
+      if (acc && !(acc.data || []).length) throw bad(`Ese token es del perfil personal de ${me.name} y no incluye ninguna página. Generalo de nuevo y, cuando Facebook pregunte, elegí la página de Ventra.`);
+      if (acc) {
         const p = acc.data.find((x) => /ventra/i.test(x.name)) || acc.data[0];
         page = { id: p.id, name: p.name, token: p.access_token };
       }

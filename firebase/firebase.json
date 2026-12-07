@@ -61,6 +61,34 @@
           "destination": "/nutricionistas.html"
         },
         {
+          "source": "/turnos/barberias",
+          "destination": "/rubros/turnos-barberias.html"
+        },
+        {
+          "source": "/turnos/unas",
+          "destination": "/rubros/turnos-unas.html"
+        },
+        {
+          "source": "/turnos/tatuajes",
+          "destination": "/rubros/turnos-tatuajes.html"
+        },
+        {
+          "source": "/turnos/canchas",
+          "destination": "/rubros/turnos-canchas.html"
+        },
+        {
+          "source": "/turnos/lavaderos",
+          "destination": "/rubros/turnos-lavaderos.html"
+        },
+        {
+          "source": "/sistema-de-ventas/kioscos",
+          "destination": "/rubros/sistema-kioscos.html"
+        },
+        {
+          "source": "/tienda-online/comida",
+          "destination": "/rubros/tienda-comida.html"
+        },
+        {
           "source": "/empezar",
           "destination": "/empezar.html"
         },
@@ -73,6 +101,11 @@
         {
           "regex": "^/(peluquerias|tienda-online|sistema-de-ventas|turnos|empezar)\\.html$",
           "destination": "/:1",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/lossantos$",
+          "destination": "/guia/lossantos/",
           "type": 301
         }
       ],

@@ -18,6 +18,7 @@ const crypto = require("crypto");
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const agenda = require("./agenda");
+const rubro = require("./agenda-rubro");
 const { publicUrl } = require("./store-slugs");
 
 const OFFER_MIN = 30;
@@ -57,7 +58,7 @@ function matchWaitlist(cfg, entries, dayBookings, freed, nowMs = Date.now()) {
     const dur = Math.max(5, Number(service.durationMin) || 30);
     const [from, to] = PARTS[e.part] || PARTS.any;
     const staffList = (cfg.staff || []).filter((s) => s.active !== false && agenda.canDo(s, service)
-      && (e.staffId === "ANY" || !e.staffId || s.id === e.staffId) && (freed.staffId === "ALL" || s.id === freed.staffId));
+      && (e.staffId === "ANY" || !e.staffId || s.id === e.staffId) && (freed.staffId === "ALL" || rubro.clashIds(cfg, freed.staffId).includes(s.id)));
     let best = null;
     for (const st of staffList) {
       for (const t of agenda.freeStarts(cfg, st, service, freed.dateKey, busy, minStart)) {
@@ -74,9 +75,9 @@ function matchWaitlist(cfg, entries, dayBookings, freed, nowMs = Date.now()) {
 }
 
 /** Texto del aviso de lugar libre (el mismo que arma la app para mandarlo a mano) */
-function freedText(storeName, m, link, nowMs = Date.now()) {
+function freedText(storeName, m, link, nowMs = Date.now(), kind = null) {
   const when = dayWord(m.entry.dateKey, nowMs);
-  return `Hola ${firstName(m.entry.name)}! Se liberó un turno en ${storeName || "el local"}: ${when} a las ${agenda.hhmm(m.startMin)} con ${firstName(m.staff.name)} (${m.service.name}). ¿Lo tomás? Reservalo acá: ${link}`;
+  return `Hola ${firstName(m.entry.name)}! Se liberó un turno en ${storeName || "el local"}: ${when} a las ${agenda.hhmm(m.startMin)}${kind === "deportes" || kind === "lavadero" ? rubro.withWho(kind, m.staff.name) : ` con ${firstName(m.staff.name)}`} (${m.service.name}). ¿Lo tomás? Reservalo acá: ${link}`;
 }
 const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 function dayWord(dateKey, nowMs = Date.now()) {
@@ -117,7 +118,7 @@ async function onFreed(db, storeId, freed, nowMs = Date.now()) {
   });
   if (!ok) return null;
   const link = bookLink(store.data().subdomain, { staffId: m.staff.id, serviceId: m.service.id, dateKey: freed.dateKey, startMin: m.startMin });
-  return { ...m, entryId: m.entry.id, link, text: freedText(store.data().businessName, m, link, nowMs), store: store.data() };
+  return { ...m, entryId: m.entry.id, link, text: freedText(store.data().businessName, m, link, nowMs, cfg.kind), store: store.data() };
 }
 
 /** Qué horario libera un cambio de turno (o null): ocupaba y dejó de ocupar, o se movió */

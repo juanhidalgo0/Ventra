@@ -12,6 +12,7 @@
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const agenda = require("./agenda");
+const rubro = require("./agenda-rubro");
 const usage = require("./usage");
 const { reminderMoment, waNumber } = require("./whatsapp");
 const { publicUrl } = require("./store-slugs");
@@ -75,7 +76,7 @@ function icsFor(b, store) {
     `DTEND:${stamp(b.dateKey, end)}`,
     `SUMMARY:${txt(`${b.serviceName || "Turno"} · ${store.businessName || ""}`)}`,
     ...(store.address ? [`LOCATION:${txt(store.address)}`] : []),
-    `DESCRIPTION:${txt(`Turno #${b.code || ""}${b.staffName ? ` con ${b.staffName}` : ""}`)}`,
+    `DESCRIPTION:${txt(`Turno #${b.code || ""}${rubro.withWho((store.agenda || {}).kind, b.staffName)}`)}`,
     "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:Turno", "END:VALARM",
     "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
@@ -85,7 +86,7 @@ function icsFor(b, store) {
 function emailFor(b, store, nowMs = Date.now()) {
   const biz = store.businessName || "tu turno";
   const when = `${longDay(b.dateKey, nowMs)} a las ${agenda.hhmm(b.startMin)} hs`;
-  const what = `${b.serviceName || "Turno"}${b.staffName ? ` con ${b.staffName}` : ""}`;
+  const what = `${b.serviceName || "Turno"}${rubro.withWho((store.agenda || {}).kind, b.staffName)}`;
   const manage = b.code ? agenda.manageLink(store.subdomain, b.id, b) : publicUrl(store.subdomain);
   const wa = waNumber(store.whatsappNumber);
   const first = String(b.customerName || "").split(" ")[0];

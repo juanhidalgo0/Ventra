@@ -22,6 +22,7 @@ const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const crypto = require("crypto");
 const storeSlugs = require("./store-slugs");
+const rubro = require("./agenda-rubro");
 
 const TZ_OFFSET_MIN = -180;
 /** Estados que ocupan el horario */
@@ -93,10 +94,12 @@ function freeStarts(agenda, staff, service, dateKey, busy, minStart = 0) {
   const buf = Math.max(0, Number(agenda.bufferMin) || 0);
   const dur = Math.max(5, Number(service.durationMin) || 30);
   const out = [];
-  for (const r of dayRanges((staff.hours || [])[weekday(dateKey)])) {
+  // Canchas: las que se arman juntando otras se ocupan entre sí, y la madrugada sale del horario del día anterior
+  const mine = rubro.clashIds(agenda, staff.id);
+  for (const r of rubro.withSpill(agenda, staff, weekday(dateKey), dayRanges((staff.hours || [])[weekday(dateKey)]))) {
     for (let t = r.s; t + dur <= r.e; t += step) {
       if (t < minStart) continue;
-      const clash = busy.some((b) => (b.staffId === staff.id || b.staffId === "ALL") && t < b.e + buf && b.s < t + dur + buf);
+      const clash = busy.some((b) => (b.staffId === "ALL" || mine.includes(b.staffId)) && t < b.e + buf && b.s < t + dur + buf);
       if (!clash) out.push(t);
     }
   }
@@ -199,8 +202,12 @@ async function book(db, req, res, { tokenFor } = {}) {
     const acc = await db.collection("ventra_accounts").doc(cfg.ownerUid).get();
     if (acc.exists && acc.data().plan === "caja") return res.status(403).json({ error: "Este comercio no está tomando turnos online" });
   }
-  const service = (agenda.services || []).find((s) => s.id === serviceId && s.active !== false);
-  if (!service) return res.status(400).json({ error: "Ese servicio ya no está disponible" });
+  const baseService = (agenda.services || []).find((s) => s.id === serviceId && s.active !== false);
+  if (!baseService) return res.status(400).json({ error: "Ese servicio ya no está disponible" });
+  // Con el vehículo, los extras y el precio de ese día y hora (agenda-rubro.js). Los precios salen siempre de la agenda.
+  const extraIds = (Array.isArray(b.extraIds) ? b.extraIds : []).slice(0, 20).map((x) => clean(x, 60));
+  const service = rubro.effService(agenda, baseService, { sizeId: clean(b.sizeId, 60), extraIds, dateKey, startMin: toMin(time) });
+  const plate = rubro.plateOf(b.plate), model = clean(b.model, 40);
   const staffList = (agenda.staff || []).filter((s) => s.active !== false && canDo(s, service) && (staffId === "ANY" || s.id === staffId));
   if (!staffList.length) return res.status(400).json({ error: "Ese profesional ya no está disponible" });
 
@@ -258,6 +265,9 @@ async function book(db, req, res, { tokenFor } = {}) {
         serviceId: service.id, serviceName: service.name || "", durationMin: dur, price: Number(service.price) || 0,
         customerName: name, customerNameKey: nameKeyOf(name), customerPhone: phone, customerPhoneKey: phoneKey, customerNote: note,
         ...(email ? { customerEmail: email } : {}),
+        ...(service.sizeId ? { sizeId: service.sizeId, sizeName: service.sizeName } : {}),
+        ...(service.picked.length ? { extras: service.picked } : {}),
+        ...(agenda.kind === "lavadero" && (plate || model) ? { vehicle: { plate, model } } : {}),
         code: bookingCode, shortCode: bookingLink,
         status: deposit ? "AWAITING_PAYMENT" : agenda.autoConfirm === false ? "PENDING" : "CONFIRMED",
         ...(deposit ? { holdUntil, deposit: { amount: deposit, status: "pending", full: deposit >= (Number(service.price) || 0) } } : {}),
@@ -362,7 +372,7 @@ async function payHook(db, req, { tokenFor }) {
     const paid = { ...(t.deposit || {}), status: "paid", paymentId: String(p.id), paidAmount: Number(p.transaction_amount) || 0, paidAt: admin.firestore.Timestamp.now() };
     const del = admin.firestore.FieldValue.delete();
     const patch = { deposit: paid, holdUntil: del };
-    const outcome = await paidOutcome(tx, storeRef, bookingId, t);
+    const outcome = await paidOutcome(tx, storeRef, bookingId, t, agenda);
     if (outcome === "confirmed" || outcome === "late-ok") {
       // Pagado = confirmado, aunque el comercio confirme a mano los turnos sin pagar
       patch.status = "CONFIRMED";
@@ -387,14 +397,14 @@ async function payHook(db, req, { tokenFor }) {
  *  - paid-cancelled: lo canceló el comercio → queda cancelado y para devolver.
  *  - paid: otro estado (atendido, no vino): solo se registra el pago.
  */
-async function paidOutcome(tx, storeRef, bookingId, t) {
+async function paidOutcome(tx, storeRef, bookingId, t, agenda) {
   const lateHold = t.status === "AWAITING_PAYMENT" && holdExpired(t);
   if (t.status === "AWAITING_PAYMENT" && !lateHold) return "confirmed";
   if (t.status === "PENDING" || t.status === "CONFIRMED") return "confirmed";
   const byClient = t.status === "CANCELLED" && ["expired", "unpaid", "client"].includes(t.cancelledBy);
   if (lateHold || byClient) {
     const day = await tx.get(storeRef.collection("bookings").where("dateKey", "==", t.dateKey));
-    const clash = busyOf(day.docs.filter((d) => d.id !== bookingId)).some((x) => (x.staffId === t.staffId || x.staffId === "ALL") && x.s < t.endMin && t.startMin < x.e);
+    const clash = busyOf(day.docs.filter((d) => d.id !== bookingId)).some((x) => (x.staffId === "ALL" || rubro.clashIds(agenda, t.staffId).includes(x.staffId)) && x.s < t.endMin && t.startMin < x.e);
     return clash ? "late-clash" : "late-ok";
   }
   return t.status === "CANCELLED" ? "paid-cancelled" : "paid";
@@ -656,7 +666,8 @@ async function reschedule(db, res, storeId, ref, t, b, view) {
   const staff = (agenda.staff || []).find((s) => s.id === t.staffId && s.active !== false);
   if (!staff) return res.status(409).json({ error: "Ese profesional ya no atiende online. Escribile al comercio para cambiarlo." });
   const dur = Math.max(5, (t.endMin - t.startMin) || Number(t.durationMin) || 30);
-  const service = { ...((agenda.services || []).find((s) => s.id === t.serviceId) || {}), durationMin: dur };
+  const service0 = (agenda.services || []).find((s) => s.id === t.serviceId) || {};
+  const service = { ...service0, durationMin: dur };
   const startMin = toMin(time);
   if (dateKey === t.dateKey && startMin === t.startMin) return res.json(view());
   const minStart = minStartFor(agenda, dateKey);
@@ -671,6 +682,7 @@ async function reschedule(db, res, storeId, ref, t, b, view) {
     const del = admin.firestore.FieldValue.delete();
     tx.update(ref, {
       dateKey, startMin, endMin: startMin + dur, startAt: admin.firestore.Timestamp.fromMillis(startAtMs(dateKey, startMin)),
+      ...(service.id ? { price: rubro.movedPrice(agenda, service0, t, { dateKey, startMin }) } : {}),
       movedFrom: { dateKey: t.dateKey, startMin: t.startMin }, movedBy: "client", movedAt: admin.firestore.FieldValue.serverTimestamp(),
       // El recordatorio (WhatsApp y email) vuelve a salir para el horario nuevo
       remindedAt: del, reminder: del, emailRemindedAt: del, emailReminder: del, clientConfirmedAt: del,

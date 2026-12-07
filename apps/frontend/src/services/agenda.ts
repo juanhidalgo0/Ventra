@@ -3,7 +3,7 @@ import { getVentraDb, ensureVentraSession, sessionProStaffId } from './ventraFir
 import { IS_DEMO_BUILD } from '../demo/flag';
 import { publicStoreUrl, RESERVED_SLUGS } from '../utils/storeLinks';
 import { claimStore } from './onlineStore';
-import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, isDeskKey, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate } from './agendaCore';
+import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, clashIds, withWho, isDeskKey, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate, type WashStage } from './agendaCore';
 import type { DayHours } from './onlineStore';
 
 export * from './agendaCore';
@@ -157,6 +157,8 @@ export async function createManualBooking(storeId: string, b: {
   seriesId?: string;
   /** Sin email de "turno confirmado" (los turnos de una serie después del primero) */
   quiet?: boolean;
+  /** Canchas y lavaderos: vehículo, extras, estado en el playón */
+  more?: Partial<Pick<Booking, 'sizeId' | 'sizeName' | 'extras' | 'vehicle' | 'stage' | 'stageAt' | 'walkIn'>>;
 }) {
   await ensureVentraSession();
   const dur = Math.max(5, Number(b.service.durationMin) || 30);
@@ -171,6 +173,7 @@ export async function createManualBooking(storeId: string, b: {
     customerName: b.customerName.trim(), customerNameKey: nameKeyOf(b.customerName), customerPhone: phone, customerPhoneKey: phoneKeyOf(phone), customerNote: (b.customerNote || '').trim(),
     code: code(), shortCode: code(8), status: 'CONFIRMED' as const, source: 'manual' as const,
     ...(b.seriesId ? { seriesId: b.seriesId } : {}),
+    ...Object.fromEntries(Object.entries(b.more || {}).filter(([, v]) => v !== undefined && v !== null)),
     ...(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) ? { customerEmail: email, ...(b.quiet ? { emails: { confirmed: true } } : {}) } : {}),
   };
   const ref = await addDoc(bookingsCol(storeId), { ...data, createdAt: serverTimestamp() });
@@ -189,7 +192,7 @@ export function seriesDates(b: { dateKey: string; startMin: number; service: Age
   const ok: string[] = [], taken: string[] = [];
   for (let i = 0; i < times; i++) {
     const day = addDays(b.dateKey, i * 7 * everyWeeks);
-    const clash = existing.some((x) => x.dateKey === day && occupies(x) && (x.staffId === b.staff.id || x.staffId === 'ALL') && b.startMin < x.endMin + buf && x.startMin < b.startMin + dur + buf);
+    const clash = existing.some((x) => x.dateKey === day && occupies(x) && (x.staffId === 'ALL' || clashIds(agenda, b.staff.id).includes(x.staffId)) && b.startMin < x.endMin + buf && x.startMin < b.startMin + dur + buf);
     (i === 0 || !clash ? ok : taken).push(day);
   }
   return { ok, taken };
@@ -259,7 +262,7 @@ function revivePatch(b: Booking): Record<string, any> {
  * Mueve un turno a otro día, horario o profesional. Si estaba "no vino" o cancelado, vuelve a
  * quedar confirmado. La función ventraBookingWritten libera el horario viejo y ocupa el nuevo.
  */
-export async function rescheduleBooking(storeId: string, b: Booking, to: { dateKey: string; startMin: number; staff: AgendaStaff }) {
+export async function rescheduleBooking(storeId: string, b: Booking, to: { dateKey: string; startMin: number; staff: AgendaStaff; price?: number }) {
   await ensureVentraSession();
   const dur = Math.max(5, (b.endMin - b.startMin) || Number(b.durationMin) || 30);
   const status = b.status === 'PENDING' ? 'PENDING' : 'CONFIRMED';
@@ -267,7 +270,7 @@ export async function rescheduleBooking(storeId: string, b: Booking, to: { dateK
   const patch = {
     dateKey: to.dateKey, startMin: to.startMin, endMin: to.startMin + dur,
     startAt: Timestamp.fromMillis(startAtMs(to.dateKey, to.startMin)),
-    staffId: to.staff.id, staffName: to.staff.name, status,
+    staffId: to.staff.id, staffName: to.staff.name, status, ...(to.price != null ? { price: to.price } : {}),
     movedFrom: { dateKey: b.dateKey, startMin: b.startMin }, movedBy: 'owner', statusAt: serverTimestamp(),
   };
   // El recordatorio automático (WhatsApp y email) vuelve a salir para el horario nuevo
@@ -275,6 +278,18 @@ export async function rescheduleBooking(storeId: string, b: Booking, to: { dateK
   await updateDoc(doc(bookingsCol(storeId), b.id), { ...patch, ...revived, remindedAt: del, reminder: del, emailRemindedAt: del, emailReminder: del, clientConfirmedAt: del });
   refreshClientOf(storeId, { ...b, ...patch } as any);
   return { ...b, ...patch } as Booking;
+}
+
+/** Lavadero: en qué anda el auto. null = volvió a "por llegar". */
+export async function setWashStage(storeId: string, id: string, stage: WashStage | null) {
+  await ensureVentraSession();
+  await updateDoc(doc(bookingsCol(storeId), id), stage ? { stage, stageAt: Date.now() } : { stage: deleteField(), stageAt: deleteField() });
+}
+
+/** Se le avisó que su turno se suspende por lluvia */
+export async function markRain(storeId: string, id: string) {
+  await ensureVentraSession();
+  await updateDoc(doc(bookingsCol(storeId), id), { rainAt: serverTimestamp() });
 }
 
 /** Cobra el turno: queda como atendido con el medio y el monto (con caja, lo hace la venta del POS). */
@@ -427,6 +442,13 @@ export async function fetchBookingsRange(storeId: string, fromKey: string, toKey
   return docsOf(await getDocs(q)).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startMin - b.startMin);
 }
 
+/** Los turnos de una patente, del más nuevo al más viejo (lavadero: "ya vino 4 veces"). */
+export async function bookingsByPlate(storeId: string, plate: string): Promise<Booking[]> {
+  await ensureVentraSession();
+  const snap = await getDocs(query(bookingsCol(storeId), ...scoped(), where('vehicle.plate', '==', plate), limit(60)));
+  return docsOf(snap).sort((x, y) => (y.dateKey + String(y.startMin).padStart(4, '0')).localeCompare(x.dateKey + String(x.startMin).padStart(4, '0')));
+}
+
 export async function deleteBooking(storeId: string, id: string) {
   await ensureVentraSession();
   await deleteDoc(doc(bookingsCol(storeId), id));
@@ -449,10 +471,16 @@ export const bookingManageUrl = (b: Booking, slug?: string | null) =>
       : `https://tienda.ventra.store/${encodeURIComponent(slug)}#turno=${b.id}.${b.code}`;
 
 /** Link de WhatsApp al cliente con el mensaje ya escrito (con el link del turno, si la página tiene dirección). */
-export function whatsappToCustomer(b: Booking, businessName: string, kind: 'confirm' | 'remind' | 'cancel' | 'moved', slug?: string | null) {
+export function whatsappToCustomer(b: Booking, businessName: string, kind: 'confirm' | 'remind' | 'cancel' | 'moved' | 'rain' | 'ready', slug?: string | null, agendaKind?: string | null) {
   const when = `${dayLabel(b.dateKey).toLowerCase()} a las ${hhmm(b.startMin)}`;
-  const who = b.staffName ? ` con ${b.staffName}` : '';
+  const who = withWho(agendaKind, b.staffName);
   const hi = `Hola ${String(b.customerName || '').split(' ')[0]}!`;
+  const wa = (t: string) => `https://wa.me/${waDigits(b.customerPhone || '')}?text=${encodeURIComponent(t)}`;
+  if (kind === 'ready') return wa(`${hi} Ya está ${b.vehicle?.model ? `tu ${b.vehicle.model}` : 'tu auto'} en *${businessName}*: quedó impecable. Podés pasar a buscarlo.${b.price && !b.payment ? ` Son $${Math.max(0, b.price - (b.deposit?.status === 'paid' ? Number(b.deposit.paidAmount ?? b.deposit.amount) || 0 : 0)).toLocaleString('es-AR')}.` : ''}`);
+  if (kind === 'rain') {
+    const l = bookingManageUrl(b, slug);
+    return wa(`${hi} Por la lluvia tenemos que suspender tu turno en *${businessName}* (${b.serviceName}, ${when}). ${l ? `Elegí otro día y horario acá, sin perder nada: ${l}` : 'Decinos qué otro día te queda bien y te lo cambiamos.'}`);
+  }
   const text = kind === 'confirm'
     ? `${hi} Te confirmamos tu turno en *${businessName}*: *${b.serviceName}*${who}, ${when}. ¡Te esperamos!`
     : kind === 'remind'

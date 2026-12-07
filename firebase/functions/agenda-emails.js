@@ -17,6 +17,7 @@ const crypto = require("crypto");
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const agenda = require("./agenda");
+const rubro = require("./agenda-rubro");
 const { icsFor, longDay } = require("./email-reminders");
 const { waNumber } = require("./whatsapp");
 const { publicUrl } = require("./store-slugs");
@@ -110,7 +111,7 @@ const byClientMove = (b, before) => b.movedBy === "client" && !!b.movedFrom && !
 /** Filas del turno: servicio, con quién, cuándo, dónde, código */
 function bookingRows(b, store, nowMs) {
   return [
-    ["Servicio", b.serviceName || "Turno"], ["Con", b.staffName || ""],
+    ["Servicio", b.serviceName || "Turno"], whoRow(store, b),
     ["Cuándo", capFirst(whenOf(b.dateKey, b.startMin, nowMs))], ["Dónde", store.address || ""], ["Turno", b.code ? `#${b.code}` : ""],
   ];
 }
@@ -121,6 +122,14 @@ const paidAmount = (b) => (b.deposit && b.deposit.status === "paid" ? Number(b.d
  * Asunto, HTML, texto y si va con el turno para el calendario. Pura.
  * kind: confirmed | requested | moved | cancelled | expired | noshow | review | waitlistOffer | comeback
  */
+/** Quién atiende, qué cancha o qué vehículo, según el rubro de la agenda */
+function whoRow(store, b) {
+  const kind = (store.agenda || {}).kind;
+  if (kind === "lavadero") return ["Vehículo", [(b.vehicle || {}).model, (b.vehicle || {}).plate].filter(Boolean).join(" · ")];
+  return [kind === "deportes" ? "Cancha" : "Con", b.staffName || ""];
+}
+const whoShort = (store, b) => (rubro.withWho((store.agenda || {}).kind, "x") === " con x" && b.staffName ? ` con ${first(b.staffName) || b.staffName}` : "");
+
 function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = null, link = null, unsub = null, reviewUrl = null } = {}) {
   const biz = store.businessName || "el local";
   const hi = first(b.customerName);
@@ -151,7 +160,7 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
       subject: `Tu turno cambió: ahora es ${shortWhen}`, preheader: `Nuevo horario en ${biz}: ${when}.`,
       title: `${hi ? `${hi}, t` : "T"}u turno cambió de horario`,
       paras: [byClientMove(b, before) ? "Listo, cambiamos tu turno como pediste." : `${esc(biz)} cambió el horario de tu turno.`, `Ahora te esperamos <b>${esc(when)}</b>.`],
-      rows: [["Antes", was], ["Ahora", capFirst(when)], ["Servicio", b.serviceName || ""], ["Con", b.staffName || ""]],
+      rows: [["Antes", was], ["Ahora", capFirst(when)], ["Servicio", b.serviceName || ""], whoRow(store, b)],
       cta: ["Ver, cambiar o cancelar mi turno", manageOf(b, store)],
     }) };
   }
@@ -163,7 +172,7 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
       title: byClient ? `${hi ? `${hi}, c` : "C"}ancelaste tu turno` : `${hi ? `${hi}, ` : ""}tu turno se canceló`,
       paras: [byClient ? `Cancelaste tu turno de ${esc(when)}. ¡Gracias por avisar!` : `${esc(biz)} tuvo que cancelar tu turno de ${esc(when)}. Perdón por las molestias.`,
         ...(money1 ? [money1] : []), "Cuando quieras, elegí otro horario desde la página."],
-      rows: [["Servicio", b.serviceName || ""], ["Con", b.staffName || ""]], cta: ["Sacar otro turno", bookOf(store)],
+      rows: [["Servicio", b.serviceName || ""], whoRow(store, b)], cta: ["Sacar otro turno", bookOf(store)],
     });
   }
   if (kind === "expired") {
@@ -185,8 +194,8 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
   if (kind === "review") {
     const stars = `<p style="margin:10px 0 0;text-align:center;font-size:30px;letter-spacing:6px">${[1, 2, 3, 4, 5].map(() => `<a href="${esc(reviewUrl)}" style="color:#F5B301;text-decoration:none">★</a>`).join("")}</p>`;
     return render(store, {
-      subject: `¿Cómo te fue${b.staffName ? ` con ${first(b.staffName) || b.staffName}` : ""} en ${biz}?`, preheader: "Tu opinión en Google nos ayuda muchísimo. Tarda 30 segundos.",
-      title: `${hi ? `${hi}, ¿` : "¿"}cómo te fue${b.staffName ? ` con ${first(b.staffName) || b.staffName}` : ""}?`,
+      subject: `¿Cómo te fue${whoShort(store, b)} en ${biz}?`, preheader: "Tu opinión en Google nos ayuda muchísimo. Tarda 30 segundos.",
+      title: `${hi ? `${hi}, ¿` : "¿"}cómo te fue${whoShort(store, b)}?`,
       paras: ["¡Gracias por venir! Si nos dejás tu reseña en Google, nos ayudás muchísimo a que más gente nos conozca. Tarda 30 segundos."],
       extra: stars, cta: ["Dejar mi reseña en Google", reviewUrl], cta2: ["Reservar mi próximo turno", bookOf(store)], noWa: true,
     });
@@ -195,7 +204,7 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
     return render(store, {
       subject: `Se liberó un turno en ${biz}: ${longDay(offer.dateKey, nowMs).split(",")[0]} ${agenda.hhmm(offer.startMin)} hs`, preheader: "El primero que reserva se lo queda.",
       title: `${hi ? `${hi}, s` : "S"}e liberó un lugar`,
-      paras: [`Estabas en la lista de espera: se liberó un turno <b>${esc(whenOf(offer.dateKey, offer.startMin, nowMs))}</b>${offer.staffName ? ` con ${esc(offer.staffName)}` : ""}.`, "El primero que reserva se lo queda: si lo querés, no tardes."],
+      paras: [`Estabas en la lista de espera: se liberó un turno <b>${esc(whenOf(offer.dateKey, offer.startMin, nowMs))}</b>${esc(rubro.withWho((store.agenda || {}).kind, offer.staffName))}.`, "El primero que reserva se lo queda: si lo querés, no tardes."],
       rows: [["Servicio", b.serviceName || ""]], cta: ["Reservar este turno", link],
     });
   }
@@ -203,7 +212,7 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
     return render(store, {
       subject: `${hi ? `${hi}, ¿` : "¿"}te reservamos tu turno en ${biz}?`, preheader: "Ya te toca volver. Reservá en un minuto.",
       title: "Ya te toca volver",
-      paras: [`Ya pasó un tiempo desde tu último turno${b.staffName ? ` con ${esc(b.staffName)}` : ""}. Si querés, reservá el próximo en un minuto, en el horario que te quede cómodo.`],
+      paras: [`Ya pasó un tiempo desde tu último turno${esc(rubro.withWho((store.agenda || {}).kind, b.staffName))}. Si querés, reservá el próximo en un minuto, en el horario que te quede cómodo.`],
       cta: ["Reservar mi turno", link], unsub,
     });
   }

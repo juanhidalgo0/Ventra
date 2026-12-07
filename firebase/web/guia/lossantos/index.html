@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agenda Los Santos · Guía</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Cómo funciona la agenda online de Barbería Los Santos con Ventra.">
+<meta property="og:title" content="Agenda Los Santos · Guía">
+<meta property="og:description" content="Cómo funciona la agenda: clientes, barberos, dueño y bot de WhatsApp.">
+<meta property="og:image" content="https://ventra.store/guia/lossantos/img/c1-inicio.jpg">
+<link rel="icon" href="/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: directo y de barrio, como explicaría el dueño a su equipo.
+   IDEA: la libreta de turnos de la barbería, pasada al celular: cada parte es un "turno" de la guía.
+   PICTURE: un celular que se usa solo (capturas reales que avanzan, chats que se escriben, turnos que caen).
+   COLOUR and TYPE: negro de la barbería, blanco del logo, rojo del poste; Oswald como el logo + Inter.
+   LAYOUT: portada con el celular, pestañas por persona (cliente, barbero, dueño, bot), cada una con su escena. */
+:root{color-scheme:dark;--bg:#0C0C0D;--card:#161618;--card2:#1E1E21;--line:#2A2A2E;--ink:#F5F5F4;--ink2:#B4B4B8;--ink3:#808087;--red:#C8102E;--red2:#E11D48;--ok:#4ADE80;--wa:#1FAF55;--blue:#1D4ED8}
+:root[data-theme=light]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.05;letter-spacing:.01em;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+img{display:block;max-width:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--red2);outline-offset:3px;border-radius:8px}
+.pole{height:8px;background:repeating-linear-gradient(-45deg,var(--red) 0 14px,#fff 14px 28px,var(--blue) 28px 42px,#fff 42px 56px);background-size:79px 100%;animation:pole 3s linear infinite}
+@keyframes pole{to{background-position:79px 0}}
+/* portada */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,72px);align-items:center}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.brand img{width:58px;height:58px;border-radius:16px}
+.brand span{font-size:14px;color:var(--ink2)}
+.hero h1{font-size:clamp(38px,6vw,64px)}
+.hero h1 b{color:var(--red2);font-weight:700}
+.lead{font-size:18px;color:var(--ink2);max-width:560px;margin:18px 0 26px}
+.who{display:flex;flex-wrap:wrap;gap:10px}
+.who button{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px 0 8px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px}
+.who button i{width:32px;height:32px;border-radius:10px;background:var(--red);display:grid;place-items:center;font-style:normal;font:700 15px Oswald}
+.who button:hover{border-color:var(--red)}
+/* celular */
+.phone{position:relative;width:min(300px,78vw);aspect-ratio:375/812;margin:0 auto;border-radius:44px;background:#000;padding:10px;box-shadow:0 0 0 2px #2f2f33,0 40px 80px -30px rgba(200,16,46,.45),0 20px 50px -20px #000}
+.phone::before{content:'';position:absolute;top:18px;left:50%;width:84px;height:22px;margin-left:-42px;border-radius:12px;background:#000;z-index:3}
+.screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#0c0c0d}
+.screen img.s{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transform:scale(1.03);transition:opacity .6s,transform .8s}
+.screen img.s.on{opacity:1;transform:none}
+.tap{position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(255,255,255,.35);box-shadow:0 0 0 0 rgba(255,255,255,.5);opacity:0;z-index:2;pointer-events:none}
+.tap.go{animation:tap .9s ease-out}
+@keyframes tap{0%{opacity:0;transform:scale(.6)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.6);box-shadow:0 0 0 18px rgba(255,255,255,0)}}
+/* pestañas */
+.tabs{position:sticky;top:0;z-index:20;background:rgba(12,12,13,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 max(5vw,16px)}
+.tabs .wrap::-webkit-scrollbar{display:none}
+.tabs a{flex:none;display:flex;align-items:center;height:54px;padding:0 14px;color:var(--ink2);text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+.tabs a.on{color:var(--ink);border-color:var(--red)}
+section{scroll-margin-top:56px}
+.sec-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+.sec-h h2{font-size:clamp(32px,4.4vw,48px)}
+.sec-h p{margin:8px 0 0;color:var(--ink2);max-width:620px;font-size:17px}
+.tag{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink2)}
+.tag.soon{background:rgba(200,16,46,.15);border-color:rgba(200,16,46,.5);color:#fda4af}
+.scene{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.steps li button{display:grid;grid-template-columns:40px 1fr;gap:14px;width:100%;text-align:left;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);transition:border-color .2s,background .2s}
+.steps li button b{display:block;font-size:16px;margin-bottom:2px}
+.steps li button span{color:var(--ink2);font-size:14.5px}
+.steps li button i{width:40px;height:40px;border-radius:12px;background:var(--card2);display:grid;place-items:center;font:700 18px Oswald;font-style:normal;color:var(--ink2);transition:.2s}
+.steps li.on button{border-color:var(--red);background:linear-gradient(90deg,rgba(200,16,46,.14),var(--card) 70%)}
+.steps li.on button i{background:var(--red);color:#fff}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.card h3{font-size:21px;margin-bottom:6px}
+.card p{margin:0;color:var(--ink2);font-size:14.5px}
+.card .k{width:36px;height:36px;border-radius:11px;background:rgba(200,16,46,.16);color:#fda4af;display:grid;place-items:center;margin-bottom:12px}
+.card .k svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* chat */
+.chat{position:absolute;inset:0;display:flex;flex-direction:column;background:#0b141a}
+.chat-top{display:flex;align-items:center;gap:10px;padding:40px 14px 10px;background:#1f2c34}
+.chat-top img,.chat-top .av{width:34px;height:34px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:700 13px Oswald}
+.chat-top b{font-size:14px;display:block}.chat-top small{font-size:11px;color:#8696a0}
+.msgs{flex:1;display:flex;flex-direction:column;gap:6px;padding:12px 10px;overflow:hidden;justify-content:flex-end}
+.m{max-width:84%;padding:7px 10px 6px;border-radius:10px;font-size:12.5px;line-height:1.4;background:#202c33;align-self:flex-start;opacity:0;transform:translateY(8px);transition:.35s}
+.m.me{background:#005c4b;align-self:flex-end}
+.m.on{opacity:1;transform:none}
+.m .bt{display:grid;gap:4px;margin-top:7px}
+.m .bt span{display:block;text-align:center;padding:6px;border-top:1px solid rgba(255,255,255,.1);color:#53bdeb;font-weight:600}
+.m small{display:block;text-align:right;font-size:10px;color:#8696a0;margin-top:2px}
+.typing{align-self:flex-start;display:none;gap:4px;padding:10px 12px;border-radius:10px;background:#202c33}
+.typing.on{display:flex}.typing i{width:6px;height:6px;border-radius:50%;background:#8696a0;animation:dot 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{transform:translateY(-4px);opacity:.5}}
+/* app mock */
+.app{position:absolute;inset:0;background:#0f0f11;display:flex;flex-direction:column;font-size:12px}
+.app-top{padding:40px 14px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.app-top img{width:32px;height:32px;border-radius:50%}
+.app-top b{font-size:14px}.app-top small{display:block;color:var(--ink3);font-size:11px}
+.days{display:flex;gap:6px;padding:10px 14px}
+.days span{flex:1;text-align:center;padding:6px 0;border-radius:10px;background:var(--card);font-size:10px;color:var(--ink3)}
+.days span b{display:block;font-size:14px;color:var(--ink)}
+.days span.on{background:var(--red)}.days span.on,.days span.on b{color:#fff}
+.tl{flex:1;padding:4px 14px;display:grid;gap:6px;align-content:start}
+.slot{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:center}
+.slot>small{color:var(--ink3);font-variant-numeric:tabular-nums}
+.bk{padding:8px 10px;border-radius:10px;background:var(--card);border-left:3px solid var(--blue)}
+.bk b{display:block;font-size:12.5px}.bk span{color:var(--ink3);font-size:11px}
+.bk.free{border:1px dashed var(--line);background:none;color:var(--ink3)}
+.bk.blk{border-left-color:var(--ink3);background:repeating-linear-gradient(-45deg,var(--card) 0 8px,#1a1a1d 8px 16px)}
+.bk.new{border-left-color:var(--ok);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.push{position:absolute;left:10px;right:10px;top:36px;z-index:4;padding:10px 12px;border-radius:16px;background:rgba(40,40,44,.96);box-shadow:0 10px 30px -10px #000;display:flex;gap:10px;align-items:center;transform:translateY(-140%);transition:transform .45s cubic-bezier(.2,.9,.3,1.2)}
+.push.on{transform:none}
+.push img{width:30px;height:30px;border-radius:8px}.push b{font-size:12px;display:block}.push span{font-size:11.5px;color:var(--ink2)}
+.bar{display:flex;gap:6px;padding:10px 14px 18px;border-top:1px solid var(--line)}
+.bar span{flex:1;text-align:center;padding:8px 0;border-radius:10px;background:var(--card);font-weight:600;font-size:11px}
+.bar span:first-child{background:var(--red)}
+/* semana del dueño */
+.week{display:grid;grid-template-columns:44px repeat(4,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;font-size:12px}
+.week .h{display:flex;flex-direction:column;align-items:center;gap:4px;padding-bottom:8px;font-weight:600;font-size:12px}
+.week .h img,.week .h .av{width:34px;height:34px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 14px Oswald}
+.week .t{color:var(--ink3);font-variant-numeric:tabular-nums;padding-top:6px}
+.week .c{height:34px;border-radius:8px;background:#1b1b1e}
+.week .c.b{background:rgba(29,78,216,.55)}.week .c.r{background:rgba(200,16,46,.6)}.week .c.g{background:rgba(74,222,128,.35)}.week .c.x{background:repeating-linear-gradient(-45deg,#26262a 0 6px,#1b1b1e 6px 12px)}
+.week .c.fill{animation:fill .6s ease-out}
+@keyframes fill{from{transform:scaleY(.2)}}
+.money{display:grid;gap:10px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.row img,.row .av{width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 14px Oswald;flex:none}
+.row b{display:block}.row span{color:var(--ink3);font-size:13px}
+.row .v{margin-left:auto;text-align:right;font:700 18px Oswald;white-space:nowrap}
+.row .v small{display:block;font:500 12px Inter;color:var(--ink3)}
+.meter{height:8px;border-radius:4px;background:#26262a;overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--red);border-radius:4px;width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+/* google */
+.g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.serp{background:#fff;color:#202124;border-radius:20px;padding:18px;font-family:Arial,sans-serif}
+.serp .q{display:flex;align-items:center;gap:10px;border:1px solid #dfe1e5;border-radius:24px;padding:10px 16px;font-size:14px;margin-bottom:14px}
+.serp h4{margin:0;font:400 18px Arial;color:#1a0dab}
+.serp .u{font-size:12px;color:#4d5156}
+.serp .st{color:#e7711b;font-size:13px}
+.serp p{font-size:13px;color:#4d5156;margin:4px 0 10px}
+.serp .chips{display:flex;gap:6px;flex-wrap:wrap}
+.serp .chips span{border:1px solid #dadce0;border-radius:16px;padding:4px 10px;font-size:12px;color:#1a73e8}
+.ideas{counter-reset:i;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 18px}
+details summary{cursor:pointer;list-style:none;padding:16px 0;font-weight:600;display:flex;justify-content:space-between;gap:12px}
+details summary::after{content:'+';color:var(--red2);font:700 20px Oswald}
+details[open] summary::after{content:'–'}
+details p{margin:0 0 16px;color:var(--ink2);font-size:15px}
+.faq{display:grid;gap:10px;max-width:860px}
+footer{color:var(--ink3);font-size:13px;text-align:center}
+@media(max-width:860px){.hero,.scene,.g{grid-template-columns:1fr}.grid3{grid-template-columns:1fr 1fr}.scene .phone{order:-1}.ideas{grid-template-columns:1fr}}
+@media(max-width:560px){.grid3{grid-template-columns:1fr}.week{font-size:10px;padding:10px}.week .h img,.week .h .av{width:28px;height:28px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pole" aria-hidden="true"></div>
+
+<header class="band"><div class="wrap hero">
+  <div>
+    <div class="brand"><img src="img/logo.jpg" alt="Logo de Los Santos"><span>Barbería Los Santos · Magdalena<br>Guía de la agenda online con Ventra</span></div>
+    <h1>Tus turnos solos, las 24 horas, sin atender el teléfono</h1>
+    <p class="lead">Así funciona la agenda nueva: qué ve el cliente cuando reserva, qué hace cada barbero desde su celular, qué controla el dueño, y el bot que va a tomar turnos por WhatsApp.</p>
+    <div class="who">
+      <button data-go="cliente"><i>1</i>El cliente</button>
+      <button data-go="barbero"><i>2</i>Los barberos</button>
+      <button data-go="duenio"><i>3</i>El dueño</button>
+      <button data-go="bot"><i>4</i>Bot de WhatsApp</button>
+      <button data-go="crecer"><i>5</i>Más clientes</button>
+    </div>
+  </div>
+  <div class="phone"><div class="screen" id="heroScreen"><img class="s on" src="img/c1-inicio.jpg" alt="Página de reservas de Los Santos en el celular"></div></div>
+</div></header>
+
+<nav class="tabs" aria-label="Partes de la guía"><div class="wrap" id="tabs">
+  <a href="#cliente">El cliente</a><a href="#barbero">Los barberos</a><a href="#duenio">El dueño</a><a href="#bot">Bot de WhatsApp</a><a href="#crecer">Más clientes</a><a href="#preguntas">Preguntas</a>
+</div></nav>
+
+<section id="cliente" class="band"><div class="wrap">
+  <div class="sec-h"><div><h2>El cliente reserva en un minuto</h2><p>Entra desde el link de la biografía de Instagram, desde Google o desde un mensaje. No descarga nada ni se crea una cuenta.</p></div><span class="tag">Capturas reales de la página</span></div>
+  <div class="scene">
+    <ol class="steps" id="cSteps"></ol>
+    <div class="phone"><div class="screen" id="cScreen"><span class="tap" id="cTap"></span></div></div>
+  </div>
+  <div class="grid3">
+    <div class="card"><div class="k"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><h3>Recordatorio por WhatsApp</h3><p>El día anterior le llega solo un recordatorio con dos botones: "Confirmo" o "Necesito cambiarlo". Menos gente que falta sin avisar.</p></div>
+    <div class="card"><div class="k"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div><h3>Cambia o cancela solo</h3><p>Con el link de su turno lo pasa a otro horario o lo cancela. El horario queda libre para otro y el barbero se entera al instante.</p></div>
+    <div class="card"><div class="k"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></div><h3>"¿Lo de siempre?"</h3><p>La próxima vez que entra, la página le ofrece repetir su último corte con el mismo barbero. Un toque y elige horario.</p></div>
+  </div>
+</div></section>
+
+<section id="barbero" class="band" style="background:#111113"><div class="wrap">
+  <div class="sec-h"><div><h2>Cada barbero, su agenda en el celular</h2><p>Cada uno entra con su usuario (se le da acceso con un QR) y ve solamente sus turnos. Lo que carga él lo ve el resto al instante, y nadie pisa un horario de otro.</p></div></div>
+  <div class="scene">
+    <div class="phone"><div class="screen">
+      <div class="app">
+        <div class="push" id="push"><img src="img/logo.jpg" alt=""><div><b>Nuevo turno</b><span>Tomás · Corte · mañana 15:30</span></div></div>
+        <div class="app-top"><img src="img/staff-bruno.jpg" alt=""><div><b>Mi agenda</b><small>Bruno Finder</small></div></div>
+        <div class="days"><span>Lun<b>7</b></span><span class="on">Mar<b>8</b></span><span>Mié<b>9</b></span><span>Jue<b>10</b></span><span>Vie<b>11</b></span></div>
+        <div class="tl" id="tl"></div>
+        <div class="bar"><span>+ Turno</span><span>Bloquear</span><span>Mi link</span></div>
+      </div>
+    </div></div>
+    <div class="grid3" style="grid-template-columns:1fr 1fr;margin:0">
+      <div class="card"><h3>Avisos al instante</h3><p>Cada turno nuevo, cambio o cancelación le suena en el celular al barbero que corresponde.</p></div>
+      <div class="card"><h3>Carga sus turnos</h3><p>El que llega sin turno o pide por mensaje: lo anota en dos toques y ese horario deja de ofrecerse online.</p></div>
+      <div class="card"><h3>Bloquea horarios</h3><p>Un trámite, el almuerzo o vacaciones de varios días: bloquea y nadie le saca turno ahí.</p></div>
+      <div class="card"><h3>Su propio link</h3><p>Cada barbero tiene un link que abre la reserva directo con él, para su Instagram o sus estados.</p></div>
+      <div class="card"><h3>Sus números</h3><p>Si el dueño lo habilita, ve cuántos turnos hizo y cuánto le corresponde de comisión.</p></div>
+      <div class="card"><h3>Lo que el dueño permite</h3><p>El dueño decide si cada uno puede cambiar su horario, ver teléfonos de clientes o ver sus números.</p></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="duenio" class="band"><div class="wrap">
+  <div class="sec-h"><div><h2>El dueño ve toda la barbería</h2><p>La semana de los cuatro barberos de un vistazo, lo cobrado por día y por medio de pago, y la liquidación de cada uno sin hacer cuentas a mano.</p></div></div>
+  <div class="scene" style="align-items:start">
+    <div class="week" id="week" aria-label="Semana por barbero (ejemplo)"></div>
+    <div class="money">
+      <div class="row"><img src="img/staff-ezequiel.jpg" alt=""><div><b>Ezequiel</b><span>Dueño · 31 turnos</span><div class="meter"><i data-w="88"></i></div></div><div class="v">$ 496.000<small>cobrado</small></div></div>
+      <div class="row"><img src="img/staff-bruno.jpg" alt=""><div><b>Bruno</b><span>Comisión 50 % · 27 turnos</span><div class="meter"><i data-w="76"></i></div></div><div class="v">$ 216.000<small>a pagarle</small></div></div>
+      <div class="row"><div class="av" style="background:#3F3F46">M</div><div><b>Marcos</b><span>Alquila la silla</span><div class="meter"><i data-w="60"></i></div></div><div class="v">$ 120.000<small>a cobrarle</small></div></div>
+      <div class="row"><div class="av" style="background:#7C2D12">L</div><div><b>Lucas</b><span>Comisión 50 % · 19 turnos</span><div class="meter"><i data-w="52"></i></div></div><div class="v">$ 152.000<small>a pagarle</small></div></div>
+      <p style="margin:0;font-size:12.5px;color:var(--ink3)">Números de ejemplo para mostrar cómo se ve.</p>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>Servicios y precios</h3><p>Ya cargados los 8 de hoy, con su duración. Cambiar un precio tarda segundos y se ve enseguida en la página.</p></div>
+    <div class="card"><h3>Horarios por barbero</h3><p>Lunes a sábado de 9:30 a 20:45, turnos cada 45 minutos y hasta 1 hora antes. Cada barbero puede tener su propio horario.</p></div>
+    <div class="card"><h3>Cobros del día</h3><p>Efectivo, transferencia o Mercado Pago, por barbero. Al final del día sabés qué entró y qué falta cobrar.</p></div>
+    <div class="card"><h3>Clientes</h3><p>Cada cliente con su historial: cuántas veces vino, con quién, cuándo fue la última y si alguna vez faltó.</p></div>
+    <div class="card"><h3>Seña online (opcional)</h3><p>Se puede pedir una seña con Mercado Pago para reservar. Si el cliente cancela, la seña no se devuelve.</p></div>
+    <div class="card"><h3>Recepción</h3><p>Si hay alguien en el mostrador, puede tener un acceso para ver y cargar los turnos de todos.</p></div>
+  </div>
+</div></section>
+
+<section id="bot" class="band" style="background:#111113"><div class="wrap">
+  <div class="sec-h"><div><h2>Un bot que toma turnos por WhatsApp</h2><p>Se vincula el WhatsApp de la barbería y el bot contesta a cualquier hora: mira la misma agenda, ofrece horarios libres de verdad y deja el turno anotado. Si algo no lo puede resolver, avisa a un humano.</p></div><span class="tag soon">Muy pronto · servicio adicional</span></div>
+  <div class="scene">
+    <div class="phone"><div class="screen"><div class="chat">
+      <div class="chat-top"><img src="img/logo.jpg" alt=""><div><b>Los Santos</b><small>en línea</small></div></div>
+      <div class="msgs" id="msgs"></div>
+    </div></div></div>
+    <div>
+      <ol class="steps" id="bSteps"></ol>
+      <div class="week" id="botWeek" style="margin-top:14px;grid-template-columns:44px repeat(4,minmax(0,1fr))"></div>
+      <p style="margin:10px 0 0;font-size:13px;color:var(--ink3)">El turno que toma el bot aparece en la agenda como cualquier otro: lo ve el barbero, le llega el recordatorio y cuenta en los cobros.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="crecer" class="band"><div class="wrap">
+  <div class="sec-h"><div><h2>Más clientes desde Google e Instagram</h2><p>La agenda también trabaja para que la barbería aparezca más y mejor.</p></div></div>
+  <div class="g">
+    <div class="serp" aria-label="Ejemplo de resultado en Google">
+      <div class="q">barbería en Magdalena</div>
+      <div class="u">ventra.store › lossantos</div>
+      <h4>Los Santos · Reservá tu turno</h4>
+      <div class="st">★★★★★ <span style="color:#4d5156">4,8 en Google · Barbería · Hipólito Irigoyen 949</span></div>
+      <p>Barbería en Magdalena. Cortes, fades, barba y color. Lunes a sábado de 9:30 a 20:45.</p>
+      <div class="chips"><span>Corte de cabello $16.000</span><span>Corte y barba $24.000</span><span>Reservar</span></div>
+    </div>
+    <div class="money">
+      <div class="row"><div class="av" style="background:#F5B301;color:#000">★</div><div><b>Pedido de reseña después del corte</b><span>Cuando ya pasó el turno, la página y el link del turno le piden al cliente su reseña en Google, con un toque.</span></div></div>
+      <div class="row"><div class="av" style="background:var(--red)">G</div><div><b>Google entiende la página</b><span>Nombre, dirección, horarios, servicios y precios van en el formato que Google lee, para aparecer en búsquedas como "barbería en Magdalena".</span></div></div>
+      <div class="row"><div class="av" style="background:#C13584">IG</div><div><b>Link en la biografía y por barbero</b><span>Un solo link para el perfil, y uno para cada barbero que comparte sus trabajos.</span></div></div>
+      <div class="row"><div class="av" style="background:#3F3F46">▦</div><div><b>Trabajos a la vista</b><span>La galería de cortes en la página de reservas: el cliente ve el estilo antes de elegir barbero.</span></div></div>
+    </div>
+  </div>
+  <h3 style="font-size:26px;margin:36px 0 14px">Ideas que vienen</h3>
+  <div class="ideas">
+    <div class="card"><h3>Reseña por WhatsApp</h3><p>Dos horas después del corte, un mensaje automático con el link de reseñas. Es lo que más reseñas junta.</p></div>
+    <div class="card"><h3>Volvé en 3 semanas</h3><p>Un aviso cuando un cliente lleva su tiempo de siempre sin venir, con su barbero y un horario libre.</p></div>
+    <div class="card"><h3>Lista de espera</h3><p>Si un día está lleno, el cliente se anota y le avisa solo cuando se libera un lugar.</p></div>
+    <div class="card"><h3>Puntos por turno</h3><p>Sumar puntos por cada corte y reseña, y canjearlos por un servicio.</p></div>
+  </div>
+</div></section>
+
+<section id="preguntas" class="band" style="background:#111113"><div class="wrap">
+  <div class="sec-h"><div><h2>Preguntas</h2></div></div>
+  <div class="faq">
+    <details><summary>¿Hay que pasar todo a mano desde la agenda de ahora?</summary><p>No. Los 8 servicios con precio y duración, los 4 barberos, las fotos, los horarios y el logo ya están cargados. Lo que falte se ajusta en minutos.</p></details>
+    <details><summary>¿Qué pasa si dos clientes quieren el mismo horario?</summary><p>No puede pasar: el primero que confirma se lo queda y al segundo le aparece ocupado. Lo mismo con los turnos que cargan los barberos o el bot.</p></details>
+    <details><summary>¿Y si un cliente no tiene WhatsApp o no quiere reservar online?</summary><p>El barbero o la recepción lo anotan a mano. Ese horario queda tomado en la agenda de todos.</p></details>
+    <details><summary>¿El cliente necesita descargar algo?</summary><p>No. Abre el link, elige barbero, servicio y horario, y deja su nombre y WhatsApp. Nada más.</p></details>
+    <details><summary>¿Cómo se usa el bot de WhatsApp y cuánto cuesta?</summary><p>Es un servicio adicional que se suma aparte. Se vincula el número de la barbería y contesta con la misma agenda. Está en preparación: te avisamos apenas esté listo para probar.</p></details>
+    <details><summary>¿Los barberos ven la plata de los demás?</summary><p>No. Cada uno ve solo sus turnos y, si el dueño lo permite, sus propios números.</p></details>
+  </div>
+</div></section>
+
+<footer class="band"><div class="pole" style="max-width:220px;margin:0 auto 16px;border-radius:4px"></div>Guía preparada por Ventra para Barbería Los Santos · ventra.store/lossantos</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* navegación */
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.go).scrollIntoView({behavior:reduce?'auto':'smooth'})));
+const tabs=$$('#tabs a'), secs=tabs.map(a=>document.querySelector(a.getAttribute('href')));
+const spy=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ const i=secs.indexOf(e.target); tabs.forEach((a,j)=>a.classList.toggle('on',j===i)); tabs[i].scrollIntoView({block:'nearest',inline:'center'}); } }),{rootMargin:'-45% 0px -50% 0px'});
+secs.forEach(s=>spy.observe(s));
+
+/* 1. cliente: capturas que avanzan solas, con el toque donde se toca */
+const C=[
+ ['c1-inicio','Entra a la página','Ve los barberos, los servicios con precio, los trabajos y el 4,8 de Google.',[50,67]],
+ ['c2-barbero','Elige con quién','Con foto y el próximo horario libre de cada uno, o "lo antes posible".',[50,51]],
+ ['c3-horario','Elige día y hora','Solo aparecen los horarios realmente libres de ese barbero.',[48,66]],
+ ['c4-datos','Deja nombre y WhatsApp','Ve el resumen con precio antes de confirmar.',[50,94]],
+ ['c5-listo','Turno confirmado','Lo agrega a su calendario y queda con el link para cambiarlo.',[50,85]],
+ ['c6-resena','Después del corte','Le pide la reseña en Google y le ofrece repetir "lo de siempre".',[50,30]]];
+$('#cScreen').insertAdjacentHTML('afterbegin',C.map((c,i)=>`<img class="s${i?'':' on'}" src="img/${c[0]}.jpg" alt="${esc(c[1])}">`).join(''));
+$('#cSteps').innerHTML=C.map((c,i)=>`<li${i?'':' class="on"'}><button data-i="${i}"><i>${i+1}</i><div><b>${esc(c[1])}</b><span>${esc(c[2])}</span></div></button></li>`).join('');
+let ci=0, cT;
+function showC(i,user){
+  ci=i; $$('#cScreen img.s').forEach((im,j)=>im.classList.toggle('on',j===i)); $$('#cSteps li').forEach((li,j)=>li.classList.toggle('on',j===i));
+  clearTimeout(cT); if(!reduce) cT=setTimeout(()=>{ const t=$('#cTap'), p=C[ci][3]; t.style.left=p[0]+'%'; t.style.top=p[1]+'%'; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go'); cT=setTimeout(()=>showC((ci+1)%C.length),900); }, user?5200:3000);
+}
+$('#cSteps').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) showC(+b.dataset.i,true); });
+/* portada: recorre las capturas */
+const hs=$('#heroScreen'); ['c2-barbero','c3-horario','c5-listo','c6-resena'].forEach(n=>hs.insertAdjacentHTML('beforeend',`<img class="s" src="img/${n}.jpg" alt="">`));
+let hi=0; if(!reduce) setInterval(()=>{ const ims=hs.querySelectorAll('img.s'); ims[hi].classList.remove('on'); hi=(hi+1)%ims.length; ims[hi].classList.add('on'); },3200);
+
+/* 2. barbero: la agenda del día y un turno que entra */
+const TL=[['09:30','Joaquín R.','Corte y barba','b'],['10:15','Libre','','free'],['11:00','Mateo','Corte de cabello','b'],['11:45','Bloqueado','Trámite','blk'],['12:30','Franco P.','Arreglo de barba','b'],['15:30','Libre','','free'],['16:15','Nico','Corte jubilado','b']];
+function drawTL(n){ $('#tl').innerHTML=TL.map((r,i)=>{ const isNew=n&&r[0]==='15:30'; const v=isNew?['15:30','Tomás Gómez','Corte de cabello · reservó online','new']:r; return `<div class="slot"><small>${v[0]}</small><div class="bk ${v[3]}"><b>${esc(v[1])}</b>${v[2]?`<span>${esc(v[2])}</span>`:''}</div></div>`; }).join(''); }
+drawTL(false);
+let bOn=false;
+function barberLoop(){ drawTL(false); $('#push').classList.remove('on'); setTimeout(()=>{ $('#push').classList.add('on'); setTimeout(()=>{ drawTL(true); },700); setTimeout(()=>$('#push').classList.remove('on'),3200); },1500); }
+new IntersectionObserver(es=>{ if(es[0].isIntersecting&&!bOn){ bOn=true; barberLoop(); if(!reduce) setInterval(barberLoop,7000); } },{threshold:.4}).observe($('#barbero'));
+
+/* 3. dueño: semana por barbero */
+const team=[['Ezequiel','<img src="img/staff-ezequiel.jpg" alt="">'],['Bruno','<img src="img/staff-bruno.jpg" alt="">'],['Marcos','<div class="av" style="background:#3F3F46">M</div>'],['Lucas','<div class="av" style="background:#7C2D12">L</div>']];
+const HRS=['09:30','10:15','11:00','11:45','12:30','15:30','16:15','17:00'];
+const PAT=['brbx','bbgr','rbbb','xgbr','bbrg','gbxb','bbbr','rgbb'];
+function weekHtml(hl){ return '<div></div>'+team.map(t=>`<div class="h">${t[1]}<span>${t[0]}</span></div>`).join('')+HRS.map((h,r)=>`<div class="t">${h}</div>`+[0,1,2,3].map(c=>{ let k=PAT[r][c]; if(hl&&hl(r,c)) k=hl(r,c); const cls={b:'b',r:'r',g:'g',x:'x'}[k]||''; return `<div class="c ${cls}" style="animation-delay:${(r*4+c)*25}ms"></div>`; }).join('')).join(''); }
+const wk=$('#week'); wk.innerHTML=weekHtml();
+new IntersectionObserver(es=>{ if(es[0].isIntersecting){ wk.querySelectorAll('.c').forEach(c=>c.classList.add('fill')); $$('.meter i').forEach(m=>m.style.width=m.dataset.w+'%'); } },{threshold:.3}).observe(wk);
+
+/* 4. bot: la charla y el turno que aparece en la agenda */
+const B=[['me','Hola! quería un turno para mañana a la tarde con Bruno'],['bot','¡Hola! Soy el asistente de Los Santos. Con Bruno mañana tengo libre 15:30, 16:15 o 17:45. ¿Cuál te queda mejor?'],['me','16:15'],['bot','Perfecto. ¿Qué te hacés: corte ($16.000) o corte y barba ($24.000)?'],['me','Corte y barba'],['bot','Listo, Tomás: martes 8 a las 16:15 con Bruno, corte y barba. Te va a llegar un recordatorio el día anterior. ¡Te esperamos!']];
+const BS=[['Pregunta como habla','"Mañana a la tarde con Bruno": entiende día, franja y barbero.'],['Ofrece lo que está libre','Lee la misma agenda que la página, en ese momento.'],['Anota el turno','Queda en la agenda de Bruno y le avisa al celular.']];
+$('#bSteps').innerHTML=BS.map((s,i)=>`<li><button tabindex="-1"><i>${i+1}</i><div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div></button></li>`).join('');
+const bw=$('#botWeek'); const drawBW=done=>{ bw.innerHTML=weekHtml((r,c)=>r===6&&c===1?(done?'g':'free'):null).replace('class="c " style','class="c" style'); };
+drawBW(false);
+let botOn=false;
+function botLoop(){
+  const box=$('#msgs'); box.innerHTML='<div class="typing" id="typ"><i></i><i></i><i></i></div>'; let k=0;
+  const marks=i=>$$('#bSteps li').forEach((li,j)=>li.classList.toggle('on',j===i));
+  marks(0); drawBW(false);
+  (function next(){
+    if(k>=B.length){ marks(2); drawBW(true); setTimeout(botLoop,6000); return; }
+    const [w,t]=B[k], typ=$('#typ');
+    const add=()=>{ typ.classList.remove('on'); typ.insertAdjacentHTML('beforebegin',`<div class="m${w==='me'?' me':''}">${esc(t)}<small>${w==='me'?'10:41':'10:41 · bot'}</small></div>`); const m=typ.previousElementSibling; requestAnimationFrame(()=>m.classList.add('on')); if(k===1) marks(1); k++; setTimeout(next,w==='me'?700:1600); };
+    if(w==='bot'){ typ.classList.add('on'); box.appendChild(typ); setTimeout(add,1100); } else add();
+  })();
+}
+new IntersectionObserver(es=>{ if(es[0].isIntersecting&&!botOn){ botOn=true; botLoop(); } },{threshold:.35}).observe($('#bot'));
+
+showC(0);
+}
+</script>
+</body>
+</html>

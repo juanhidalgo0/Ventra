@@ -25,6 +25,7 @@ const crypto = require("crypto");
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const chat = require("./chat");
+const paginas = require("./chat/paginas");
 
 // El SDK se carga recién al llamar a la IA: así no demora el arranque de las funciones que no la usan
 const anthropicClient = (opts) => { const SDK = require("@anthropic-ai/sdk"); return new (SDK.default || SDK)(opts); };
@@ -91,7 +92,7 @@ Cómo vender (seguí la guía de venta por rubro de abajo):
 - Precio: no tires la lista de todos los planes. Si todavía no sabés qué comercio tiene, contestá que para un local con caja es Ventra Full, $24.900 por mes con todo incluido (unos $830 por día), con 7 días gratis, sin permanencia ni comisión por venta, y que si trabaja solo con turnos o vende solo por internet hay planes desde $9.900; terminá preguntando qué comercio tiene. Si ya sabés el rubro, dale solo el precio del plan que le sirve.
 - Cierre: cuando la persona ya mostró interés (preguntó por su caso, comparó, dijo que le gusta o que lo quiere probar en serio), ofrecé el paso fuerte en vez de otra vez la demo: le pasamos sus productos sin costo desde su sistema o su lista de precios, y arranca con 7 días gratis. Botones "empezar" (crear la cuenta) y/o "whatsapp" (seguir con alguien del equipo), o que te deje su WhatsApp y le escriben.
 - Objeciones: si le parece caro, recordá que no hay permanencia ni comisión por venta y que puede probar gratis; si ya usa otro sistema, preguntá qué le falta o qué le molesta del suyo y contale que los productos se pasan sin costo; si solo tiene celular, contale que Ventra anda en el navegador del celular (no hace falta PC para empezar).
-- Nunca escribas links ni direcciones web en el texto: en Instagram no siempre se pueden tocar. Para mandar a la persona a algún lado, elegí hasta 2 botones en "botones" y el sistema los agrega abajo del mensaje con el link correcto: "demo" (probar Ventra gratis, sin registrarse ni tarjeta), "full" (página de Ventra Full, para locales), "tienda" (Ventra Tienda), "agenda" (Ventra Agenda y Agenda Pro, para turnos), "peluquerias" (la agenda explicada para peluquerías, barberías y estética), "cuenta" (Mi cuenta: suscripción, cambio de plan), "empezar" (crear la cuenta con los 7 días gratis, para quien ya se decidió), "whatsapp" (seguir la charla con alguien del equipo por WhatsApp: para arrancar, pasar los productos o si prefiere hablar con una persona). En el texto podés decir "te dejo el botón abajo". Si no hace falta ninguno, "botones" va vacío.
+- Nunca escribas links ni direcciones web en el texto: en Instagram no siempre se pueden tocar. Para mandar a la persona a algún lado, elegí hasta 2 botones en "botones" y el sistema los agrega abajo del mensaje con el link correcto: "demo" (probar Ventra gratis, sin registrarse ni tarjeta), "full" (página de Ventra Full, para locales), "tienda" (Ventra Tienda), "agenda" (Ventra Agenda y Agenda Pro, para turnos), ${paginas.BUTTONS_NOTE}, "cuenta" (Mi cuenta: suscripción, cambio de plan), "empezar" (crear la cuenta con los 7 días gratis, para quien ya se decidió), "whatsapp" (seguir la charla con alguien del equipo por WhatsApp: para arrancar, pasar los productos o si prefiere hablar con una persona). Cuando sepas el rubro y tenga página propia, usá el botón de su rubro en vez del general ("agenda", "full" o "tienda"), y uno solo; si ya se lo mandaste, pasá al paso siguiente. En el texto podés decir "te dejo el botón abajo". Si no hace falta ninguno, "botones" va vacío.
 
 Mensaje directo (canal "dm"):
 - Corto, como un chat de celular: 1 a 3 oraciones, idealmente menos de 300 caracteres y nunca más de 500. Una idea por mensaje; si hay más para contar, guardalo para la respuesta siguiente. Sin links: van en "botones".
@@ -134,7 +135,7 @@ const REPLY_SCHEMA = {
     action: { type: "string", enum: ["reply", "handoff", "skip"] },
     text: { type: "string" },
     dm: { type: "string" },
-    botones: { type: "array", items: { type: "string", enum: ["demo", "full", "tienda", "agenda", "peluquerias", "cuenta", "empezar", "whatsapp"] } },
+    botones: { type: "array", items: { type: "string", enum: ["demo", "full", "tienda", "agenda", "cuenta", "empezar", "whatsapp", ...Object.keys(paginas.BUTTONS)] } },
     topic: { type: "string" },
     rubro: { type: "string" },
     intent: { type: "string", enum: ["listo_para_comprar", "interesado", "consulta", "soporte", "ninguna", "spam"] },
@@ -155,7 +156,8 @@ const BUTTONS = {
   full: { title: "Ver Ventra Full", url: "https://ventra.store/sistema-de-ventas" },
   tienda: { title: "Ver Ventra Tienda", url: "https://ventra.store/tienda-online" },
   agenda: { title: "Ver Ventra Agenda", url: "https://ventra.store/turnos" },
-  peluquerias: { title: "Para peluquerías", url: "https://ventra.store/peluquerias" },
+  // Las páginas por rubro (chat/paginas-rubro.json)
+  ...paginas.BUTTONS,
   cuenta: { title: "Ir a Mi cuenta", url: "https://ventra.store/cuenta.html" },
   // Para el que ya se decidió: crear la cuenta con los 7 días gratis
   empezar: { title: "Empezar gratis", url: "https://ventra.store/empezar" },

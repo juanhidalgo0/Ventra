@@ -1,0 +1,392 @@
+<!doctype html>
+<!-- Se arma con: node firebase/web-src/rubros/generar.js (no editar a mano) -->
+<html lang="es-AR" data-rubro="kiosco" data-page="sistema-kioscos">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.classList.add("js")</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema para kioscos: caja, stock y precios | Ventra</title>
+<meta name="description" content="Sistema para kioscos con caja, stock y fiado: le sacás una foto a la boleta y se actualizan los precios. $24.900 por mes, con 7 días gratis.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#08362A">
+<link rel="canonical" href="https://ventra.store/sistema-de-ventas/kioscos">
+<link rel="alternate" hreflang="es-AR" href="https://ventra.store/sistema-de-ventas/kioscos">
+<link rel="alternate" hreflang="x-default" href="https://ventra.store/sistema-de-ventas/kioscos">
+<meta property="og:site_name" content="Ventra">
+<meta property="og:title" content="La boleta entra por foto. Los precios, al día.">
+<meta property="og:description" content="El sistema para kioscos que suma el stock y actualiza los precios con una foto. Caja, fiado y cierre en el mismo lugar.">
+<meta property="og:image" content="https://ventra.store/og/sistema-kioscos.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://ventra.store/sistema-de-ventas/kioscos">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="La boleta entra por foto. Los precios, al día.">
+<meta name="twitter:description" content="El sistema para kioscos que suma el stock y actualiza los precios con una foto. Caja, fiado y cierre en el mismo lugar.">
+<meta name="twitter:image" content="https://ventra.store/og/sistema-kioscos.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/ventra-icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ventra.store/#org","name":"Ventra","url":"https://ventra.store/","logo":"https://ventra.store/ventra-logo.png"},{"@type":"WebPage","@id":"https://ventra.store/sistema-de-ventas/kioscos#page","url":"https://ventra.store/sistema-de-ventas/kioscos","name":"Sistema para kioscos: caja, stock y precios | Ventra","description":"Sistema para kioscos con caja, stock y fiado: le sacás una foto a la boleta y se actualizan los precios. $24.900 por mes, con 7 días gratis.","inLanguage":"es-AR","isPartOf":{"@type":"WebSite","name":"Ventra","url":"https://ventra.store/"},"about":{"@id":"https://ventra.store/sistema-de-ventas/kioscos#app"},"breadcrumb":{"@id":"https://ventra.store/sistema-de-ventas/kioscos#breadcrumb"}},{"@type":"BreadcrumbList","@id":"https://ventra.store/sistema-de-ventas/kioscos#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Ventra","item":"https://ventra.store/"},{"@type":"ListItem","position":2,"name":"Sistema de ventas","item":"https://ventra.store/sistema-de-ventas"},{"@type":"ListItem","position":3,"name":"Kioscos","item":"https://ventra.store/sistema-de-ventas/kioscos"}]},{"@type":"SoftwareApplication","@id":"https://ventra.store/sistema-de-ventas/kioscos#app","name":"Ventra Full","url":"https://ventra.store/sistema-de-ventas/kioscos","applicationCategory":"BusinessApplication","applicationSubCategory":"Sistema de ventas y stock","operatingSystem":"Windows, Web, Android, iOS","inLanguage":"es-AR","description":"Sistema para kioscos y maxikioscos: caja con lector de código de barras, stock, fiado, vencimientos y cierre de caja. La boleta del proveedor se carga con una foto y actualiza costos y precios. Funciona sin internet y sin límite de cajas.","image":"https://ventra.store/og/sistema-kioscos.jpg","publisher":{"@id":"https://ventra.store/#org"},"offers":[{"@type":"Offer","name":"Ventra Full","price":"24900","priceCurrency":"ARS","url":"https://ventra.store/sistema-de-ventas/kioscos#plan","availability":"https://schema.org/InStock"}]},{"@type":"FAQPage","@id":"https://ventra.store/sistema-de-ventas/kioscos#faq","mainEntity":[{"@type":"Question","name":"¿Funciona si se corta internet?","acceptedAnswer":{"@type":"Answer","text":"Sí. En la computadora del kiosco, Ventra sigue vendiendo sin internet. Cuando vuelve, se pone al día solo y lo ves desde el celular."}},{"@type":"Question","name":"¿Tengo que cargar todos los productos a mano?","acceptedAnswer":{"@type":"Answer","text":"No. Podés arrancar con una lista de los productos más vendidos en kioscos, ya con nombre y código: vos ponés los precios. Si tenés un Excel o una lista, mandala y te la cargamos gratis. Y el producto que falte se agrega al escanearlo."}},{"@type":"Question","name":"¿Qué necesito para usarlo?","acceptedAnswer":{"@type":"Answer","text":"Una computadora con Windows y un lector de código de barras común, de los que se enchufan. La impresora de tickets es opcional. También podés vender desde el celular."}},{"@type":"Question","name":"¿Cómo es lo de la foto de la boleta?","acceptedAnswer":{"@type":"Answer","text":"Le sacás una foto desde el celular o la mandás por WhatsApp. Ventra lee los productos, las cantidades y los costos; vos revisás y confirmás. Están incluidas 60 boletas por mes."}},{"@type":"Question","name":"¿Puedo anotar el fiado?","acceptedAnswer":{"@type":"Answer","text":"Sí. Cada cliente tiene su cuenta, con un límite si querés. Ves cuánto te debe cada uno, qué se llevó y cuándo pagó."}},{"@type":"Question","name":"¿Sirve para controlar la caja con empleados?","acceptedAnswer":{"@type":"Answer","text":"Sí. Cada uno entra con su usuario, la caja se cierra con su diferencia y ves lo que se anuló o se sacó de un ticket. Si querés, el empleado cuenta la plata sin ver cuánto tendría que haber."}},{"@type":"Question","name":"¿Puedo hacer facturas?","acceptedAnswer":{"@type":"Answer","text":"Sí, con ARCA (la ex AFIP): A, B y C desde la misma caja, cuando el cliente la pide o siempre."}},{"@type":"Question","name":"¿Cuál es el mejor sistema para un kiosco?","acceptedAnswer":{"@type":"Answer","text":"El que te mantiene los precios al día sin que te sientes a remarcar, anda aunque se corte internet y no te cobra por cada caja. Ventra Full hace las tres cosas por $24.900 por mes, y lo probás 7 días gratis."}},{"@type":"Question","name":"¿Hay contrato o permanencia?","acceptedAnswer":{"@type":"Answer","text":"No. Los primeros 7 días son gratis. Después pagás mes a mes con Mercado Pago y te das de baja cuando quieras desde Mi cuenta."}}]}]}</script>
+<link rel="stylesheet" href="/landing.css?v=5">
+<link rel="stylesheet" href="/estilo.css?v=7">
+<link rel="stylesheet" href="/rubros/rubros.css?v=280c5b">
+<style>
+body.r{ --ac:#FFC72C; --ac-ink:#7A5300; --ac-50:#FFF6DA; --dk:#1B1A14; --rojo:#C0281C; }
+.r-kw::before{ content:''; width:26px; height:18px; border-radius:3px; background:var(--ac); box-shadow:inset 0 -5px 0 #fff, 0 0 0 1px rgba(27,26,20,.25); }
+/* Etiqueta de góndola */
+.k-et{ position:relative; display:grid; gap:0; padding:7px 10px 8px; border-radius:5px; background:#fff; color:#1B1A14; border-top:7px solid var(--ac); box-shadow:0 3px 8px -3px rgba(27,26,20,.4); line-height:1.2; }
+.k-et span{ font-size:13px; font-weight:550; white-space:nowrap; } .k-et b{ font-size:21px; font-weight:800; letter-spacing:-.04em; }
+.k-prod{ display:block; flex:none; }
+/* Escena: la góndola entera */
+.k-escena{ position:relative; height:640px; }
+.k-gondola{ isolation:isolate; position:absolute; inset:0 -60px 0 0; border-radius:36px; overflow:hidden; background:var(--ac); padding-top:30px; display:flex; flex-direction:column; }
+.k-fila{ flex:1; display:flex; align-items:flex-end; gap:14px; padding:0 22px; min-height:0; } .k-fila .k-prod{ height:132px; width:auto; }
+.k-tab{ position:relative; z-index:1; display:flex; gap:34px; height:54px; padding:8px 22px 0; background:linear-gradient(#fff,#F3EBD2 14px,#E3B01A 15px,#E8B524); } .k-tab .k-et{ height:56px; border-top-width:5px; padding:4px 9px; } .k-tab .k-et b{ font-size:19px; } .k-tab .k-et span{ font-size:13px; }
+.k-escena .r-fono{ position:absolute; right:26px; top:34px; width:284px; }
+.k-escena .r-aviso{ position:absolute; left:-30px; bottom:52px; }
+/* ¿Te suena? */
+.k-suena{ padding-top:20px !important; }
+.k-estan{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:end; padding:0 20px 0; position:relative; gap:20px; }
+.k-estan::before{ content:''; position:absolute; left:0; right:0; top:150px; height:20px; border-radius:4px; background:#E6ECE8; box-shadow:0 14px 18px -12px rgba(27,26,20,.35); }
+.k-ex{ display:flex; flex-direction:column; align-items:flex-start; position:relative; } .k-ex .k-et{ margin-top:8px; width:100%; padding:12px 16px 14px; } .k-ex .k-et span{ font-size:15px; } .k-ex .k-et b{ font-size:44px; line-height:1.05; } .k-ex i{ font-style:normal; font-size:15px; color:var(--ink-2); margin-top:4px; } .k-ex em{ font-style:normal; font-weight:750; font-size:19px; letter-spacing:-.02em; margin-top:10px; padding-top:10px; border-top:1px dashed #D5D2C6; }
+.k-et.mal em{ color:var(--rojo); } .k-et.mal{ border-top-color:var(--rojo); } .k-et.masomenos em{ color:var(--ac-ink); } .k-et.bien em{ color:var(--green-dk); } .k-et.bien{ border-top-color:var(--green); }
+/* La pieza */
+.k-pieza{ background:var(--ac); }
+.k-pieza .r-cab p, .k-pieza .r-tras span{ color:#3B3212; }
+.k-foto{ display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr); border-radius:28px; overflow:hidden; background:#fff; box-shadow:0 30px 60px -36px rgba(80,56,0,.6); }
+.k-visor{ position:relative; background:#23211A; padding:44px 40px 108px; display:grid; place-items:center; overflow:hidden; }
+.k-papel{ position:relative; width:100%; max-width:350px; background:#FDFCF6; padding:22px 20px; transform:rotate(-2deg); color:#24221B; overflow:hidden; font-size:15px; }
+.k-pcab{ border-bottom:2px solid #24221B; padding-bottom:10px; margin-bottom:8px; font-size:14px; } .k-pcab b{ display:block; font-size:16px; font-weight:800; letter-spacing:-.02em; }
+.k-papel table{ width:100%; border-collapse:collapse; } .k-papel th{ text-align:left; font-size:13px; font-weight:600; padding:4px 0; } .k-papel td{ padding:9px 0; border-top:1px solid #E4E0D2; } .k-papel td:first-child, .k-papel th:first-child{ width:44px; } .k-papel td:last-child, .k-papel th:last-child{ text-align:right; } .k-papel tfoot td{ font-weight:800; border-top:2px solid #24221B; }
+.k-papel tbody tr{ transition:background .3s; } .k-papel tbody tr.lee{ background:#FFE89A; }
+.k-luz{ position:absolute; left:0; right:0; top:-60px; height:60px; background:linear-gradient(rgba(255,199,44,0),rgba(255,199,44,.75)); border-bottom:3px solid #F0A900; opacity:0; } .k-luz.va{ opacity:1; animation:kLuz 2.6s linear forwards; } @keyframes kLuz{ to{ top:100%; } }
+.k-visor.flash::after{ content:''; position:absolute; inset:0; background:#fff; animation:kFlash .5s forwards; } @keyframes kFlash{ to{ opacity:0; } }
+.k-esq{ position:absolute; width:34px; height:34px; border:4px solid #fff; } .e1{ left:22px; top:22px; border-right:0; border-bottom:0; } .e2{ right:22px; top:22px; border-left:0; border-bottom:0; } .e3{ left:22px; bottom:92px; border-right:0; border-top:0; } .e4{ right:22px; bottom:92px; border-left:0; border-top:0; }
+.k-disp{ position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; align-items:center; gap:14px; color:#fff; font-weight:650; font-size:17px; height:60px; padding:0 8px; white-space:nowrap; } .k-disp i{ width:54px; height:54px; border-radius:50%; border:4px solid #fff; box-shadow:inset 0 0 0 4px #23211A; background:#fff; transition:background .2s; } .k-disp:hover i{ background:var(--ac); }
+.k-lista{ padding:32px 34px; display:flex; flex-direction:column; min-width:0; }
+.k-gana label{ display:flex; justify-content:space-between; align-items:baseline; font-size:17px; font-weight:650; } .k-gana output{ font-size:30px; font-weight:800; letter-spacing:-.04em; } .k-gana input{ width:100%; height:34px; accent-color:var(--green); cursor:pointer; }
+.k-res{ width:100%; border-collapse:collapse; margin:16px 0 20px; font-size:16px; } .k-res th{ text-align:left; font-size:14px; font-weight:550; color:var(--ink-2); padding:0 0 8px; } .k-res td{ padding:13px 8px 13px 0; border-top:1px solid var(--line); vertical-align:top; } .k-res td:first-child{ font-weight:650; } .k-res th:last-child, .k-res td:last-child{ text-align:right; padding-right:0; } .k-res s{ color:var(--ink-3); margin-right:4px; } .k-res small{ margin-left:6px; font-size:14px; color:var(--rojo); font-weight:650; white-space:nowrap; } .k-res .pn{ display:inline-block; padding:2px 8px; border-radius:5px; background:var(--ac); font-size:18px; font-weight:800; letter-spacing:-.03em; }
+.k-res tbody tr{ transition:opacity .3s; } .k-res tbody tr.falta td:not(:first-child){ opacity:0; } .k-res tbody tr.falta td:first-child{ opacity:.4; } .k-res tbody tr.llega td{ animation:kLlega .5s var(--ease); } @keyframes kLlega{ from{ opacity:0; transform:translateX(-26px); } }
+.k-pie{ margin-top:auto; padding-top:18px; border-top:2px solid var(--ink); font-size:18px; } .k-pie b{ font-size:26px; font-weight:800; letter-spacing:-.04em; white-space:nowrap; }
+/* Los estantes del día */
+.k-estante{ margin-bottom:64px; } .k-estante:last-child{ margin-bottom:0; }
+.k-cartas{ display:grid; gap:20px; padding:0 24px; align-items:end; } .k-cartas.n2{ grid-template-columns:1fr 1fr; } .k-cartas.n3{ grid-template-columns:repeat(3,1fr); } .k-cartas.n2:has(.ancha:first-child){ grid-template-columns:1.35fr 1fr; } .k-cartas.n2:has(.ancha:last-child){ grid-template-columns:1fr 1.35fr; }
+.k-carta{ border:1px solid var(--line); border-bottom:0; border-radius:18px 18px 0 0; background:#fff; padding:26px 26px 30px; align-self:stretch; display:flex; flex-direction:column; } .k-dib{ min-height:138px; display:flex; align-items:center; margin-bottom:22px; } .k-dib > *{ width:100%; } .k-carta h3{ font-size:24px; line-height:1.1; margin-bottom:8px; } .k-carta p{ font-size:16.5px; } .k-carta > p{ color:var(--ink-2); }
+.k-carta.negra{ background:var(--dk); color:#fff; border-color:var(--dk); } .k-carta.negra > p{ color:rgba(255,255,255,.76); }
+.k-tabla{ height:54px; border-radius:6px; background:linear-gradient(#FFD966,#FFC72C 18%,#F2B510); box-shadow:0 18px 22px -14px rgba(120,84,0,.5); padding:0 24px; } .k-tabla span{ display:inline-block; margin-top:9px; padding:8px 18px; border-radius:5px; background:#fff; font-size:18px; font-weight:800; letter-spacing:-.025em; box-shadow:0 2px 5px rgba(27,26,20,.25); }
+.k-mini{ display:flex; align-items:flex-end; gap:16px; } .k-mini .k-prod{ height:120px; width:auto; }
+.k-venc p{ display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:16px; } .k-venc p:last-child{ border:0; } .k-venc span{ color:var(--ink-2); } .k-venc .u{ color:#fff; background:var(--rojo); padding:1px 10px; border-radius:6px; font-weight:650; }
+.k-cod{ position:relative; } .k-cod svg{ display:block; max-width:100%; height:92px; } .k-cod i{ position:absolute; left:-8px; top:44px; width:200px; max-width:100%; height:4px; border-radius:2px; background:#E5261A; box-shadow:0 0 14px 2px rgba(229,38,26,.6); }
+.k-sin{ display:flex; align-items:center; gap:24px; color:var(--ac); } .k-sin svg{ flex:none; } .k-sin b{ color:#fff; font-size:26px; font-weight:800; letter-spacing:-.04em; line-height:1.15; }
+.k-fia p{ display:grid; font-size:17px; gap:2px; } .k-fia span{ color:var(--ink-2); } .k-fia > i{ display:block; height:14px; border-radius:7px; background:var(--sand); margin-top:12px; overflow:hidden; } .k-fia i i{ display:block; height:100%; background:var(--ac); }
+.k-cie p{ display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed #CFCBBB; font-size:17px; } .k-cie .d{ border:0; color:var(--rojo); font-size:22px; font-weight:700; }
+.k-wa{ background:#E6EFE3; border-radius:16px; padding:20px; display:grid; gap:10px; } .k-wa p{ justify-self:start; max-width:86%; background:#fff; border-radius:12px; padding:10px 14px; } .k-wa .yo{ justify-self:end; background:#D5F5C9; }
+.k-cuenta{ padding-top:0 !important; }
+.k-ver{ background:var(--ac-50); overflow:hidden; }
+.k-pant{ position:relative; margin-top:52px; padding-right:196px; } .k-moni{ border-radius:20px; padding:12px; background:#15171A; box-shadow:0 40px 70px -40px rgba(27,26,20,.7); } .k-moni img{ width:100%; border-radius:10px; } .k-pant .r-fono{ position:absolute; right:0; bottom:-30px; width:250px; }
+.k-ver .r-fino{ margin-top:56px; }
+@media (max-width:1240px){ .k-gondola{ right:-20px; } .k-escena .r-fono{ right:8px; } }
+@media (max-width:980px){
+  .k-escena{ max-width:600px; } .k-gondola{ right:0; } .k-escena .r-aviso{ left:12px; }
+  .k-foto{ grid-template-columns:minmax(0,1fr); }
+  .k-cartas, .k-cartas.n2, .k-cartas.n3, .k-cartas.n2:has(.ancha:first-child), .k-cartas.n2:has(.ancha:last-child){ grid-template-columns:minmax(0,1fr); gap:14px; padding:0 12px; } .k-carta{ border-radius:18px; border-bottom:1px solid var(--line); } .k-carta:last-child{ border-radius:18px 18px 0 0; border-bottom:0; } .k-dib{ min-height:0; }
+}
+@media (max-width:800px){
+  .k-estan{ grid-template-columns:1fr 1fr; padding:0; gap:28px 12px; } .k-estan::before{ display:none; } .k-ex{ justify-content:flex-end; } .k-ex .k-prod{ height:104px; width:auto; } .k-ex .k-et{ margin-top:0; padding:10px 12px 12px; } .k-ex .k-et b{ font-size:34px; } .k-ex em{ font-size:17px; }
+  .k-mini{ gap:8px; justify-content:space-between; } .k-mini .k-prod{ height:88px; }
+  .k-visor{ padding:34px 24px 104px; } .e1{ left:12px; top:14px; } .e2{ right:12px; top:14px; } .e3{ left:12px; } .e4{ right:12px; }
+  .k-lista{ padding:26px 18px; }
+  /* La tabla, en renglones */
+  .k-res thead{ display:none; } .k-res, .k-res tbody{ display:block; } .k-res tr{ display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:12px 0; border-top:1px solid var(--line); } .k-res td{ border:0; padding:0; } .k-res td:nth-child(2){ grid-column:1; grid-row:2; font-size:15px; color:var(--ink-2); } .k-res td:nth-child(2)::before{ content:'Stock '; } .k-res td:nth-child(3){ grid-column:1; grid-row:3; font-size:15px; color:var(--ink-2); } .k-res td:nth-child(3)::before{ content:'Costo '; } .k-res td:nth-child(4){ grid-column:2; grid-row:1 / span 3; align-self:center; } .k-res td:nth-child(4) s{ display:block; margin:0; } .k-res .pn{ font-size:21px; }
+  .k-pant{ padding:0 0 90px; margin-top:36px; } .k-pant .r-fono{ width:172px; padding:6px; border-radius:28px; right:8px; bottom:0; } .k-pant .r-fono img{ border-radius:22px; } .k-moni{ padding:7px; border-radius:14px; }
+  .k-ver .r-fino{ margin-top:36px; }
+}
+@media (max-width:560px){
+  .k-escena{ height:500px; } .k-escena .r-fono{ width:228px; right:14px; top:26px; } .k-fila .k-prod{ height:98px; } .k-fila{ padding:0 14px; gap:8px; } .k-tab{ padding-left:14px; gap:14px; } .k-escena .r-aviso{ left:-4px; bottom:20px; }
+}
+</style>
+<script>try{if(localStorage.getItem('ventra_cliente'))document.documentElement.classList.add('es-cliente')}catch(e){}</script>
+<script src="/medicion.js?v=3"></script>
+</head>
+<body class="r">
+
+<header class="topbar" id="topbar">
+  <div class="shell tin">
+    <a href="/" class="brand" aria-label="Ventra, inicio"><img src="/ventra-logo.png" alt="" width="36" height="36">Ventra</a>
+    <nav class="menu" aria-label="Principal">
+      <details>
+        <summary>Soluciones <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="drop">
+          <a href="/sistema-de-ventas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6"/></svg></span><b>Sistema de ventas</b><small>Caja, stock y cuentas corrientes para tu local</small></a>
+          <a href="/tienda-online"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg></span><b>Tienda online</b><small>Pedidos por WhatsApp, sin comisión</small></a>
+          <a href="/turnos"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><b>Agenda de turnos</b><small>Reservas online con recordatorio</small></a>
+          <a href="/#whatsapp"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></span><b>Ventra por WhatsApp</b><small>Tu negocio te contesta desde el celular</small></a>
+        </div>
+      </details>
+      <details>
+        <summary>Por tipo de negocio <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="drop">
+          <a href="/sistema-de-ventas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM3 9l2-5h14l2 5"/></svg></span><b>Kioscos y almacenes</b><small>Caja rápida con lector y stock al día</small></a>
+          <a href="/sistema-de-ventas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 20h18z"/><circle cx="10" cy="14" r="1"/><circle cx="14" cy="16" r="1"/></svg></span><b>Gastronomía</b><small>Pizzerías, rotiserías y hamburgueserías</small></a>
+          <a href="/tienda-online"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3a4 4 0 0 1-8 0z"/></svg></span><b>Ropa y emprendimientos</b><small>Tu tienda con link propio</small></a>
+          <a href="/peluquerias"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M14.5 9.5 20 4M8.1 15.9l3.4-3.4"/></svg></span><b>Peluquerías y barberías</b><small>Turnos online y recordatorios</small></a>
+          <a href="/nutricionistas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-8 0-3 2-5 4.5-5 1.5 0 2.5.7 3.5.7S14 8 15.5 8C18 8 20 10 20 13c0 4-3 8-8 8z"/><path d="M12 8.7V5c0-1 1-2 3-2"/></svg></span><b>Nutricionistas</b><small>Pacientes, planes y turnos</small></a>
+          <a href="/turnos"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><b>Consultorios, estética y clases</b><small>Agenda con reservas online</small></a>
+        </div>
+      </details>
+      <a href="#plan">Precios</a>
+      <a href="/#clientes">Clientes</a>
+      <a href="#preguntas">Preguntas</a>
+    </nav>
+    <div class="acts">
+      <div id="authArea" class="auth-area"></div>
+      <a href="https://web.ventra.store" data-track="open_nav" class="btn btn-sm btn-ghost open-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg><span class="ob-l">Abrir mi Ventra</span><span class="ob-s">Entrar</span></a>
+      <a href="/empezar?need=local" data-start data-track="start_nav" class="btn btn-sm">Empezar</a>
+      <button class="burger" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Abrir menú"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path class="b1" d="M4 7h16"/><path class="b2" d="M4 12h16"/><path class="b3" d="M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<nav class="mnav" id="mnav" aria-label="Menú">
+  <div class="mn-scroll">
+    <div class="mn-open"><a href="https://web.ventra.store" data-track="open_menu" class="btn btn-ghost"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>Abrir mi Ventra</a><small>¿Ya sos cliente? Entrá a tu caja, tienda o agenda</small></div>
+    <a class="mn-l" href="/sistema-de-ventas">Sistema de ventas<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    <a class="mn-l" href="/tienda-online">Tienda online<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    <a class="mn-l" href="/turnos">Agenda de turnos<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    <details class="mn-rub">
+      <summary>Para tu rubro<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="rl">
+        <a href="/sistema-de-ventas">Kioscos y almacenes</a>
+        <a href="/sistema-de-ventas">Gastronomía</a>
+        <a href="/tienda-online">Ropa</a>
+        <a href="/peluquerias">Peluquerías</a>
+        <a href="/nutricionistas">Nutricionistas</a>
+        <a href="/turnos">Consultorios y clases</a>
+      </div>
+    </details>
+    <a class="mn-l" href="#plan">Precios</a>
+    <a class="mn-l" href="#preguntas">Preguntas frecuentes</a>
+  </div>
+  <div class="mn-foot">
+    <a href="https://app.ventra.store" target="_blank" rel="noopener" class="btn btn-ghost"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Probar la demo gratis</a>
+    <p class="mn-cli"><span class="mn-q">Pagos y plan:</span><span id="authAreaMobile" class="auth-area"></span></p>
+  </div>
+</nav>
+
+<main>
+<section class="r-hero">
+  <div class="shell">
+    <nav class="r-migas" aria-label="Estás en"><a href="/">Ventra</a><span aria-hidden="true">/</span><a href="/sistema-de-ventas">Sistema de ventas</a><span aria-hidden="true">/</span>Kioscos</nav>
+    <div class="r-hero-in">
+      <div>
+        <h1><span class="r-kw">Sistema para kioscos y maxikioscos</span> La boleta entra por foto. Los precios, al día.</h1>
+        <p class="r-lead">Le sacás una foto y Ventra suma el stock, anota lo que subió y te deja el precio nuevo con tu ganancia. Vos mirás y confirmás.</p>
+        <div class="r-cta"><a href="/empezar?need=local" data-start data-track="start_hero" class="btn">Probalo 7 días gratis <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a href="https://app.ventra.store" target="_blank" rel="noopener" data-track="demo" class="btn btn-ghost">Ver la demo</a></div>
+        <ul class="r-datos"><li><b>$24.900</b><span>por mes, con todas tus cajas</span></li><li><b>Sin internet</b><span>también vende</span></li><li><b>7 días</b><span>gratis y sin permanencia</span></li></ul>
+      </div>
+      <div class="k-escena">
+        <div class="k-gondola" aria-hidden="true">
+          <div class="k-fila"><svg class="k-prod" viewBox="0 0 128 150" width="128" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#5A1F17"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#C8321F"/><rect x="10" y="74" width="44" height="40" fill="#C8321F"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g><g transform="translate(64 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#5A1F17"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#C8321F"/><rect x="10" y="74" width="44" height="40" fill="#C8321F"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g></svg><svg class="k-prod" viewBox="0 0 128 150" width="128" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="8" y="68" width="48" height="80" rx="7" fill="#1F6FB2"/><rect x="13" y="62" width="38" height="8" rx="3" fill="#C9D0D6"/><path d="M8 98h48v26H8z" fill="#fff"/></g><g transform="translate(64 0)"><rect x="8" y="68" width="48" height="80" rx="7" fill="#1F6FB2"/><rect x="13" y="62" width="38" height="8" rx="3" fill="#C9D0D6"/><path d="M8 98h48v26H8z" fill="#fff"/></g></svg><svg class="k-prod" viewBox="0 0 128 150" width="128" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#1E7A4C"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#F2F2EA"/><rect x="10" y="74" width="44" height="40" fill="#F2F2EA"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g><g transform="translate(64 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#1E7A4C"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#F2F2EA"/><rect x="10" y="74" width="44" height="40" fill="#F2F2EA"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g></svg><svg class="k-prod" viewBox="0 0 128 150" width="128" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="8" y="68" width="48" height="80" rx="7" fill="#E06A1B"/><rect x="13" y="62" width="38" height="8" rx="3" fill="#C9D0D6"/><path d="M8 98h48v26H8z" fill="#fff"/></g><g transform="translate(64 0)"><rect x="8" y="68" width="48" height="80" rx="7" fill="#E06A1B"/><rect x="13" y="62" width="38" height="8" rx="3" fill="#C9D0D6"/><path d="M8 98h48v26H8z" fill="#fff"/></g></svg><svg class="k-prod" viewBox="0 0 128 150" width="128" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#6FB6D9"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#1F5E9A"/><rect x="10" y="74" width="44" height="40" fill="#1F5E9A"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g><g transform="translate(64 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#6FB6D9"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#1F5E9A"/><rect x="10" y="74" width="44" height="40" fill="#1F5E9A"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g></svg></div>
+          <div class="k-tab"><div class="k-et "><span>Gaseosa cola</span><b class="num">$3.650</b></div><div class="k-et "><span>Cerveza lata</span><b class="num">$2.100</b></div><div class="k-et "><span>Lima limón</span><b class="num">$3.500</b></div><div class="k-et "><span>Naranja lata</span><b class="num">$1.900</b></div></div>
+          <div class="k-fila"><svg class="k-prod" viewBox="0 0 176 150" width="176" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M6 52l6-8h64l6 8-4 46 6 50H4l6-50z" fill="#C8321F"/><path d="M6 52h76M4 140h80" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" opacity=".7"/><ellipse cx="44" cy="96" rx="26" ry="22" fill="#F7C948"/></g><g transform="translate(88 0)"><path d="M6 52l6-8h64l6 8-4 46 6 50H4l6-50z" fill="#C8321F"/><path d="M6 52h76M4 140h80" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" opacity=".7"/><ellipse cx="44" cy="96" rx="26" ry="22" fill="#F7C948"/></g></svg><svg class="k-prod" viewBox="0 0 140 150" width="140" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="4" y="56" width="62" height="92" rx="6" fill="#1E7A4C"/><rect x="4" y="56" width="62" height="26" rx="6" fill="#14532F"/><circle cx="35" cy="112" r="17" fill="#fff" opacity=".9"/></g><g transform="translate(70 0)"><rect x="4" y="56" width="62" height="92" rx="6" fill="#1E7A4C"/><rect x="4" y="56" width="62" height="26" rx="6" fill="#14532F"/><circle cx="35" cy="112" r="17" fill="#fff" opacity=".9"/></g></svg><svg class="k-prod" viewBox="0 0 176 150" width="176" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M6 52l6-8h64l6 8-4 46 6 50H4l6-50z" fill="#E9A100"/><path d="M6 52h76M4 140h80" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" opacity=".7"/><ellipse cx="44" cy="96" rx="26" ry="22" fill="#fff"/></g><g transform="translate(88 0)"><path d="M6 52l6-8h64l6 8-4 46 6 50H4l6-50z" fill="#E9A100"/><path d="M6 52h76M4 140h80" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" opacity=".7"/><ellipse cx="44" cy="96" rx="26" ry="22" fill="#fff"/></g></svg><svg class="k-prod" viewBox="0 0 140 150" width="140" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="4" y="56" width="62" height="92" rx="6" fill="#7A3E9D"/><rect x="4" y="56" width="62" height="26" rx="6" fill="#54276F"/><circle cx="35" cy="112" r="17" fill="#fff" opacity=".9"/></g><g transform="translate(70 0)"><rect x="4" y="56" width="62" height="92" rx="6" fill="#7A3E9D"/><rect x="4" y="56" width="62" height="26" rx="6" fill="#54276F"/><circle cx="35" cy="112" r="17" fill="#fff" opacity=".9"/></g></svg></div>
+          <div class="k-tab"><div class="k-et "><span>Papas fritas</span><b class="num">$1.950</b></div><div class="k-et "><span>Yerba 500 g</span><b class="num">$4.550</b></div><div class="k-et "><span>Palitos</span><b class="num">$1.600</b></div><div class="k-et "><span>Galletitas</span><b class="num">$2.550</b></div></div>
+          <div class="k-fila"><svg class="k-prod" viewBox="0 0 176 150" width="176" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M4 118l8-6h64l8 6-6 14 6 14H4l6-14z" fill="#2B2118"/><circle cx="44" cy="130" r="13" fill="#B98246"/></g><g transform="translate(88 0)"><path d="M4 118l8-6h64l8 6-6 14 6 14H4l6-14z" fill="#2B2118"/><circle cx="44" cy="130" r="13" fill="#B98246"/></g></svg><svg class="k-prod" viewBox="0 0 92 150" width="92" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="4" y="88" width="84" height="60" rx="4" fill="#1F6FB2"/><path d="M4 106h84" stroke="#fff" stroke-width="10"/><rect x="18" y="120" width="40" height="8" rx="4" fill="#fff" opacity=".85"/></g></svg><svg class="k-prod" viewBox="0 0 176 150" width="176" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M4 118l8-6h64l8 6-6 14 6 14H4l6-14z" fill="#F2F2EA"/><circle cx="44" cy="130" r="13" fill="#C8321F"/></g><g transform="translate(88 0)"><path d="M4 118l8-6h64l8 6-6 14 6 14H4l6-14z" fill="#F2F2EA"/><circle cx="44" cy="130" r="13" fill="#C8321F"/></g></svg><svg class="k-prod" viewBox="0 0 92 150" width="92" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="4" y="88" width="84" height="60" rx="4" fill="#C8321F"/><path d="M4 106h84" stroke="#F7C948" stroke-width="10"/><rect x="18" y="120" width="40" height="8" rx="4" fill="#fff" opacity=".85"/></g></svg></div>
+          <div class="k-tab"><div class="k-et "><span>Alfajor triple</span><b class="num">$1.250</b></div><div class="k-et "><span>Chicles</span><b class="num">$500</b></div><div class="k-et "><span>Alfajor blanco</span><b class="num">$1.250</b></div></div>
+        </div>
+        <div class="r-fono "><img src="/rubros/img/kiosco-inicio.webp" width="560" height="1154" alt="La app de Ventra en el celular del dueño: ganancia de hoy, ventas y stock bajo" fetchpriority="high" decoding="async"></div>
+        <div class="r-aviso a1"><img src="/ventra-icon-192.png" alt="" width="38" height="38"><b>La boleta ya está</b><span>78 unidades y 5 precios nuevos</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="k-suena">
+  <div class="shell">
+    <div class="r-cab rv"><h2>El alfajor lo vendés a $850. Ayer te lo cobraron $860.</h2><p>No es que vendas poco. Es que nadie se sienta un martes a la noche a remarcar cuarenta precios.</p></div>
+    <div class="k-estan" role="img" aria-label="Cuatro productos en el estante: dos se venden por menos de lo que costaron">
+      <div class="k-ex"><svg class="k-prod" viewBox="0 0 176 150" width="176" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M4 118l8-6h64l8 6-6 14 6 14H4l6-14z" fill="#2B2118"/><circle cx="44" cy="130" r="13" fill="#B98246"/></g><g transform="translate(88 0)"><path d="M4 118l8-6h64l8 6-6 14 6 14H4l6-14z" fill="#2B2118"/><circle cx="44" cy="130" r="13" fill="#B98246"/></g></svg><div class="k-et mal"><span>Alfajor triple</span><b class="num">$850</b><i>Te costó $860</i><em>Perdés $10</em></div></div>
+      <div class="k-ex"><svg class="k-prod" viewBox="0 0 128 150" width="128" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#5A1F17"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#C8321F"/><rect x="10" y="74" width="44" height="40" fill="#C8321F"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g><g transform="translate(64 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#5A1F17"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#C8321F"/><rect x="10" y="74" width="44" height="40" fill="#C8321F"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g></svg><div class="k-et mal"><span>Gaseosa cola</span><b class="num">$2.550</b><i>Te costó $2.590</i><em>Perdés $40</em></div></div>
+      <div class="k-ex"><svg class="k-prod" viewBox="0 0 176 150" width="176" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M6 52l6-8h64l6 8-4 46 6 50H4l6-50z" fill="#C8321F"/><path d="M6 52h76M4 140h80" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" opacity=".7"/><ellipse cx="44" cy="96" rx="26" ry="22" fill="#F7C948"/></g><g transform="translate(88 0)"><path d="M6 52l6-8h64l6 8-4 46 6 50H4l6-50z" fill="#C8321F"/><path d="M6 52h76M4 140h80" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" opacity=".7"/><ellipse cx="44" cy="96" rx="26" ry="22" fill="#F7C948"/></g></svg><div class="k-et masomenos"><span>Papas fritas</span><b class="num">$1.450</b><i>Te costó $1.380</i><em>Ganás $70</em></div></div>
+      <div class="k-ex"><svg class="k-prod" viewBox="0 0 140 150" width="140" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="4" y="56" width="62" height="92" rx="6" fill="#1E7A4C"/><rect x="4" y="56" width="62" height="26" rx="6" fill="#14532F"/><circle cx="35" cy="112" r="17" fill="#fff" opacity=".9"/></g><g transform="translate(70 0)"><rect x="4" y="56" width="62" height="92" rx="6" fill="#1E7A4C"/><rect x="4" y="56" width="62" height="26" rx="6" fill="#14532F"/><circle cx="35" cy="112" r="17" fill="#fff" opacity=".9"/></g></svg><div class="k-et bien"><span>Yerba 500 g</span><b class="num">$4.550</b><i>Te costó $3.250</i><em>Ganás $1.300</em></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="k-pieza" id="boleta">
+  <div class="shell">
+    <div class="r-cab rv"><h2>Una foto y se acomoda todo.</h2><p>Elegí cuánto le querés ganar y sacale la foto a la boleta.</p></div>
+    <div class="k-foto" id="foto">
+      <div class="k-visor">
+        <div class="k-papel" id="papel">
+          <p class="k-pcab"><b>DISTRIBUIDORA EL TRÉBOL</b>Remito 0003-00128</p>
+          <table class="num"><thead><tr><th>Cant.</th><th>Detalle</th><th>Precio</th></tr></thead><tbody><tr><td>24</td><td>Alfajor triple</td><td>$860</td></tr><tr><td>12</td><td>Gaseosa cola 2,25 L</td><td>$2.590</td></tr><tr><td>10</td><td>Yerba 500 g</td><td>$3.250</td></tr><tr><td>20</td><td>Papas fritas 85 g</td><td>$1.380</td></tr><tr><td>12</td><td>Galletitas 400 g</td><td>$1.790</td></tr></tbody><tfoot><tr><td></td><td>Total</td><td>$133.300</td></tr></tfoot></table>
+          <i class="k-luz" aria-hidden="true"></i>
+        </div>
+        <span class="k-esq e1"></span><span class="k-esq e2"></span><span class="k-esq e3"></span><span class="k-esq e4"></span>
+        <button type="button" class="k-disp" id="disparo"><i></i><span>Sacar la foto</span></button>
+      </div>
+      <div class="k-lista">
+        <div class="k-gana"><label for="gana">Le quiero ganar <output id="ganaOut" for="gana" class="num">45 %</output></label><input id="gana" type="range" min="20" max="80" step="5" value="45"></div>
+        <table class="k-res num" id="res">
+          <thead><tr><th>Producto</th><th>Stock</th><th>Costo</th><th>Tu precio</th></tr></thead>
+          <tbody><tr data-c="24" data-v="780" data-n="860"><td>Alfajor triple</td><td><s>3</s> <b>27</b></td><td><s>$780</s> $860<small>+10 %</small></td><td><s class="pv">$1.150</s> <b class="pn">$1.250</b></td></tr><tr data-c="12" data-v="2350" data-n="2590"><td>Gaseosa cola 2,25 L</td><td><s>5</s> <b>17</b></td><td><s>$2.350</s> $2.590<small>+10 %</small></td><td><s class="pv">$3.450</s> <b class="pn">$3.800</b></td></tr><tr data-c="10" data-v="2900" data-n="3250"><td>Yerba 500 g</td><td><s>2</s> <b>12</b></td><td><s>$2.900</s> $3.250<small>+12 %</small></td><td><s class="pv">$4.250</s> <b class="pn">$4.750</b></td></tr><tr data-c="20" data-v="1250" data-n="1380"><td>Papas fritas 85 g</td><td><s>6</s> <b>26</b></td><td><s>$1.250</s> $1.380<small>+10 %</small></td><td><s class="pv">$1.850</s> <b class="pn">$2.050</b></td></tr><tr data-c="12" data-v="1650" data-n="1790"><td>Galletitas 400 g</td><td><s>4</s> <b>16</b></td><td><s>$1.650</s> $1.790<small>+8 %</small></td><td><s class="pv">$2.400</s> <b class="pn">$2.600</b></td></tr></tbody>
+        </table>
+        <p class="k-pie" aria-live="polite">Con los precios viejos, en esta boleta dejabas de ganar <b class="num" id="deja">$0</b>.</p>
+      </div>
+    </div>
+    <div class="r-tras rv"><a href="/empezar?need=local" data-start data-track="start_pieza" class="btn">Probalo 7 días gratis <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><span>Ejemplo con productos y precios inventados. En tu kiosco, siempre revisás antes de confirmar.</span></div>
+  </div>
+</section>
+
+<section class="k-dia">
+  <div class="shell">
+    <div class="r-cab rv"><h2>Todo lo que pasa en un día de kiosco.</h2></div>
+    <div class="k-estante"><div class="k-cartas n2"><article class="k-carta ancha rv"><div class="k-dib"><div class="k-mini"><svg class="k-prod" viewBox="0 0 64 150" width="64" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="8" y="68" width="48" height="80" rx="7" fill="#1F6FB2"/><rect x="13" y="62" width="38" height="8" rx="3" fill="#C9D0D6"/><path d="M8 98h48v26H8z" fill="#fff"/></g></svg><svg class="k-prod" viewBox="0 0 88 150" width="88" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M4 118l8-6h64l8 6-6 14 6 14H4l6-14z" fill="#2B2118"/><circle cx="44" cy="130" r="13" fill="#B98246"/></g></svg><svg class="k-prod" viewBox="0 0 70 150" width="70" height="150" aria-hidden="true"><g transform="translate(0 0)"><rect x="4" y="56" width="62" height="92" rx="6" fill="#7A3E9D"/><rect x="4" y="56" width="62" height="26" rx="6" fill="#54276F"/><circle cx="35" cy="112" r="17" fill="#fff" opacity=".9"/></g></svg><svg class="k-prod" viewBox="0 0 64 150" width="64" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M24 6h16v22c0 8 14 14 14 34v76c0 6-4 10-10 10H20c-6 0-10-4-10-10V62c0-20 14-26 14-34z" fill="#1E7A4C"/><rect x="22" y="0" width="20" height="12" rx="3" fill="#F2F2EA"/><rect x="10" y="74" width="44" height="40" fill="#F2F2EA"/><path d="M18 88h28M18 98h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/></g></svg><svg class="k-prod" viewBox="0 0 88 150" width="88" height="150" aria-hidden="true"><g transform="translate(0 0)"><path d="M6 52l6-8h64l6 8-4 46 6 50H4l6-50z" fill="#E9A100"/><path d="M6 52h76M4 140h80" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" opacity=".7"/><ellipse cx="44" cy="96" rx="26" ry="22" fill="#fff"/></g></svg></div></div><h3>El catálogo ya viene armado</h3><p>Unos 800 productos de los más vendidos en kioscos, con nombre y código. Elegís los tuyos y les ponés precio.</p></article><article class="k-carta  rv"><div class="k-dib"><div class="k-venc"><p><b>Yogur vainilla</b><span class="u">vence mañana</span></p><p><b>Pan lactal</b><span>en 4 días</span></p><p><b>Alfajor triple</b><span>en 60 días</span></p></div></div><h3>Lo que vence, adelante</h3><p>Anotás el vencimiento y Ventra te avisa con tiempo de ponerlo en oferta.</p></article></div><div class="k-tabla"><span>Antes de abrir</span></div></div>
+    <div class="k-estante"><div class="k-cartas n3"><article class="k-carta  rv"><div class="k-dib"><div class="k-cod"><svg viewBox="0 0 180 70" width="180" height="70" aria-hidden="true"><path d="M4 0v70M12 0v70M18 0v70M30 0v70M36 0v70M48 0v70M60 0v70M66 0v70M78 0v70M88 0v70M94 0v70M108 0v70M120 0v70M126 0v70M138 0v70M150 0v70M156 0v70M172 0v70" stroke="#1B1A14" stroke-width="5"/></svg><i></i></div></div><h3>Escaneás y cobrás</h3><p>¿Un código que no tenías? Lo cargás ahí mismo, con el nombre y la foto ya puestos, sin frenar la fila.</p></article><article class="k-carta negra rv"><div class="k-dib"><div class="k-sin"><svg viewBox="0 0 48 48" width="64" height="64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 18a26 26 0 0 1 36 0M13 26a16 16 0 0 1 22 0M20 34a6 6 0 0 1 8 0M6 6l36 36"/></svg><b class="num">Venta 214<br>$6.350</b></div></div><h3>Se cortó internet</h3><p>Y seguís cobrando. Cuando vuelve, se pone al día solo.</p></article><article class="k-carta  rv"><div class="k-dib"><div class="k-fia"><p><b>Carlos, de enfrente</b><span class="num">$18.400 de $20.000</span></p><i><i style="width:92%"></i></i></div></div><h3>Fiado, pero con límite</h3><p>Sabés cuánto te debe cada vecino y hasta cuánto le das.</p></article></div><div class="k-tabla"><span>Con la fila adelante</span></div></div>
+    <div class="k-estante"><div class="k-cartas n2"><article class="k-carta  rv"><div class="k-dib"><div class="k-cie num"><p><span>Contó</span><b>$182.500</b></p><p><span>Tenía que haber</span><b>$184.000</b></p><p class="d"><span>Falta</span><b>$1.500</b></p></div></div><h3>La plata se cuenta a ciegas</h3><p>Si tenés empleados, cuentan el cajón sin ver cuánto tendría que haber. La diferencia la ves vos.</p></article><article class="k-carta ancha rv"><div class="k-dib"><div class="k-wa"><p class="yo">cuánto gané hoy?</p><p>Hoy ganaste <b>$96.300</b> en 214 ventas. Lo que más dejó: las bebidas.</p></div></div><h3>Le preguntás al kiosco por WhatsApp</h3><p>Desde tu casa, con tus palabras. También cambiás un precio con un mensaje.</p></article></div><div class="k-tabla"><span>Cuando cerrás</span></div></div>
+  </div>
+</section>
+
+<section class="k-cuenta">
+  <div class="shell">
+    <div class="r-cab rv"><h2>¿Cuánto se te va en precios viejos?</h2></div>
+    <div class="r-calc rv">
+      <div><div class="field"><label for="vende">Lo que vendés por día <output id="vendeOut" for="vende"></output></label><input id="vende" type="range" min="50000" max="1500000" step="10000" value="350000"></div><div class="field"><label for="viejos">Sin remarcar, de cada 100 <output id="viejosOut" for="viejos"></output></label><input id="viejos" type="range" min="0" max="50" step="1" value="12"></div><div class="field"><label for="subio">Lo que les subió el costo <output id="subioOut" for="subio"></output></label><input id="subio" type="range" min="1" max="30" step="1" value="8"></div></div>
+      <div class="r-res" aria-live="polite"><small>Se te van por mes</small><div class="big" id="pierde">$72.000</div><p>Sin que falte nada en la caja: se va en cada venta.</p><p>Ventra Full cuesta <b>$24.900 por mes</b>.</p></div>
+    </div>
+    <p class="r-fino">Cuenta aproximada, pensando que a lo que comprás le sumás un 40 %. Cada kiosco es distinto.</p>
+  </div>
+</section>
+
+<section class="k-ver">
+  <div class="shell k-ver-in">
+    <div><h2 class="r-h2 rv">Una caja o cinco.<br>El precio no cambia.</h2><p class="r-p rv">Todas las computadoras y celulares que quieras, con los empleados que tengas. Vos mirás todo desde tu casa.</p></div>
+    <div class="k-pant rv">
+      <div class="k-moni"><img src="/rubros/img/kiosco-caja.webp" width="1280" height="800" alt="La caja de Ventra en la computadora, con los productos y el ticket de una venta" loading="lazy" decoding="async"></div>
+      <div class="r-fono "><img src="/rubros/img/kiosco-vender.webp" width="560" height="1154" alt="La caja de Ventra en el celular" loading="lazy" decoding="async"></div>
+    </div>
+    <p class="r-fino">Son pantallas de Ventra con un kiosco de ejemplo.</p>
+  </div>
+</section>
+
+<section>
+  <div class="shell">
+    <div class="r-cab rv"><h2>No tenés que cerrar un día para arrancar.</h2></div>
+    <ol class="r-pasos rv"><li><i>Primero</i><h3>Elegís tus productos</h3><p>De la lista que ya viene, de tu Excel o de una foto. Si te da fiaca, la mandás y te la cargamos gratis.</p></li><li><i>Después</i><h3>Enchufás el lector</h3><p>El que ya tenés sirve. Y si no tenés, vendés con el celular.</p></li><li><i>Y listo</i><h3>Vendés</h3><p>Lo que falte se carga solo a medida que lo escaneás o entra en una boleta.</p></li></ol>
+  </div>
+</section>
+
+<section id="plan">
+  <div class="shell">
+    <div class="r-cab rv"><h2>Un precio por todo el kiosco.</h2><p>Sin pagar por caja, por empleado ni por la instalación.</p></div>
+    <div class="plans">
+      <div class="plan-box featured rv"><span class="badge">Para kioscos y maxikioscos</span>
+        <div class="pname">Ventra Full</div><div class="pfor">La caja, el stock, los precios y las cuentas del kiosco.</div>
+        <div class="price"><span class="amt">$24.900</span><span class="per">/ mes</span></div>
+        <div class="perday"><b>$0 hoy</b> · 7 días gratis, después mes a mes</div>
+        <ul><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span><b>Todas las cajas y los empleados que quieras</b></span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Boletas por foto: stock, costos y precios al día</span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Anda sin internet</span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Fiado, vencimientos, promos y packs</span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Cierre de caja y control de lo que se anula</span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Preguntas por WhatsApp y factura de ARCA</span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Tu tienda online, con el mismo stock</span></li></ul>
+        <button type="button" class="btn btn-block plan-btn" data-plan="full" aria-label="Probar Ventra Full 7 días gratis">Probalo 7 días gratis</button>
+      </div>
+      <div class="plan-box lado rv">
+        <div class="pname">Ventra Tienda</div><div class="pfor">Si por ahora solo querés tomar pedidos por WhatsApp, sin caja ni stock.</div>
+        <div class="price"><span class="amt">$9.900</span><span class="per">/ mes</span></div>
+        <div class="perday"><b>$0 hoy</b> · 7 días gratis, después mes a mes</div>
+        <ul><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Tu tienda con link propio</span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Pedidos por WhatsApp, sin comisión</span></li><li><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Cuando quieras te pasás a Full y no perdés nada</span></li></ul>
+        <button type="button" class="btn btn-ghost btn-block plan-btn" data-plan="tienda" aria-label="Probar Ventra Tienda 7 días gratis">Probalo 7 días gratis</button>
+      </div>
+    </div>
+    <p class="r-fino">Sin permanencia: lo das de baja con un botón desde Mi cuenta. </p>
+  </div>
+</section>
+
+<section id="preguntas" style="padding-top:0">
+  <div class="shell r-preg">
+    <h2 class="r-h2 rv">Lo que preguntan los kiosqueros.</h2>
+    <div class="faq rv"><details><summary>¿Funciona si se corta internet?</summary><p>Sí. En la computadora del kiosco, Ventra sigue vendiendo sin internet. Cuando vuelve, se pone al día solo y lo ves desde el celular.</p></details>
+<details><summary>¿Tengo que cargar todos los productos a mano?</summary><p>No. Podés arrancar con una lista de los productos más vendidos en kioscos, ya con nombre y código: vos ponés los precios. Si tenés un Excel o una lista, mandala y te la cargamos gratis. Y el producto que falte se agrega al escanearlo.</p></details>
+<details><summary>¿Qué necesito para usarlo?</summary><p>Una computadora con Windows y un lector de código de barras común, de los que se enchufan. La impresora de tickets es opcional. También podés vender desde el celular.</p></details>
+<details><summary>¿Cómo es lo de la foto de la boleta?</summary><p>Le sacás una foto desde el celular o la mandás por WhatsApp. Ventra lee los productos, las cantidades y los costos; vos revisás y confirmás. Están incluidas 60 boletas por mes.</p></details>
+<details><summary>¿Puedo anotar el fiado?</summary><p>Sí. Cada cliente tiene su cuenta, con un límite si querés. Ves cuánto te debe cada uno, qué se llevó y cuándo pagó.</p></details>
+<details><summary>¿Sirve para controlar la caja con empleados?</summary><p>Sí. Cada uno entra con su usuario, la caja se cierra con su diferencia y ves lo que se anuló o se sacó de un ticket. Si querés, el empleado cuenta la plata sin ver cuánto tendría que haber.</p></details>
+<details><summary>¿Puedo hacer facturas?</summary><p>Sí, con ARCA (la ex AFIP): A, B y C desde la misma caja, cuando el cliente la pide o siempre.</p></details>
+<details><summary>¿Cuál es el mejor sistema para un kiosco?</summary><p>El que te mantiene los precios al día sin que te sientes a remarcar, anda aunque se corte internet y no te cobra por cada caja. Ventra Full hace las tres cosas por $24.900 por mes, y lo probás 7 días gratis.</p></details>
+<details><summary>¿Hay contrato o permanencia?</summary><p>No. Los primeros 7 días son gratis. Después pagás mes a mes con Mercado Pago y te das de baja cuando quieras desde Mi cuenta.</p></details></div>
+  </div>
+</section>
+
+<section class="final dark">
+  <div class="shell">
+    <h2>La próxima boleta, sacale una foto.</h2>
+    <p>Lo probás una semana con tus productos. Si no te sirve, te das de baja y no pagás nada.</p>
+    <div data-ventri="picara" data-gesto="saluda" data-pos="final" data-dice="Pasame la boleta, que **yo remarco.**"></div>
+    <div class="hero-cta"><a href="/empezar?need=local" data-start data-track="start_final" class="btn btn-cream">Probalo 7 días gratis <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a href="https://app.ventra.store" target="_blank" rel="noopener" data-track="demo" class="btn btn-ghost">Ver la demo</a></div>
+    <p class="share">¿Conocés a otro kiosquero? <a id="shareLink" href="/sistema-de-ventas/kioscos" data-url="/sistema-de-ventas/kioscos" data-texto="Mirá esto para el kiosco: le sacás una foto a la boleta y te actualiza el stock y los precios" target="_blank" rel="noopener">Pasale esta página por WhatsApp</a></p>
+  </div>
+</section>
+<section class="r-vec"><div class="shell"><b>También te puede servir</b><a href="/sistema-de-ventas">Sistema de ventas para otros comercios</a><a href="/tienda-online">Vender por internet</a><a href="/#whatsapp">Preguntale a tu negocio por WhatsApp</a></div></section>
+</main>
+
+<footer>
+  <div class="shell foot">
+    <a href="/" class="brand" style="color:var(--on-dark)"><img src="/ventra-logo.png" alt="" width="26" height="26">Ventra</a>
+    <nav aria-label="Pie de página">
+      <a href="/cuenta.html">Mi cuenta</a><a href="https://www.instagram.com/ventra.ok/" target="_blank" rel="noopener">Instagram</a><a href="/terminos.html">Condiciones</a><a href="/privacidad.html">Privacidad</a><a href="/arrepentimiento.html">Botón de arrepentimiento</a>
+    </nav>
+    <small>© <span id="year">2026</span> Ventra</small>
+  </div>
+</footer>
+
+<div class="dock" id="dock">
+  <span><b>Ventra Full · $24.900 por mes</b><small>Con todas las cajas que tengas</small></span>
+  <a href="/empezar?need=local" data-start data-track="start_dock" class="btn btn-cream btn-sm">Empezar</a>
+</div>
+
+<script src="/rubros/rubros.js?v=60515a"></script>
+<script>
+// La foto de la boleta: pasa la luz por el papel y cada renglón aparece del otro lado con stock, costo y precio nuevo.
+(function(){
+  var $ = R.$, filas = [].slice.call(document.querySelectorAll('#res tbody tr')), papel = [].slice.call(document.querySelectorAll('#papel tbody tr'));
+  var visor = document.querySelector('.k-visor'), luz = document.querySelector('.k-luz'), boton = $('disparo'), ts = [], yaFue = false;
+  var precio = function(c, g){ return Math.ceil(c * (1 + g / 100) / 50) * 50; };
+  function cuentas(){
+    var g = +$('gana').value, dif = 0;
+    $('ganaOut').textContent = g + ' %';
+    filas.forEach(function(f){
+      var v = precio(+f.getAttribute('data-v'), g), n = precio(+f.getAttribute('data-n'), g);
+      f.querySelector('.pv').textContent = R.money(v); f.querySelector('.pn').textContent = R.money(n);
+      dif += (n - v) * +f.getAttribute('data-c');
+    });
+    $('deja').textContent = R.money(dif);
+  }
+  $('gana').addEventListener('input', cuentas); cuentas();
+
+  function parar(){ ts.forEach(clearTimeout); ts = []; luz.classList.remove('va'); papel.forEach(function(f){ f.classList.remove('lee'); }); }
+  function todo(){ filas.forEach(function(f){ f.classList.remove('falta', 'llega'); }); }
+  function foto(){
+    parar(); if (R.quieto) return todo();
+    boton.disabled = true; filas.forEach(function(f){ f.classList.remove('llega'); f.classList.add('falta'); });
+    visor.classList.remove('flash'); void visor.offsetWidth; visor.classList.add('flash');
+    ts.push(setTimeout(function(){ luz.classList.add('va'); }, 350));
+    filas.forEach(function(f, i){ ts.push(setTimeout(function(){ papel[i].classList.add('lee'); f.classList.remove('falta'); f.classList.add('llega'); }, 1300 + i * 330)); });
+    ts.push(setTimeout(function(){ parar(); visor.classList.remove('flash'); boton.disabled = false; boton.querySelector('span').textContent = 'Sacarla de nuevo'; }, 3500));
+  }
+  boton.onclick = foto;
+  // La primera se saca sola al llegar; si uno se va de la pantalla, queda terminada
+  R.alVer($('foto'), function(){ if (!yaFue) { yaFue = true; foto(); } }, function(){ if (ts.length) { parar(); todo(); boton.disabled = false; } });
+
+  // Ventas de esos productos × lo que subió el costo (el costo es la venta / 1,4)
+  R.calc(['vende','viejos','subio'], [R.money, String, function(n){ return n + ' %'; }], function(v, p, s){ $('pierde').textContent = R.money(Math.round(v * 30 * p / 100 * s / 100 / 1.4 / 100) * 100); });
+})();
+</script>
+<script src="/landing.js?v=1" defer></script>
+<script src="/menu.js?v=4"></script>
+<script src="/navidad.js?v=2" defer data-gorro=".topbar .brand img" data-luces="#topbar" data-saludo="96" data-arbolito="right:22px;bottom:140px" data-brindis></script>
+<script src="/ventra-cuenta.js?v=12"></script>
+<script src="/ventri.js?v=2" defer></script>
+<script src="/ventra-chat.js?v=3" defer></script>
+</body>
+</html>

@@ -102,7 +102,7 @@ const VENTRA_ORIGINS = [/^https:\/\/([a-z0-9-]+\.)*ventra\.store$/, /^https:\/\/
 // Rubros que mandan las landings por rubro (/peluquerias…): plantillas de la agenda y perfiles de
 // la caja. Se guarda en la cuenta y viaja en la licencia para que la app arranque con ese rubro.
 const SIGNUP_RUBROS = new Set([
-  "peluqueria", "barberia", "unas", "estetica", "salud", "clases", "profesionales", "mascotas", "taller", "deportes",
+  "peluqueria", "barberia", "unas", "estetica", "salud", "clases", "profesionales", "mascotas", "taller", "deportes", "tatuajes", "lavadero",
   "kiosco", "ferreteria", "ropa", "gastronomia", "multirubro", "nutricion", "distribuidora", "imprenta",
 ]);
 const cleanUtm = (utm) => {
@@ -2862,6 +2862,7 @@ exports.agendaWaReminders = onSchedule({ schedule: "every 15 minutes", timeZone:
 // Cada evento suma 1 en ventra_site_stats/{AAAA-MM}: vistas de cada landing, tarjeta elegida en
 // la home y botón de plan tocado. Solo eventos de esta lista: no se guarda nada que mande el navegador.
 const SITE_EVENTS = new Set([
+  ...require("./chat/paginas").VIEW_EVENTS.filter((e) => e !== "view_peluquerias"),
   "view_home", "view_sistema-de-ventas", "view_tienda-online", "view_peluquerias", "view_turnos",
   "card_local", "card_online", "card_turnos",
   "plan_caja", "plan_full", "plan_tienda", "plan_agenda", "plan_agenda_pro",
@@ -3060,7 +3061,7 @@ exports.ventraBookingWritten = onDocumentWritten({ document: "ventra_stores/{sto
     if (uid) {
       await sendBookingPush(uid, storeId, after, {
         title: `Turno confirmado: ${after.serviceName || "turno"} · ${agenda.fmtDay(after.dateKey)} ${agenda.hhmm(after.startMin)}`,
-        body: `${after.customerName || "El cliente"}${after.staffName ? " con " + after.staffName : ""} confirmó desde el recordatorio de WhatsApp.${after.status === "PENDING" ? " Todavía está por confirmar de tu lado." : ""}`,
+        body: `${after.customerName || "El cliente"}${require("./agenda-rubro").withWho(((store.data() || {}).agenda || {}).kind, after.staffName)} confirmó desde el recordatorio de WhatsApp.${after.status === "PENDING" ? " Todavía está por confirmar de tu lado." : ""}`,
         url: "/#/agenda?turno=" + encodeURIComponent(event.params.bookingId), tag: "booking-" + event.params.bookingId,
       });
     }
@@ -3076,7 +3077,7 @@ exports.ventraBookingWritten = onDocumentWritten({ document: "ventra_stores/{sto
     if (!uid) return;
     await sendBookingPush(uid, storeId, after, {
       title: `Nuevo turno: ${after.serviceName || "turno"} · ${agenda.fmtDay(after.dateKey)} ${agenda.hhmm(after.startMin)}`,
-      body: `${after.customerName || "Un cliente"}${after.staffName ? " con " + after.staffName : ""}${after.status === "PENDING" ? " · para confirmar" : ""}`,
+      body: `${after.customerName || "Un cliente"}${require("./agenda-rubro").withWho(((store.data() || {}).agenda || {}).kind, after.staffName)}${after.status === "PENDING" ? " · para confirmar" : ""}`,
       url: "/#/agenda?turno=" + encodeURIComponent(event.params.bookingId), tag: "booking-" + event.params.bookingId,
     });
   }
@@ -3512,7 +3513,7 @@ exports.ventraIgTick = onSchedule({
   schedule: "every 5 minutes", timeZone: "America/Argentina/Buenos_Aires", memory: "256MiB", timeoutSeconds: 300, maxInstances: 1,
 }, async () => {
   // El video del reel reusado se pide recién cuando le toca salir (el de Instagram vence)
-  await social.prepareDue(db).catch((err) => logger.warn("Redes: preparar reels", err.message));
+  await social.prepareDue(db, { bucket: admin.storage().bucket() }).catch((err) => logger.warn("Redes: preparar reels", err.message));
   const r = await instagram.tick(db);
   if (!r.skipped) logger.info("Instagram: vuelta", r);
   // Facebook y Threads van aparte: si fallan, Instagram sigue igual (y al revés)

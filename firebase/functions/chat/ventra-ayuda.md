@@ -9,7 +9,7 @@ Barra de la izquierda (en la PC). Arriba, el botón grande lleva a la pantalla p
 - **Caja & Tesorería**: Control de Caja, Cuentas Corrientes, Tesorería.
 - **Clientes**, **Proveedores**, **Gastos**, **Historial de Ventas**.
 - **Pedidos online** (si tiene tienda), **Agenda de turnos**, **Clientes de la agenda**, **Cobros de turnos**.
-- **Reportes**, **Facturación** (todavía no disponible: "Próximamente").
+- **Reportes**, **Facturación** (factura electrónica de ARCA).
 - **Tienda Online**: Configuración y Métricas y Ventas.
 - Según el rubro: **Presupuestos** (ferretería), **Encargos** (imprenta y trabajos por encargo), **Preventa**, **Reparto** e **Informes de reparto** (distribuidora).
 - **Acceso Remoto**: usar el sistema desde el celular.
@@ -88,7 +88,7 @@ Secciones: **General y POS** (rubro, datos del negocio y del ticket, comportamie
 - Distribuidoras: **Venta a comercios** dentro de Tienda online, con un link personal por cliente.
 
 ## Agenda de turnos
-- **Agenda de turnos**: vista del día y de la semana; cargar, mover, bloquear horarios y avisar turnos. El botón de configurar la agenda: servicios, profesionales, horarios y reglas de reserva.
+- **Agenda de turnos**: vista del día y de la semana; cargar, mover, bloquear horarios y avisar turnos. El botón de configurar la agenda: servicios, profesionales, horarios y reglas de reserva. Si en "¿A qué te dedicás?" elige canchas, aparece la planilla **Canchas**; si elige lavadero, el **Playón**. En los dos, el botón **Lluvia** suspende y avisa.
 - **Clientes de la agenda**: historial de cada cliente. **Cobros de turnos**: lo cobrado.
 
 ## Distribuidora

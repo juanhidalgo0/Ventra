@@ -107,10 +107,24 @@ que no está siempre en el local, que no es de la computadora o que tiene emplea
   varios profesionales; recordatorio por WhatsApp automático con "Confirmo" y "Necesito
   cambiarlo" (Agenda Pro y Full); ficha de cada cliente con ausencias y lo que gastó; cobros por profesional.
 - Cuál: Agenda ($9.900) si manda los recordatorios con un toque; Agenda Pro ($19.900) para que
-  salgan solos; Full si además vende productos en el local. Botón: "peluquerias".
-- Ojo: la seña por Mercado Pago al reservar todavía no está disponible (próximamente).
+  salgan solos; Full si además vende productos en el local. Botón según el rubro: "barberias", "unas" o "peluquerias".
+- La seña por Mercado Pago al reservar está disponible: un porcentaje, un monto fijo o el turno completo, directo a la cuenta del comercio.
 
-### Consultorios, profesionales, clases, canchas, veterinarias, talleres → Agenda o Agenda Pro
+### Canchas de fútbol, pádel o tenis → Agenda o Agenda Pro (Full si además tienen buffet)
+- Dolor: el teléfono que no para ("¿tenés a las nueve?"), el que reserva y no viene, la hora vacía que no vuelve.
+- Destacá: el cliente reserva solo y deja la seña; la planilla con todas las canchas; precio distinto de noche
+  o el fin de semana; turnos fijos; y si llueve, se cierra y se avisa a cada uno con un toque. Botón: "canchas".
+
+### Lavaderos de autos → Agenda o Agenda Pro (Full si además vende productos)
+- Dolor: autos todos juntos a la misma hora, el cliente que pregunta "¿ya está?", los días de lluvia.
+- Destacá: reserva con su vehículo y ya ve el precio; el Playón muestra en qué va cada auto y avisa
+  "ya está listo" por WhatsApp con un toque; si llueve, se reprograma con un link. Botón: "lavaderos".
+
+### Estudios de tatuajes → Agenda o Agenda Pro
+- Dolor: la sesión larga que no viene nadie y el día perdido.
+- Destacá: seña al reservar, consulta corta aparte de la sesión y horarios por tamaño. Botón: "tatuajes".
+
+### Consultorios, profesionales, clases, veterinarias, talleres → Agenda o Agenda Pro
 - Destacá: turnos online 24 h con servicios del rubro ya cargados; recordatorio automático por
   WhatsApp; link para que el cliente vea o cancele su turno y el horario vuelva a quedar libre.
 - Veterinaria o pet shop que también vende alimento en el local → Full (caja + agenda).

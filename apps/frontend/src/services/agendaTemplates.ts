@@ -21,6 +21,8 @@ export const AGENDA_TEMPLATES: AgendaTemplate[] = [
   { id: 'mascotas', emoji: '🐾', title: 'Mascotas', services: [s('Baño', 60), s('Baño y corte', 90), s('Consulta veterinaria', 30), s('Vacunación', 15)] },
   { id: 'taller', emoji: '🔧', title: 'Taller y service', services: [s('Diagnóstico', 30), s('Service', 120), s('Instalación', 90), s('Reparación', 60)] },
   { id: 'deportes', emoji: '⚽', title: 'Canchas y deportes', services: [s('Cancha 1 hora', 60), s('Cancha 90 minutos', 90), s('Clase', 60)] },
+  { id: 'tatuajes', emoji: '🖋️', title: 'Tatuajes', services: [s('Consulta', 30), s('Tatuaje chico', 60), s('Tatuaje mediano', 180), s('Sesión completa', 360), s('Retoque', 60)] },
+  { id: 'lavadero', emoji: '🚗', title: 'Lavadero de autos', services: [s('Lavado de auto', 45), s('Lavado de camioneta', 60), s('Lavado completo', 90), s('Limpieza de tapizado', 180)] },
 ];
 
 export type AgendaKind = AgendaTemplate['id'] | 'otro';
