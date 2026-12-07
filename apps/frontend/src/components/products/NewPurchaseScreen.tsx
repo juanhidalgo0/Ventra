@@ -114,6 +114,8 @@ interface PurchaseItem {
   discount3?: number;
   /** IVA del renglón en una Factura A (21, 10,5, 27…) */
   ivaRate?: number;
+  /** El precio de la boleta ya era el final (en negro, B, C): cambiar el comprobante o el IVA no cambia lo que sale */
+  finalPrice?: boolean;
   categoryName?: string;
   brandName?: string;
   /** EAN de la boleta para el producto que no tenía código de barras: se guarda al confirmar la compra */
@@ -371,8 +373,9 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
       }
 
       const loadedItems = (initialPurchase.items || []).map((item: any) => {
-        const cost = item.cost / 1.21;
-        const total = item.total / 1.21;
+        // Lo guardado es el costo final: se muestra con o sin IVA según cómo esté cargada la compra
+        const cost = item.cost / ivaMul();
+        const total = item.total / ivaMul();
         return {
           productId: item.productId,
           barcode: item.product?.barcode || '',
@@ -385,10 +388,11 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
           quantity: item.quantity,
           cost,
           total,
+          finalPrice: true,
           buyFormat: item.buyFormat || 'UNIT',
           unitsPerPack: item.product?.unitsPerPack || 1,
           presentationType: item.product?.presentationType || 'UNIT',
-          margin: item.product ? Math.round(((item.product.salePrice - (cost * 1.21)) / (cost * 1.21)) * 100) : 0,
+          margin: item.product ? Math.round(((item.product.salePrice - item.cost) / item.cost) * 100) : 0,
           salePrice: item.product?.salePrice || 0,
           trackExpiry: Boolean(item.product?.trackExpiry),
           base: item.product ? { costPrice: item.product.costPrice || 0, salePrice: item.product.salePrice || 0, marginCost: item.product.marginCost ?? null } : undefined,
@@ -410,9 +414,16 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     // Lo mismo al cambiar el comprobante (Factura A suma el IVA de cada renglón; B, C y presupuesto no)
     if (lastIva.current === useIvaGlobal && lastKind.current === docKind) return;
     if (lastIva.current !== useIvaGlobal) setStoreSetting('purchase_use_iva', useIvaGlobal.toString());
+    const before = { kind: lastKind.current, iva: lastIva.current };
     lastIva.current = useIvaGlobal;
     lastKind.current = docKind;
     setItems(prev => prev.map(item => {
+      // El precio de la boleta era el final: lo que sale el producto no cambia, solo cómo se muestra el costo
+      if (item.finalPrice) {
+        const k = ivaMulFor(before.kind, before.iva, item) / ivaMul(item);
+        if (k === 1) return item;
+        return { ...item, cost: Math.round((parseFloat(item.cost as any) || 0) * k * 10000) / 10000, total: Math.round((Number(item.total) || 0) * k * 100) / 100 };
+      }
       // Boleta vieja o regalo de otro producto: el precio de venta no cambia
       if (!item.isNew && (item.stockOnly || item.gift)) return item;
       // Con regalo, el precio sale del costo sin regalo (el de reposición)
@@ -975,6 +986,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
   const withScanExtras = (row: PurchaseItem, item: any): PurchaseItem => {
     // Lo leído (explicación, lugar en la foto, producto encontrado) para la revisión visual
     if (!row.scanned) row.scanned = item;
+    row.finalPrice = !!item.finalPrice || undefined;
     row.freeUnits = Number(item.freeUnits) > 0 ? Number(item.freeUnits) : undefined;
     row.gift = !!item.gift || undefined;
     row.stockOnly = !!item.stockOnly || undefined;
@@ -1035,7 +1047,14 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
   }));
 
   /** Lo leído de una boleta (recién escaneada o pendiente del celular) → renglones de la compra */
-  const applyScanResult = (data: any, opts: { quiet?: boolean } = {}) => {
+  const applyScanResult = (read: any, opts: { quiet?: boolean } = {}) => {
+    // La lectura entrega todos los costos sin el 21%. Si los precios de la boleta ya eran finales (en negro,
+    // factura B o C) y acá no se suma IVA, hay que devolvérselo: si no, el costo y el precio de venta quedaban 21% abajo
+    const finalPrices = !!(read.pricesIncludeIva || read.invoice?.pricesIncludeIva);
+    const back = (v: any) => Math.round((Number(v) || 0) * (1.21 / ivaMul()) * 100) / 100;
+    const data = finalPrices && Array.isArray(read.items)
+      ? { ...read, items: read.items.map((it: any) => ({ ...it, cost: back(it.cost), total: back(it.total), finalPrice: true })) }
+      : read;
     if (data.duplicate) {
       toast.error(`Ojo: esta boleta ya se cargó el ${new Date(data.duplicate.createdAt).toLocaleDateString('es-AR')}${data.duplicate.status === 'PENDING' ? ' (está en "Por revisar")' : ''}. Si la confirmás de nuevo, se suma dos veces el stock.`, { duration: 15000 });
     }
@@ -1276,7 +1295,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     let cost = unmatched.cost;
     const upp = Number(product.unitsPerPack) || 1;
     if (upp > 1 && (unmatched.unitsPerPack || 1) === 1 && product.costPrice > 0 && cost > 0) {
-      const asUnit = cost * 1.21;
+      const asUnit = cost * (unmatched.finalPrice ? ivaMul() : 1.21);
       const asPack = asUnit / upp;
       if (Math.abs(Math.log(asPack / product.costPrice)) < Math.abs(Math.log(asUnit / product.costPrice)) && Math.abs(Math.log(asPack / product.costPrice)) < Math.log(1.6)) {
         quantity = quantity * upp;

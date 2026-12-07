@@ -818,7 +818,8 @@ export class PurchasesService {
             name: it.name,
             packageQuantity: it.quantity,
             unitsPerPack: it.unitsPerPack,
-            total: it.netTotal,
+            // Con precios finales se saca siempre el 21%, que es lo que se vuelve a sumar al guardar
+            total: parsed.pricesIncludeIva ? Math.round((it.lineTotal / 1.21) * 100) / 100 : it.netTotal,
           })),
         };
         readCheck = parsed.check;
@@ -910,7 +911,7 @@ export class PurchasesService {
     }
     const printed = Number(draft?.printedTotal) || 0;
     if (draft?.check && draft.check.ok === false && !draft.check.missingPages && untouched && printed > 0) {
-      const sum = (draft.items || []).reduce((s: number, it: any) => s + (Number(it.total) || 0), 0) * (draft.pricesIncludeIva ? 1 : 1.21);
+      const sum = (draft.items || []).reduce((s: number, it: any) => s + (Number(it.total) || 0), 0) * 1.21; // los renglones leídos siempre van sin IVA
       if (Math.abs(sum - printed) > Math.max(100, printed * 0.01)) this.notifier.enqueue('purchaseAlert', { kind: 'math', supplier, sum: Math.round(sum), total: Math.round(printed), invoiceNumber: draft.invoiceNumber || '' });
     }
   }

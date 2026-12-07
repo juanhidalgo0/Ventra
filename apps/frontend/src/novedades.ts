@@ -34,6 +34,18 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.139',
+    fecha: '2026-12-07',
+    items: [
+      {
+        tipo: 'arreglo',
+        titulo: 'Boletas sin factura: ahora el precio sale bien',
+        detalle: 'Al cargar una boleta en negro, B o C desde la PC, a veces el costo quedaba más bajo que el de la boleta y el precio de venta también. Ya toma el precio tal cual figura. Si cargaste alguna en estos días, revisá esos precios.',
+        plan: 'caja',
+      },
+    ],
+  },
+  {
     version: '1.0.138',
     fecha: '2026-12-07',
     items: [
