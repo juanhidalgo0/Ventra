@@ -93,7 +93,10 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
     (async () => {
       await whenStoreSettingsReady();
       if (!alive) return;
-      const needsRubro = features.caja && !rubroKnown();
+      // Solo turnos (sin mostrador ni tienda): el rubro de venta no hace falta
+      const used = useBusinessStore.getState().intents;
+      const sellsNow = !used || used.includes('mostrador') || used.includes('online');
+      const needsRubro = features.caja && !rubroKnown() && sellsNow;
       if (localStorage.getItem('onboarding_done') === '1') {
         if (needsRubro) askRubro(); else setToursPaused(false);
         return;
@@ -125,9 +128,10 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
 
   if (!show) return null;
 
-  // Con caja el rubro siempre se pregunta (y no se puede saltear)
-  const rubroRequired = features.caja;
-  const sells = chosen.includes('mostrador') || chosen.includes('online') || rubroRequired;
+  // Si vende (mostrador o tienda) y el plan tiene caja, el rubro siempre se pregunta (y no se puede saltear).
+  // Solo turnos: no se pregunta (un "kiosco con turnos" no tiene sentido); el tipo de agenda se elige en la agenda.
+  const sells = rubroOnly || chosen.includes('mostrador') || chosen.includes('online');
+  const rubroRequired = features.caja && sells;
   const flow: Step[] = rubroOnly
     ? ['rubro']
     : [...(allowed.length > 1 ? ['intent' as const] : []), ...(sells ? ['rubro' as const] : []), 'name', 'logo'];
@@ -155,7 +159,7 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
     const intents = chosen.length ? chosen : allowed;
     setIntents(intents);
     // Siempre se guarda (aunque coincida con el de fábrica): así los otros equipos lo reciben
-    if (sells && profile) setProfiles(profiles);
+    if ((sells || (profile && isConsultorio(profile))) && profile) setProfiles(profiles);
     if (name.trim().length >= 2) setStoreSetting('store_name', name.trim().slice(0, 60));
     if (withLogo && logo && logo !== readStoreLogo()) setStoreSetting('store_logo', logo);
     setStoreSetting('onboarding_done', '1');

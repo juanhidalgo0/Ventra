@@ -35,7 +35,8 @@ import { useOwnerMobile, useStaffMobile } from '../../utils/ownerMobile';
 import { usePwaInstall } from '../../utils/pwaInstall';
 import WelcomeSetup from '../onboarding/WelcomeSetup';
 import StoreNameRequired from '../onboarding/StoreNameRequired';
-import { hasFeature } from '../../stores/businessStore';
+import { hasFeature, useBusinessStore, usedFeatures } from '../../stores/businessStore';
+import { usePlanStore, planHome } from '../../stores/planStore';
 import { deviceStart, START_PATH } from '../distribuidora/StartChooser';
 import { myWorkRole, useWorkRole, WORK_PATH, isProductionRole, PRODUCTION_PATHS, type WorkRole } from '../../services/workRole';
 import DemoPlanSwitcher from '../subscription/DemoPlanSwitcher';
@@ -247,6 +248,16 @@ export default function MainLayout({ children }: Props) {
     sessionStorage.setItem('owner_mobile_started', '1');
     if (location.pathname === '/pos' || location.pathname === '/') navigate('/inicio', { replace: true });
   }, [ownerMobile.active]);
+  // Sin vender en el mostrador (solo turnos o solo tienda, en Configuración → Qué hacés con Ventra): abrir la app
+  // no cae en la caja sino en la agenda o la tienda. La caja sigue andando si se entra por el link.
+  const planFeatures = usePlanStore((s) => s.features);
+  const intents = useBusinessStore((s) => s.intents);
+  const counterOff = planFeatures.caja && !usedFeatures(planFeatures, intents).caja;
+  useEffect(() => {
+    if (!counterOff || ownerMobile.active || !isAdminUser) return;
+    if (location.pathname === '/pos' || location.pathname === '/' || location.pathname === '/dashboard') navigate(planHome(usedFeatures(planFeatures, intents), false), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counterOff, isAdminUser]);
   // Distribuidora: al entrar, cada uno a lo suyo. El dueño a "Hoy"; los demás, a lo que eligió
   // este equipo (tomar pedidos, reparto o mostrador). Una vez por sesión, desde la caja.
   useEffect(() => {

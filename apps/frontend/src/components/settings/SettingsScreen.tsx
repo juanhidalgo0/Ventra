@@ -546,7 +546,9 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
   if (isLoading) return <div className="h-full card flex items-center justify-center text-slate-600">Cargando configuración...</div>;
 
-  const visibleSections = SETTINGS_SECTIONS.filter((sec) => !sec.adminOnly || isAdmin);
+  // Sin mostrador (solo turnos o solo tienda) no se muestran los ajustes de la caja
+  const noCounter = !activeIntents.includes('mostrador');
+  const visibleSections = SETTINGS_SECTIONS.filter((sec) => (!sec.adminOnly || isAdmin) && !(noCounter && (sec.id === 'caja' || sec.id === 'pagos')));
   const tab: SettingsTab = visibleSections.some((s) => s.id === activeTab) ? activeTab : 'comercio';
   const section = SETTINGS_SECTIONS.find((s) => s.id === tab)!;
   const navGroups = (['Tu negocio', 'Caja', 'Equipo', 'Sistema'] as const)
@@ -702,6 +704,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     </div>
                   </SettingsCard>
 
+                  {/* Solo turnos: los rubros de venta (kiosco, ferretería…) no tienen sentido */}
+                  {activeIntents.includes('mostrador') || activeIntents.includes('online') ? (<>
                   <SettingsCard icon={LayoutGrid} title="Rubros del comercio" description="Marcá todos los que tengas: un almacén con fiambrería suma las funciones de los dos." scope="store">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {(Object.keys(PROFILE_LABELS) as BusinessProfile[]).map((profile) => {
@@ -768,6 +772,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       </div>
                     ))}
                   </SettingsCard>
+                  </>) : (
+                    <SettingsCard icon={LayoutGrid} title="Tu rubro" description="Solo das turnos: no hace falta elegir un rubro de venta." scope="store">
+                      <p className="text-cuerpo text-slate-600">El tipo de negocio (peluquería, barbería, uñas, estética, salud…) y tus servicios se arman en <b>Mi agenda</b>. Si más adelante vendés en el mostrador o por internet, prendelo arriba y vas a poder elegir el rubro.</p>
+                    </SettingsCard>
+                  )}
                 </>
               )}
 

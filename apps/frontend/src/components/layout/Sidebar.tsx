@@ -41,7 +41,7 @@ import api from '../../services/api';
 import { MangoLogo as BrandLogo } from '../common/MangoLogo';
 import { hasFeature, useBusinessStore } from '../../stores/businessStore';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
-import { menuAllows, isConsultorio } from '../../stores/businessStore';
+import { menuAllows, isConsultorio, usedFeatures } from '../../stores/businessStore';
 import { ComingSoonBadge } from '../common/ComingSoon';
 import { COMING_SOON } from '../../utils/comingSoon';
 import { isProductionRole } from '../../services/workRole';
@@ -143,7 +143,9 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
 
   const planFeatures = usePlanStore((s) => s.features);
   const intents = useBusinessStore((s) => s.intents);
-  const agendaOnly = isAgendaOnly(planFeatures);
+  // Lo que el comercio usa (Configuración → Qué hacés con Ventra): solo turnos = menú de agenda aunque el plan traiga la caja
+  const used = usedFeatures(planFeatures, intents);
+  const agendaOnly = isAgendaOnly(used);
   // Nutricionista: no vende, el sistema gira alrededor de los pacientes
   const consultorio = useBusinessStore((s) => isConsultorio(s.profile));
   // Botón principal y subtítulo según lo que hace el comercio con Ventra
@@ -155,7 +157,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
     ? { path: '/encargos', label: 'Encargos', icon: Printer, subtitle: 'Trabajos para hacer' }
     : consultorio
     ? { path: '/pacientes', label: 'Pacientes', icon: Stethoscope, subtitle: 'Consultorio de nutrición' }
-    : planFeatures.caja
+    : used.caja
     ? { path: '/pos', label: distrib ? 'Venta de mostrador' : 'Punto de Venta', icon: ShoppingBag, subtitle: distrib ? 'Distribuidora' : 'Sistema de ventas' }
     : agendaOnly
       ? { path: '/agenda', label: 'Mi agenda', icon: CalendarDays, subtitle: 'Turnos online' }
@@ -213,10 +215,10 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
     {
       title: 'Pedidos y turnos',
       items: [
-        ...((ordersVisible || !planFeatures.caja) && user?.role === 'ADMIN' ? [{ label: 'Pedidos online', icon: ShoppingCart, path: '/pedidos', badge: newOrders }] : []),
+        ...((ordersVisible || !used.caja) && used.tienda && user?.role === 'ADMIN' ? [{ label: 'Pedidos online', icon: ShoppingCart, path: '/pedidos', badge: newOrders }] : []),
         ...(user?.role === 'ADMIN' && !agendaOnly ? [{ label: consultorio ? 'Agenda' : 'Agenda de turnos', icon: CalendarDays, path: '/agenda' }] : []),
         // Sin caja (o en un consultorio), los turnos se cobran en la agenda: clientes y cobros propios
-        ...(user?.role === 'ADMIN' && (!planFeatures.caja || consultorio) && planFeatures.agenda ? [
+        ...(user?.role === 'ADMIN' && (!used.caja || consultorio) && used.agenda ? [
           { label: agendaOnly ? 'Clientes' : 'Clientes de la agenda', icon: Users, path: '/agenda/clientes' },
           { label: agendaOnly || consultorio ? 'Cobros' : 'Cobros de turnos', icon: Banknote, path: '/agenda/cobros' },
         ] : []),
@@ -249,7 +251,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         },
         // GO Delivery: con la cuenta vinculada (se vincula desde Configuración → Integraciones)
         // Siempre para el dueño: si la cuenta no está vinculada, la pantalla de GO ofrece vincularla
-        ...(isOwner ? [{ label: 'GO Delivery', icon: GoIcon, path: '/go', badgeText: goLinked ? undefined : 'Vincular' }] : []),
+        ...(isOwner && (used.caja || used.tienda) ? [{ label: 'GO Delivery', icon: GoIcon, path: '/go', badgeText: goLinked ? undefined : 'Vincular' }] : []),
         ...(hasFeature('quotes') ? [
           { label: 'Presupuestos', icon: FileText, path: '/quotes' }
         ] : []),
@@ -328,7 +330,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
             {!isCollapsed && <span>{home.label}</span>}
           </button>
 
-          {planFeatures.caja && !consultorio && !production && <button
+          {used.caja && !consultorio && !production && <button
             onClick={() => handleSidebarClick('/dashboard')}
             className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg font-medium text-[13.5px] transition-colors cursor-pointer ${isActive('/dashboard') ? 'bg-white/[0.12] text-white font-semibold' : 'text-[#C3E3D5] hover:bg-white/[0.08] hover:text-white'}`}
           >

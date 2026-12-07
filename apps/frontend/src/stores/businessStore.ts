@@ -32,9 +32,20 @@ const readIntents = (): BusinessIntent[] | null => {
   } catch { return null; }
 };
 
+/**
+ * Lo que el comercio usa del plan: si eligió no vender en el mostrador (o no tener tienda, o no dar turnos),
+ * el menú se arma como si el plan no lo trajera (sigue andando si entra por el link). El consultorio sigue
+ * con su propio menú. Sin elección, o si quedaría vacío, el plan entero.
+ */
+export function usedFeatures(features: PlanFeatures, intents: BusinessIntent[] | null): PlanFeatures {
+  if (!intents || isConsultorio(useBusinessStore.getState().profile)) return features;
+  const used = { ...features, caja: features.caja && intents.includes('mostrador'), tienda: features.tienda && intents.includes('online'), agenda: features.agenda && intents.includes('turnos') };
+  return used.caja || used.tienda || used.agenda ? used : features;
+}
+
 /** Si una pantalla va en el menú: la incluye el plan y el comercio la usa. */
 export function menuAllows(features: PlanFeatures, intents: BusinessIntent[] | null, path: string) {
-  if (!planAllows(features, path)) return false;
+  if (!planAllows(usedFeatures(features, intents), path)) return false;
   if (isConsultorio(useBusinessStore.getState().profile) && CONSULTORIO_HIDDEN.some((p) => path === p || path.startsWith(p + '/'))) return false;
   if (!intents) return true;
   for (const [intent, paths] of Object.entries(INTENT_PATHS) as [BusinessIntent, string[]][]) {
