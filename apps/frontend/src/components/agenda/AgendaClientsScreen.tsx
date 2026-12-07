@@ -91,7 +91,7 @@ export default function AgendaClientsScreen() {
   const body = !storeId ? (
     <p className="p-10 text-center text-medio text-slate-500">Primero armá tu página de turnos en Agenda.</p>
   ) : (
-    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 max-w-5xl w-full mx-auto'} space-y-3`}>
+    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 ancho-pagina w-full mx-auto'} space-y-3`}>
       <div className="flex items-center gap-2 h-12 px-3.5 rounded-2xl bg-white border border-slate-200 focus-within:border-rose-500">
         <Search className="w-4.5 h-4.5 text-slate-400 shrink-0" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o teléfono" className="flex-1 min-w-0 bg-transparent text-medio outline-none" />
@@ -158,7 +158,7 @@ export default function AgendaClientsScreen() {
   }
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-      <div className="max-w-5xl w-full mx-auto px-6 pt-6">
+      <div className="ancho-pagina w-full mx-auto px-6 pt-6">
         <PageHeader eyebrow="Agenda" title="Clientes" description={subtitle} />
       </div>
       {body}

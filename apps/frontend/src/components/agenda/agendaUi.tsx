@@ -15,6 +15,14 @@ export const STATUS: Record<BookingStatus, { label: string; cls: string }> = {
   AWAITING_PAYMENT: { label: 'Esperando pago', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
 };
 
+/** Cara de quien atiende: su foto o su inicial, con su color. `size` en clases (w-8 h-8 text-chico). */
+export function StaffFace({ name, color, photoUrl, size }: { name?: string; color?: string; photoUrl?: string; size: string }) {
+  const c = color || '#64748b';
+  return photoUrl
+    ? <img src={photoUrl} alt="" className={`${size} rounded-full object-cover shrink-0`} style={{ boxShadow: `0 0 0 2px #fff, 0 0 0 4px ${c}` }} />
+    : <span aria-hidden className={`${size} rounded-full shrink-0 inline-flex items-center justify-center font-bold text-white`} style={{ background: c }}>{((name || '').trim()[0] || '?').toUpperCase()}</span>;
+}
+
 export const input = 'w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[14.5px] outline-none focus:border-rose-500 focus:bg-white';
 export const label = 'block mb-1.5 text-[12.5px] font-medium text-slate-500';
 

@@ -22,17 +22,22 @@ export interface TourStep {
   /** Paso "Probalo": la guía espera que el usuario haga la acción (aviso 'ventra-tour-action' con
    *  este nombre, ver tourAction en tourStore) y sigue sola. Mientras, la pantalla se puede usar. */
   waitFor?: string;
+  /** Dibujo de ejemplo dentro de la tarjeta, con el rubro y los datos del comercio (ver TourDemo.tsx) */
+  demo?: TourDemoId;
 }
+
+export type TourDemoId = 'reserva' | 'servicios' | 'equipo' | 'celular' | 'aviso' | 'planilla' | 'turno' | 'cobro' | 'link';
 
 /** Recorridos de la caja que se hacen en modo práctica: caja abierta y productos de ejemplo (ver pos/posPractice.ts) */
 export const PRACTICE_TOURS = new Set(['pos', 'posCaja', 'posHerramientas', 'posFerreteria']);
 
 /** Recorridos que pasan por varias pantallas: no se cortan al cambiar de ruta */
-export const ROAMING_TOURS = new Set<string>(['distrib']);
+export const ROAMING_TOURS = new Set<string>(['distrib', 'agendaGuia', 'agenda', 'agendaConfig']);
 
 /** Al terminar un recorrido, también se dan por vistos los que ya contó (no se repiten solos) */
 export const TOUR_COVERS: Record<string, string[]> = {
   distrib: ['distribPreventa', 'distribReparto'],
+  agendaGuia: ['agenda', 'agendaConfig'],
 };
 
 type Tour = TourStep[] | ((c: TourCtx) => (TourStep | false | null | undefined)[]);
@@ -153,6 +158,37 @@ export const TOURS = {
     { target: 'store-visible', title: 'Hacerla visible', body: 'Cuando esté lista, **hacé visible la tienda** y compartí el enlace. Si cambiás algo después, aparece un aviso abajo para **publicar los cambios**.' },
   ],
   // Agenda de turnos: textos según el tipo de servicio (peluquería, salud, clases...) y el plan.
+  // La guía completa: arma la agenda de cero y muestra un día de trabajo, con las palabras del rubro y ejemplos
+  // dibujados con sus propios servicios y su equipo. Se abre sola la primera vez y con "Guía paso a paso".
+  agendaGuia: (c) => {
+    const place = c.agendaKind === 'deportes' || c.agendaKind === 'lavadero';
+    const [uno] = c.ej.staff;
+    const paso = (n: number, t: string) => `Paso ${n} · ${t}`;
+    return [
+      { title: `La agenda de ${c.w.title}`, demo: 'reserva', body: `Así reserva un ${c.w.cliente}, **solo y a cualquier hora**, desde tu link. Te muestro cómo dejarla lista en **5 pasos** y cómo se usa cada día. Son dos minutos.` },
+      { path: '/agenda/servicios', target: 'agenda-cfg-services', title: paso(1, 'Qué ofrecés'), demo: 'servicios', body: c.w.servicios },
+      { path: '/agenda/equipo', target: 'agenda-staff-add', title: paso(2, `Tus ${c.w.staff}`), demo: 'equipo', body: place
+        ? `Con este botón agregás cada ${c.w.staffUno}. Tienen **sus propios horarios** y se reservan por separado.`
+        : `Con este botón agregás a cada ${c.w.staffUno}. Cada uno tiene **su agenda y sus horarios**. Para sacar a alguien, tocá **Quitar** en su tarjeta.` },
+      !place && { path: '/agenda/equipo', target: 'agenda-cfg-staff', title: 'Que cada uno maneje lo suyo', demo: 'celular', body: `Tocá **“Que ${uno} maneje su agenda desde su celular”**, ponele una clave y mostrale el QR. Ve **solo sus turnos**: los carga, los confirma y bloquea sus horarios. No ve la plata del local.` },
+      { path: '/agenda/reservas', target: 'agenda-cfg-rules', title: paso(3, 'Tus reglas'), body: `Cada cuánto ofrecés horarios, **con cuánta anticipación** se reserva y si los ${c.w.turnos} se confirman solos. Más abajo podés pedir una **seña** para que no te dejen plantado.` },
+      { path: '/agenda/avisos', target: 'agenda-cfg-avisos', title: paso(4, 'Que nadie se olvide'), demo: 'aviso', body: `Acá prendés los **recordatorios**: tus ${c.w.clientes} reciben un mensaje antes de venir y responden si confirman.` },
+      { path: '/agenda/pagina', target: 'agenda-cfg-page', title: paso(5, 'Tu página y tu link'), demo: 'link', body: 'Acá cambiás el **nombre** y el **enlace**, y lo copiás. Pegalo en la **bio de Instagram** y en tu WhatsApp: es lo que trae las reservas.' },
+      { path: '/agenda', target: 'agenda-days', title: 'Tu día a día: elegí el día', body: `Listo, ya está armada. Esta es la pantalla de todos los días. Tocá una fecha para ver sus ${c.w.turnos}: abajo dice **cuántos hay**.` },
+      { path: '/agenda', target: 'agenda-view', title: 'Miralo como te guste', demo: c.mobile || c.agendaKind === 'lavadero' ? undefined : 'planilla', body: place || !c.mobile
+        ? `Todo el día **separado por ${c.w.staffUno}**, en **lista**, o la **semana** entera. Si tocás un hueco libre, cargás un turno ahí mismo.`
+        : 'El **día** en lista o la **semana** entera, como prefieras.' },
+      { path: '/agenda', target: 'agenda-new', run: 'agenda:cerrarTurno', waitFor: 'agenda-nuevo', title: `Cargá un ${c.w.turno === 'clase' ? 'turno de clase' : 'turno'}`, body: `Para el ${c.w.cliente} que **te llama o te escribe**. Probalo: tocá este botón.` },
+      { path: '/agenda', target: 'agenda-new-form', run: 'agenda:abrirTurno', lazy: true, title: 'Elegís y listo', body: `Elegís ${c.w.ejemplo}, el día y una hora. Solo aparecen los **horarios libres**: no se puede superponer. Ahora no cargamos nada, es para que lo veas.` },
+      { path: '/agenda', target: 'agenda-list', run: 'agenda:cerrarTurno', title: `Cuando llega el ${c.w.cliente}`, demo: c.plan.caja ? 'turno' : 'cobro', body: `Tocá su turno para **avisarle por WhatsApp**, ${c.plan.caja ? '' : '**cobrarlo**, '}cambiarlo de hora o marcar que **no vino**.` },
+      { path: '/agenda', target: 'agenda-block', title: 'Cuando no atendés', body: `Bloqueá ${c.w.bloqueo} y **nadie puede reservar** en ese rato.` },
+      !c.plan.caja && { path: '/agenda/clientes', title: `Tus ${c.w.clientes}`, body: `Se guardan **solos** con cada turno: cuántas veces vino cada uno, qué se hizo y tus notas.` },
+      !c.plan.caja && { path: '/agenda/cobros', title: 'Cuánto entró', body: `Lo cobrado por día, semana o mes, con qué medio${place ? '' : ` y por ${c.w.staffUno}`}.` },
+      { path: '/agenda', target: 'agenda-preview', title: 'Mirala como la ven ellos', body: `Abrí tu página **como la ve un ${c.w.cliente}** y probá pedir un turno: es de prueba, no se crea nada.` },
+      c.w.consejo,
+      { path: '/agenda', target: 'agenda-share', title: '¡Listo! Ahora compartila', body: 'Mandá tu link y empezá a recibir turnos. Si querés repasar algo, la **Guía paso a paso** queda siempre acá arriba.' },
+    ];
+  },
   agenda: (c) => [
     { title: `La agenda de ${c.w.title}`, body: `Acá ves los ${c.w.turnos} de cada día: los que reservan tus **${c.w.clientes}** solos desde tu link y los que cargás vos.` },
     { target: 'agenda-days', title: 'Elegí el día', body: `Tocá un día para ver sus ${c.w.turnos}. Debajo de cada fecha ves **cuántos ${c.w.turnos} tiene**, así encontrás rápido los días libres.` },
@@ -168,14 +204,14 @@ export const TOURS = {
   ],
   agendaConfig: (c) => [
     { title: `Armemos la agenda de ${c.w.title}`, body: `Con tres cosas tus ${c.w.clientes} ya pueden reservar solos: **servicios**, **quién atiende** y **cuándo**.` },
-    { target: 'agenda-cfg-page', title: 'Tu página de turnos', body: `El **nombre**, la **dirección** que les pasás a tus ${c.w.clientes} y tu **WhatsApp**.` },
-    { target: 'agenda-cfg-services', title: 'Servicios', body: `${c.w.servicios} Si arrancás de cero, tocá tu rubro y te cargamos los **servicios típicos**.` },
-    { target: 'agenda-cfg-kind', title: 'Tu rubro', body: 'Elegí a qué te dedicás y adaptamos los textos y los consejos. ¿No está el tuyo? Dejá **Otro**: la agenda funciona igual para cualquier negocio con turnos.' },
-    { target: 'agenda-cfg-staff', title: cap(c.w.staff), body: c.agendaKind === 'deportes'
+    { path: '/agenda/pagina', target: 'agenda-cfg-page', title: 'Tu página de turnos', body: `El **nombre**, la **dirección** que les pasás a tus ${c.w.clientes} y tu **WhatsApp**.` },
+    { path: '/agenda/servicios', target: 'agenda-cfg-services', title: 'Servicios', body: `${c.w.servicios} Si arrancás de cero, tocá tu rubro y te cargamos los **servicios típicos**.` },
+    { path: '/agenda/pagina', target: 'agenda-cfg-kind', title: 'Tu rubro', body: 'Elegí a qué te dedicás y adaptamos los textos y los consejos. ¿No está el tuyo? Dejá **Otro**: la agenda funciona igual para cualquier negocio con turnos.' },
+    { path: '/agenda/equipo', target: 'agenda-cfg-staff', title: cap(c.w.staff), body: c.agendaKind === 'deportes'
       ? 'Cada cancha con **sus horarios**: se reservan por separado. Se puede usar **horario cortado** (9 a 13 y 17 a 24).'
       : 'Quiénes atienden y **en qué horarios**. Si trabajás solo o sola, agregate a vos. Se puede usar **horario cortado** (9 a 13 y 17 a 21).' },
-    { target: 'agenda-cfg-rules', title: 'Reglas de reserva', body: `Cada cuánto se ofrecen horarios, **cuánta anticipación** pedís y si los ${c.w.turnos} online se **confirman solos**.` },
-    { target: 'agenda-cfg-online', title: 'Tomar turnos online', body: `Cuando esté todo, **prendé esto y guardá**: tu página empieza a recibir ${c.w.turnos}.` },
+    { path: '/agenda/reservas', target: 'agenda-cfg-rules', title: 'Reglas de reserva', body: `Cada cuánto se ofrecen horarios, **cuánta anticipación** pedís y si los ${c.w.turnos} online se **confirman solos**.` },
+    { path: '/agenda/pagina', target: 'agenda-cfg-online', title: 'Tomar turnos online', body: `Cuando esté todo, **prendé esto y guardá**: tu página empieza a recibir ${c.w.turnos}.` },
   ],
   // ─── Distribuidora (preventa y reparto) ───
   // El completo recorre todas las pantallas en el orden en que se trabaja: cliente y producto,
@@ -341,6 +377,7 @@ export const ROUTE_HELP: Record<string, HelpEntry[]> = {
   '/fiscal': [{ tour: 'fiscal', label: 'Facturación electrónica', description: 'Cómo dejarla lista en 3 pasos' }],
   '/online-store': [{ tour: 'onlineStore', label: 'Tienda online', description: 'Cómo dejar lista tu tienda' }],
   '/agenda': [
+    { tour: 'agendaGuia', label: 'Guía completa paso a paso', description: 'De cero a recibir turnos, con ejemplos de tu rubro' },
     { tour: 'agenda', label: 'Tu agenda', description: 'Ver, cargar, bloquear y avisar turnos' },
     { tour: 'agendaConfig', label: 'Configurar la agenda', description: 'Servicios, horarios y reglas de reserva' },
   ],

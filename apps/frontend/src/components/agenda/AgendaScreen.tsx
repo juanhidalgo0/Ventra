@@ -4,21 +4,21 @@ import toast from 'react-hot-toast';
 import {
   CalendarDays, ChevronLeft, ChevronRight, Plus, Ban, Settings, Clock, User, Phone, MessageCircle, Check, X, Trash2,
   ExternalLink, ClipboardList, Users, SlidersHorizontal, CalendarClock, Globe, Loader2, Banknote, Share2, HelpCircle, Eye, ShoppingCart, BellRing, Mail,
-  Wallet, BadgeCheck, Smartphone, CloudRain, Car, Tags, Sparkles,
+  Wallet, BadgeCheck, Smartphone, CloudRain, Car, Tags, Sparkles, Copy, GraduationCap, Pencil, Camera,
 } from 'lucide-react';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
-import { loadStoreConfig, saveStoreConfig, resolveStoreId, isSubdomainAvailable, StoreOwnedElsewhereError, dayRanges, withRanges, type StoreConfig, type DayHours } from '../../services/onlineStore';
+import { loadStoreConfig, saveStoreConfig, resolveStoreId, isSubdomainAvailable, uploadStaffPhoto, StoreOwnedElsewhereError, dayRanges, withRanges, type StoreConfig, type DayHours } from '../../services/onlineStore';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
 import { useBusinessStore, isConsultorio } from '../../stores/businessStore';
 import { setStoreSetting } from '../../services/storeSettings';
 import { AGENDA_TEMPLATES, detectAgendaKind, type AgendaTemplate } from '../../services/agendaTemplates';
 import { agendaTemplateForRubro } from '../../services/signupRubro';
 import { useAutoTour } from '../common/tour/GuidedTour';
-import { useTourStore } from '../common/tour/tourStore';
-import { setTourScreen, AGENDA_WORDS } from '../common/tour/tourContext';
+import { useTourStore, registerTourActions, tourAction } from '../common/tour/tourStore';
+import { setTourScreen, AGENDA_WORDS, type AgendaWords } from '../common/tour/tourContext';
 import { useClientPreview, demoShareInstead } from '../../services/clientPreview';
 import { IS_DEMO_BUILD } from '../../demo/flag';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { addTurnoToCart } from '../pos/turnoCobro';
 import api from '../../services/api';
 import QRCode from 'qrcode';
@@ -34,7 +34,7 @@ import {
 import { useOwnerMobile } from '../../utils/ownerMobile';
 import { openExternal } from '../subscription/SubscriptionPanel';
 import { ScreenHeader, money } from '../mobile/ui';
-import { Modal, STATUS, input, label } from './agendaUi';
+import { Modal, STATUS, StaffFace, input, label } from './agendaUi';
 import { publicStoreUrl, storeHost } from '../../utils/storeLinks';
 import { useConfirm } from '../common/ConfirmDialog';
 import { GettingStartedCard } from '../onboarding/GettingStarted';
@@ -46,6 +46,8 @@ import { WaitlistBanner } from './Waitlist';
 import { VisitFicha } from './ClientFicha';
 import { AgendaProSettings, AgendaEmailSettings } from './ProSettings';
 import PlaceGrid from './places/PlaceGrid';
+import DaySummary from './DaySummary';
+import ImageCropModal, { STORE_LOGO } from '../common/ImageCropModal';
 import WashBoard, { Plate } from './places/WashBoard';
 import RainSheet from './places/RainSheet';
 import { PlaceStart, RatesEditor, ExtrasEditor, SizesEditor, ServiceSizes, CourtFields } from './places/PlaceConfig';
@@ -98,14 +100,19 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   const [config, setConfig] = useState<StoreConfig | null>(null);
   // Los avisos abren directo lo suyo: ?ver=config (cupo de recordatorios) o ?turno=<id> (en DayView)
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<'agenda' | 'config'>(params.get('ver') === 'config' ? 'config' : 'agenda');
+  // Configurar está partido en secciones con su propia dirección (/agenda/equipo, /agenda/servicios…)
+  const { seccion } = useParams();
+  const nav = useNavigate();
+  const section = CONFIG_SECTIONS.find((x) => x.id === seccion)?.id || (params.get('ver') === 'config' ? 'avisos' : null);
+  const tab: 'agenda' | 'config' = section && !proKey ? 'config' : 'agenda';
+  const setTab = (t: 'agenda' | 'config', replace = false) => nav(t === 'config' ? '/agenda/servicios' : '/agenda', { replace });
 
   useEffect(() => { startOnlineOrdersSync(); }, []);
   useEffect(() => {
     if (!storeId) return;
     loadStoreConfig(storeId).then((c) => {
       setConfig(c);
-      if (!(c as any).agenda?.services?.length && !proKey) setTab('config');
+      if (!(c as any).agenda?.services?.length && !proKey && !section) setTab('config', true);
     }).catch(() => toast.error('No se pudo cargar la tienda'));
   }, [storeId]);
 
@@ -117,11 +124,14 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
     const full = fullAgenda((config as any)?.agenda);
     return proId ? scopeToPro(full, proId) : full;
   }, [config, proId]);
-  // Los recorridos hablan el idioma del rubro (pacientes, alumnos, barberos...)
-  setTourScreen({ agendaKind: detectAgendaKind(agenda), mobile });
+  // Los recorridos hablan el idioma del rubro (pacientes, alumnos, barberos...): el que eligió en la agenda o,
+  // si todavía no eligió, el de su alta. Los ejemplos salen de sus propios servicios y de su equipo.
+  const signupKind = agendaTemplateForRubro(usePlanStore((s) => s.signupRubro));
+  const kind = agenda.kind ? detectAgendaKind(agenda) : signupKind || 'otro';
+  if (config) setTourScreen({ agendaKind: kind, mobile, agenda, link: config.subdomain ? publicStoreUrl(config.subdomain).replace('https://', '') : undefined });
+  const words = AGENDA_WORDS[kind];
   const ready = !!storeId && !!config;
-  useAutoTour('agenda', ready && !proKey && tab === 'agenda' && agenda.services.length > 0 && agenda.staff.length > 0);
-  useAutoTour('agendaConfig', ready && !proKey && tab === 'config');
+  useAutoTour('agendaGuia', ready && !proKey);
   const startTour = useTourStore((s) => s.start);
   const saveAgenda = async (next: AgendaConfig) => {
     if (!storeId) return;
@@ -197,8 +207,9 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   ) : tab === 'agenda' ? (
     <DayView storeId={storeId} agenda={agenda} businessName={config.businessName} slug={config.subdomain} mobile={mobile} onConfigure={() => setTab('config')} />
   ) : (
-    <ConfigView storeId={storeId} agenda={agenda} storeHours={config.hours} mobile={mobile} onSave={saveAgenda} publicUrl={publicUrl}
-      page={agendaOnly ? <PageSetup mobile={mobile} agendaOnly storeId={storeId} initial={config} onSave={savePage} embedded /> : null}
+    <ConfigView section={section || 'servicios'} words={words} storeId={storeId} agenda={agenda} storeHours={config.hours} mobile={mobile} onSave={saveAgenda} publicUrl={publicUrl}
+      agendaOnly={agendaOnly}
+      page={<PageSetup key={storeId} mobile={mobile} agendaOnly={agendaOnly} storeId={storeId} initial={config} publicUrl={publicUrl} onSave={savePage} embedded />}
       look={<PageLook storeId={storeId} config={config} mobile={mobile} sharedWithStore={!agendaOnly}
         kindLabel={AGENDA_TEMPLATES.find((t) => t.id === agenda.kind)?.title}
         onSaved={(patch) => setConfig((c) => (c ? { ...c, ...patch } : c))} />} />
@@ -219,7 +230,7 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
     return (
       <ProPermsCtx.Provider value={proPerms}>
       <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-        <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4 flex-wrap">
+        <div className="ancho-pagina w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4 flex-wrap">
           <PageHeader className="w-full" eyebrow={config?.businessName || 'Turnos'} title={desk ? 'Agenda' : 'Mi agenda'} description={who || undefined} actions={proActions} />
         </div>
         <div className="ag-fade">{body}</div>
@@ -235,7 +246,7 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
           action={storeId && config ? (
             <span className="flex items-center gap-1.5">
               {canPreview && <button data-tour="agenda-preview" onClick={preview} className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center shrink-0 active:bg-white/25 ag-press" aria-label="Ver como cliente"><Eye className="w-5 h-5" /></button>}
-              <button onClick={() => startTour(tab === 'config' ? 'agendaConfig' : 'agenda')} className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center shrink-0 active:bg-white/25 ag-press" aria-label="Cómo funciona"><HelpCircle className="w-5 h-5" /></button>
+              <button onClick={() => startTour('agendaGuia')} className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center shrink-0 active:bg-white/25 ag-press" aria-label="Guía paso a paso"><HelpCircle className="w-5 h-5" /></button>
               {canShare && <button data-tour="agenda-share" onClick={shareLink} className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center shrink-0 active:bg-white/25 ag-press" aria-label="Compartir mi link"><Share2 className="w-5 h-5" /></button>}
             </span>
           ) : undefined}>
@@ -247,11 +258,16 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   }
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-      <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4 flex-wrap">
-        <PageHeader eyebrow="Turnos online" title="Agenda" description={subtitle} />
-        <div className="flex items-center gap-2">
+      <div className="ancho-pagina w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4 flex-wrap">
+        <PageHeader title="Agenda" description={<span className="inline-flex items-center gap-1.5">{agenda.enabled && storeId && <span className="w-2 h-2 rounded-full bg-emerald-500" />}{subtitle}</span>} />
+        <div className="flex items-center gap-2 flex-wrap">
+          {storeId && config && (
+            <button onClick={() => startTour('agendaGuia')} className="ag-press h-10 px-4 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-2">
+              <GraduationCap className="w-4 h-4" /> Guía paso a paso
+            </button>
+          )}
           {canShare && (
-            <button data-tour="agenda-share" onClick={shareLink} className="ag-press h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center gap-2">
+            <button data-tour="agenda-share" onClick={shareLink} className="ag-press h-10 px-4 rounded-xl bg-white border border-slate-200 text-slate-700 text-cuerpo font-semibold flex items-center gap-2">
               <Share2 className="w-4 h-4" /> Compartir mi link
             </button>
           )}
@@ -295,7 +311,11 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   // Tocar un rato libre en la planilla de canchas: el turno nuevo arranca con esa cancha y esa hora
   const [preset, setPreset] = useState<BookingPreset | null>(null);
   const [raining, setRaining] = useState(false);
+  // Turno arrastrado en la planilla: se confirma antes de moverlo
+  const [moveTo, setMoveTo] = useState<{ b: Booking; to: BookingPreset & { outside: boolean } } | null>(null);
   const [blocking, setBlocking] = useState(false);
+  // La guía abre y cierra el turno nuevo para mostrarlo
+  useEffect(() => registerTourActions({ 'agenda:abrirTurno': () => setCreating(true), 'agenda:cerrarTurno': () => setCreating(false) }), []);
   const [reminding, setReminding] = useState(false);
   // Aviso de un turno (?turno=<id>): se abre su día y su detalle
   const [params, setParams] = useSearchParams();
@@ -340,9 +360,13 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   // Se escucha una ventana alrededor del día elegido (para los contadores de la tira de días)
   // Vista Día (lista) o Semana (calendario lunes a domingo); se recuerda en este equipo
   // Canchas y lavaderos abren en su propia pantalla (la planilla o el playón)
-  const place = isPlaceKind(agenda.kind) && !proId;
-  const viewKey = place ? 'agenda_view_place' : 'agenda_view';
-  const [picked, setView] = useState<AgendaView>(() => { try { return (localStorage.getItem(viewKey) as AgendaView) || (place ? 'place' : 'day'); } catch { return place ? 'place' : 'day'; } });
+  // Con dos o más barberos (o profesionales), la misma planilla: una columna por cada uno. En la PC abre así.
+  const placeKind = isPlaceKind(agenda.kind) && !proId;
+  const place = placeKind || (!proId && agenda.staff.filter((s) => s.active !== false).length > 1);
+  const gridFirst = placeKind || (place && !mobile);
+  const dayWords = AGENDA_WORDS[detectAgendaKind(agenda)];
+  const viewKey = placeKind ? 'agenda_view_place' : 'agenda_view';
+  const [picked, setView] = useState<AgendaView>(() => { try { return (localStorage.getItem(viewKey) as AgendaView) || (gridFirst ? 'place' : 'day'); } catch { return gridFirst ? 'place' : 'day'; } });
   const view: AgendaView = picked === 'place' && !place ? 'day' : picked;
   const changeView = (v: AgendaView) => { setView(v); try { localStorage.setItem(viewKey, v); } catch { /* sin almacenamiento */ } };
   const monday = addDays(day, -((weekday(day) + 6) % 7));
@@ -376,6 +400,10 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   const canCharge = useChargesHere();
   const dayCharged = visible.reduce((s, b) => s + (b.payment ? Number(b.payment.amount) || 0 : 0), 0);
 
+  // La recepción y el barbero sin permiso no ven la plata
+  const showMoney = proKey ? !!proId && perms.earnings : true;
+  const summary = day === today && view !== 'week' && !loading && agenda.kind !== 'lavadero';
+
   if (proId && !agenda.services.length) {
     return (
       <div className={`${mobile ? 'px-4 py-6' : 'p-6 max-w-5xl mx-auto'}`}>
@@ -402,7 +430,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   }
 
   return (
-    <div className={`${mobile ? 'px-4 py-4' : 'p-6 max-w-5xl w-full mx-auto'} space-y-4`}>
+    <div className={`${mobile ? 'px-4 py-4' : 'p-6 ancho-pagina w-full mx-auto'} space-y-4`}>
       {agendaOnly && mobile && <GettingStartedCard mobile />}
       {!agenda.enabled && !proKey && (
         <button onClick={onConfigure} className="w-full text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3">
@@ -448,6 +476,9 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         </button>
       )}
 
+      {summary && <DaySummary agenda={view === 'place' || staffFilter === 'ALL' ? agenda : { ...agenda, staff: agenda.staff.filter((s) => s.id === staffFilter) }} today={today} bookings={visible} nowMin={nowMin} showMoney={showMoney} showStaff={staff.length > 1 && !proId}
+        onOpen={setOpen} onNew={(at) => { setPreset(at); setCreating(true); }} />}
+
       {/* Días */}
       <div data-tour="agenda-days" className="bg-white rounded-2xl border border-slate-200/80 p-2 flex items-center gap-1 overflow-hidden">
         <button onClick={() => setDay(addDays(day, view === 'week' ? -7 : -1))} className="ag-press w-9 h-14 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-50" aria-label="Día anterior"><ChevronLeft className="w-5 h-5" /></button>
@@ -456,9 +487,9 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
             const n = countFor(k), on = k === day;
             return (
               <button key={k} onClick={() => setDay(k)} className={`ag-press transition-colors ${mobile ? 'h-16' : 'h-14'} min-w-0 rounded-xl flex flex-col items-center justify-center ${on ? 'bg-rose-600 text-white' : k === today ? 'bg-rose-50 text-rose-700' : 'text-slate-700 hover:bg-slate-50'}`}>
-                <span className="text-nota font-semibold uppercase opacity-80">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
+                <span className="text-nota font-semibold opacity-80">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
                 <span className="text-grande font-bold leading-tight">{+k.slice(8)}</span>
-                <span className={`text-nota font-semibold ${on ? 'text-white/85' : 'text-slate-400'}`}>{n ? (mobile ? n : `${n} turno${n === 1 ? '' : 's'}`) : '·'}</span>
+                <span className={`text-nota font-semibold ${on ? 'text-white/85' : n ? 'text-rose-700' : 'text-slate-400'}`}>{n ? (mobile ? n : `${n} turno${n === 1 ? '' : 's'}`) : '·'}</span>
               </button>
             );
           })}
@@ -468,22 +499,22 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <p className="text-grande font-bold text-slate-900">{view === 'week' ? `Semana del ${+monday.slice(8)}/${+monday.slice(5, 7)} al ${+weekDays[6].slice(8)}/${+weekDays[6].slice(5, 7)}` : dayLabel(day)}</p>
+          <p className="text-titulo font-bold text-slate-900 tracking-[-0.02em]">{view === 'week' ? `Semana del ${+monday.slice(8)}/${+monday.slice(5, 7)} al ${+weekDays[6].slice(8)}/${+weekDays[6].slice(5, 7)}` : dayLabel(day)}</p>
           <p className="text-chico text-slate-500">
             {visible.filter((b) => b.kind === 'booking').length} turnos
-            {canCharge && dayCharged ? ` · cobrado ${money(dayCharged)}${dayIncome > dayCharged ? ` de ${money(dayIncome)}` : ''}` : dayIncome ? ` · ${money(dayIncome)}` : ''}
+            {!showMoney || summary ? '' : canCharge && dayCharged ? ` · cobrado ${money(dayCharged)}${dayIncome > dayCharged ? ` de ${money(dayIncome)}` : ''}` : dayIncome ? ` · ${money(dayIncome)}` : ''}
             {day !== today && <button onClick={() => setDay(today)} className="ml-2 font-semibold text-rose-700">Ir a hoy</button>}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
           <div data-tour="agenda-view" className="inline-flex p-1 rounded-xl bg-slate-100">
-            {((place ? [['place', agenda.kind === 'deportes' ? 'Canchas' : 'Playón'], ['day', 'Lista'], ['week', 'Semana']] : [['day', 'Día'], ['week', 'Semana']]) as [AgendaView, string][]).map(([v, t]) => (
+            {((place ? [['place', agenda.kind === 'deportes' ? 'Canchas' : agenda.kind === 'lavadero' ? 'Playón' : `Por ${dayWords.staffUno}`], ['day', 'Lista'], ['week', 'Semana']] : [['day', 'Día'], ['week', 'Semana']]) as [AgendaView, string][]).map(([v, t]) => (
               <button key={v} onClick={() => changeView(v)} className={`ag-press transition-colors h-8 px-3 rounded-lg text-cuerpo font-semibold ${view === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>
             ))}
           </div>
-          {place && <button onClick={() => setRaining(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><CloudRain className="w-4 h-4" /> Lluvia</button>}
-          <button data-tour="agenda-block" onClick={() => setBlocking(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><Ban className="w-4 h-4" /> Bloquear</button>
-          <button data-tour="agenda-new" onClick={() => setCreating(true)} className="ag-press h-10 px-3.5 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Turno</button>
+          {placeKind && <button onClick={() => setRaining(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><CloudRain className="w-4 h-4" /> Lluvia</button>}
+          <button data-tour="agenda-block" onClick={() => setBlocking(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><Ban className="w-4 h-4" /> {mobile ? 'Bloquear' : 'Bloquear horario'}</button>
+          <button data-tour="agenda-new" onClick={() => { setCreating(true); tourAction('agenda-nuevo'); }} className="ag-press h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> {mobile ? 'Turno' : 'Nuevo turno'}</button>
         </div>
       </div>
 
@@ -492,7 +523,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
           {[{ id: 'ALL', name: 'Todos', color: '#0f172a' }, ...staff.map((s) => staffById[s.id])].map((s) => (
             <button key={s.id} onClick={() => setStaffFilter(s.id)}
               className={`ag-press transition-colors h-9 px-3.5 rounded-full text-cuerpo font-semibold border shrink-0 flex items-center gap-1.5 ${staffFilter === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>
-              {s.id !== 'ALL' && <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />}{s.name}
+              {s.id !== 'ALL' && <span className="-ml-1.5"><StaffFace name={s.name} color={s.color} photoUrl={(s as any).photoUrl} size="w-6 h-6 text-nota" /></span>}{s.name}
             </button>
           ))}
         </div>
@@ -501,11 +532,11 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       {view === 'week' ? (
         <WeekGrid key={`${monday}-${staffFilter}`} className={dir} days={weekDays} today={today} nowMin={nowMin} loading={loading} agenda={agenda} staffById={staffById}
           bookings={bookings.filter((b) => weekDays.includes(b.dateKey) && b.status !== 'CANCELLED' && (staffFilter === 'ALL' || b.staffId === staffFilter || b.staffId === 'ALL'))}
-          onOpen={setOpen} onDay={(k) => { setDay(k); changeView(place ? 'place' : 'day'); }} />
+          onOpen={setOpen} onDay={(k) => { setDay(k); changeView(gridFirst ? 'place' : 'day'); }} />
       ) : view === 'place' ? (
         <div key={day} className={dir} data-tour="agenda-list">
-          {agenda.kind === 'deportes'
-            ? <PlaceGrid agenda={agenda} day={day} bookings={bookings} nowMin={nowMin} loading={loading} onOpen={setOpen} onNew={(at) => { setPreset(at); setCreating(true); }} />
+          {agenda.kind !== 'lavadero'
+            ? <PlaceGrid agenda={agenda} day={day} bookings={bookings} nowMin={nowMin} loading={loading} onOpen={setOpen} onNew={(at) => { setPreset(at); setCreating(true); }} onMove={(b, to) => setMoveTo({ b, to })} />
             : <WashBoard storeId={storeId} agenda={agenda} day={day} bookings={bookings} businessName={businessName} slug={slug} loading={loading} mobile={mobile} phones={perms.phones} onOpen={setOpen} />}
         </div>
       ) : (
@@ -581,6 +612,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       {view === 'day' && cancelled.length > 0 && <p className="text-chico text-slate-400 px-1">{cancelled.length} cancelado{cancelled.length === 1 ? '' : 's'} este día</p>}
 
       {open && <BookingDetail storeId={storeId} agenda={agenda} slug={slug} booking={bookings.find((b) => b.id === open.id) || open} businessName={businessName} onClose={() => setOpen(null)} onMoved={(b) => setDay(b.dateKey)} />}
+      {moveTo && <MoveSheet storeId={storeId} agenda={agenda} businessName={businessName} slug={slug} canNotify={perms.phones} {...moveTo} onClose={() => setMoveTo(null)} />}
       {creating && <NewBooking storeId={storeId} agenda={agenda} initialDay={preset?.day || day} preset={preset} onClose={() => { setCreating(false); setPreset(null); }} />}
       {raining && <RainSheet storeId={storeId} agenda={agenda} businessName={businessName} slug={slug} initialDay={day} phones={perms.phones} onClose={() => setRaining(false)} />}
       {reminding && <RemindersSheet kind={agenda.kind} storeId={storeId} businessName={businessName} slug={slug} list={tomorrowList.filter((b) => b.kind === 'booking' && (b.status === 'PENDING' || b.status === 'CONFIRMED') && b.customerPhone).sort((a, b) => a.startMin - b.startMin)} onClose={() => setReminding(false)} />}
@@ -871,7 +903,7 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
                   const h = Math.max(18, (b.endMin - b.startMin) * PX - 2);
                   const faded = b.status === 'NO_SHOW' || b.status === 'AWAITING_PAYMENT';
                   return (
-                    <button key={b.id} onClick={() => onOpen(b)} style={{ '--i': i, top: top(b.startMin) + 1, height: h, left: `calc(${(l / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)`, background: `${color}1f`, borderLeft: `3px solid ${color}` } as React.CSSProperties}
+                    <button key={b.id} onClick={() => onOpen(b)} style={{ '--i': i, top: top(b.startMin) + 1, height: h, left: `calc(${(l / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)`, background: `linear-gradient(${color}26, ${color}26), #fff`, borderLeft: `3px solid ${color}` } as React.CSSProperties}
                       className={`ag-item absolute rounded-md px-1.5 py-0.5 text-left overflow-hidden hover:brightness-95 transition ${faded ? 'opacity-60' : ''}`}
                       title={`${hhmm(b.startMin)} ${b.customerName} · ${b.serviceName}`}>
                       <span className="block text-nota font-bold text-slate-900 truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
@@ -927,6 +959,52 @@ function RemindersSheet({ storeId, businessName, slug, list, kind, onClose }: { 
           })}
         </div>
       </div>
+    </Modal>
+  );
+}
+
+/** Turno arrastrado en la planilla: muestra el cambio y, si quiere, le avisa al cliente. */
+function MoveSheet({ storeId, agenda, businessName, slug, canNotify, b, to, onClose }: { storeId: string; agenda: AgendaConfig; businessName: string; slug?: string; canNotify: boolean; b: Booking; to: BookingPreset & { outside: boolean }; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const staff = agenda.staff.find((s) => s.id === to.staffId);
+  const other = staff && staff.id !== b.staffId;
+  const save = async (notify: boolean) => {
+    if (!staff) return;
+    setBusy(true);
+    try {
+      const service = agenda.services.find((s) => s.id === b.serviceId);
+      const at = { dateKey: to.day, startMin: to.start };
+      // Recién leído de la nube: alguien pudo reservar ese horario mientras se miraba este cartel
+      const end = to.start + (b.endMin - b.startMin);
+      const now = await fetchBookingsRange(storeId, to.day, to.day);
+      const ids = clashIds(agenda, staff.id);
+      if (now.some((x) => x.id !== b.id && occupies(x) && (x.staffId === 'ALL' || ids.includes(x.staffId)) && x.startMin < end && to.start < x.endMin)) { toast.error('Ese horario se acaba de ocupar'); onClose(); return; }
+      const nb = await rescheduleBooking(storeId, b, { ...at, staff, ...(service && isPlaceKind(agenda.kind) ? { price: movedPrice(agenda, service, b, at) } : {}) });
+      toast.success(`Turno movido: ${dayLabel(to.day, true)}, ${hhmm(to.start)}`);
+      if (notify) openExternal(whatsappToCustomer(nb, businessName, 'moved', slug, agenda.kind));
+      onClose();
+    } catch { toast.error('No se pudo mover el turno'); setBusy(false); }
+  };
+  const row = (t: string, min: number, who: string | undefined, strong?: boolean) => (
+    <div className={`flex-1 min-w-0 rounded-2xl p-4 ${strong ? 'bg-rose-50' : 'bg-slate-50'}`}>
+      <p className="text-chico text-slate-500">{t}</p>
+      <p className={`text-titulo font-bold tabular-nums ${strong ? 'text-rose-700' : 'text-slate-500'}`}>{hhmm(min)}</p>
+      <p className="text-cuerpo text-slate-600 truncate">{who}</p>
+    </div>
+  );
+  const notify = canNotify && !!b.customerPhone;
+  return (
+    <Modal title="¿Mover este turno?" onClose={onClose}
+      footer={<div className="space-y-2">
+        {notify && <button disabled={busy} onClick={() => save(true)} className="w-full h-12 rounded-2xl bg-rose-600 text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60"><MessageCircle className="w-4 h-4" /> Mover y avisarle por WhatsApp</button>}
+        <button disabled={busy} onClick={() => save(false)} className={`w-full h-12 rounded-2xl font-semibold disabled:opacity-60 ${notify ? 'bg-slate-100 text-slate-700' : 'bg-rose-600 text-white'}`}>{busy ? 'Guardando…' : notify ? 'Mover sin avisar' : 'Mover turno'}</button>
+      </div>}>
+      <p className="text-medio text-slate-700 mb-3"><b>{b.customerName}</b> · {b.serviceName}</p>
+      <div className="flex gap-2.5">
+        {row('Antes', b.startMin, b.staffName)}
+        {row('Ahora', to.start, staff?.name, true)}
+      </div>
+      {to.outside && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-cuerpo text-amber-900">Ese horario está fuera del horario de atención{other || staff ? ` de ${staff?.name}` : ''}.</p>}
     </Modal>
   );
 }
@@ -1103,7 +1181,7 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
 
   return (
     <Modal title="Nuevo turno" onClose={onClose} footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white font-semibold disabled:opacity-60">{busy ? 'Guardando…' : `Guardar turno${place && final?.price ? ` · ${money(final.price)}` : ''}`}</button>}>
-      <div className="space-y-4">
+      <div className="space-y-4" data-tour="agenda-new-form">
         <div>
           <span className={label}>Servicio</span>
           <select className={input} value={serviceId} onChange={(e) => { setServiceId(e.target.value); setExtraIds([]); }}>
@@ -1291,7 +1369,7 @@ function ProTools({ storeId, staff, slug, mobile }: { storeId: string; staff: Ag
   };
   const chip = 'ag-press h-9 px-3.5 rounded-full bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5 shrink-0';
   return (
-    <div className={`${mobile ? 'px-4 pt-4' : 'px-6 pt-4 max-w-5xl mx-auto'} flex gap-2 overflow-x-auto no-scrollbar`}>
+    <div className={`${mobile ? 'px-4 pt-4' : 'px-6 pt-4 ancho-pagina mx-auto'} flex gap-2 overflow-x-auto no-scrollbar`}>
       <button onClick={share} className={chip}><Share2 className="w-4 h-4 text-rose-600" /> Mi link de reservas</button>
       {perms.hours && <button onClick={() => setOpen('hours')} className={chip}><Clock className="w-4 h-4 text-rose-600" /> Mi horario</button>}
       {perms.earnings && <button onClick={() => setOpen('numbers')} className={chip}><Wallet className="w-4 h-4 text-rose-600" /> Mis números</button>}
@@ -1393,8 +1471,8 @@ const slugOf = (text: string) => text.toLowerCase().normalize('NFD').replace(/[�
  * todavía, la crea (es lo primero que ve un comercio del plan Agenda); con `embedded`
  * edita esos datos dentro de Configurar.
  */
-function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
-  mobile: boolean; agendaOnly: boolean; storeId?: string; initial?: Partial<PageData>;
+function PageSetup({ mobile, agendaOnly, storeId, initial, publicUrl, onSave, embedded }: {
+  mobile: boolean; agendaOnly: boolean; storeId?: string; initial?: Partial<PageData>; publicUrl?: string | null;
   onSave: (storeId: string, page: PageData) => Promise<void>; embedded?: boolean;
 }) {
   const [name, setName] = useState(initial?.businessName || localStorage.getItem('gd_store_name') || '');
@@ -1403,31 +1481,39 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
   const [wa, setWa] = useState(initial?.whatsappNumber || '');
   const [slugState, setSlugState] = useState<'idle' | 'checking' | 'ok' | 'taken'>('idle');
   const [saving, setSaving] = useState(false);
-  // La dirección no se cambia una vez creada: es el link que ya circula entre los clientes
-  const fixedSlug = !!initial?.subdomain;
-  const dirty = !embedded || name !== (initial?.businessName || '') || wa !== (initial?.whatsappNumber || '') || (!fixedSlug && !!slug);
+  const [ask, askDialog] = useConfirm();
+  // Cambiar la dirección deja sin andar el link que ya circula: se puede, pero avisando (ver submit)
+  const savedSlug = initial?.subdomain || '';
+  const slugChanged = slug !== savedSlug;
+  const savedWa = (initial?.whatsappNumber || '').replace(/\D/g, '');
+  const dirty = !embedded || name !== (initial?.businessName || '') || wa !== (initial?.whatsappNumber || '') || slugChanged;
 
   useEffect(() => { if (!slugTouched) setSlug(slugOf(name)); }, [name, slugTouched]);
   useEffect(() => {
-    if (fixedSlug || slug.length < 3) { setSlugState('idle'); return; }
+    if (!slugChanged || slug.length < 3) { setSlugState('idle'); return; }
     setSlugState('checking');
     const t = setTimeout(() => {
       isSubdomainAvailable(slug, storeId || '').then((ok) => setSlugState(ok ? 'ok' : 'taken')).catch(() => setSlugState('idle'));
     }, 450);
     return () => clearTimeout(t);
-  }, [slug, fixedSlug, storeId]);
+  }, [slug, slugChanged, storeId]);
 
   const submit = async () => {
     const businessName = name.trim();
     const whatsappNumber = wa.replace(/\D/g, '');
     if (businessName.length < 2) return toast.error('Poné el nombre de tu negocio');
-    if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(slug)) return toast.error('La dirección va de 3 a 40 letras, números o guiones');
-    if (slugState === 'taken') return toast.error('Esa dirección ya la usa otro comercio. Elegí otra.');
-    if (whatsappNumber.length < 8) return toast.error('Poné tu WhatsApp con código de área (ej. 3815551234)');
+    if (slugChanged && !/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(slug)) return toast.error('La dirección va de 3 a 40 letras, números o guiones');
+    if (slugChanged && slugState === 'taken') return toast.error('Esa dirección ya la usa otro comercio. Elegí otra.');
+    if (whatsappNumber.length < 8 && !(embedded && whatsappNumber === savedWa)) return toast.error('Poné tu WhatsApp con código de área (ej. 3815551234)');
+    if (savedSlug && slugChanged && !(await ask({
+      title: '¿Cambiar el link de tu página?',
+      message: `El nuevo va a ser ${storeHost(slug)}/${slug}. El anterior (${storeHost(savedSlug)}/${savedSlug}) deja de funcionar: vas a tener que actualizarlo en Instagram, en los QR y donde lo hayas compartido.`,
+      confirmLabel: 'Cambiar link', cancelLabel: 'Volver', danger: true,
+    }))) return;
     setSaving(true);
     try {
       const id = storeId || await resolveStoreId();
-      if (!fixedSlug && !(await isSubdomainAvailable(slug, id))) {
+      if (slugChanged && !(await isSubdomainAvailable(slug, id))) {
         setSlugState('taken');
         toast.error('Esa dirección ya la usa otro comercio. Elegí otra.');
         return;
@@ -1440,6 +1526,12 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
     } finally { setSaving(false); }
   };
 
+  const copyLink = async () => {
+    if (!publicUrl || demoShareInstead(storeId || null, 'turnos')) return;
+    try { await navigator.clipboard.writeText(publicUrl); toast.success('Link copiado'); }
+    catch { toast.error('No se pudo copiar: mantené apretado el link y copialo'); }
+  };
+
   const fields = (
     <div className="space-y-3">
       <div>
@@ -1448,12 +1540,12 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
       </div>
       <div>
         <label className={label}>Dirección de tu página</label>
-        <div className={`flex items-center h-11 rounded-xl border border-slate-200 overflow-hidden ${fixedSlug ? 'bg-slate-100' : 'bg-slate-50 focus-within:border-rose-500 focus-within:bg-white'}`}>
+        <div className="flex items-center h-11 rounded-xl border border-slate-200 overflow-hidden bg-slate-50 focus-within:border-rose-500 focus-within:bg-white">
           <span className="pl-3 text-cuerpo text-slate-400 shrink-0">{storeHost(slug)}/</span>
-          <input className="flex-1 min-w-0 h-full pr-3 bg-transparent text-medio outline-none disabled:text-slate-500" value={slug} disabled={fixedSlug}
+          <input className="flex-1 min-w-0 h-full pr-3 bg-transparent text-medio outline-none" value={slug} aria-label="Dirección de tu página"
             onChange={(e) => { setSlugTouched(true); setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 40)); }} placeholder="estudio-norte" />
         </div>
-        {!fixedSlug && slug.length >= 3 && slugState !== 'idle' && (
+        {slugChanged && slug.length >= 3 && slugState !== 'idle' && (
           <p className={`mt-1.5 text-chico font-medium flex items-center gap-1.5 ${slugState === 'ok' ? 'text-emerald-600' : slugState === 'taken' ? 'text-red-600' : 'text-slate-400'}`}>
             {slugState === 'checking' && <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Verificando…</>}
             {slugState === 'ok' && <><Check className="w-3.5 h-3.5" /> Disponible</>}
@@ -1472,7 +1564,15 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
     return (
       <Card tour="agenda-cfg-page" icon={Globe} title="Tu página de turnos" hint="Nombre, link y WhatsApp: cómo te encuentran tus clientes para reservar."
         action={dirty ? <button onClick={submit} disabled={saving} className="h-9 px-3 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar'}</button> : undefined}>
+        {publicUrl && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-rose-50 p-2 pl-3">
+            <span className="flex-1 min-w-0 truncate text-cuerpo font-semibold text-rose-800 select-all">{publicUrl.replace(/^https:\/\//, '')}</span>
+            <button onClick={copyLink} className="ag-press h-9 px-3 rounded-lg bg-rose-600 text-white text-cuerpo font-semibold flex items-center gap-1.5 shrink-0"><Copy className="w-4 h-4" /> Copiar link</button>
+          </div>
+        )}
         {fields}
+        {askDialog}
+        {!agendaOnly && <p className="mt-2 text-chico text-slate-500">Es la misma página que tu tienda online: lo que cambies acá cambia también ahí.</p>}
       </Card>
     );
   }
@@ -1496,8 +1596,43 @@ function PageSetup({ mobile, agendaOnly, storeId, initial, onSave, embedded }: {
   );
 }
 
-function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, page, look }: { storeId: string; agenda: AgendaConfig; storeHours?: DayHours[]; mobile: boolean; onSave: (a: AgendaConfig) => Promise<void>; publicUrl: string | null; page?: React.ReactNode; look?: React.ReactNode }) {
+/** Secciones de Configurar: cada una entra en la pantalla, en vez de una sola página larguísima */
+const CONFIG_SECTIONS = [
+  { id: 'servicios', label: 'Servicios y precios', icon: ClipboardList },
+  { id: 'equipo', label: 'Equipo', icon: Users },
+  { id: 'reservas', label: 'Reservas y señas', icon: SlidersHorizontal },
+  { id: 'avisos', label: 'Avisos a clientes', icon: BellRing },
+  { id: 'pagina', label: 'Mi página y link', icon: Globe },
+] as const;
+type ConfigSection = typeof CONFIG_SECTIONS[number]['id'];
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/** Alta de un barbero, profesional, cancha…: solo el nombre y si va a manejar su agenda. Se guarda en el momento. */
+function AddStaff({ uno, withAccess, hours, busy, onClose, onAdd }: { uno: string; withAccess: boolean; hours: DayHours[]; busy: boolean; onClose: () => void; onAdd: (name: string, access: boolean) => void }) {
+  const [name, setName] = useState('');
+  const [access, setAccess] = useState(withAccess);
+  const submit = () => { if (name.trim()) onAdd(name.trim(), withAccess && access); else toast.error('Escribí el nombre'); };
+  return (
+    <Modal title={`Agregar ${uno}`} onClose={onClose} footer={<button disabled={busy} onClick={submit} className="w-full h-12 rounded-2xl bg-rose-600 text-white font-semibold disabled:opacity-60">{busy ? 'Guardando…' : 'Agregar'}</button>}>
+      <div className="space-y-4">
+        <div><span className={label}>Nombre</span>
+          <input autoFocus className={input} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} placeholder={withAccess ? 'Ej.: Lucas' : `Ej.: ${capital(uno)} 1`} /></div>
+        {withAccess && (
+          <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer">
+            <input type="checkbox" className="mt-0.5 w-5 h-5 accent-rose-600" checked={access} onChange={(e) => setAccess(e.target.checked)} />
+            <span><span className="block text-medio font-semibold text-slate-900">Que maneje su propia agenda</span>
+              <span className="block text-chico text-slate-500">Entra desde su celular y ve solo sus turnos. En el próximo paso le ponés una clave.</span></span>
+          </label>
+        )}
+        <p className="text-chico text-slate-500">Horario para empezar: {hoursSummary(hours)}. Lo cambiás después con “Editar y horarios”.</p>
+      </div>
+    </Modal>
+  );
+}
+
+function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSave, publicUrl, agendaOnly, page, look }: { section: ConfigSection; words: AgendaWords; agendaOnly: boolean; storeId: string; agenda: AgendaConfig; storeHours?: DayHours[]; mobile: boolean; onSave: (a: AgendaConfig) => Promise<void>; publicUrl: string | null; page?: React.ReactNode; look?: React.ReactNode }) {
   const [a, setA] = useState<AgendaConfig>(agenda);
+  const draft = a;
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState<'deportes' | 'lavadero' | null>(null);
   const place = isPlaceKind(a.kind);
@@ -1510,7 +1645,13 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
   const [ask, askDialog] = useConfirm();
   useEffect(() => { setA(agenda); }, [agenda]);
   const dirty = JSON.stringify(a) !== JSON.stringify(agenda);
-  const words = AGENDA_WORDS[detectAgendaKind(a)];
+  const [adding, setAdding] = useState(false);
+  // Foto de quien atiende: se elige, se encuadra y queda guardada en el momento
+  const [photo, setPhoto] = useState<{ id: string; file: File } | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
+  // Recién agregado con "que maneje su propia agenda": se abre solo el paso de la clave
+  const [grantFor, setGrantFor] = useState<string | null>(null);
+  const isNew = agenda.services.length === 0 || agenda.staff.length === 0;
 
   const baseHours = (): DayHours[] => (storeHours && storeHours.length === 7 ? storeHours : [0, 1, 2, 3, 4, 5, 6].map((d) => ({ open: d !== 0, from: '09:00', to: '19:00' }))).map((h) => ({ ...h, ranges: dayRanges(h).map((r) => ({ ...r })) }));
   const setService = (id: string, p: Partial<AgendaService>) => setA({ ...a, services: a.services.map((s) => (s.id === id ? { ...s, ...p } : s)) });
@@ -1535,14 +1676,16 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
     : AGENDA_TEMPLATES;
   const missingPrices = a.services.filter((x) => x.active !== false && x.name.trim() && (sizesOf(a, x).length ? sizesOf(a, x).some((z) => !(Number(x.sizes![z.id].price) > 0)) : !(Number(x.price) > 0))).length;
 
-  const save = async () => {
+  /** `quick`: guarda en el momento (agregar o quitar a alguien), junto con lo que haya sin guardar */
+  const save = async (quick?: AgendaConfig): Promise<boolean> => {
+    const a = quick || draft;
     const services = a.services.filter((s) => s.name.trim());
     const staff = a.staff.filter((s) => s.name.trim());
-    if (a.enabled && (!services.length || !staff.length)) return toast.error('Para tomar turnos online cargá al menos un servicio y un profesional');
-    if (a.enabled && missingPrices && !(await ask({ title: '¿Guardar igual?', message: `${missingPrices === 1 ? 'Un servicio no tiene' : `${missingPrices} servicios no tienen`} precio: tus clientes lo van a ver sin precio.`, confirmLabel: 'Guardar igual', cancelLabel: 'Volver' }))) return;
+    if (a.enabled && (!services.length || !staff.length)) { toast.error('Para tomar turnos online cargá al menos un servicio y un profesional'); return false; }
+    if (!quick && a.enabled && missingPrices && !(await ask({ title: '¿Guardar igual?', message: `${missingPrices === 1 ? 'Un servicio no tiene' : `${missingPrices} servicios no tienen`} precio: tus clientes lo van a ver sin precio.`, confirmLabel: 'Guardar igual', cancelLabel: 'Volver' }))) return false;
     const dep = a.deposit;
-    if (dep?.enabled && dep.mode === 'percent' && !(Number(dep.value) >= 1 && Number(dep.value) <= 100)) return toast.error('Elegí el porcentaje de la seña');
-    if (dep?.enabled && dep.mode === 'fixed' && !(Number(dep.value) >= 1)) return toast.error('Escribí el monto de la seña');
+    if (dep?.enabled && dep.mode === 'percent' && !(Number(dep.value) >= 1 && Number(dep.value) <= 100)) { toast.error('Elegí el porcentaje de la seña'); return false; }
+    if (dep?.enabled && dep.mode === 'fixed' && !(Number(dep.value) >= 1)) { toast.error('Escribí el monto de la seña'); return false; }
     // Profesionales que dejan de atender (o se borran) con turnos por venir: esos turnos siguen en pie
     const gone = agenda.staff.filter((p) => p.active !== false && !staff.some((x) => x.id === p.id && x.active !== false));
     if (gone.length) {
@@ -1554,20 +1697,56 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         title: `${gone.map((p) => p.name || 'Sin nombre').join(' y ')} tiene${gone.length > 1 ? 'n' : ''} ${future.length === 1 ? '1 turno' : `${future.length} turnos`} por venir`,
         message: `El primero es ${dayLabel(future[0].dateKey, true).toLowerCase()} ${hhmm(future[0].startMin)} (${future[0].customerName || 'cliente'}). Esos turnos no se cancelan solos: reprogramalos con otra persona o avisales.`,
         confirmLabel: 'Guardar igual', cancelLabel: 'Volver',
-      }))) return;
+      }))) return false;
     }
     setSaving(true);
     try {
       await onSave({ ...a, services: services.map((s) => ({ ...s, name: s.name.trim(), price: Number(s.price) || 0 })), staff: staff.map((s) => ({ ...s, name: s.name.trim() })) });
       toast.success('Agenda guardada');
+      return true;
     } catch (err) {
       console.error('[Agenda] No se pudo guardar la configuración', err);
       toast.error(err instanceof StoreOwnedElsewhereError ? err.message : 'No se pudo guardar');
+      return false;
     } finally { setSaving(false); }
   };
 
+  const savePhoto = async (id: string, src: string) => {
+    setPhoto(null); setUploading(id);
+    try {
+      const url = await uploadStaffPhoto(storeId, id, src);
+      const next = { ...a, staff: a.staff.map((s) => (s.id === id ? { ...s, photoUrl: url } : s)) };
+      if (!(await save(next))) setA(next);
+    } catch (err) {
+      toast.error(err instanceof StoreOwnedElsewhereError ? err.message : 'No se pudo subir la foto. Revisá internet y probá de nuevo.');
+    } finally { setUploading(null); }
+  };
+  const addStaff = async (name: string, access: boolean) => {
+    const id = newId();
+    const first = a.staff.find((x) => x.name.trim());
+    const hours = first && place ? first.hours.map((h) => ({ ...h })) : baseHours();
+    if (!(await save({ ...a, staff: [...a.staff, { id, name, color: STAFF_COLORS[a.staff.length % STAFF_COLORS.length], hours, active: true }] }))) return;
+    setAdding(false);
+    if (access) setGrantFor(id);
+  };
+  const removeStaff = async (p: AgendaStaff) => {
+    if (!(await ask({ title: `¿Quitar a ${p.name || `este ${words.staffUno}`}?`, message: place ? 'Deja de aparecer en tu página. Los turnos que ya tiene no se borran.' : 'Deja de aparecer en tu página. Los turnos que ya tiene no se borran. Si es solo por unos días, mejor tocá “Editar y horarios” y desmarcá “Atiende”.', confirmLabel: 'Quitar', cancelLabel: 'Volver', danger: true }))) return;
+    const next = { ...a, staff: a.staff.filter((x) => x.id !== p.id).map((x) => (x.uses ? { ...x, uses: x.uses.filter((u) => u !== p.id) } : x)), services: a.services.map((s) => ({ ...s, staffIds: (s.staffIds || []).filter((x) => x !== p.id) })) };
+    if (agenda.staff.some((x) => x.id === p.id)) await save(next); else setA(next);
+  };
+
   return (
-    <div className={`${mobile ? 'px-4 py-4 pb-28' : 'p-6 max-w-5xl w-full mx-auto pb-28'} space-y-4`}>
+    <div className={`${mobile ? 'px-4 py-4 pb-28' : 'p-6 ancho-pagina w-full mx-auto pb-28'} space-y-4`}>
+      <nav aria-label="Secciones" data-tour="agenda-secciones" className={mobile ? 'flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4' : 'grid grid-cols-5 gap-2'}>
+        {CONFIG_SECTIONS.map(({ id, label: text, icon: Icon }, i) => (
+          <button key={id} onClick={() => navigate(`/agenda/${id}`)} aria-current={section === id ? 'page' : undefined}
+            className={`ag-press transition-colors shrink-0 min-w-0 rounded-xl border font-semibold flex items-center gap-2.5 ${mobile ? 'h-10 px-3.5 text-cuerpo' : 'h-14 px-4 text-medio'} ${section === id ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-rose-300'}`}>
+            {isNew && i < 2 ? <span className={`w-5 h-5 rounded-full text-chico font-bold flex items-center justify-center shrink-0 ${section === id ? 'bg-white text-rose-700' : 'bg-rose-100 text-rose-700'}`}>{i + 1}</span> : <Icon className="w-5 h-5 shrink-0" />}
+            <span className="truncate">{id === 'equipo' ? capital(words.staff) : text}</span>
+          </button>
+        ))}
+      </nav>
+      {section === 'pagina' && (<>
       {page}
       {look}
       <section data-tour="agenda-cfg-online" className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-center gap-4">
@@ -1575,8 +1754,8 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
           <p className="text-medio font-bold text-slate-900">Tomar turnos online</p>
           <p className="text-chico text-slate-500">
             {a.enabled
-              ? `Tus clientes reservan desde ${page ? 'tu página' : 'la tienda'}${publicUrl ? ` (${publicUrl})` : ''}.`
-              : page ? 'Apagado: tu página no toma reservas.' : 'Apagado: la tienda no muestra la reserva de turnos.'}
+              ? `Tus clientes reservan desde ${agendaOnly ? 'tu página' : 'la tienda'}${publicUrl ? ` (${publicUrl})` : ''}.`
+              : agendaOnly ? 'Apagado: tu página no toma reservas.' : 'Apagado: la tienda no muestra la reserva de turnos.'}
           </p>
         </div>
         <Toggle on={a.enabled} onChange={(v) => setA({ ...a, enabled: v })} />
@@ -1594,6 +1773,9 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         </div>
       </Card>
 
+      </>)}
+
+      {section === 'servicios' && (
       <Card tour="agenda-cfg-services" icon={ClipboardList} title="Servicios" hint="Lo que el cliente elige al reservar, con cuánto dura y cuánto sale."
         action={<button onClick={() => setA({ ...a, services: [...a.services, { id: newId(), name: '', durationMin: 30, price: 0, active: true }] })} className="h-9 px-3 rounded-xl bg-rose-50 text-rose-700 text-cuerpo font-semibold flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar</button>}>
         {a.services.length === 0 ? (
@@ -1609,8 +1791,8 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
             <p className="text-chico text-slate-400 mt-2.5">¿Otro rubro? Tocá “Agregar” y cargalos a mano.</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {missingPrices > 0 && <p className="text-chico font-medium text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Completá los precios: {missingPrices === 1 ? 'falta 1' : `faltan ${missingPrices}`}.</p>}
+          <div className={mobile ? 'space-y-3' : 'grid grid-cols-1 xl:grid-cols-2 gap-3 items-start'}>
+            {missingPrices > 0 && <p className="xl:col-span-2 text-chico font-medium text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Completá los precios: {missingPrices === 1 ? 'falta 1' : `faltan ${missingPrices}`}.</p>}
             {a.services.map((s, i) => (
               <div key={s.id} style={{ '--i': i } as React.CSSProperties} className={`ag-item rounded-xl border border-slate-200 p-3 ${s.active === false ? 'opacity-60' : ''}`}>
                 <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -1651,29 +1833,61 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         )}
       </Card>
 
-      <Card tour="agenda-cfg-staff" icon={Users} title={words.staff.charAt(0).toUpperCase() + words.staff.slice(1)} hint={a.kind === 'deportes' ? 'Cada cancha con sus horarios: se reserva por separado.' : a.kind === 'lavadero' ? 'Cada box es un auto que lavás a la vez. Con dos boxes, dos clientes pueden reservar a la misma hora.' : 'Quiénes atienden y en qué horarios. Cada uno tiene su propia agenda.'}
-        action={<button onClick={() => { const id = newId(); setA({ ...a, staff: [...a.staff, { id, name: '', color: STAFF_COLORS[a.staff.length % STAFF_COLORS.length], hours: baseHours(), active: true }] }); setEditingStaff(id); }} className="h-9 px-3 rounded-xl bg-rose-50 text-rose-700 text-cuerpo font-semibold flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar</button>}>
-        {a.staff.length === 0 ? <p className="text-cuerpo text-slate-400 py-2">Agregá a quienes atienden. Si trabajás solo/a, agregate a vos.</p> : (
-          <div className="space-y-3">
+      )}
+
+      {photo && <ImageCropModal file={photo.file} {...STORE_LOGO} round title="Encuadrar la foto" hint="Que se vea bien la cara: es la que ve el cliente al reservar." onCancel={() => setPhoto(null)} onDone={(src) => savePhoto(photo.id, src)} />}
+      {section === 'equipo' && (
+      <Card tour="agenda-cfg-staff" icon={Users} title={capital(words.staff)} hint={a.kind === 'deportes' ? 'Cada cancha con sus horarios: se reserva por separado.' : a.kind === 'lavadero' ? 'Cada box es un auto que lavás a la vez. Con dos boxes, dos clientes pueden reservar a la misma hora.' : 'Quiénes atienden. Cada uno tiene sus horarios y puede manejar su agenda desde su celular.'}
+        action={<button data-tour="agenda-staff-add" onClick={() => setAdding(true)} className="ag-press h-11 px-4 rounded-xl bg-rose-600 text-white text-medio font-semibold flex items-center gap-1.5 shrink-0"><Plus className="w-4 h-4" /> Agregar {mobile ? '' : words.staffUno}</button>}>
+        {a.staff.length === 0 ? (
+          <div className="py-6 text-center">
+            <Users className="w-9 h-9 text-slate-300 mx-auto" />
+            <p className="mt-2 text-medio text-slate-600">Todavía no hay nadie. Si trabajás solo o sola, agregate a vos.</p>
+          </div>
+        ) : (
+          <div className={mobile ? 'space-y-3' : 'grid grid-cols-1 xl:grid-cols-2 gap-3 items-start'}>
             {a.staff.map((p, i) => (
-              <div key={p.id} style={{ '--i': i } as React.CSSProperties} className={`ag-item rounded-xl border border-slate-200 p-3 ${p.active === false ? 'opacity-60' : ''}`}>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: p.color }} />
-                  <input className={input} value={p.name} onChange={(e) => setStaff(p.id, { name: e.target.value })} placeholder="Nombre" />
-                  <button onClick={() => setEditingStaff(editingStaff === p.id ? null : p.id)} className="h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-cuerpo font-semibold text-slate-700 shrink-0">{editingStaff === p.id ? 'Listo' : 'Editar'}</button>
-                  <button onClick={async () => { if (await ask({ title: `¿Borrar a ${p.name || 'este profesional'}?`, message: 'Sus turnos ya cargados no se borran.', confirmLabel: 'Borrar', cancelLabel: 'Volver', danger: true })) setA((cur) => ({ ...cur, staff: cur.staff.filter((x) => x.id !== p.id).map((x) => (x.uses ? { ...x, uses: x.uses.filter((u) => u !== p.id) } : x)), services: cur.services.map((s) => ({ ...s, staffIds: (s.staffIds || []).filter((x) => x !== p.id) })) })); }} className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0" aria-label="Borrar"><Trash2 className="w-4 h-4 text-slate-500" /></button>
+              <div key={p.id} style={{ '--i': i } as React.CSSProperties} className={`ag-item rounded-2xl border border-slate-200 p-4 ${editingStaff === p.id ? 'xl:col-span-2' : ''}`}>
+                <div className="flex items-center gap-3">
+                  {(() => {
+                    const face = p.photoUrl
+                      ? <img src={p.photoUrl} alt="" className="w-14 h-14 rounded-full object-cover" style={{ boxShadow: `0 0 0 3px ${p.color}` }} />
+                      : <span className="w-14 h-14 rounded-full flex items-center justify-center text-white text-grande font-bold" style={{ background: p.color }}>{(p.name.trim()[0] || '?').toUpperCase()}</span>;
+                    if (place || !agenda.staff.some((x) => x.id === p.id)) return <span className="shrink-0">{face}</span>;
+                    return (
+                      <label className="relative shrink-0 cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-rose-500 focus-within:ring-offset-2" title={p.photoUrl ? 'Cambiar la foto' : 'Poner una foto'}>
+                        {face}
+                        <span className="absolute -right-1 -bottom-1 w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-700">{uploading === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}</span>
+                        <input type="file" accept="image/*" className="sr-only" disabled={!!uploading} aria-label={`${p.photoUrl ? 'Cambiar' : 'Poner'} la foto de ${p.name}`}
+                          onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) setPhoto({ id: p.id, file }); }} />
+                      </label>
+                    );
+                  })()}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-grande font-bold text-slate-900 truncate">{p.name || 'Sin nombre'}</p>
+                    <p className="text-cuerpo text-slate-500">{p.active === false ? <b className="text-amber-700">{place ? 'No se puede reservar' : 'No está atendiendo'}</b> : hoursSummary(p.hours)}</p>
+                  </div>
                 </div>
-                <p className="text-chico text-slate-500 mt-1.5">{hoursSummary(p.hours)}</p>
                 {!place && (
                   <ProAccess storeId={storeId} staffId={p.id} staffName={(agenda.staff.find((x) => x.id === p.id)?.name || p.name || '').trim()}
                     saved={agenda.staff.some((x) => x.id === p.id && x.active !== false && !!x.name?.trim())}
-                    link={pros.list?.find((x) => x.staffId === p.id)} onChange={pros.reload} />
+                    autoGrant={grantFor === p.id}
+                    link={pros.list?.find((x) => x.staffId === p.id)} onChange={() => { setGrantFor(null); pros.reload(); }} />
                 )}
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => setEditingStaff(editingStaff === p.id ? null : p.id)} aria-expanded={editingStaff === p.id} className="ag-press flex-1 h-10 rounded-xl bg-slate-50 border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center justify-center gap-1.5"><Pencil className="w-4 h-4" /> {editingStaff === p.id ? 'Cerrar' : 'Editar y horarios'}</button>
+                  <button onClick={() => removeStaff(p)} disabled={saving} className="ag-press h-10 px-4 rounded-xl border border-slate-200 text-cuerpo font-semibold text-red-600 flex items-center gap-1.5"><Trash2 className="w-4 h-4" /> Quitar</button>
+                </div>
                 {editingStaff === p.id && (
-                  <div className="mt-2 anim-rise">
+                  <div className="mt-3 pt-3 border-t border-slate-100 anim-rise">
+                    <span className={label}>Nombre</span>
+                    <input className={`${input} mb-3`} value={p.name} onChange={(e) => setStaff(p.id, { name: e.target.value })} placeholder="Nombre" />
+                    {p.photoUrl && <button onClick={() => setStaff(p.id, { photoUrl: '' })} className="mb-3 text-cuerpo font-semibold text-red-600">Quitar la foto</button>}
+                    <span className={label}>Color en la agenda</span>
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {STAFF_COLORS.map((c) => <button key={c} onClick={() => setStaff(p.id, { color: c })} className={`w-7 h-7 rounded-full ${p.color === c ? 'ring-2 ring-offset-2 ring-slate-900' : ''}`} style={{ background: c }} aria-label="Color" />)}
                     </div>
+                    <span className={label}>{place ? 'Horarios' : 'Días y horarios en que atiende'}</span>
                     <HoursEditor hours={p.hours} late={a.kind === 'deportes'} onChange={(hours) => setStaff(p.id, { hours })} />
                     {a.kind === 'deportes' && <CourtFields a={a} court={p} onChange={(patch) => setStaff(p.id, patch)} />}
                     <label className="mt-2 flex items-center gap-2 text-cuerpo text-slate-600"><input type="checkbox" className="w-4 h-4 accent-rose-600" checked={p.active !== false} onChange={(e) => setStaff(p.id, { active: e.target.checked })} /> {place ? 'Se puede reservar (desmarcalo si está en arreglo)' : 'Atiende (desmarcalo si está de vacaciones)'}</label>
@@ -1696,23 +1910,26 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
           </>
         )}
       </Card>
+      )}
 
-      {(a.kind === 'lavadero' || !!a.sizes?.length) && (
+
+      {section === 'servicios' && (a.kind === 'lavadero' || !!a.sizes?.length) && (
         <Card icon={Car} title="Vehículos" hint="El cliente elige el suyo y ve tu precio para ese. Los precios se ponen en cada servicio.">
           <SizesEditor a={a} setA={setA} />
         </Card>
       )}
-      {(place || !!a.extras?.length) && (
+      {section === 'servicios' && (place || !!a.extras?.length) && (
         <Card icon={Sparkles} title="Extras" hint={a.kind === 'deportes' ? 'Lo que se puede sumar a la reserva. Se agrega al precio.' : 'Lo que se puede sumar al lavado. Se agrega al precio y al tiempo.'}>
           <ExtrasEditor a={a} setA={setA} />
         </Card>
       )}
-      {(place || !!a.rates?.length) && (
+      {section === 'servicios' && (place || !!a.rates?.length) && (
         <Card icon={Tags} title="Precios según el día y la hora" hint="Cobrá más cuando todos quieren venir y llená las horas flojas. El cliente ve el precio en cada horario.">
           <RatesEditor a={a} setA={setA} />
         </Card>
       )}
 
+      {section === 'reservas' && (<>
       <Card tour="agenda-cfg-rules" icon={SlidersHorizontal} title="Reglas de reserva">
         <div className="grid sm:grid-cols-2 gap-3">
           <div><span className={label}>Mostrar horarios cada</span>
@@ -1737,7 +1954,9 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         <OnlinePayment a={a} setA={setA} mobile={mobile} />
       </Card>
 
-      <Card icon={BellRing} title="Recordatorios por WhatsApp">
+      </>)}
+      {section === 'avisos' && (<>
+      <Card tour="agenda-cfg-avisos" icon={BellRing} title="Recordatorios por WhatsApp">
         <WhatsAppReminders a={a} setA={setA} />
         <AgendaProSettings a={a} setA={setA} />
       </Card>
@@ -1766,9 +1985,11 @@ function ConfigView({ storeId, agenda, storeHours, mobile, onSave, publicUrl, pa
         )}
         {!COMING_SOON.emailReminders && <AgendaEmailSettings a={a} setA={setA} />}
       </Card>
+      </>)}
+      {adding && <AddStaff uno={words.staffUno} withAccess={!place && !IS_DEMO_BUILD} hours={baseHours()} busy={saving} onClose={() => setAdding(false)} onAdd={addStaff} />}
 
       <div className={`fixed ${mobile ? 'left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4' : 'left-auto right-6 bottom-20'} z-30 transition-all duration-300 ease-out ${dirty ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>
-        <button onClick={save} disabled={saving} className={`${mobile ? 'w-full' : 'px-8'} h-12 rounded-2xl bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/30 disabled:opacity-60`}>{saving ? 'Guardando…' : 'Guardar cambios'}</button>
+        <button onClick={() => save()} disabled={saving} className={`${mobile ? 'w-full' : 'px-8'} h-12 rounded-2xl bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/30 disabled:opacity-60`}>{saving ? 'Guardando…' : 'Guardar cambios'}</button>
       </div>
       {starting && <PlaceStart kind={starting} agenda={a} onClose={() => setStarting(null)} onDone={(n) => { setA(n); setStarting(null); toast.success('Listo: revisá y tocá “Guardar cambios”'); }} />}
       {askDialog}
@@ -2067,7 +2288,16 @@ function reminderInfo(b: Booking): { text: string; cls: string } | null {
 function hoursSummary(hours: DayHours[]) {
   const open = WEEK.filter((d) => hours?.[d]?.open && dayRanges(hours[d]).length);
   if (!open.length) return 'Sin horarios: no se le pueden reservar turnos';
-  return open.map((d) => `${DAY_NAMES[d].slice(0, 3)} ${dayRanges(hours[d]).map((r) => `${r.from}–${r.to}`).join(' y ')}`).join(' · ');
+  // Días seguidos con el mismo horario van juntos: "Lun a Sáb 9:30–20:45"
+  const text = (d: number) => dayRanges(hours[d]).map((r) => `${r.from}–${r.to}`).join(' y ');
+  const groups: { from: number; to: number; text: string }[] = [];
+  for (const d of open) {
+    const last = groups[groups.length - 1];
+    if (last && last.text === text(d) && WEEK.indexOf(d) === WEEK.indexOf(last.to) + 1) last.to = d;
+    else groups.push({ from: d, to: d, text: text(d) });
+  }
+  const sh = (d: number) => DAY_NAMES[d].slice(0, 3);
+  return groups.map((g) => `${sh(g.from)}${g.to !== g.from ? ` a ${sh(g.to)}` : ''} ${g.text}`).join(' · ');
 }
 
 /** Otro turno del día, una hora después de que termina el último (sin pisarse con el que ya está) */

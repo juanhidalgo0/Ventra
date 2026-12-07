@@ -784,7 +784,7 @@ export default function App() {
                     <Route path="/online-store" element={<OwnerMobileOr mobile={<MobileStoreScreen />}><OnlineStoreScreen /></OwnerMobileOr>} />
                     <Route path="/tienda" element={<AdminRoute><StoreHomeScreen /></AdminRoute>} />
                     <Route path="/pedidos" element={<AdminRoute><OnlineOrdersScreen /></AdminRoute>} />
-                    <Route path="/agenda" element={<AdminRoute><AgendaScreen /></AdminRoute>} />
+                    <Route path="/agenda/:seccion?" element={<AdminRoute><AgendaScreen /></AdminRoute>} />
                     <Route path="/agenda/clientes" element={<AdminRoute><AgendaClientsScreen /></AdminRoute>} />
                     <Route path="/agenda/cobros" element={<AdminRoute><AgendaPaymentsScreen /></AdminRoute>} />
                     <Route path="/agenda/liquidacion" element={<AdminRoute><AgendaPayoutsScreen /></AdminRoute>} />

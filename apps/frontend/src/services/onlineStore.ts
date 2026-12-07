@@ -22,6 +22,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage
 import { getVentraDb, getVentraStorage, ensureVentraSession, sessionProStaffId, STORE_ID_KEY } from './ventraFirebase';
 import { resolveServerUrl } from './api';
 
+import { IS_DEMO_BUILD } from '../demo/flag';
 import { RESERVED_SLUGS, publicStoreUrl } from '../utils/storeLinks';
 // Proyecto Firebase propio de Ventra (ver ventraFirebase.ts).
 const getDb = getVentraDb;
@@ -230,6 +231,14 @@ async function uploadInlineImage(storeId: string, name: string, src: string): Pr
     console.warn('[OnlineStore] No se pudo subir la imagen de la tienda', name, err);
     return src;
   }
+}
+
+/** Foto de quien atiende (agenda): se sube y devuelve su dirección. Nunca queda embebida. */
+export async function uploadStaffPhoto(storeId: string, staffId: string, src: string): Promise<string> {
+  await claimStore(storeId);
+  const url = await uploadInlineImage(storeId, `staff_${staffId}`, src);
+  if (url.startsWith('data:') && !IS_DEMO_BUILD) throw new Error('No se pudo subir la foto');
+  return url;
 }
 
 export async function saveStoreConfig(storeId: string, config: Partial<StoreConfig>): Promise<void> {

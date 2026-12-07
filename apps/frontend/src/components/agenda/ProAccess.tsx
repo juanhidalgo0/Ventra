@@ -143,7 +143,7 @@ const userFrom = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '')
  * "Acceso a su celular" de un profesional: un usuario propio con el que ve, carga y maneja solo
  * sus turnos. El dueño le da el acceso, le pasa el QR (sirve una vez) y se lo puede sacar.
  */
-export function ProAccess({ storeId, staffId, staffName, saved, link, onChange, grantLabel }: {
+export function ProAccess({ storeId, staffId, staffName, saved, link, onChange, grantLabel, autoGrant }: {
   storeId: string; staffId: string; staffName: string;
   /** Texto del botón para dar acceso (recepción usa otro) */
   grantLabel?: string;
@@ -151,12 +151,15 @@ export function ProAccess({ storeId, staffId, staffName, saved, link, onChange, 
   saved: boolean;
   link: ProLink | undefined;
   onChange: () => void;
+  /** Recién agregado: abrir solo el paso de la clave */
+  autoGrant?: boolean;
 }) {
   const [open, setOpen] = useState<null | 'grant' | 'qr'>(null);
   const [busy, setBusy] = useState(false);
   const [ask, askDialog] = useConfirm();
   const [qr, setQr] = useState<{ url: string; until: number; username: string } | null>(null);
   const has = !!link && link.isActive;
+  useEffect(() => { if (autoGrant && saved && !has) setOpen('grant'); }, [autoGrant, saved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const newQr = async () => {
     setBusy(true);
@@ -198,7 +201,7 @@ export function ProAccess({ storeId, staffId, staffName, saved, link, onChange, 
           <button disabled={busy} onClick={revoke} className="ag-press h-8 px-2.5 rounded-lg text-red-600 font-semibold flex items-center gap-1"><UserX className="w-3.5 h-3.5" /> Sacar acceso</button>
         </>
       ) : saved && staffName.trim() ? (
-        <button onClick={() => setOpen('grant')} className="ag-press h-8 px-3 rounded-lg bg-rose-50 text-rose-700 font-semibold">{grantLabel || 'Darle acceso a su agenda en su celular'}</button>
+        <button onClick={() => setOpen('grant')} className="ag-press min-h-[36px] px-3 rounded-lg bg-rose-50 text-rose-700 font-semibold">{grantLabel || `Que ${staffName.split(' ')[0]} maneje su agenda desde su celular`}</button>
       ) : (
         <span className="text-slate-400">Guardá los cambios para darle acceso a su agenda desde su celular</span>
       )}

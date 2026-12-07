@@ -202,7 +202,22 @@ html.dark {
   to { width: 0%; }
 }
 
+/* ── Monitores grandes (27" 2560×1440 al 100 %): toda la app crece un 25 %, como con el zoom del navegador.
+   Los notebooks, los 1920×1080 y las cajas quedan igual (ver postcss.config.js). ── */
+@media (min-width: 2200px) and (min-height: 1000px) { html { font-size: 20px; } }
+@media (min-width: 3200px) and (min-height: 1600px) { html { font-size: 24px; } }
+
+@keyframes tour-demo-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tour-demo > * { animation: tour-demo-in 380ms cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--d, 0) * 450ms + 250ms); }
+@media (prefers-reduced-motion: reduce) { .tour-demo > * { animation: none; } }
+
 @layer components {
+  /* ── Ancho de las pantallas del panel (listas, agenda, informes): en un monitor grande usan casi todo el ancho
+     en vez de quedar en una columna angosta en el medio. Los formularios siguen con su ancho de lectura. ── */
+  .ancho-pagina { max-width: 72rem; }
+  @media (min-width: 1536px) { .ancho-pagina { max-width: 1600px; } }
+  @media (min-width: 2200px) { .ancho-pagina { max-width: 2080px; } }
+
   /* ── Eyebrow: small spaced caps above section titles ── */
   .eyebrow {
     @apply text-[10.5px] font-bold uppercase tracking-[0.18em] text-rose-600;

@@ -41,6 +41,8 @@ import api from '../../services/api';
 import { MangoLogo as BrandLogo } from '../common/MangoLogo';
 import { hasFeature, useBusinessStore } from '../../stores/businessStore';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
+import { useAgendaWords } from '../common/tour/tourContext';
+import { UserCog, SlidersHorizontal, BellRing } from 'lucide-react';
 import { menuAllows, isConsultorio, usedFeatures } from '../../stores/businessStore';
 import { ComingSoonBadge } from '../common/ComingSoon';
 import { COMING_SOON } from '../../utils/comingSoon';
@@ -146,6 +148,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
   // Lo que el comercio usa (Configuración → Qué hacés con Ventra): solo turnos = menú de agenda aunque el plan traiga la caja
   const used = usedFeatures(planFeatures, intents);
   const agendaOnly = isAgendaOnly(used);
+  const staffLabel = useAgendaWords((s) => s.staff).replace(/^./, (x) => x.toUpperCase());
   // Nutricionista: no vende, el sistema gira alrededor de los pacientes
   const consultorio = useBusinessStore((s) => isConsultorio(s.profile));
   // Botón principal y subtítulo según lo que hace el comercio con Ventra
@@ -221,6 +224,19 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         ...(user?.role === 'ADMIN' && (!used.caja || consultorio) && used.agenda ? [
           { label: agendaOnly ? 'Clientes' : 'Clientes de la agenda', icon: Users, path: '/agenda/clientes' },
           { label: agendaOnly || consultorio ? 'Cobros' : 'Cobros de turnos', icon: Banknote, path: '/agenda/cobros' },
+        ] : []),
+      ]
+    },
+    {
+      // Solo turnos: lo que más se busca, a la vista (antes estaba adentro de Agenda → Configurar)
+      title: 'Mi negocio',
+      items: [
+        ...(user?.role === 'ADMIN' && agendaOnly ? [
+          { label: staffLabel, icon: UserCog, path: '/agenda/equipo' },
+          { label: 'Servicios y precios', icon: ClipboardList, path: '/agenda/servicios' },
+          { label: 'Reservas y señas', icon: SlidersHorizontal, path: '/agenda/reservas' },
+          { label: 'Avisos a clientes', icon: BellRing, path: '/agenda/avisos' },
+          { label: 'Mi página y link', icon: Globe, path: '/agenda/pagina' },
         ] : []),
       ]
     },

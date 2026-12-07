@@ -34,6 +34,16 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.140',
+    fecha: '2026-12-07',
+    items: [
+      { tipo: 'nuevo', plan: 'agenda', titulo: 'Agenda más fácil, con guía paso a paso', detalle: 'La guía te lleva de la mano con ejemplos de tu rubro. Ves el día separado por cada persona que atiende y la sumás o la sacás con un botón.' },
+      { tipo: 'nuevo', plan: 'agenda', titulo: 'Mové turnos arrastrándolos', detalle: 'En la compu, llevá el turno a otra hora o a otra persona y avisale al cliente por WhatsApp con un toque. Arriba ves quién viene ahora, dónde hay lugar y cuánto falta cobrar.' },
+      { tipo: 'nuevo', plan: 'agenda', titulo: 'Foto de cada persona que atiende', detalle: 'Cargala con la camarita: tus clientes ven la cara de quién los atiende al reservar.' },
+      { tipo: 'mejora', titulo: 'Todo más grande en monitores grandes', detalle: 'En pantallas de 27 pulgadas o más, letras y botones se ven un 25 % más grandes.' },
+    ],
+  },
+  {
     version: '1.0.139',
     fecha: '2026-12-07',
     items: [

@@ -224,7 +224,7 @@ export const depositKept = (b: Partial<Booking>) => (b.deposit?.status === 'paid
 /** El próximo turno del cliente desde hoy (el resumen se arma al escribir: si ya pasó el primero, el siguiente) */
 export const nextOf = (c: AgendaClient, todayKey: string) => (c.upcoming || (c.next ? [c.next] : [])).find((x) => x.dateKey >= todayKey) || null;
 
-export const STAFF_COLORS = ['#DB2777', '#2563EB', '#059669', '#D97706', '#7C3AED', '#0891B2', '#DC2626', '#4B5563'];
+export const STAFF_COLORS = ['#0D9488', '#4F46E5', '#EA580C', '#DB2777', '#0284C7', '#CA8A04', '#9333EA', '#475569'];
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -408,6 +408,8 @@ export interface AgendaService {
   players?: number;
 }
 export interface AgendaStaff {
+  /** Foto que ve el cliente al reservar */
+  photoUrl?: string;
   /** Cancha armada juntando estas otras */
   uses?: string[];
   /** Techada: no se suspende por lluvia */

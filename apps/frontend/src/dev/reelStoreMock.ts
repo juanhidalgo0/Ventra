@@ -59,6 +59,21 @@ if (new URLSearchParams(location.search).get('rubro') === 'pelu') {
     },
   } as any;
 }
+{
+  const rubro = new URLSearchParams(location.search).get('rubro');
+  const w = (from: string, to: string, closed: number[] = []) => [0, 1, 2, 3, 4, 5, 6].map((d) => ({ open: !closed.includes(d), from, to }));
+  const base = { enabled: true, bufferMin: 0, maxDaysAhead: 30, autoConfirm: true, minNoticeMin: 30 };
+  if (rubro === 'canchas') config = { ...config, businessName: 'La Redonda', subdomain: 'la-redonda', whatsappNumber: '1155550100', isPublished: true, agenda: { ...base, kind: 'deportes', slotStepMin: 60,
+    staff: [['c1', 'Cancha 1'], ['c2', 'Cancha 2'], ['g', 'Cancha grande'], ['p', 'Pádel']].map(([id, name], i) => ({ id, name, color: ['#0E7A5A', '#D97757', '#2563EB', '#B45309'][i], hours: w('15:00', '01:00'), active: true, ...(id === 'g' ? { uses: ['c1', 'c2'] } : {}), ...(id === 'p' ? { roof: true, role: 'Blindex, techada' } : {}) })),
+    services: [{ id: 'f5', name: 'Fútbol 5', durationMin: 60, price: 40000, players: 10, staffIds: ['c1', 'c2'], active: true }, { id: 'f8', name: 'Fútbol 8', durationMin: 60, price: 70000, players: 16, staffIds: ['g'], active: true }, { id: 'pd', name: 'Pádel', durationMin: 90, price: 28000, players: 4, staffIds: ['p'], active: true }],
+    rates: [{ id: 'n', name: 'Precio de noche, con luz', days: [0, 1, 2, 3, 4, 5, 6], from: '20:00', to: '01:00', mode: 'percent', value: 20, serviceIds: ['f5', 'f8'] }] } } as any;
+  if (rubro === 'lavadero') config = { ...config, businessName: 'Brillo Lavadero', subdomain: 'brillo', whatsappNumber: '1155550100', isPublished: true, agenda: { ...base, kind: 'lavadero', slotStepMin: 30,
+    sizes: [{ id: 'auto', name: 'Auto' }, { id: 'cam', name: 'Camioneta o SUV' }, { id: 'moto', name: 'Moto' }],
+    staff: [['b1', 'Box 1'], ['b2', 'Box 2']].map(([id, name], i) => ({ id, name, color: ['#0E7A5A', '#2563EB'][i], hours: w('08:00', '23:30'), active: true })),
+    services: [{ id: 'lav', name: 'Lavado', durationMin: 45, price: 18000, active: true, sizes: { auto: { price: 18000, durationMin: 45 }, cam: { price: 26000, durationMin: 60 }, moto: { price: 12000, durationMin: 30 } } }, { id: 'com', name: 'Lavado completo', durationMin: 90, price: 32000, active: true, sizes: { auto: { price: 32000, durationMin: 90 }, cam: { price: 42000, durationMin: 120 } } }],
+    extras: [{ id: 'cera', name: 'Cera', price: 8000, durationMin: 20 }, { id: 'motor', name: 'Lavado de motor', price: 10000, durationMin: 20 }],
+    rates: [{ id: 'm', name: 'Martes de promo', days: [2], from: '08:00', to: '18:00', mode: 'percent', value: -15 }] } } as any;
+}
 let orders: StoreOrder[] = [];
 const listeners = new Set<(o: StoreOrder[]) => void>();
 const emit = () => listeners.forEach((fn) => fn([...orders]));
@@ -90,6 +105,7 @@ export async function saveCoupon(_s: string, c: StoreCoupon, isNew: boolean) {
 }
 export async function deleteCoupon(_s: string, code: string) { coupons = coupons.filter((x) => x.code !== code); }
 
+export async function uploadStaffPhoto(_s: string, _id: string, src: string): Promise<string> { return src; }
 export async function claimStore(_storeId: string): Promise<void> {}
 export async function resolveStoreId(): Promise<string> { localStorage.setItem(STORE_ID_KEY, STORE_ID); return STORE_ID; }
 export async function loadStoreConfig(_storeId: string): Promise<StoreConfig> { return { ...config }; }

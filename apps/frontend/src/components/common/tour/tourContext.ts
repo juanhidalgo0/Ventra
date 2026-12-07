@@ -1,6 +1,7 @@
 import { usePlanStore, isAgendaOnly, type PlanFeatures } from '../../../stores/planStore';
 import { useBusinessStore, type BusinessProfile } from '../../../stores/businessStore';
-import type { AgendaKind } from '../../../services/agendaTemplates';
+import { create } from 'zustand';
+import { AGENDA_TEMPLATES, type AgendaKind } from '../../../services/agendaTemplates';
 
 /**
  * Con qué comercio se hace el recorrido: plan contratado, rubro (caja y tienda) y tipo de
@@ -16,7 +17,11 @@ export interface TourCtx {
   /** Palabras de la agenda según el tipo de servicio */
   w: AgendaWords;
   mobile: boolean;
+  /** Ejemplos para la guía de la agenda, con los datos del propio comercio */
+  ej: TourExample;
 }
+
+export interface TourExample { servicio: string; precio: number; staff: string[]; link: string }
 
 export interface AgendaWords {
   /** "Peluquería", "Consultorio"… */
@@ -114,16 +119,42 @@ export const AGENDA_WORDS: Record<AgendaKind, AgendaWords> = {
   otro: BASE,
 };
 
+/** Cómo llama a su equipo cada rubro (barberos, tatuadores, canchas…): lo usa el menú. Se recuerda en el equipo. */
+export const useAgendaWords = create<AgendaWords>(() => {
+  try { return AGENDA_WORDS[(localStorage.getItem('agenda_kind') || 'otro') as AgendaKind] || BASE; } catch { return BASE; }
+});
+
 let agendaKind: AgendaKind = 'otro';
 let mobile = false;
+let example: Partial<TourExample> = {};
 /** La pantalla avisa con qué tipo de servicio y en qué formato se ve (lo usa el próximo recorrido). */
-export function setTourScreen(info: { agendaKind?: AgendaKind; mobile?: boolean }) {
-  if (info.agendaKind) agendaKind = info.agendaKind;
+export function setTourScreen(info: { agendaKind?: AgendaKind; mobile?: boolean; agenda?: { services: { name: string; price?: number }[]; staff: { name: string; active?: boolean }[] }; link?: string }) {
+  if (info.agendaKind) {
+    agendaKind = info.agendaKind;
+    try { localStorage.setItem('agenda_kind', agendaKind); } catch { /* sin almacenamiento */ }
+    // Fuera del render de la pantalla que avisa
+    const w = AGENDA_WORDS[agendaKind] || BASE;
+    if (useAgendaWords.getState() !== w) queueMicrotask(() => useAgendaWords.setState(w, true));
+  }
   if (typeof info.mobile === 'boolean') mobile = info.mobile;
+  if (info.agenda) {
+    const sv = info.agenda.services.find((x) => x.name?.trim());
+    example = { servicio: sv?.name, precio: sv?.price, staff: info.agenda.staff.filter((x) => x.active !== false && x.name?.trim()).map((x) => x.name.trim().split(' ')[0]), link: info.link };
+  }
+}
+
+function exampleOf(kind: AgendaKind): TourExample {
+  const place = kind === 'deportes' || kind === 'lavadero';
+  const fallback = kind === 'deportes' ? ['Cancha 1', 'Cancha 2'] : kind === 'lavadero' ? ['Box 1', 'Box 2'] : ['Lucas', 'Sofía'];
+  const staff = !place && example.staff?.length ? [...example.staff, ...fallback.filter((x) => !example.staff!.includes(x))].slice(0, 2) : fallback;
+  return {
+    servicio: example.servicio || AGENDA_TEMPLATES.find((t) => t.id === kind)?.services[0]?.name || 'Consulta',
+    precio: example.precio || 15000, staff, link: example.link || 'ventra.store/tu-negocio',
+  };
 }
 
 export function getTourCtx(): TourCtx {
   const plan = usePlanStore.getState().features;
   const { profile, features } = useBusinessStore.getState();
-  return { plan, agendaOnly: isAgendaOnly(plan), profile, biz: features as any, agendaKind, w: AGENDA_WORDS[agendaKind], mobile };
+  return { plan, agendaOnly: isAgendaOnly(plan), profile, biz: features as any, agendaKind, w: AGENDA_WORDS[agendaKind] || BASE, mobile, ej: exampleOf(agendaKind) };
 }

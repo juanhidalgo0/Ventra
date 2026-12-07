@@ -50,6 +50,40 @@ let list: Booking[] = [
   { id: 'b5', kind: 'booking', dateKey: addDays(today, 1), startMin: 630, endMin: 690, staffId: 'b', staffName: 'Lucía', serviceId: 's1', serviceName: 'Asesoría de imagen', price: 25000, customerName: 'Valentina Paz', customerPhone: '11 2222-1111', status: 'CONFIRMED', source: 'online', code: 'ZX45' },
 ];
 if (PELU) list = PELU_LIST;
+// ?rubro=canchas | ?rubro=lavadero
+const RUBRO = new URLSearchParams(location.search).get('rubro');
+const bk = (id: string, day: number, hora: string, dur: number, staff: [string, string], svc: [string, string, number], name: string, extra: Partial<Booking> = {}): Booking => {
+  const [h, m] = hora.split(':').map(Number); const s = h * 60 + m;
+  return { id, kind: 'booking', dateKey: addDays(today, day), startMin: s, endMin: s + dur, staffId: staff[0], staffName: staff[1], serviceId: svc[0], serviceName: svc[1], price: svc[2], customerName: name, customerPhone: '11 5555-01' + id.slice(-2).replace(/\D/g, '1'), status: 'CONFIRMED', source: 'online', code: id.toUpperCase().padEnd(4, 'X'), ...extra };
+};
+const sena = (n: number): Partial<Booking> => ({ deposit: { status: 'paid', amount: n, paidAmount: n } as any });
+if (RUBRO === 'canchas') {
+  const c1: [string, string] = ['c1', 'Cancha 1'], c2: [string, string] = ['c2', 'Cancha 2'], g: [string, string] = ['g', 'Cancha grande'], p: [string, string] = ['p', 'Pádel'];
+  const f5: [string, string, number] = ['f5', 'Fútbol 5', 40000], n5: [string, string, number] = ['f5', 'Fútbol 5', 48000], f8: [string, string, number] = ['f8', 'Fútbol 8', 84000], pd: [string, string, number] = ['pd', 'Pádel', 28000];
+  const pago = (amount: number): Partial<Booking> => ({ status: 'DONE', payment: { method: 'Transferencia', amount } });
+  list = [
+    bk('x01', 0, '16:00', 60, c1, f5, 'Escuelita Los Pibes', { seriesId: 's', ...pago(40000) }), bk('x02', 0, '17:00', 60, c1, f5, 'Escuelita Los Pibes', { seriesId: 's', ...pago(40000) }),
+    bk('x03', 0, '18:00', 60, c2, f5, 'Nico Díaz', sena(10000)), bk('x04', 0, '19:00', 60, c1, f5, 'Leandro Paz', sena(10000)), bk('x05', 0, '19:00', 60, c2, f5, 'Los del laburo', { seriesId: 's2' }),
+    bk('x06', 0, '20:00', 60, g, f8, 'Torneo de veteranos', { seriesId: 's3', ...sena(21000) }), bk('x07', 0, '21:00', 60, c1, n5, 'Fede Sosa', sena(12000)), bk('x08', 0, '22:00', 60, c2, n5, 'Matías Gil'),
+    bk('x09', 0, '18:00', 90, p, pd, 'Caro y Juli', sena(7000)), bk('x10', 0, '19:30', 90, p, pd, 'Tomás Ríos', { seriesId: 's4' }), bk('x11', 1, '00:00', 60, c1, n5, 'Los de la trasnoche'),
+    bk('x12', 1, '20:00', 60, c1, n5, 'Pablo Núñez', sena(12000)), bk('x13', 2, '20:00', 60, c2, n5, 'Rama Vega', sena(12000)),
+  ];
+} else if (RUBRO === 'lavadero') {
+  const b1: [string, string] = ['b1', 'Box 1'], b2: [string, string] = ['b2', 'Box 2'], ago = (m: number) => Date.now() - m * 60000;
+  const car = (plate: string, model: string, sizeId: string, sizeName: string): Partial<Booking> => ({ vehicle: { plate, model }, sizeId, sizeName });
+  const now = localNow().min, at = (d: number) => hhmm(Math.max(0, Math.min(1380, Math.round((now + d) / 30) * 30)));
+  const la: [string, string, number] = ['lav', 'Lavado · Auto', 18000], lc: [string, string, number] = ['lav', 'Lavado · Camioneta o SUV + Cera', 34000], co: [string, string, number] = ['com', 'Lavado completo · Auto', 32000], mo: [string, string, number] = ['lav', 'Lavado · Moto', 12000];
+  list = [
+    bk('w01', 0, at(-150), 45, b1, la, 'Marcela Ortiz', { ...car('AC456BD', 'Peugeot 208 blanco', 'auto', 'Auto'), status: 'DONE', payment: { method: 'Efectivo', amount: 18000 } }),
+    bk('w02', 0, at(-120), 45, b2, la, 'Hugo Ferreyra', { ...car('KJM234', 'Corsa verde', 'auto', 'Auto'), status: 'DONE', payment: { method: 'Transferencia', amount: 18000 } }),
+    bk('w03', 0, at(-90), 90, b1, co, 'Silvina Toledo', { ...car('AE781KP', 'Cronos gris', 'auto', 'Auto'), stage: 'ready', stageAt: ago(6), ...sena(8000) }),
+    bk('w04', 0, at(-30), 80, b2, lc, 'Ramiro Castro', { ...car('AF102XT', 'Amarok negra', 'cam', 'Camioneta o SUV'), stage: 'washing', stageAt: ago(34) }),
+    bk('w05', 0, at(-30), 30, b1, mo, 'Lucas Ibarra', { ...car('A123BCD', 'Tornado roja', 'moto', 'Moto'), stage: 'washing', stageAt: ago(41) }),
+    bk('w06', 0, at(0), 45, b1, la, 'AB890GH', { ...car('AB890GH', 'Gol Trend gris', 'auto', 'Auto'), customerPhone: '', stage: 'arrived', stageAt: ago(9), walkIn: true, source: 'manual' }),
+    bk('w07', 0, at(30), 45, b2, la, 'Natalia Bravo', car('AD345LM', 'Onix azul', 'auto', 'Auto')), bk('w08', 0, at(60), 60, b1, lc, 'Esteban Luna', { ...car('AG667RW', 'Taos blanca', 'cam', 'Camioneta o SUV'), ...sena(8000) }), bk('w09', 0, at(90), 45, b2, la, 'Pilar Giménez'),
+    bk('w10', 1, '09:00', 45, b1, la, 'Jorge Molina', car('OPQ543', 'Focus gris', 'auto', 'Auto')), bk('w11', -14, '10:00', 45, b1, la, 'Natalia Bravo', { ...car('AD345LM', 'Onix azul', 'auto', 'Auto'), status: 'DONE', payment: { method: 'Efectivo', amount: 18000 } }),
+  ];
+}
 const subs = new Set<() => void>();
 const notes: Record<string, string> = {};
 const clientPatch: Record<string, Partial<AgendaClient>> = {};
@@ -88,12 +122,12 @@ export function subscribePaidBetween(_storeId: string, fromMs: number, toMs: num
   subs.add(f); setTimeout(f, 50);
   return () => { subs.delete(f); };
 }
-export async function createManualBooking(_s: string, b: { dateKey: string; startMin: number; service: AgendaService; staff: AgendaStaff; customerName: string; customerPhone?: string; customerNote?: string }) {
-  list = [...list, { id: 'm' + Date.now(), kind: 'booking', dateKey: b.dateKey, startMin: b.startMin, endMin: b.startMin + b.service.durationMin, staffId: b.staff.id, staffName: b.staff.name, serviceId: b.service.id, serviceName: b.service.name, price: b.service.price, customerName: b.customerName, customerPhone: b.customerPhone, customerNote: b.customerNote, status: 'CONFIRMED', source: 'manual', code: 'NEW1' }];
+export async function createManualBooking(_s: string, b: { dateKey: string; startMin: number; service: AgendaService; staff: AgendaStaff; customerName: string; customerPhone?: string; customerNote?: string; more?: Partial<Booking> }) {
+  list = [...list, { id: 'm' + Date.now() + list.length, ...JSON.parse(JSON.stringify(b.more || {})), kind: 'booking', dateKey: b.dateKey, startMin: b.startMin, endMin: b.startMin + b.service.durationMin, staffId: b.staff.id, staffName: b.staff.name, serviceId: b.service.id, serviceName: b.service.name, price: b.service.price, customerName: b.customerName, customerPhone: b.customerPhone, customerNote: b.customerNote, status: 'CONFIRMED', source: 'manual', code: 'NEW1' }];
   emit(); void startAtMs;
 }
 export async function createBlock(_s: string, b: { dateKey: string; startMin: number; endMin: number; staffId: string; staffName?: string; reason?: string }) {
-  list = [...list, { id: 'k' + Date.now(), kind: 'block', status: 'BLOCK', ...b }]; emit();
+  list = [...list, { id: 'k' + Date.now() + list.length, kind: 'block', status: 'BLOCK', ...b }]; emit();
 }
 export async function setBookingStatus(_s: string, id: string, status: BookingStatus) { list = list.map((b) => (b.id === id ? { ...b, status } : b)); emit(); }
 export async function chargeBooking(_s: string, b: Booking, payment: { method: string; amount: number }) { const at = { toMillis: () => Date.now() }; list = list.map((x) => (x.id === b.id ? { ...x, status: 'DONE', payment: { ...payment, at } } : x)); emit(); }
@@ -114,9 +148,10 @@ export async function fetchBookingsRange(_s: string, fromKey: string, toKey: str
 }
 export async function waRemindersAvailable() { return true; }
 export async function markReminded(_s: string, id: string) { list = list.map((b) => (b.id === id ? { ...b, remindedAt: Date.now() } : b)); emit(); }
-export async function rescheduleBooking(_s: string, b: Booking, to: { dateKey: string; startMin: number; staff: AgendaStaff }) {
-  list = list.map((x) => (x.id === b.id ? { ...x, dateKey: to.dateKey, startMin: to.startMin, endMin: to.startMin + (x.endMin - x.startMin), staffId: to.staff.id, staffName: to.staff.name, movedFrom: { dateKey: x.dateKey, startMin: x.startMin } } : x));
+export async function rescheduleBooking(_s: string, b: Booking, to: { dateKey: string; startMin: number; staff: AgendaStaff; price?: number }) {
+  list = list.map((x) => (x.id === b.id ? { ...x, dateKey: to.dateKey, startMin: to.startMin, endMin: to.startMin + (x.endMin - x.startMin), staffId: to.staff.id, staffName: to.staff.name, movedFrom: { dateKey: x.dateKey, startMin: x.startMin }, ...(to.price != null ? { price: to.price } : {}) } : x));
   emit();
+  return list.find((x) => x.id === b.id)!;
 }
 export async function deleteBooking(_s: string, id: string) { list = list.filter((b) => b.id !== id); emit(); }
 export function whatsappToCustomer(b: Booking, businessName: string, kind: string) {
@@ -142,6 +177,9 @@ export async function createSeries(s: string, b: Parameters<typeof createManualB
 }
 export async function seriesUpcoming(): Promise<Booking[]> { return []; }
 export async function cancelBookings(_s: string, l: Booking[]) { const ids = new Set(l.map((x) => x.id)); list = list.map((b) => (ids.has(b.id) ? { ...b, status: 'CANCELLED' } : b)); emit(); }
+export async function setWashStage(_s: string, id: string, stage: any) { list = list.map((b) => (b.id === id ? { ...b, stage: stage || undefined, stageAt: stage ? Date.now() : undefined } : b)); emit(); }
+export async function markRain(_s: string, id: string) { list = list.map((b) => (b.id === id ? { ...b, rainAt: Date.now() as any } : b)); emit(); }
+export async function bookingsByPlate(_s: string, plate: string) { return list.filter((b) => b.vehicle?.plate === plate).sort((a, b) => b.dateKey.localeCompare(a.dateKey)); }
 export async function fetchBooking(_s: string, id: string) { return list.find((b) => b.id === id) || null; }
 
 // Permisos y forma de cobro de cada profesional (en memoria)

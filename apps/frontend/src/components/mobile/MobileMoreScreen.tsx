@@ -17,7 +17,7 @@ import AskWhatsApp from '../common/AskWhatsApp';
 import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/onlineStoreOrders';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
 import { openInviteStore } from '../referral/InviteStore';
-import { useBusinessStore, menuAllows, hasFeature, isConsultorio } from '../../stores/businessStore';
+import { useBusinessStore, menuAllows, usedFeatures, hasFeature, isConsultorio } from '../../stores/businessStore';
 
 /** noCaja: solo sin sistema de ventas (con caja, los turnos se cobran en el POS). */
 interface Tile { path: string; label: string; hint: string; icon: any; tint: string; noCaja?: boolean }
@@ -58,6 +58,9 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
       { path: '/agenda', label: 'Agenda', hint: 'Turnos online', icon: CalendarDays, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/clientes', label: 'Clientes', hint: 'De la agenda', icon: Users, tint: 'bg-sky-50 text-sky-700', noCaja: true },
       { path: '/agenda/cobros', label: 'Cobros', hint: 'De los turnos', icon: Banknote, tint: 'bg-emerald-50 text-emerald-700', noCaja: true },
+      { path: '/agenda/equipo', label: 'Equipo', hint: 'Quiénes atienden', icon: Users, tint: 'bg-rose-50 text-rose-700' },
+      { path: '/agenda/servicios', label: 'Servicios', hint: 'Y precios', icon: Tag, tint: 'bg-sky-50 text-sky-700' },
+      { path: '/agenda/pagina', label: 'Mi página', hint: 'Nombre y link', icon: Store, tint: 'bg-emerald-50 text-emerald-700' },
       { path: '/notificaciones', label: 'Notificaciones', hint: 'Avisos al celular', icon: Bell, tint: 'bg-amber-50 text-amber-700' },
       { path: '/settings', label: 'Configuración', hint: 'Sistema', icon: Settings, tint: 'bg-slate-100 text-slate-700' },
     ],
@@ -82,7 +85,8 @@ export default function MobileMoreScreen() {
       && (i.path !== '/pacientes/obras-sociales' || consultorio)
       && !(i.noCaja && planFeatures.caja && !consultorio)
       // Solo turnos (o consultorio): agenda, clientes y cobros ya son pestañas
-      && !((isAgendaOnly(planFeatures) || consultorio) && i.path.startsWith('/agenda'))) }))
+      && !((isAgendaOnly(planFeatures) || consultorio) && ['/agenda', '/agenda/clientes', '/agenda/cobros'].includes(i.path))
+      && (isAgendaOnly(usedFeatures(planFeatures, intents)) || !['/agenda/equipo', '/agenda/servicios', '/agenda/pagina'].includes(i.path))) }))
     .filter((s) => s.items.length > 0);
 
   // Un dato vivo en el encabezado: cuánto te deben por fiado

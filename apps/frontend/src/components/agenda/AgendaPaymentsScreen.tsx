@@ -180,7 +180,7 @@ export default function AgendaPaymentsScreen() {
   const body = !storeId ? (
     <p className="p-10 text-center text-medio text-slate-500">Primero armá tu página de turnos en Agenda.</p>
   ) : (
-    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 max-w-5xl w-full mx-auto'} space-y-4`}>
+    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 ancho-pagina w-full mx-auto'} space-y-4`}>
       <div className="grid grid-cols-3 p-1 rounded-xl bg-slate-100">
         {([['day', 'Día'], ['week', 'Semana'], ['month', 'Mes']] as const).map(([id, text]) => (
           <button key={id} onClick={() => { setPeriod(id); setAnchor(today); }} className={`h-9 rounded-lg text-cuerpo font-semibold ${period === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{text}</button>
@@ -320,7 +320,7 @@ export default function AgendaPaymentsScreen() {
   }
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-      <div className="max-w-5xl w-full mx-auto px-6 pt-6">
+      <div className="ancho-pagina w-full mx-auto px-6 pt-6">
         <PageHeader eyebrow="Agenda" title="Cobros" description={subtitle} actions={<ExportButtons build={buildReport} disabled={loading} />} />
       </div>
       {body}

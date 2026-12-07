@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { TOURS, tourSteps, PRACTICE_TOURS, ROAMING_TOURS, type TourStep } from './tours';
 import { getTourCtx } from './tourContext';
+import TourDemo from './TourDemo';
 import { useTourStore, setTourKeyHandler, runTourAction, hasTourAction } from './tourStore';
 import { useAuthStore } from '../../../stores/authStore';
 import { VentriImg, useVentri, type VentriCara } from '../Ventri';
@@ -269,7 +270,7 @@ export default function GuidedTour() {
 
       <div
         ref={popRef}
-        className="keep-style keep-animated absolute w-[300px] max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-lg border border-slate-200/70 px-5 pt-5 pb-4 font-sans"
+        className={`keep-style keep-animated absolute ${step.demo ? 'w-[360px]' : 'w-[300px]'} max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-lg border border-slate-200/70 px-5 pt-5 pb-4 font-sans`}
         style={{ pointerEvents: 'auto', top: pos.top, left: pos.left, opacity: waiting ? 0 : 1, transition: 'top 320ms cubic-bezier(0.22, 1, 0.36, 1), left 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out' }}
       >
         {ventriCara && (
@@ -287,6 +288,7 @@ export default function GuidedTour() {
         <div key={`${activeTour}-${index}`} className="tour-step">
           <h3 className="text-[15px] font-bold text-slate-900 tracking-tight pr-6">{step.title}</h3>
           <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{renderBody(step.body)}</p>
+          {step.demo && <TourDemo id={step.demo} ctx={getTourCtx()} />}
           {step.waitFor && (
             <p className={`mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-bold transition-colors ${tried ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`} role="status">
               {tried
