@@ -204,8 +204,8 @@ html.dark {
 
 /* ── Monitores grandes (27" 2560×1440 al 100 %): toda la app crece un 25 %, como con el zoom del navegador.
    Los notebooks, los 1920×1080 y las cajas quedan igual (ver postcss.config.js). ── */
-@media (min-width: 2200px) and (min-height: 1000px) { html { font-size: 20px; } }
-@media (min-width: 3200px) and (min-height: 1600px) { html { font-size: 24px; } }
+@media (min-width: 2200px) and (min-height: 1000px) { html { font-size: 17.6px; } }
+@media (min-width: 3200px) and (min-height: 1600px) { html { font-size: 20px; } }
 
 @keyframes tour-demo-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .tour-demo > * { animation: tour-demo-in 380ms cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--d, 0) * 450ms + 250ms); }
