@@ -273,7 +273,7 @@ function QrSheet({ staffName, qr, onClose }: { staffName: string; qr: { url: str
           <button onClick={copy} className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold flex items-center gap-1.5"><Copy className="w-4 h-4" /> Copiar link</button>
           <button onClick={() => openExternal(`https://wa.me/?text=${encodeURIComponent(text)}`)} className="h-9 px-3 rounded-lg bg-[#25D366] text-white text-[12.5px] font-semibold flex items-center gap-1.5"><MessageCircle className="w-4 h-4" /> Mandar por WhatsApp</button>
         </div>
-        <p className="text-[11.5px] text-slate-400">Consejo: que la agregue a la pantalla de inicio para usarla como una app y recibir los avisos.</p>
+        <p className="text-[11.5px] text-slate-400">Apenas entre, le mostramos cómo instalar la app y activar los avisos. En iPhone, que lo abra con Safari.</p>
       </div>
     </Modal>
   );

@@ -37,6 +37,7 @@ export const NOVEDADES: VersionNovedades[] = [
     version: '1.0.140',
     fecha: '2026-12-07',
     items: [
+      { tipo: 'nuevo', plan: 'agenda', titulo: 'La agenda de tu equipo, como app', detalle: 'La primera vez que cada uno entra desde su celular, le mostramos cómo instalarla (Android o iPhone) y activar los avisos de sus turnos.' },
       { tipo: 'mejora', plan: 'agenda', titulo: 'Atendido = cobrado', detalle: 'Al marcar un turno como atendido queda cobrado solo, sin pasar por la caja, y al cliente le llega un email de gracias.' },
       { tipo: 'mejora', plan: 'agenda', titulo: 'La agenda entera en la pantalla', detalle: 'El día y la semana se acomodan para verse completos. Arrastrá los turnos para moverlos: también en la semana y en el celular (dejalo apretado).' },
       { tipo: 'mejora', plan: 'agenda', titulo: 'Horarios según lo que dura el servicio', detalle: 'Si dura 45 minutos, se ofrecen 9:00, 9:45, 10:30… Sin ratos muertos en el medio. Si preferís otro paso, cambialo en Reservas.' },

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Bell, BellRing, LogOut, CalendarX } from 'lucide-react';
+import { Bell, BellRing, Download, LogOut, CalendarX } from 'lucide-react';
+import InstallPro, { useInstallPro } from './InstallPro';
 import AgendaScreen, { AgendaProCtx } from './AgendaScreen';
 import { useAuthStore } from '../../stores/authStore';
 import { enablePush, pushState, registerPushToken, type PushState } from '../../services/pushNotifications';
@@ -47,6 +48,8 @@ export default function ProAgendaShell({ staffId }: { staffId: string }) {
     }).catch(() => {});
   }, []);
 
+  const app = useInstallPro(mobile, push);
+
   const turnOnPush = async () => {
     try {
       const st = await enablePush();
@@ -66,11 +69,13 @@ export default function ProAgendaShell({ staffId }: { staffId: string }) {
   const canPush = push === 'default';
   const actions = mobile ? (
     <span className="flex items-center gap-1.5">
+      {app.canInstall && <button onClick={app.open} className="ag-press h-10 px-3.5 rounded-full bg-white text-rose-700 text-[14px] font-semibold flex items-center gap-1.5 shrink-0"><Download className="w-4 h-4" /> Instalar</button>}
       {canPush && <button onClick={turnOnPush} className={round} aria-label="Activar avisos"><Bell className="w-5 h-5" /></button>}
       <button onClick={exit} className={round} aria-label="Salir"><LogOut className="w-5 h-5" /></button>
     </span>
   ) : (
     <>
+      {app.canInstall && <button onClick={app.open} className={pill}><Download className="w-4 h-4" /> Instalar la app</button>}
       {canPush && <button onClick={turnOnPush} className={pill}><BellRing className="w-4 h-4" /> Avisarme de mis turnos</button>}
       <button onClick={exit} className={pill}><LogOut className="w-4 h-4" /> Salir</button>
     </>
@@ -90,6 +95,7 @@ export default function ProAgendaShell({ staffId }: { staffId: string }) {
             </div>
           </div>
         ) : <AgendaScreen proActions={actions} forceMobile={mobile} />}
+        {app.step && !failed && <InstallPro app={app} onPush={turnOnPush} />}
       </div>
     </AgendaProCtx.Provider>
   );

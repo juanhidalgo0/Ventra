@@ -99,6 +99,22 @@ const check = (name, cond, extra = '') => { if (cond) { ok++; console.log('ok   
     const api = await fetch(base + '/api/users', { headers: { cookie, Authorization: 'Bearer ' + r.body.auth.accessToken } });
     check('con la cookie y el token ya usa la caja', api.status === 200, 'status ' + api.status);
 
+    // App instalada en el iPhone: pase de un solo uso
+    const askPass = (c, type = 'application/json') => fetch(base + '/_ventra/app-pass', { method: 'POST', redirect: 'manual', headers: { ...(c ? { cookie: c } : {}), 'Content-Type': type }, body: JSON.stringify({ accessToken: r.body.auth.accessToken, refreshToken: r.body.auth.refreshToken, user: { ...r.body.auth.user, fullName: '</script>' } }) });
+    check('pase de la app sin sesión: no', (await askPass('')).status === 302);
+    check('pase de la app desde un formulario de otro sitio: no', (await askPass(cookie, 'text/plain')).status === 403);
+    const { pass } = await askPass(cookie).then((x) => x.json());
+    const man = await fetch(base + '/_ventra/app.webmanifest?k=' + pass).then((x) => x.json());
+    check('la ficha de la app abre con el pase', man.start_url === '/_ventra/app?k=' + pass && man.icons[0].src.startsWith('/icon'), JSON.stringify(man).slice(0, 300));
+    const open1 = await fetch(base + man.start_url, { redirect: 'manual' });
+    const html1 = await open1.text();
+    const cookie2 = (open1.headers.get('set-cookie') || '').split(';')[0];
+    check('la app abre adentro (cookie y sesión)', open1.status === 200 && html1.includes(r.body.auth.accessToken) && html1.split('</script>').length === 2, html1.slice(0, 300));
+    const who2 = await fetch(base + '/_ventra/whoami', { headers: { cookie: cookie2 } }).then((x) => x.json());
+    check('sigue siendo el celular del empleado', who2.staff === true);
+    const open2 = await fetch(base + man.start_url, { redirect: 'manual' });
+    check('el pase sirve una sola vez', open2.status === 302 && !open2.headers.get('set-cookie'));
+
     r = await login({ code: CODE, username: 'corto', password: '1234' });
     check('clave de 4 números: no entra y pide 6', r.status === 403 && /6 números/.test(r.body.message), JSON.stringify(r));
     r = await login({ code: CODE, username: 'jefe', password: '654321' });

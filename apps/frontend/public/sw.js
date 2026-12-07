@@ -54,6 +54,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || isData(url)) return;
 
+  // Entradas del anfitrión (login, pases): nunca se guardan como si fueran la app
+  if (url.pathname.startsWith('/_ventra/')) {
+    if (req.mode === 'navigate') e.respondWith(fetch(req).catch(() => caches.match('./')));
+    return;
+  }
+
   // HTML: primero la red (así cada deploy se ve al instante); sin conexión, la copia guardada.
   if (req.mode === 'navigate') {
     e.respondWith(

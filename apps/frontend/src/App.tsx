@@ -1,6 +1,7 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
+import { isStandalone } from './utils/pwaInstall';
 import { useOwnerAccess } from './utils/managerAccess';
 import { usePOSStore } from './stores/posStore';
 import LoginPage from './components/auth/LoginPage';
@@ -339,7 +340,9 @@ export default function App() {
   // Clear cached connection and credentials on new app startup to force both screens (unless auto-connecting via QR)
   if (!sessionStorage.getItem('session_initialized')) {
     sessionStorage.setItem('session_initialized', 'true');
-    if (!syncToken) {
+    // El profesional de la agenda con la app instalada en su celular queda adentro
+    const proApp = isStandalone() && !!useAuthStore.getState().user?.agendaStaffId;
+    if (!syncToken && !proApp) {
       localStorage.removeItem('server_ip');
       localStorage.removeItem('connection_mode');
       localStorage.removeItem('accessToken');

@@ -903,6 +903,40 @@ const bot = require('./bot-gateway').createBotGateway({
   log,
 });
 
+// ── Instalar la app en el iPhone de un empleado ────────
+// En iPhone, la app de la pantalla de inicio no comparte la sesión de Safari: arrancaría pidiendo entrar.
+// Desde Safari, con la sesión abierta, se pide un pase de un solo uso (1 hora, solo en memoria) que viaja
+// en la dirección de inicio de la app. Al abrirla la primera vez se canjea y queda adentro.
+const APP_PASS_MS = 60 * 60 * 1000;
+const appPasses = new Map(); // pase -> { session, auth, at }
+const APP_PASS_RE = /^[a-f0-9]{48}$/;
+function newAppPass(session, body) {
+  for (const [k, v] of appPasses) if (Date.now() - v.at > APP_PASS_MS) appPasses.delete(k);
+  if (appPasses.size >= 2000) throw Object.assign(new Error('Probá de nuevo en un rato'), { status: 503 });
+  const jwt = (t) => typeof t === 'string' && t.length < 4000 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(t);
+  const auth = jwt(body.accessToken) && jwt(body.refreshToken) && body.user && typeof body.user === 'object'
+    ? { accessToken: body.accessToken, refreshToken: body.refreshToken, user: JSON.stringify(body.user) } : null;
+  const pass = crypto.randomBytes(24).toString('hex');
+  appPasses.set(pass, { session: { uid: session.uid, email: session.email || null, staff: session.staff, exp: session.exp }, auth, at: Date.now() });
+  return pass;
+}
+/** La ficha de la app (manifest) con el pase en la dirección de inicio */
+function appManifest(pass) {
+  const m = JSON.parse(fs.readFileSync(path.join(CFG.frontendDir, 'manifest.json'), 'utf8'));
+  return { ...m, id: '/', scope: '/', start_url: `/_ventra/app?k=${pass}`, shortcuts: [], icons: (m.icons || []).map((i) => ({ ...i, src: '/' + String(i.src).replace(/^\.?\//, '') })) };
+}
+function openApp(req, res, pass) {
+  const p = APP_PASS_RE.test(pass) ? appPasses.get(pass) : null;
+  appPasses.delete(pass);
+  // Ya entró antes (o el pase venció): sigue con la sesión que tenga
+  const cur = readSession(req);
+  if (!p || Date.now() - p.at > APP_PASS_MS || (cur && cur.uid !== p.session.uid)) { res.writeHead(302, { Location: '/#/agenda', 'Cache-Control': 'no-store' }); return res.end(); }
+  setCookie(res, signSession(p.session), Math.max(60, Math.floor((p.session.exp - Date.now()) / 1000)));
+  const data = JSON.stringify(p.auth).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, '');
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  res.end(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ventra</title><body style="margin:0;background:#0E6E52"><script>(function(){var a=${data};try{if(a){localStorage.setItem('accessToken',a.accessToken);localStorage.setItem('refreshToken',a.refreshToken);localStorage.setItem('user',a.user);}sessionStorage.setItem('session_initialized','true');}catch(e){}location.replace('/#/agenda');})();</script></body></html>`);
+}
+
 // ── Servidor ───────────────────────────────────────────
 const LOGIN_HTML = fs.readFileSync(path.join(__dirname, 'login.html'), 'utf8');
 const PREPARING_HTML = fs.readFileSync(path.join(__dirname, 'preparing.html'), 'utf8');
@@ -1003,6 +1037,12 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, err.status || 500, { message: err.message || 'No se pudo entrar' });
       }
     }
+    if (url.startsWith('/_ventra/app.webmanifest?')) {
+      const k = new URL(url, 'http://x').searchParams.get('k') || '';
+      res.writeHead(200, { 'Content-Type': MIME['.webmanifest'], 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify(appManifest(APP_PASS_RE.test(k) ? k : '')));
+    }
+    if (url.startsWith('/_ventra/app?')) return openApp(req, res, new URL(url, 'http://x').searchParams.get('k') || '');
     // El bot de WhatsApp del dueño (solo la función de Ventra, con el secreto compartido)
     if (url === '/_ventra/bot' && req.method === 'POST') {
       // Hasta 12 MB: las fotos de boletas viajan en el cuerpo
@@ -1034,6 +1074,14 @@ const server = http.createServer(async (req, res) => {
     if (!session) {
       if (isApi) return sendJson(res, 401, { message: 'Iniciá sesión con Google' });
       res.writeHead(302, { Location: '/_ventra/login' }); return res.end();
+    }
+    if (url === '/_ventra/app-pass' && req.method === 'POST') {
+      if (!session.staff || session.support || !/^application\/json/.test(String(req.headers['content-type'] || ''))) return sendJson(res, 403, { message: 'No disponible' });
+      let body = null;
+      try { body = JSON.parse((await readBody(req, 16 * 1024)) || '{}'); } catch { /* inválido */ }
+      if (!body || typeof body !== 'object') return sendJson(res, 400, { message: 'Pedido inválido' });
+      res.setHeader('Cache-Control', 'no-store');
+      return sendJson(res, 200, { pass: newAppPass(session, body) });
     }
     // Con varias máquinas: todo lo del comercio lo atiende la máquina donde vive
     if (await sendElsewhere(session.uid, req, res)) return;
