@@ -41,20 +41,20 @@ export default function DaySummary({ agenda, today, bookings, nowMin, showMoney,
   const paid = (b: Booking) => (b.payment ? Number(b.payment.amount) || 0 : 0) + depositPaid(b);
   const got = bookings.filter((b) => b.kind === 'booking').reduce((s, b) => s + paid(b), 0);
   const due = turnos.filter((b) => !b.payment && !paidInFull(b) && b.status !== 'AWAITING_PAYMENT').reduce((s, b) => s + Math.max(0, (Number(b.price) || 0) - depositPaid(b)), 0);
-  const tile = 'bg-white p-4 lg:p-5 text-left min-w-0 flex gap-3.5 items-center transition-colors';
-  const disc = 'w-11 h-11 rounded-xl shrink-0 items-center justify-center';
+  const tile = 'bg-white px-3 py-2 lg:px-4 lg:py-2.5 text-left min-w-0 flex gap-3 items-center transition-colors';
+  const disc = 'w-9 h-9 rounded-xl shrink-0 items-center justify-center';
   const pct = got + due > 0 ? Math.round((got / (got + due)) * 100) : 0;
-  const tag = 'block text-chico text-slate-500';
-  const main = 'block text-grande font-bold text-slate-900 truncate tabular-nums';
+  const tag = 'block text-chico text-slate-500 truncate';
+  const main = 'block text-medio lg:text-grande leading-tight font-bold text-slate-900 truncate tabular-nums';
   const shown = next || live[0];
   return (
-    <div data-tour="agenda-resumen" className={`grid gap-px bg-slate-200/80 rounded-2xl border border-slate-200/80 overflow-hidden grid-cols-2 ${showMoney ? 'lg:grid-cols-3' : ''}`}>
-      <button disabled={!shown} onClick={() => shown && onOpen(shown)} className={`${tile} ${showMoney ? 'col-span-2 lg:col-span-1' : ''} ${shown ? 'hover:bg-rose-50/60' : ''}`}>
-        <span className={`${disc} flex bg-rose-600 text-white`}><UserRound className="w-5 h-5" /></span>
+    <div data-tour="agenda-resumen" className={`grid gap-px bg-slate-200/80 rounded-2xl border border-slate-200/80 overflow-hidden ${showMoney ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      <button disabled={!shown} onClick={() => shown && onOpen(shown)} className={`${tile} ${shown ? 'hover:bg-rose-50/60' : ''}`}>
+        <span className={`${disc} hidden sm:flex bg-rose-600 text-white`}><UserRound className="w-5 h-5" /></span>
         <span className="min-w-0">
           <span className={tag}>{next ? `Próximo, ${next.startMin - nowMin > 0 ? inTime(next.startMin - nowMin) : 'ahora'}` : shown ? 'Atendiendo ahora' : 'Próximo'}</span>
           <span className={main}>{shown ? `${hhmm(shown.startMin)} ${shown.customerName || 'Cliente'}` : 'No queda nadie'}</span>
-          {shown && <span className={`${tag} truncate`}>{shown.serviceName}{showStaff && shown.staffName ? ` · ${shown.staffName}` : ''}</span>}
+          {shown && <span className={`${tag} truncate hidden sm:block`}>{shown.serviceName}{showStaff && shown.staffName ? ` · ${shown.staffName}` : ''}</span>}
         </span>
       </button>
       <button disabled={!gaps.length} onClick={() => gaps[0] && onNew({ day: today, staffId: gaps[0].staffId, start: gaps[0].s })} className={`${tile} ${gaps.length ? 'hover:bg-rose-50/60' : ''}`}>
@@ -62,7 +62,7 @@ export default function DaySummary({ agenda, today, bookings, nowMin, showMoney,
         <span className="min-w-0">
           <span className={tag}>Lugar libre hoy</span>
           <span className={main}>{gaps.length ? `${hhmm(gaps[0].s)} a ${hhmm(gaps[0].e % 1440)}` : 'Completo'}</span>
-          {gaps.length > 0 && <span className={`${tag} truncate`}>{showStaff ? `${gaps[0].name}` : 'Tocá para dar un turno'}{gaps.length > 1 ? `${showStaff ? ',' : ''} y ${gaps.length - 1} rato${gaps.length > 2 ? 's' : ''} más` : ''}</span>}
+          {gaps.length > 0 && <span className={`${tag} truncate hidden sm:block`}>{showStaff ? `${gaps[0].name}` : 'Tocá para dar un turno'}{gaps.length > 1 ? `${showStaff ? ',' : ''} y ${gaps.length - 1} rato${gaps.length > 2 ? 's' : ''} más` : ''}</span>}
         </span>
       </button>
       {showMoney && (
@@ -71,8 +71,8 @@ export default function DaySummary({ agenda, today, bookings, nowMin, showMoney,
           <span className="min-w-0 flex-1">
             <span className={tag}>Falta cobrar hoy</span>
             <span className={main}>{money(due)}</span>
-            <span className="mt-1 mb-1 block h-1.5 rounded-full bg-slate-100 overflow-hidden"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></span>
-            <span className={`${tag} truncate`}>Ya cobrado: {money(got)}</span>
+            <span className="hidden sm:block mt-0.5 h-1 rounded-full bg-slate-100 overflow-hidden"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></span>
+            <span className={`${tag} truncate hidden sm:block`}>Ya cobrado: {money(got)}</span>
           </span>
         </div>
       )}

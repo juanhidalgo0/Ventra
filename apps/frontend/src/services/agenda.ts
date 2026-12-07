@@ -3,7 +3,7 @@ import { getVentraDb, ensureVentraSession, sessionProStaffId } from './ventraFir
 import { IS_DEMO_BUILD } from '../demo/flag';
 import { publicStoreUrl, RESERVED_SLUGS } from '../utils/storeLinks';
 import { claimStore } from './onlineStore';
-import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, clashIds, withWho, isDeskKey, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate, type WashStage } from './agendaCore';
+import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, clashIds, withWho, isDeskKey, dueOf, PAY_METHODS, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate, type WashStage } from './agendaCore';
 import type { DayHours } from './onlineStore';
 
 export * from './agendaCore';
@@ -109,6 +109,31 @@ export async function saveMyHours(hours: DayHours[]) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'No se pudo guardar tu horario');
+}
+
+/** La meta del mes del profesional que entró (0 = sin meta) */
+export async function saveMyGoal(goal: number) {
+  const user = await ensureVentraSession();
+  const res = await fetch('https://us-central1-ventra-9cba5.cloudfunctions.net/agendaProEdit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+    body: JSON.stringify({ goal }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'No se pudo guardar tu meta');
+}
+
+/** Le manda al dueño, a su propio email, uno de los avisos que reciben sus clientes. Devuelve a qué dirección salió. */
+export async function sendTestEmail(storeId: string): Promise<string> {
+  const user = await ensureVentraSession();
+  const res = await fetch('https://us-central1-ventra-9cba5.cloudfunctions.net/agendaTestEmail', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+    body: JSON.stringify({ storeId }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'No se pudo mandar la prueba');
+  return data.email;
 }
 
 /** Días libres o vacaciones: un bloqueo de día entero por cada día (hasta 62) */
@@ -284,6 +309,32 @@ export async function rescheduleBooking(storeId: string, b: Booking, to: { dateK
 export async function setWashStage(storeId: string, id: string, stage: WashStage | null) {
   await ensureVentraSession();
   await updateDoc(doc(bookingsCol(storeId), id), stage ? { stage, stageAt: Date.now() } : { stage: deleteField(), stageAt: deleteField() });
+}
+
+/** Llegó el cliente (false: se tocó por error) */
+export async function setArrived(storeId: string, id: string, on: boolean) {
+  await ensureVentraSession();
+  await updateDoc(doc(bookingsCol(storeId), id), { arrivedAt: on ? Date.now() : deleteField() });
+}
+
+/** Atendido: lo que falta del servicio queda cobrado, sin otro paso (en efectivo; el medio se corrige después) */
+export async function attendBooking(storeId: string, b: Booking) {
+  const due = dueOf(b);
+  return due > 0 ? chargeBooking(storeId, b, { method: PAY_METHODS[0], amount: due }) : setBookingStatus(storeId, b.id, 'DONE', b);
+}
+
+/** Corrige el medio o el monto de un cobro: sigue contando el día en que se cobró */
+export async function changePayment(storeId: string, b: Booking, p: { method: string; amount: number }) {
+  await ensureVentraSession();
+  const amount = Math.max(0, Number(p.amount) || 0);
+  await updateDoc(doc(bookingsCol(storeId), b.id), { 'payment.method': p.method, 'payment.amount': amount });
+  refreshClientOf(storeId, { ...b, payment: { ...b.payment, method: p.method, amount } });
+}
+
+/** El dueño le perdona las faltas que tiene hasta hoy: deja de pedirle seña */
+export async function forgiveNoShows(storeId: string, client: AgendaClient) {
+  await ensureVentraSession();
+  await setDoc(doc(clientsCol(storeId), client.key), { noShowForgiven: client.noShows || 0, key: client.key }, { merge: true });
 }
 
 /** Se le avisó que su turno se suspende por lluvia */
@@ -471,7 +522,7 @@ export const bookingManageUrl = (b: Booking, slug?: string | null) =>
       : `https://tienda.ventra.store/${encodeURIComponent(slug)}#turno=${b.id}.${b.code}`;
 
 /** Link de WhatsApp al cliente con el mensaje ya escrito (con el link del turno, si la página tiene dirección). */
-export function whatsappToCustomer(b: Booking, businessName: string, kind: 'confirm' | 'remind' | 'cancel' | 'moved' | 'rain' | 'ready', slug?: string | null, agendaKind?: string | null) {
+export function whatsappToCustomer(b: Booking, businessName: string, kind: 'confirm' | 'remind' | 'cancel' | 'moved' | 'rain' | 'ready' | 'bounced', slug?: string | null, agendaKind?: string | null) {
   const when = `${dayLabel(b.dateKey).toLowerCase()} a las ${hhmm(b.startMin)}`;
   const who = withWho(agendaKind, b.staffName);
   const hi = `Hola ${String(b.customerName || '').split(' ')[0]}!`;
@@ -481,7 +532,9 @@ export function whatsappToCustomer(b: Booking, businessName: string, kind: 'conf
     const l = bookingManageUrl(b, slug);
     return wa(`${hi} Por la lluvia tenemos que suspender tu turno en *${businessName}* (${b.serviceName}, ${when}). ${l ? `Elegí otro día y horario acá, sin perder nada: ${l}` : 'Decinos qué otro día te queda bien y te lo cambiamos.'}`);
   }
-  const text = kind === 'confirm'
+  const text = kind === 'bounced'
+    ? `${hi} Te escribo de *${businessName}* por tu turno de *${b.serviceName}*${who}, ${when}. El email que dejaste (${b.customerEmail}) no existe, así que los avisos te los paso por acá.`
+    : kind === 'confirm'
     ? `${hi} Te confirmamos tu turno en *${businessName}*: *${b.serviceName}*${who}, ${when}. ¡Te esperamos!`
     : kind === 'remind'
       ? `${hi} Te recordamos tu turno en *${businessName}*: *${b.serviceName}*${who}, ${when}. Si no podés venir, avisanos por acá. ¡Gracias!`

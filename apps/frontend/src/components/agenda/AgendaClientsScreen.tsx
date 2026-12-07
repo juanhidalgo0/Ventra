@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../ui/Page';
 import toast from 'react-hot-toast';
 import { Search, Users, Phone, MessageCircle, CalendarDays, AlertTriangle, StickyNote, Repeat, Check } from 'lucide-react';
@@ -9,7 +10,7 @@ import { openExternal } from '../subscription/SubscriptionPanel';
 import { publicStoreUrl } from '../../utils/storeLinks';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
 import {
-  subscribeClients, rebuildClients, fetchClientBookings, saveClientNote, localNow, dayLabel, hhmm, waPhone, nextOf,
+  subscribeClients, noShowsOf, forgiveNoShows, rebuildClients, fetchClientBookings, saveClientNote, localNow, dayLabel, hhmm, waPhone, nextOf,
   comebackDue, atRisk, comebackText, missYouText, deepBookingLink, daysSince,
   type AgendaClient, type Booking,
 } from '../../services/agenda';
@@ -67,7 +68,7 @@ export default function AgendaClientsScreen() {
     const digits = term.replace(/\D/g, '');
     return all
       .filter((c) => (c.visits || 0) + (c.noShows || 0) + (c.next ? 1 : 0) > 0 || c.note)
-      .filter((c) => filter === 'ALL' || (filter === 'NEXT' ? !!nextOf(c, today) : filter === 'DUE' ? comebackDue(c, today) && !!c.phone : filter === 'RISK' ? atRisk(c, today) && !!c.phone : (c.noShows || 0) > 0))
+      .filter((c) => filter === 'ALL' || (filter === 'NEXT' ? !!nextOf(c, today) : filter === 'DUE' ? comebackDue(c, today) && !!c.phone : filter === 'RISK' ? atRisk(c, today) && !!c.phone : noShowsOf(c) > 0))
       .filter((c) => !term || c.name.toLowerCase().includes(term) || (digits.length >= 3 && c.phone.replace(/\D/g, '').includes(digits)))
       .sort((a, b) => lastActivity(b, today).localeCompare(lastActivity(a, today)) || a.name.localeCompare(b.name));
   }, [all, q, filter, today]);
@@ -97,7 +98,7 @@ export default function AgendaClientsScreen() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o teléfono" className="flex-1 min-w-0 bg-transparent text-medio outline-none" />
       </div>
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
-        {([['ALL', 'Todos'], ['DUE', `Les toca volver${due ? ` (${due})` : ''}`], ['RISK', `En riesgo${risk ? ` (${risk})` : ''}`], ['NEXT', `Con turno${withNext ? ` (${withNext})` : ''}`], ['NO_SHOW', 'Faltaron alguna vez']] as const).map(([id, text]) => (
+        {([['ALL', 'Todos'], ['DUE', `Les toca volver${due ? ` (${due})` : ''}`], ['RISK', `En riesgo${risk ? ` (${risk})` : ''}`], ['NEXT', `Con turno${withNext ? ` (${withNext})` : ''}`], ['NO_SHOW', 'Faltaron']] as const).map(([id, text]) => (
           <button key={id} onClick={() => setFilter(id)} className={`h-9 px-3.5 rounded-full text-cuerpo font-semibold border shrink-0 ${filter === id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{text}</button>
         ))}
       </div>
@@ -137,7 +138,7 @@ export default function AgendaClientsScreen() {
                 {nextOf(c, today)
                   ? <span className="text-emerald-700 font-medium">Próximo: {dayLabel(nextOf(c, today)!.dateKey, true)} {hhmm(nextOf(c, today)!.startMin)}</span>
                   : `${c.visits || 0} visita${c.visits === 1 ? '' : 's'}${c.lastVisit ? ` · última ${shortDay(c.lastVisit)}` : ''}`}
-                {(c.noShows || 0) > 0 && <span className="text-red-600"> · faltó {c.noShows}</span>}
+                {noShowsOf(c) > 0 && <span className="text-red-600">{noShowsOf(c) >= 2 ? ` · falta seguido (${noShowsOf(c)})` : ' · faltó 1 vez'}</span>}
               </span>
             </span>
             {(c.spent || 0) > 0 && <span className="text-cuerpo font-semibold text-slate-700 tabular-nums shrink-0">{money(c.spent)}</span>}
@@ -167,6 +168,7 @@ export default function AgendaClientsScreen() {
 }
 
 function ClientDetail({ storeId, client: c, onClose }: { storeId: string; client: AgendaClient; onClose: () => void }) {
+  const navigate = useNavigate();
   const [history, setHistory] = useState<Booking[] | null>(null);
   const [note, setNote] = useState(c.note || '');
   const [saving, setSaving] = useState(false);
@@ -200,8 +202,14 @@ function ClientDetail({ storeId, client: c, onClose }: { storeId: string; client
             <span>Suele venir cada <b>{c.rhythmDays} días</b>{c.lastStaffName ? `, con ${c.lastStaffName}` : ''}.{c.dueDate && !nextOf(c, today) ? <> Le toca volver {c.dueDate <= today ? 'desde el' : 'el'} <b>{dayLabel(c.dueDate, true).toLowerCase()}</b>.</> : ''}{c.dueNotifiedFor && c.dueNotifiedFor === c.dueDate ? <span className="text-emerald-700"> <Check className="inline w-3.5 h-3.5" /> Ya le avisaste.</span> : ''}</span>
           </p>
         ) : null}
-        {(c.noShows || 0) >= 2 && (
-          <p className="flex items-start gap-2 rounded-xl bg-red-50 text-red-800 text-cuerpo px-3 py-2.5"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> Faltó {c.noShows} veces: conviene confirmarle el turno el día anterior.</p>
+        {noShowsOf(c) > 0 && (
+          <div className="rounded-xl bg-red-50 text-red-900 text-cuerpo px-3.5 py-3">
+            <p className="flex items-start gap-2"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {noShowsOf(c) === 1 ? 'Faltó 1 vez.' : `Faltó ${noShowsOf(c)} veces: conviene confirmarle el turno el día anterior.`}</p>
+            <div className="mt-1 flex flex-wrap gap-x-4">
+              <button onClick={() => navigate('/agenda/reservas')} className="h-11 font-semibold text-red-800 underline underline-offset-2">Pedirles seña a los que faltan</button>
+              <button onClick={async () => { try { await forgiveNoShows(storeId, c); toast.success('Faltas perdonadas'); } catch { toast.error('No se pudo guardar'); } }} className="h-11 font-semibold text-red-800 underline underline-offset-2">Perdonarle las faltas</button>
+            </div>
+          </div>
         )}
 
         {c.phone && (

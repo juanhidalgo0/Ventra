@@ -178,6 +178,12 @@ export async function createSeries(s: string, b: Parameters<typeof createManualB
 export async function seriesUpcoming(): Promise<Booking[]> { return []; }
 export async function cancelBookings(_s: string, l: Booking[]) { const ids = new Set(l.map((x) => x.id)); list = list.map((b) => (ids.has(b.id) ? { ...b, status: 'CANCELLED' } : b)); emit(); }
 export async function setWashStage(_s: string, id: string, stage: any) { list = list.map((b) => (b.id === id ? { ...b, stage: stage || undefined, stageAt: stage ? Date.now() : undefined } : b)); emit(); }
+export async function setArrived(_s: string, id: string, on: boolean) { list = list.map((b) => (b.id === id ? { ...b, arrivedAt: on ? Date.now() : undefined } : b)); emit(); }
+export async function attendBooking(s: string, b: Booking) { const due = Math.max(0, (Number(b.price) || 0) - (b.deposit?.status === 'paid' ? Number(b.deposit.paidAmount ?? b.deposit.amount) || 0 : 0)); return due > 0 ? chargeBooking(s, b, { method: 'Efectivo', amount: due }) : setBookingStatus(s, b.id, 'DONE'); }
+export async function changePayment(_s: string, b: Booking, p: { method: string; amount: number }) { list = list.map((x) => (x.id === b.id ? { ...x, payment: { ...x.payment, ...p } } : x)); emit(); }
+export async function forgiveNoShows(_s: string, c: AgendaClient) { __patchClient(c.key, { noShowForgiven: c.noShows || 0 }); emit(); }
+export async function saveMyGoal(goal: number) { await saveStaffPrivate('', PRO || 'm', { goal }); }
+export async function sendTestEmail() { await new Promise((r) => setTimeout(r, 500)); return 'hola@ejemplo.com'; }
 export async function markRain(_s: string, id: string) { list = list.map((b) => (b.id === id ? { ...b, rainAt: Date.now() as any } : b)); emit(); }
 export async function bookingsByPlate(_s: string, plate: string) { return list.filter((b) => b.vehicle?.plate === plate).sort((a, b) => b.dateKey.localeCompare(a.dateKey)); }
 export async function fetchBooking(_s: string, id: string) { return list.find((b) => b.id === id) || null; }

@@ -8,6 +8,7 @@ import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
 import { useOwnerMobile } from '../../utils/ownerMobile';
 import { ScreenHeader, money } from '../mobile/ui';
 import { depositPaid, paidInFull } from '../../services/agendaCore';
+import DayClose from './DayClose';
 import { subscribeNutriPayments, type NutriPayment } from '../../services/nutri';
 import { useBusinessStore, isConsultorio } from '../../stores/businessStore';
 import ExportButtons from '../common/ExportButtons';
@@ -59,6 +60,7 @@ export default function AgendaPaymentsScreen() {
   const { storeId } = useOnlineOrders();
   const today = localNow().dateKey;
   const [period, setPeriod] = useState<Period>('day');
+  const [closing, setClosing] = useState(false);
   const [anchor, setAnchor] = useState(today);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [paidList, setPaidList] = useState<Booking[] | null>(null);
@@ -201,6 +203,9 @@ export default function AgendaPaymentsScreen() {
         <p className="text-[34px] font-bold tracking-tight tabular-nums leading-tight">{loading ? '…' : money(data.total)}</p>
         <p className="text-cuerpo text-white/80">{data.paid.length} turno{data.paid.length === 1 ? '' : 's'} cobrado{data.paid.length === 1 ? '' : 's'}{data.paid.length ? ` · promedio ${money(Math.round(data.total / data.paid.length))}` : ''}</p>
       </section>
+
+      {period === 'day' && !loading && <button onClick={() => setClosing(true)} className="ag-press w-full sm:w-auto h-12 px-6 rounded-2xl bg-slate-900 text-white text-medio font-semibold">Cerrar el día</button>}
+      {closing && period === 'day' && !loading && <DayClose storeId={storeId} dateKey={from} bookings={bookings || []} methods={data.methods} total={data.total} unpaid={data.unpaid.length} onClose={() => setClosing(false)} />}
 
       <div className={`grid gap-4 ${mobile ? '' : 'md:grid-cols-2'}`}>
         <section className="bg-white rounded-2xl border border-slate-200/80 p-4">

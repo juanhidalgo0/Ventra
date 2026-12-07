@@ -3,7 +3,7 @@ import { PageHeader } from '../ui/Page';
 import toast from 'react-hot-toast';
 import {
   CalendarDays, ChevronLeft, ChevronRight, Plus, Ban, Settings, Clock, User, Phone, MessageCircle, Check, X, Trash2,
-  ExternalLink, ClipboardList, Users, SlidersHorizontal, CalendarClock, Globe, Loader2, Banknote, Share2, HelpCircle, Eye, ShoppingCart, BellRing, Mail,
+  ExternalLink, ClipboardList, Users, SlidersHorizontal, CalendarClock, Globe, Loader2, Banknote, Share2, HelpCircle, Eye, BellRing, Mail,
   Wallet, BadgeCheck, Smartphone, CloudRain, Car, Tags, Sparkles, Copy, GraduationCap, Pencil, Camera,
 } from 'lucide-react';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
@@ -19,16 +19,15 @@ import { setTourScreen, AGENDA_WORDS, type AgendaWords } from '../common/tour/to
 import { useClientPreview, demoShareInstead } from '../../services/clientPreview';
 import { IS_DEMO_BUILD } from '../../demo/flag';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { addTurnoToCart } from '../pos/turnoCobro';
 import api from '../../services/api';
 import QRCode from 'qrcode';
 import {
   fullAgenda, subscribeBookings, freeStarts, canDo, occupies, localNow, addDays, weekday, dayLabel, hhmm, toMin, newId, STAFF_COLORS,
-  createManualBooking, createBlock, setBookingStatus, deleteBooking, whatsappToCustomer, chargeBooking, unchargeBooking, PAY_METHODS,
+  createManualBooking, createBlock, setBookingStatus, deleteBooking, whatsappToCustomer, chargeBooking, changePayment, attendBooking, dueOf, noShowsOf, saveMyGoal, subscribeClients, aggregateClient, clientKeyOf, PAY_METHODS, type AgendaClient,
   rescheduleBooking, fetchBookingsRange, fetchBooking, markReminded, depositPaid, paidInFull, waRemindersAvailable, REMINDER_WHEN,
   subscribeReminderQuota, buyReminderPack, REMINDER_PACK, seriesDates, createSeries, seriesUpcoming, cancelBookings, depositFor, subscribePending, type ReminderQuota,
   isDeskKey, permsOf, staffBookingLink, payoutFor, subscribeStaffPrivate, saveMyHours, createDaysOff, type StaffPerms, type StaffPrivate,
-  clashIds, effService, extrasOf, sizesOf, movedPrice, isPlaceKind, plateOf,
+  stepByService, fitsAt, clashIds, effService, extrasOf, sizesOf, movedPrice, isPlaceKind, plateOf,
   type ReminderWhen, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus,
 } from '../../services/agenda';
 import { useOwnerMobile } from '../../utils/ownerMobile';
@@ -47,17 +46,20 @@ import { VisitFicha } from './ClientFicha';
 import { AgendaProSettings, AgendaEmailSettings } from './ProSettings';
 import PlaceGrid from './places/PlaceGrid';
 import DaySummary from './DaySummary';
+import NextTurn, { PayMethods } from './NextTurn';
+import FillGaps from './FillGaps';
+import StoryShare from './StoryShare';
+import Vacations, { TurnsToMove, turnsToMove } from './Vacations';
+import { RaisePrices, SortServices } from './ServiceTools';
+import { NoShowRule, RulePresets } from './BookingRules';
+import NoticePreview from './NoticePreview';
+import { BookingNotices, NoticesSheet, NoticesStatus, noticeSummary } from './Notices';
+import { useFitHeight } from './useFitHeight';
+import { useTurnDrag, whyNoMove } from './useTurnDrag';
 import ImageCropModal, { STORE_LOGO } from '../common/ImageCropModal';
 import WashBoard, { Plate } from './places/WashBoard';
 import RainSheet from './places/RainSheet';
 import { PlaceStart, RatesEditor, ExtrasEditor, SizesEditor, ServiceSizes, CourtFields } from './places/PlaceConfig';
-
-/** Los turnos se cobran en la agenda (y no en la caja) sin caja en el plan, o en un consultorio, que no usa la caja. */
-const useChargesHere = () => {
-  const noCaja = usePlanStore((s) => !s.features.caja);
-  const consultorio = useBusinessStore((s) => isConsultorio(s.profile));
-  return noCaja || consultorio;
-};
 
 /**
  * Profesional con usuario propio (barbero, estilista...): la agenda muestra solo lo suyo, sin la
@@ -207,7 +209,7 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   ) : tab === 'agenda' ? (
     <DayView storeId={storeId} agenda={agenda} businessName={config.businessName} slug={config.subdomain} mobile={mobile} onConfigure={() => setTab('config')} />
   ) : (
-    <ConfigView section={section || 'servicios'} words={words} storeId={storeId} agenda={agenda} storeHours={config.hours} mobile={mobile} onSave={saveAgenda} publicUrl={publicUrl}
+    <ConfigView businessName={config.businessName} slug={config.subdomain} whatsapp={config.whatsappNumber} section={section || 'servicios'} words={words} storeId={storeId} agenda={agenda} storeHours={config.hours} mobile={mobile} onSave={saveAgenda} publicUrl={publicUrl}
       agendaOnly={agendaOnly}
       page={<PageSetup key={storeId} mobile={mobile} agendaOnly={agendaOnly} storeId={storeId} initial={config} publicUrl={publicUrl} onSave={savePage} embedded />}
       look={<PageLook storeId={storeId} config={config} mobile={mobile} sharedWithStore={!agendaOnly}
@@ -258,7 +260,7 @@ export default function AgendaScreen({ proActions, forceMobile }: { /** Botones 
   }
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-      <div className="ancho-pagina w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4 flex-wrap">
+      <div className="ancho-pagina w-full mx-auto px-6 pt-4 flex items-center justify-between gap-4 flex-wrap">
         <PageHeader title="Agenda" description={<span className="inline-flex items-center gap-1.5">{agenda.enabled && storeId && <span className="w-2 h-2 rounded-full bg-emerald-500" />}{subtitle}</span>} />
         <div className="flex items-center gap-2 flex-wrap">
           {storeId && config && (
@@ -317,6 +319,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   // La guía abre y cierra el turno nuevo para mostrarlo
   useEffect(() => registerTourActions({ 'agenda:abrirTurno': () => setCreating(true), 'agenda:cerrarTurno': () => setCreating(false) }), []);
   const [reminding, setReminding] = useState(false);
+  const [tool, setTool] = useState<null | 'gaps' | 'story' | 'move' | 'notices'>(null);
   // Aviso de un turno (?turno=<id>): se abre su día y su detalle
   const [params, setParams] = useSearchParams();
   const turnoId = params.get('turno');
@@ -362,8 +365,8 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   // Canchas y lavaderos abren en su propia pantalla (la planilla o el playón)
   // Con dos o más barberos (o profesionales), la misma planilla: una columna por cada uno. En la PC abre así.
   const placeKind = isPlaceKind(agenda.kind) && !proId;
-  const place = placeKind || (!proId && agenda.staff.filter((s) => s.active !== false).length > 1);
-  const gridFirst = placeKind || (place && !mobile);
+  const place = true;
+  const gridFirst = placeKind || (!proId && !mobile);
   const dayWords = AGENDA_WORDS[detectAgendaKind(agenda)];
   const viewKey = placeKind ? 'agenda_view_place' : 'agenda_view';
   const [picked, setView] = useState<AgendaView>(() => { try { return (localStorage.getItem(viewKey) as AgendaView) || (gridFirst ? 'place' : 'day'); } catch { return gridFirst ? 'place' : 'day'; } });
@@ -396,12 +399,18 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   const strip = Array.from({ length: 7 }, (_, i) => addDays(day, i - 3));
   // Lo que suman los turnos del día que siguen en pie (sin los que no vinieron ni los que todavía esperan el pago)
   const dayIncome = visible.filter((b) => b.kind === 'booking' && b.status !== 'NO_SHOW' && b.status !== 'AWAITING_PAYMENT').reduce((s, b) => s + (Number(b.price) || 0), 0);
-  // Sin caja (o en un consultorio, que no usa la caja), los turnos se cobran acá: se muestra cuánto entró del total del día
-  const canCharge = useChargesHere();
   const dayCharged = visible.reduce((s, b) => s + (b.payment ? Number(b.payment.amount) || 0 : 0), 0);
 
   // La recepción y el barbero sin permiso no ven la plata
   const showMoney = proKey ? !!proId && perms.earnings : true;
+  const consultorio = useBusinessStore((s) => isConsultorio(s.profile));
+  // Los turnos que quedaron adentro de unas vacaciones o un horario bloqueado
+  const stuck = turnsToMove(bookings, today, nowMin);
+  // Un turno por vez (Llegó, Terminé): el barbero, o un local de una sola persona
+  const oneByOne = day === today && view === 'day' && !loading && agenda.kind !== 'lavadero' && (!!proId || staff.length === 1 || staffFilter !== 'ALL');
+  const told = visible.map((b) => noticeSummary(b)).filter((n) => !!n);
+  const toldOk = told.filter((n) => !n!.bad).length, toldBad = told.length - toldOk;
+  const [fitList, listH] = useFitHeight<HTMLDivElement>(mobile ? 12 : 16);
   const summary = day === today && view !== 'week' && !loading && agenda.kind !== 'lavadero';
 
   if (proId && !agenda.services.length) {
@@ -430,7 +439,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
   }
 
   return (
-    <div className={`${mobile ? 'px-4 py-4' : 'p-6 ancho-pagina w-full mx-auto'} space-y-4`}>
+    <div className={`${mobile ? 'px-4 pt-3 pb-3' : 'px-6 pt-3 pb-4 ancho-pagina w-full mx-auto'} space-y-2.5`}>
       {agendaOnly && mobile && <GettingStartedCard mobile />}
       {!agenda.enabled && !proKey && (
         <button onClick={onConfigure} className="w-full text-left bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3">
@@ -476,47 +485,54 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         </button>
       )}
 
+      {stuck.length > 0 && (
+        <button onClick={() => setTool('move')} className="ag-press w-full text-left bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-cuerpo text-amber-900 font-medium flex items-center gap-3">
+          <CalendarClock className="w-5 h-5 shrink-0" /><span className="flex-1">{stuck.length === 1 ? 'Un turno quedó en un horario bloqueado: movelo.' : `${stuck.length} turnos quedaron en un horario bloqueado: movelos.`}</span><ChevronRight className="w-4 h-4" />
+        </button>
+      )}
+      {oneByOne && <NextTurn storeId={storeId} bookings={visible} nowMin={nowMin} showMoney={showMoney} onOpen={setOpen} onFinish={(b) => (consultorio ? setBookingStatus(storeId, b.id, 'DONE', b) : attendBooking(storeId, b))} />}
       {summary && <DaySummary agenda={view === 'place' || staffFilter === 'ALL' ? agenda : { ...agenda, staff: agenda.staff.filter((s) => s.id === staffFilter) }} today={today} bookings={visible} nowMin={nowMin} showMoney={showMoney} showStaff={staff.length > 1 && !proId}
         onOpen={setOpen} onNew={(at) => { setPreset(at); setCreating(true); }} />}
 
       {/* Días */}
-      <div data-tour="agenda-days" className="bg-white rounded-2xl border border-slate-200/80 p-2 flex items-center gap-1 overflow-hidden">
-        <button onClick={() => setDay(addDays(day, view === 'week' ? -7 : -1))} className="ag-press w-9 h-14 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-50" aria-label="Día anterior"><ChevronLeft className="w-5 h-5" /></button>
+      <div className={mobile ? 'space-y-2.5' : 'flex items-center gap-3 flex-wrap'}>
+      <div data-tour="agenda-days" className="flex-1 min-w-[18rem] md:min-w-[22rem] bg-white rounded-2xl border border-slate-200/80 p-1 flex items-center gap-1 overflow-hidden">
+        <button onClick={() => setDay(addDays(day, view === 'week' ? -7 : -1))} className="ag-press w-9 h-11 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-50" aria-label={view === 'week' ? 'Semana anterior' : 'Día anterior'}><ChevronLeft className="w-5 h-5" /></button>
         <div key={day} className={`flex-1 grid grid-cols-7 gap-1 ${dir}`}>
           {strip.map((k) => {
             const n = countFor(k), on = k === day;
             return (
-              <button key={k} onClick={() => setDay(k)} className={`ag-press transition-colors ${mobile ? 'h-16' : 'h-14'} min-w-0 rounded-xl flex flex-col items-center justify-center ${on ? 'bg-rose-600 text-white' : k === today ? 'bg-rose-50 text-rose-700' : 'text-slate-700 hover:bg-slate-50'}`}>
-                <span className="text-nota font-semibold opacity-80">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
-                <span className="text-grande font-bold leading-tight">{+k.slice(8)}</span>
+              <button key={k} onClick={() => setDay(k)} className={`ag-press transition-colors ${mobile ? 'h-14 flex-col' : 'h-11 flex-col'} min-w-0 rounded-xl flex items-center justify-center ${on ? 'bg-rose-600 text-white' : k === today ? 'bg-rose-50 text-rose-700' : 'text-slate-700 hover:bg-slate-50'}`}>
+                <span className="text-chico font-semibold leading-tight">{DAY_NAMES[weekday(k)].slice(0, 3)}{mobile ? '' : <b className="text-medio ml-1">{+k.slice(8)}</b>}</span>
+                <span className={`${mobile ? 'text-grande' : 'hidden'} font-bold leading-tight`}>{+k.slice(8)}</span>
                 <span className={`text-nota font-semibold ${on ? 'text-white/85' : n ? 'text-rose-700' : 'text-slate-400'}`}>{n ? (mobile ? n : `${n} turno${n === 1 ? '' : 's'}`) : '·'}</span>
               </button>
             );
           })}
         </div>
-        <button onClick={() => setDay(addDays(day, view === 'week' ? 7 : 1))} className="ag-press w-9 h-14 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-50" aria-label="Día siguiente"><ChevronRight className="w-5 h-5" /></button>
+        <button onClick={() => setDay(addDays(day, view === 'week' ? 7 : 1))} className="ag-press w-9 h-11 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-50" aria-label="Día siguiente"><ChevronRight className="w-5 h-5" /></button>
       </div>
-
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <p className="text-titulo font-bold text-slate-900 tracking-[-0.02em]">{view === 'week' ? `Semana del ${+monday.slice(8)}/${+monday.slice(5, 7)} al ${+weekDays[6].slice(8)}/${+weekDays[6].slice(5, 7)}` : dayLabel(day)}</p>
-          <p className="text-chico text-slate-500">
-            {visible.filter((b) => b.kind === 'booking').length} turnos
-            {!showMoney || summary ? '' : canCharge && dayCharged ? ` · cobrado ${money(dayCharged)}${dayIncome > dayCharged ? ` de ${money(dayIncome)}` : ''}` : dayIncome ? ` · ${money(dayIncome)}` : ''}
-            {day !== today && <button onClick={() => setDay(today)} className="ml-2 font-semibold text-rose-700">Ir a hoy</button>}
-          </p>
-        </div>
         <div className="flex gap-2 flex-wrap">
           <div data-tour="agenda-view" className="inline-flex p-1 rounded-xl bg-slate-100">
-            {((place ? [['place', agenda.kind === 'deportes' ? 'Canchas' : agenda.kind === 'lavadero' ? 'Playón' : `Por ${dayWords.staffUno}`], ['day', 'Lista'], ['week', 'Semana']] : [['day', 'Día'], ['week', 'Semana']]) as [AgendaView, string][]).map(([v, t]) => (
+            {((place ? [['place', agenda.kind === 'deportes' ? 'Canchas' : agenda.kind === 'lavadero' ? 'Playón' : staff.length > 1 ? `Por ${dayWords.staffUno}` : 'Día'], ['day', 'Lista'], ['week', 'Semana']] : [['day', 'Día'], ['week', 'Semana']]) as [AgendaView, string][]).map(([v, t]) => (
               <button key={v} onClick={() => changeView(v)} className={`ag-press transition-colors h-8 px-3 rounded-lg text-cuerpo font-semibold ${view === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{t}</button>
             ))}
           </div>
           {placeKind && <button onClick={() => setRaining(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><CloudRain className="w-4 h-4" /> Lluvia</button>}
-          <button data-tour="agenda-block" onClick={() => setBlocking(true)} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><Ban className="w-4 h-4" /> {mobile ? 'Bloquear' : 'Bloquear horario'}</button>
+          {!proId && !placeKind && perms.phones && <button onClick={() => setTool('gaps')} className="ag-press h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><Sparkles className="w-4 h-4" /> {mobile ? 'Huecos' : 'Llenar huecos'}</button>}
+          <button data-tour="agenda-block" onClick={() => setBlocking(true)} aria-label="Bloquear horario" className="ag-press h-10 px-3 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center gap-1.5"><Ban className="w-4 h-4" /> {mobile && proId ? '' : 'Bloquear'}</button>
           <button data-tour="agenda-new" onClick={() => { setCreating(true); tourAction('agenda-nuevo'); }} className="ag-press h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> {mobile ? 'Turno' : 'Nuevo turno'}</button>
         </div>
       </div>
+      <div className="flex items-baseline gap-x-3 flex-wrap px-1 !mt-1.5">
+          <p className="text-grande font-bold text-slate-900 tracking-[-0.02em]">{view === 'week' ? `Semana del ${+monday.slice(8)}/${+monday.slice(5, 7)} al ${+weekDays[6].slice(8)}/${+weekDays[6].slice(5, 7)}` : dayLabel(day)}</p>
+          <p className="text-chico text-slate-500">
+            {visible.filter((b) => b.kind === 'booking').length} turnos
+            {!showMoney || summary ? '' : dayCharged ? ` · cobrado ${money(dayCharged)}${dayIncome > dayCharged ? ` de ${money(dayIncome)}` : ''}` : dayIncome ? ` · ${money(dayIncome)}` : ''}
+            {day !== today && <button onClick={() => setDay(today)} className="ml-2 font-semibold text-rose-700">Ir a hoy</button>}
+            {perms.phones && !proId && <button onClick={() => setTool('notices')} className={`ml-2 font-semibold underline underline-offset-2 decoration-slate-300 ${toldBad ? 'text-red-700' : toldOk ? 'text-emerald-700' : 'text-slate-600'}`}>{toldBad ? `${toldBad} sin avisar` : toldOk ? `${toldOk} avisado${toldOk === 1 ? '' : 's'}` : 'Ver avisos'}</button>}
+          </p>
+        </div>
 
       {staff.length > 1 && view !== 'place' && (
         <div data-tour="agenda-staff" className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
@@ -530,9 +546,9 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       )}
 
       {view === 'week' ? (
-        <WeekGrid key={`${monday}-${staffFilter}`} className={dir} days={weekDays} today={today} nowMin={nowMin} loading={loading} agenda={agenda} staffById={staffById}
+        <div data-tour="agenda-list"><WeekGrid key={`${monday}-${staffFilter}`} className={dir} days={weekDays} today={today} nowMin={nowMin} loading={loading} agenda={agenda} staffById={staffById}
           bookings={bookings.filter((b) => weekDays.includes(b.dateKey) && b.status !== 'CANCELLED' && (staffFilter === 'ALL' || b.staffId === staffFilter || b.staffId === 'ALL'))}
-          onOpen={setOpen} onDay={(k) => { setDay(k); changeView(gridFirst ? 'place' : 'day'); }} />
+          onOpen={setOpen} onMove={(b, to) => setMoveTo({ b, to })} onDay={(k) => { setDay(k); changeView(gridFirst ? 'place' : 'day'); }} /></div>
       ) : view === 'place' ? (
         <div key={day} className={dir} data-tour="agenda-list">
           {agenda.kind !== 'lavadero'
@@ -540,7 +556,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
             : <WashBoard storeId={storeId} agenda={agenda} day={day} bookings={bookings} businessName={businessName} slug={slug} loading={loading} mobile={mobile} phones={perms.phones} onOpen={setOpen} />}
         </div>
       ) : (
-      <div data-tour="agenda-list" key={`${day}-${staffFilter}`} className={`bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden ${dir}`}>
+      <div data-tour="agenda-list" key={`${day}-${staffFilter}`} className="relative"><div ref={fitList} style={mobile || !listH ? undefined : { maxHeight: listH }} className={`bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 ${mobile ? 'overflow-hidden' : 'overflow-y-auto'} ${dir}`}>
         {loading ? (
           <div aria-label="Cargando" className="divide-y divide-slate-100">
             {[0, 1, 2].map((i) => (
@@ -594,7 +610,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
                         <span className="truncate">{b.customerName}</span>
                       </span>
                       <span className="block text-chico text-slate-500 truncate">{live ? 'En curso · ' : ''}{b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}{b.source === 'online' ? ' · online' : ''}</span>
-                      {(() => { const r = reminderInfo(b); return r && !past ? <span className={`flex items-center gap-1 text-chico font-semibold ${r.cls}`}><MessageCircle className="w-3 h-3" /> {r.text}</span> : null; })()}
+                      {(() => { const r = perms.phones ? noticeSummary(b) : null; return r && !past ? <span className={`flex items-center gap-1 text-chico font-semibold ${r.cls}`}>{r.bad ? <X className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />} {r.text}</span> : null; })()}
                     </>
                   )}
                 </span>
@@ -607,7 +623,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
             </div>
           );
         })}
-      </div>
+      </div></div>
       )}
       {view === 'day' && cancelled.length > 0 && <p className="text-chico text-slate-400 px-1">{cancelled.length} cancelado{cancelled.length === 1 ? '' : 's'} este día</p>}
 
@@ -616,19 +632,22 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       {creating && <NewBooking storeId={storeId} agenda={agenda} initialDay={preset?.day || day} preset={preset} onClose={() => { setCreating(false); setPreset(null); }} />}
       {raining && <RainSheet storeId={storeId} agenda={agenda} businessName={businessName} slug={slug} initialDay={day} phones={perms.phones} onClose={() => setRaining(false)} />}
       {reminding && <RemindersSheet kind={agenda.kind} storeId={storeId} businessName={businessName} slug={slug} list={tomorrowList.filter((b) => b.kind === 'booking' && (b.status === 'PENDING' || b.status === 'CONFIRMED') && b.customerPhone).sort((a, b) => a.startMin - b.startMin)} onClose={() => setReminding(false)} />}
+      {tool === 'gaps' && <FillGaps storeId={storeId} agenda={agenda} businessName={businessName} slug={slug} page={agendaOnly ? '' : 'turnos'} onStory={() => setTool('story')} onClose={() => setTool(null)} />}
+      {tool === 'story' && <StoryShare storeId={storeId} agenda={agenda} publicUrl={publicStoreUrl(slug, agendaOnly ? '' : 'turnos')} onClose={() => setTool(null)} />}
+      {tool === 'notices' && <NoticesSheet storeId={storeId} onClose={() => setTool(null)} />}
+      {tool === 'move' && <TurnsToMove list={stuck} businessName={businessName} slug={slug} kind={agenda.kind} phones={perms.phones} onClose={() => setTool(null)} renderMove={(b, close, done) => <RescheduleSheet storeId={storeId} agenda={agenda} booking={b} onClose={close} onDone={done} />} />}
       {blocking && <NewBlock storeId={storeId} agenda={agenda} initialDay={day} onClose={() => setBlocking(false)} />}
     </div>
   );
 }
 
 function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClose, onMoved }: { storeId: string; agenda: AgendaConfig; slug?: string; booking: Booking; businessName: string; onClose: () => void; onMoved: (b: Booking) => void }) {
-  const navigate = useNavigate();
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [charging, setCharging] = useState(false);
   const [ask, askDialog] = useConfirm();
-  const canCharge = useChargesHere();
-  // El profesional no tiene la caja en su celular: lo cobra el local (él lo marca como atendido)
+  // Consultorio: los packs se cobran en la ficha del paciente, así que atender no cobra
+  const consultorio = useBusinessStore((s) => isConsultorio(s.profile));
   const proId = useAgendaPro();
   const proKey = useAgendaKey();
   const perms = useContext(ProPermsCtx);
@@ -650,12 +669,19 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
     }
     await act('CONFIRMED', 'Turno reactivado');
   };
-  const uncharge = async () => {
-    if (!(await ask({ title: '¿Quitar el cobro de este turno?', message: 'Sigue figurando como atendido.', confirmLabel: 'Quitar cobro', cancelLabel: 'Volver', danger: true }))) return;
+  // Atendido = cobrado: lo que falta del servicio entra solo. Después no vuelve atrás (el medio y el monto se corrigen).
+  const attend = async () => {
+    const now = localNow();
+    if ((b.dateKey > now.dateKey || (b.dateKey === now.dateKey && b.startMin > now.min + 15)) && !(await ask({
+      title: 'Este turno todavía no empezó', message: `Es ${dayLabel(b.dateKey, true).toLowerCase()} a las ${hhmm(b.startMin)}. Si lo marcás como atendido, después no se puede volver atrás.`, confirmLabel: 'Ya lo atendí', cancelLabel: 'Volver',
+    }))) return;
+    if (consultorio) return act('DONE', 'Marcado como atendido');
     setBusy(true);
-    try { await unchargeBooking(storeId, b); toast.success('Cobro quitado'); } catch { toast.error('No se pudo guardar'); } finally { setBusy(false); }
+    try { await attendBooking(storeId, b); toast.success(due ? `Atendido y cobrado: ${money(due)}` : 'Marcado como atendido'); } catch { toast.error('No se pudo guardar'); } finally { setBusy(false); }
   };
-  const wa = (kind: 'confirm' | 'remind' | 'cancel' | 'moved', bk: Booking = b) => openExternal(whatsappToCustomer(bk, businessName, kind, slug, agenda.kind));
+  const due = dueOf(b);
+  const doneWord = agenda.kind === 'lavadero' ? 'Entregado' : agenda.kind === 'deportes' ? 'Ya jugaron' : 'Atendido';
+  const wa = (kind: 'confirm' | 'remind' | 'cancel' | 'moved' | 'bounced', bk: Booking = b) => openExternal(whatsappToCustomer(bk, businessName, kind, slug, agenda.kind));
   // Abre el WhatsApp del dueño con el mensaje listo: lo manda él (no sale solo)
   const offerWa = async (kind: 'cancel' | 'moved', bk: Booking) => {
     if (!bk.customerPhone || !perms.phones) return;
@@ -666,14 +692,6 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
     });
     if (ok) wa(kind, bk);
   };
-  // Con caja, el turno se cobra en el punto de venta: entra al ticket y al cobrarse queda pagado acá
-  const chargeInCaja = () => {
-    addTurnoToCart(storeId, b);
-    toast.success('Turno agregado al ticket de la caja');
-    onClose();
-    navigate('/pos');
-  };
-
   if (b.kind === 'block') {
     return (
       <Modal title="Horario bloqueado" onClose={onClose}
@@ -699,23 +717,23 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
     <Modal title={b.customerName || 'Turno'} onClose={onClose}
       footer={b.status !== 'CANCELLED' && b.status !== 'NO_SHOW' ? (
         b.payment ? (
-          <div className="flex items-center gap-3">
-            <span className="flex-1 min-w-0 text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-4 h-4 shrink-0" /> Cobrado {money(b.payment.amount)} · {b.payment.method}</span>
-            {!proKey && <button disabled={busy} onClick={uncharge} className="h-10 px-3 rounded-xl bg-slate-100 text-slate-600 text-cuerpo font-semibold shrink-0">Quitar cobro</button>}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-3">
+              <span className="flex-1 min-w-0 text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-5 h-5 shrink-0" /> Cobrado {money(b.payment.amount)}</span>
+              <button disabled={busy} onClick={() => setCharging(true)} className="h-11 px-3 text-cuerpo font-semibold text-slate-600 shrink-0">Corregir monto</button>
+            </div>
+            <PayMethods storeId={storeId} b={b} />
           </div>
-        ) : paidInFull(b) ? (
-          <div className="flex items-center gap-3">
-            <span className="flex-1 min-w-0 text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-4 h-4 shrink-0" /> Pagado online {money(depositPaid(b))} · Mercado Pago</span>
-            {b.status !== 'DONE' && <button disabled={busy} onClick={() => act('DONE', 'Marcado como atendido')} className="h-10 px-3 rounded-xl bg-sky-50 text-sky-800 text-cuerpo font-semibold shrink-0">Atendido</button>}
+        ) : b.status === 'DONE' ? (
+          due > 0 ? <button onClick={() => setCharging(true)} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99]"><Banknote className="w-5 h-5" /> Cobrar {money(due)}</button>
+            : paidInFull(b) ? <span className="text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-5 h-5 shrink-0" /> Pagado online {money(depositPaid(b))}</span> : undefined
+        ) : (
+          <div>
+            <button disabled={busy} onClick={attend} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60">
+              <Check className="w-5 h-5" /> {doneWord}{due && !consultorio ? `, cobrar ${money(due)}` : ''}
+            </button>
+            {due > 0 && <button onClick={() => setCharging(true)} className="mt-1 w-full h-11 text-cuerpo font-semibold text-slate-600">{consultorio ? `Cobrar ${money(due)}` : 'Cobrar otro monto'}</button>}
           </div>
-        ) : canCharge ? (
-          <button onClick={() => setCharging(true)} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99]">
-            <Banknote className="w-5 h-5" /> Cobrar{b.price ? ` ${money(Math.max(0, b.price - depositPaid(b)))}` : ''}
-          </button>
-        ) : proKey ? undefined : (
-          <button onClick={chargeInCaja} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99]">
-            <ShoppingCart className="w-5 h-5" /> Cobrar en la caja{b.price ? ` ${money(Math.max(0, b.price - depositPaid(b)))}` : ''}
-          </button>
         )
       ) : undefined}>
       <div className="space-y-4">
@@ -743,10 +761,21 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
           {b.staffName && <p className="flex items-center gap-2.5"><User className="w-4 h-4 text-slate-400" /> {b.staffName}</p>}
           {b.customerPhone && perms.phones && <p className="flex items-center gap-2.5"><Phone className="w-4 h-4 text-slate-400" /> <a className="text-rose-700 font-medium" href={`tel:${b.customerPhone}`}>{b.customerPhone}</a></p>}
           {b.customerEmail && perms.phones && <p className="flex items-center gap-2.5"><Mail className="w-4 h-4 text-slate-400" /> <a className="text-rose-700 font-medium break-all" href={`mailto:${b.customerEmail}`}>{b.customerEmail}</a></p>}
+          {b.customerEmail && perms.phones && b.emailBounce?.email === b.customerEmail.toLowerCase() && (
+            <div className="rounded-xl bg-amber-50 text-amber-900 p-3 text-cuerpo">
+              <p className="font-semibold">Este email no existe: no le llegan los avisos</p>
+              {b.customerPhone && <button onClick={() => wa('bounced')} className="mt-2 h-11 px-4 rounded-xl bg-[#1FAF55] text-white font-semibold inline-flex items-center gap-1.5"><MessageCircle className="w-4 h-4" /> Escribirle por WhatsApp</button>}
+            </div>
+          )}
           {b.customerNote && <p className="text-cuerpo text-slate-500 whitespace-pre-line border-t border-slate-200 pt-2.5">“{b.customerNote}”</p>}
         </div>
 
-        {b.customerPhone && perms.phones && (
+        {perms.phones && <div>
+          <p className={label}>Avisos que ya le llegaron</p>
+          <BookingNotices b={b} />
+        </div>}
+
+        {upcoming && b.customerPhone && perms.phones && (
           <div>
             <p className={label}>Avisarle por WhatsApp</p>
             <div className="grid grid-cols-2 gap-2">
@@ -758,12 +787,11 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
 
         {b.status !== 'CANCELLED' && !isPlaceKind(agenda.kind) && <VisitFicha storeId={storeId} booking={b} byName={(proId && agenda.staff.find((x) => x.id === proId)?.name) || (proKey ? 'Recepción' : businessName || 'El dueño')} />}
 
-        <div>
+        {b.status !== 'DONE' && <div>
           <p className={label}>Estado</p>
           <div className="grid grid-cols-2 gap-2">
             {b.status === 'AWAITING_PAYMENT' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado sin pago online')} className="h-11 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar sin pagar</button>}
             {b.status === 'PENDING' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado')} className="h-11 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar</button>}
-            {b.status !== 'DONE' && b.status !== 'CANCELLED' && <button disabled={busy} onClick={() => act('DONE', agenda.kind === 'lavadero' ? 'Entregado' : 'Marcado como atendido')} className="h-11 rounded-xl bg-sky-50 text-sky-800 text-cuerpo font-semibold">{agenda.kind === 'lavadero' ? 'Entregado' : agenda.kind === 'deportes' ? 'Ya jugaron' : 'Atendido'}</button>}
             {upcoming && <button disabled={busy} onClick={() => act('NO_SHOW', 'Marcado: no vino')} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">No vino</button>}
             {upcoming && (
               <button disabled={busy} onClick={async () => {
@@ -780,11 +808,11 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
               }} className="h-11 rounded-xl bg-red-50 text-red-700 text-cuerpo font-semibold">Cancelar turno</button>
             )}
             {!upcoming && <button disabled={busy} onClick={reactivate} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">Volver a confirmado</button>}
-            {!b.payment && b.status !== 'DONE' && (
+            {!b.payment && (
               <button disabled={busy} onClick={() => setMoving(true)} className="ag-press h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold flex items-center justify-center gap-1.5"><CalendarClock className="w-4 h-4" /> Reprogramar</button>
             )}
           </div>
-        </div>
+        </div>}
       </div>
       {askDialog}
     </Modal>
@@ -794,8 +822,8 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
 /** Cobro de un turno: monto (por defecto el precio del servicio) y medio de pago. */
 function ChargeSheet({ storeId, booking: b, onClose, onDone }: { storeId: string; booking: Booking; onClose: () => void; onDone: () => void }) {
   // Lo que falta: el precio menos lo que ya pagó online por Mercado Pago
-  const [amount, setAmount] = useState(String(Math.max(0, (Number(b.price) || 0) - depositPaid(b)) || ''));
-  const [method, setMethod] = useState(PAY_METHODS[0]);
+  const [amount, setAmount] = useState(String(b.payment ? b.payment.amount : dueOf(b) || ''));
+  const [method, setMethod] = useState(b.payment?.method || PAY_METHODS[0]);
   const [busy, setBusy] = useState(false);
   const [ask, askDialog] = useConfirm();
   const value = Number(String(amount).replace(/\./g, '').replace(',', '.')) || 0;
@@ -803,14 +831,14 @@ function ChargeSheet({ storeId, booking: b, onClose, onDone }: { storeId: string
     if (value <= 0 && !(await ask({ title: '¿Registrarlo sin cobrar nada?', message: 'El turno queda como atendido, con $0.', confirmLabel: 'Registrar sin cobro', cancelLabel: 'Volver' }))) return;
     setBusy(true);
     try {
-      await chargeBooking(storeId, b, { method, amount: value });
+      await (b.payment ? changePayment : chargeBooking)(storeId, b, { method, amount: value });
       toast.success(value > 0 ? `Cobrado ${money(value)} · ${method}` : 'Marcado como atendido');
       onDone();
     } catch { toast.error('No se pudo guardar el cobro'); setBusy(false); }
   };
   return (
-    <Modal title="Cobrar turno" onClose={onClose}
-      footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold disabled:opacity-60">{busy ? 'Guardando…' : value > 0 ? `Cobrar ${money(value)}` : 'Guardar'}</button>}>
+    <Modal title={b.payment ? 'Corregir el cobro' : 'Cobrar turno'} onClose={onClose}
+      footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold disabled:opacity-60">{busy ? 'Guardando…' : value > 0 && !b.payment ? `Cobrar ${money(value)}` : 'Guardar'}</button>}>
       <div className="space-y-4">
         <p className="text-cuerpo text-slate-500">{b.customerName} · {b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}</p>
         <div>
@@ -838,9 +866,10 @@ function ChargeSheet({ storeId, booking: b, onClose, onDone }: { storeId: string
  * Semana en calendario: una columna por día (lunes a domingo) y los turnos ubicados por hora,
  * con el color de quien atiende. Si dos turnos se pisan (varios profesionales), van lado a lado.
  */
-function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, onOpen, onDay, className }: {
+function WeekGrid({ onMove, days, today, nowMin, loading, agenda, staffById, bookings, onOpen, onDay, className }: {
   days: string[]; today: string; nowMin: number; loading: boolean; agenda: AgendaConfig; staffById: Record<string, any>;
   bookings: Booking[]; onOpen: (b: Booking) => void; onDay: (k: string) => void; className?: string;
+  onMove: (b: Booking, to: BookingPreset & { outside: boolean }) => void;
 }) {
   // Franja horaria: de la primera apertura al último cierre de la semana (y lo que haya fuera de eso)
   let first = 24 * 60, last = 0;
@@ -848,9 +877,24 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
   for (const b of bookings) if (b.kind === 'booking') { first = Math.min(first, b.startMin); last = Math.max(last, b.endMin); }
   if (first >= last) { first = 9 * 60; last = 20 * 60; }
   const startH = Math.floor(first / 60), endH = Math.ceil(last / 60);
-  const PX = 0.9; // píxeles por minuto
+  // Píxeles por minuto: los que hacen que la semana entre entera en la pantalla (hasta que se deja de leer)
+  const [fit, fitH] = useFitHeight<HTMLDivElement>(16);
+  const PX = Math.max(0.5, Math.min(2, fitH ? (fitH - 64) / Math.max(60, (endH - startH) * 60) : 0.9));
   const height = (endH - startH) * 60 * PX;
   const top = (m: number) => (Math.max(m, startH * 60) - startH * 60) * PX;
+
+  const { box, drag, startDrag, justDragged } = useTurnDrag({
+    first: startH * 60, last: endH * 60, snap: 15, why: whyNoMove,
+    check: (b, col, start, dur) => {
+      const k = days[col], ids = clashIds(agenda, b.staffId);
+      if (k < today) return { bad: 'Ese día ya pasó', outside: false };
+      const hit = bookings.find((x) => x.id !== b.id && x.dateKey === k && occupies(x) && (x.staffId === 'ALL' || ids.includes(x.staffId)) && x.startMin < start + dur && start < x.endMin);
+      if (hit) return { bad: hit.kind === 'block' ? 'Horario bloqueado' : `Ocupado por ${hit.customerName || 'otro turno'}`, outside: false };
+      const h = agenda.staff.find((s) => s.id === b.staffId)?.hours?.[weekday(k)];
+      return { bad: '', outside: !(h?.open && dayRanges(h).some((r) => start >= toMin(r.from) && (toMin(r.to) <= toMin(r.from) || start + dur <= toMin(r.to)))) };
+    },
+    onDrop: (b, col, start, outside) => onMove(b, { day: days[col], staffId: b.staffId, start, outside }),
+  });
 
   // Carriles por día: los turnos que se pisan se reparten el ancho
   const lanesOf = (list: Booking[]) => {
@@ -866,18 +910,18 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
   };
 
   return (
-    <div className={`bg-white rounded-2xl border border-slate-200/80 overflow-x-auto ${className || ''}`}>
+    <div className={className || ''}><div ref={fit} data-scroll style={fitH ? { maxHeight: fitH } : undefined} className="bg-white rounded-2xl border border-slate-200/80 overflow-auto">
       <div className="min-w-[720px]">
         <div className="grid grid-cols-[48px_repeat(7,1fr)] border-b border-slate-100 sticky top-0 bg-white z-10">
           <span />
           {days.map((k) => (
-            <button key={k} onClick={() => onDay(k)} className={`ag-press py-2 text-center ${k === today ? 'text-rose-700' : 'text-slate-600'} hover:bg-slate-50`}>
+            <button key={k} onClick={() => onDay(k)} className={`ag-press py-1 text-center ${k === today ? 'text-rose-700' : 'text-slate-600'} hover:bg-slate-50`}>
               <span className="block text-nota font-semibold uppercase">{DAY_NAMES[weekday(k)].slice(0, 3)}</span>
               <span className={`inline-flex w-7 h-7 items-center justify-center rounded-full text-medio font-bold ${k === today ? 'bg-rose-600 text-white' : ''}`}>{+k.slice(8)}</span>
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-[48px_repeat(7,1fr)] relative" style={{ height }}>
+        <div ref={box} className={`grid grid-cols-[48px_repeat(7,1fr)] relative ${drag ? 'cursor-grabbing' : ''}`} style={{ height }}>
           {/* Horas */}
           <div className="relative">
             {Array.from({ length: endH - startH }, (_, i) => (
@@ -888,7 +932,7 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
             const list = bookings.filter((b) => b.dateKey === k);
             const { lane, count } = lanesOf(list.filter((b) => b.kind === 'booking'));
             return (
-              <div key={k} className={`relative border-l border-slate-100 ${k === today ? 'bg-rose-50/30' : ''}`}>
+              <div key={k} data-col className={`relative border-l border-slate-100 ${k === today ? 'bg-rose-50/30' : ''}`}>
                 {Array.from({ length: endH - startH }, (_, i) => <span key={i} className="absolute inset-x-0 border-t border-slate-100" style={{ top: i * 60 * PX }} />)}
                 {list.filter((b) => b.kind === 'block').map((b) => (
                   <button key={b.id} onClick={() => onOpen(b)} title={`Bloqueado${b.reason ? ` · ${b.reason}` : ''}`}
@@ -900,18 +944,23 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
                 {list.filter((b) => b.kind === 'booking').map((b, i) => {
                   const color = staffById[b.staffId]?.color || '#94a3b8';
                   const l = lane.get(b.id) || 0;
-                  const h = Math.max(18, (b.endMin - b.startMin) * PX - 2);
+                  const h = Math.max(14, (b.endMin - b.startMin) * PX - 2);
                   const faded = b.status === 'NO_SHOW' || b.status === 'AWAITING_PAYMENT';
                   return (
-                    <button key={b.id} onClick={() => onOpen(b)} style={{ '--i': i, top: top(b.startMin) + 1, height: h, left: `calc(${(l / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)`, background: `linear-gradient(${color}26, ${color}26), #fff`, borderLeft: `3px solid ${color}` } as React.CSSProperties}
-                      className={`ag-item absolute rounded-md px-1.5 py-0.5 text-left overflow-hidden hover:brightness-95 transition ${faded ? 'opacity-60' : ''}`}
+                    <button key={b.id} onPointerDown={(e) => startDrag(e, b, b.startMin, b.endMin - b.startMin, days.indexOf(k))} onClick={() => { if (!justDragged.current) onOpen(b); }} style={{ '--i': i, top: top(b.startMin) + 1, height: h, left: `calc(${(l / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)`, background: `linear-gradient(${color}2e, ${color}2e), #fff`, borderLeft: `4px solid ${color}`, color: `color-mix(in srgb, ${color} 55%, #0f172a)` } as React.CSSProperties}
+                      className={`ag-item absolute rounded-lg select-none ${whyNoMove(b) ? '' : 'cursor-grab'} ${drag?.b.id === b.id ? 'opacity-40' : ''} px-1.5 ${h < 20 ? 'py-0 flex items-center' : 'py-0.5'} text-left overflow-hidden hover:brightness-95 transition ${faded ? 'opacity-60' : ''}`}
                       title={`${hhmm(b.startMin)} ${b.customerName} · ${b.serviceName}`}>
-                      <span className="block text-nota font-bold text-slate-900 truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
-                      {h > 30 && <span className="block text-nota text-slate-600 truncate leading-tight">{b.serviceName}</span>}
+                      <span className="block text-nota font-bold truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
+                      {h > 30 && <span className="block text-nota opacity-80 truncate leading-tight">{b.serviceName}</span>}
                       {b.payment && h > 44 && <span className="block text-nota font-semibold text-emerald-700">Cobrado</span>}
                     </button>
                   );
                 })}
+                {drag && days[drag.col] === k && (
+                  <div className={`absolute inset-x-0.5 rounded-lg border-2 px-1.5 z-[6] pointer-events-none shadow-lg overflow-hidden ${drag.bad ? 'bg-red-50 border-red-500 text-red-800' : 'bg-rose-50 border-rose-600 text-rose-900'}`} style={{ top: top(drag.start), height: Math.max(22, drag.dur * PX) }}>
+                    <span className="block text-chico font-bold leading-tight truncate tabular-nums">{hhmm(drag.start)} {drag.bad || drag.b.customerName}</span>
+                  </div>
+                )}
                 {k === today && nowMin >= startH * 60 && nowMin <= endH * 60 && (
                   <span className="absolute inset-x-0 z-[5] pointer-events-none" style={{ top: top(nowMin) }}>
                     <span className="absolute -left-1 -top-1 w-2 h-2 rounded-full bg-rose-600 ag-live" />
@@ -924,7 +973,7 @@ function WeekGrid({ days, today, nowMin, loading, agenda, staffById, bookings, o
           {loading && <div className="absolute inset-0 bg-white/60 flex items-center justify-center"><Loader2 className="w-6 h-6 text-rose-600 animate-spin" /></div>}
         </div>
       </div>
-    </div>
+    </div></div>
   );
 }
 
@@ -985,9 +1034,9 @@ function MoveSheet({ storeId, agenda, businessName, slug, canNotify, b, to, onCl
       onClose();
     } catch { toast.error('No se pudo mover el turno'); setBusy(false); }
   };
-  const row = (t: string, min: number, who: string | undefined, strong?: boolean) => (
+  const row = (t: string, min: number, who: string | undefined, strong?: boolean, k = b.dateKey) => (
     <div className={`flex-1 min-w-0 rounded-2xl p-4 ${strong ? 'bg-rose-50' : 'bg-slate-50'}`}>
-      <p className="text-chico text-slate-500">{t}</p>
+      <p className="text-chico text-slate-500">{t}{to.day !== b.dateKey ? `, ${dayLabel(k, true).toLowerCase()}` : ''}</p>
       <p className={`text-titulo font-bold tabular-nums ${strong ? 'text-rose-700' : 'text-slate-500'}`}>{hhmm(min)}</p>
       <p className="text-cuerpo text-slate-600 truncate">{who}</p>
     </div>
@@ -1002,7 +1051,7 @@ function MoveSheet({ storeId, agenda, businessName, slug, canNotify, b, to, onCl
       <p className="text-medio text-slate-700 mb-3"><b>{b.customerName}</b> · {b.serviceName}</p>
       <div className="flex gap-2.5">
         {row('Antes', b.startMin, b.staffName)}
-        {row('Ahora', to.start, staff?.name, true)}
+        {row('Ahora', to.start, staff?.name, true, to.day)}
       </div>
       {to.outside && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-cuerpo text-amber-900">Ese horario está fuera del horario de atención{other || staff ? ` de ${staff?.name}` : ''}.</p>}
     </Modal>
@@ -1036,7 +1085,7 @@ function RescheduleSheet({ storeId, agenda, booking: b, onClose, onDone }: { sto
     const t = custom ? toMin(custom) : start;
     if (!staff) return toast.error('Elegí quién lo atiende');
     if (t == null) return toast.error('Elegí el nuevo horario');
-    if (custom && !slots.includes(t) && !(await ask({ title: '¿Moverlo igual?', message: 'Ese horario se superpone con otro turno o está fuera del horario.', confirmLabel: 'Moverlo igual', cancelLabel: 'Volver' }))) return;
+    if (custom && !fitsAt(agenda, staff, svc, day, dayBookings || [], t, b.id) && !(await ask({ title: '¿Moverlo igual?', message: 'Ese horario se superpone con otro turno o está fuera del horario.', confirmLabel: 'Moverlo igual', cancelLabel: 'Volver' }))) return;
     setBusy(true);
     try {
       const nb = await rescheduleBooking(storeId, b, { dateKey: day, startMin: t, staff, ...(service && isPlaceKind(agenda.kind) ? { price: movedPrice(agenda, service, b, { dateKey: day, startMin: t }) } : {}) });
@@ -1141,6 +1190,45 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
   const choice = [serviceId, staffId, day, sizeId, extraIds.join()].join('|');
   const lastChoice = useRef(choice);
   useEffect(() => { if (lastChoice.current !== choice) { lastChoice.current = choice; setStart(null); } }, [choice]);
+  // "Lo de siempre": se escribe el nombre y se cargan sus datos, su servicio, quién lo atiende y el próximo lugar libre
+  const proId = useAgendaPro();
+  const perms = useContext(ProPermsCtx);
+  const [clients, setClients] = useState<AgendaClient[]>([]);
+  const [picked, setPicked] = useState<AgendaClient | null>(null);
+  useEffect(() => {
+    if (!perms.phones) return;
+    if (!proId) return subscribeClients(storeId, setClients, () => setClients([]));
+    // El profesional no lee la lista de clientes: se arma con sus propios turnos
+    let alive = true;
+    const today = localNow().dateKey;
+    fetchBookingsRange(storeId, addDays(today, -90), today).then((l) => {
+      const by = new Map<string, Booking[]>();
+      for (const b of l) { const k = clientKeyOf(b); if (k) by.set(k, [...(by.get(k) || []), b]); }
+      if (alive) setClients([...by].flatMap(([key, list]) => { const c = aggregateClient(list, today); return c ? [{ key, ...c } as AgendaClient] : []; }));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [storeId, proId, perms.phones]);
+  const plain = (t: string) => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').trim();
+  const found = picked || plain(name).length < 2 ? [] : clients.filter((c) => c.name && plain(c.name).includes(plain(name))).sort((x, y) => (y.lastVisit || '').localeCompare(x.lastVisit || '')).slice(0, 4);
+  const usual = async (c: AgendaClient) => {
+    setPicked(c); setName(c.name); setPhone(c.phone || ''); setEmail(c.email || '');
+    const sv = services.find((s) => s.id === c.lastServiceId && (!presetStaff || canDo(presetStaff, s)));
+    const can = sv ? staffAll.filter((s) => canDo(s, sv)) : [];
+    if (!sv || !can.length) return;
+    const st = presetStaff || can.find((s) => s.id === c.lastStaffId) || can[0];
+    const go = (k: string, t: number | null) => {
+      lastChoice.current = [sv.id, st.id, k, '', ''].join('|');
+      setServiceId(sv.id); setStaffId(st.id); setSizeId(''); setExtraIds([]); setDay(k); if (t != null) { setStart(t); setCustom(''); }
+    };
+    if (preset) return go(day, start);
+    const list = await fetchBookingsRange(storeId, day, addDays(day, 13)).catch(() => null);
+    for (let i = 0; list && i < 14; i++) {
+      const k = addDays(day, i), n = localNow();
+      const t = freeStarts(agenda, st, sv, k, list, k === n.dateKey ? n.min : 0)[0];
+      if (t != null) return go(k, t);
+    }
+    go(day, null);
+  };
   // El rato que se tocó en la planilla y no está entre los horarios sugeridos (ya empezó, o no entra el turno entero)
   useEffect(() => { if (preset && dayBookings && start === preset.start && !slots.includes(start)) { setCustom(hhmm(start)); } }, [dayBookings]);
   const at = custom ? toMin(custom) : start;
@@ -1153,7 +1241,7 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
     const who = name.trim() || (agenda.kind === 'lavadero' ? plateOf(plate) : '');
     if (!who) return toast.error('Escribí el nombre del cliente');
     if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())) return toast.error('Revisá el email del cliente');
-    if (custom && !slots.includes(t) && !(await ask({ title: '¿Cargarlo igual?', message: 'Ese horario se superpone con otro turno o está fuera del horario.', confirmLabel: 'Cargarlo igual', cancelLabel: 'Volver' }))) return;
+    if (custom && !fitsAt(agenda, staff, service, day, dayBookings || [], t) && !(await ask({ title: '¿Cargarlo igual?', message: 'Ese horario se superpone con otro turno o está fuera del horario.', confirmLabel: 'Cargarlo igual', cancelLabel: 'Volver' }))) return;
     const car = { plate: plateOf(plate), model: model.trim() };
     const more = { sizeId: final.sizeId || undefined, sizeName: final.sizeName || undefined, extras: final.picked.length ? final.picked : undefined, vehicle: car.plate || car.model ? car : undefined };
     const data = { dateKey: day, startMin: t, service: final, staff, customerName: who, more, customerPhone: phone, customerEmail: email, customerNote: note };
@@ -1182,6 +1270,23 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
   return (
     <Modal title="Nuevo turno" onClose={onClose} footer={<button disabled={busy} onClick={save} className="w-full h-12 rounded-2xl bg-rose-600 text-white font-semibold disabled:opacity-60">{busy ? 'Guardando…' : `Guardar turno${place && final?.price ? ` · ${money(final.price)}` : ''}`}</button>}>
       <div className="space-y-4" data-tour="agenda-new-form">
+        <div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label><span className={label}>Cliente</span><input className={input} value={name} onChange={(e) => { setName(e.target.value); setPicked(null); }} placeholder="Nombre" autoComplete="off" /></label>
+            <label><span className={label}>WhatsApp (opcional)</span><input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="11 5555-5555" /></label>
+          </div>
+          {found.length > 0 && (
+            <div className="mt-2 rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+              {found.map((c) => (
+                <button key={c.key} onClick={() => usual(c)} className="w-full min-h-[44px] px-3.5 py-2 text-left hover:bg-rose-50 flex items-center gap-3">
+                  <span className="flex-1 min-w-0"><span className="block text-medio font-semibold text-slate-900 truncate">{c.name}</span><span className="block text-chico text-slate-500 truncate">{[c.lastService, c.lastStaffName].filter(Boolean).join(' · ') || c.phone}</span></span>
+                  <span className="text-cuerpo font-semibold text-rose-700 shrink-0">Lo de siempre</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {picked && noShowsOf(picked) >= 2 && <p className="mt-2 rounded-xl bg-amber-50 text-amber-900 text-cuerpo px-3.5 py-2.5">{picked.name.split(' ')[0]} faltó {noShowsOf(picked)} veces. Conviene confirmarle el turno el día antes.</p>}
+        </div>
         <div>
           <span className={label}>Servicio</span>
           <select className={input} value={serviceId} onChange={(e) => { setServiceId(e.target.value); setExtraIds([]); }}>
@@ -1239,10 +1344,6 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
             Otro horario:
             <input type="time" value={custom} onChange={(e) => setCustom(e.target.value)} className="h-9 px-2 rounded-lg border border-slate-200 text-medio" />
           </div>
-        </div>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div><span className={label}>Cliente</span><input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre" /></div>
-          <div><span className={label}>WhatsApp (opcional)</span><input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="11 5555-5555" /></div>
         </div>
         <div><span className={label}>Email (opcional: le llega la confirmación y el recordatorio)</span><input className={input} value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="off" placeholder="cliente@gmail.com" /></div>
         <div><span className={label}>Nota (opcional)</span><input className={input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: es la primera vez que viene" /></div>
@@ -1403,8 +1504,20 @@ function MyNumbersSheet({ storeId, staff, onClose }: { storeId: string; staff: A
   const monday = addDays(today, -((weekday(today) + 6) % 7));
   const monthFrom = `${today.slice(0, 7)}-01`;
   const [list, setList] = useState<Booking[] | null>(null);
-  const [pay, setPay] = useState<StaffPrivate['pay']>(null);
-  useEffect(() => subscribeStaffPrivate(storeId, staff.id, (m) => setPay(m[staff.id]?.pay || null)), [storeId, staff.id]);
+  const [priv, setPriv] = useState<StaffPrivate>({});
+  const pay = priv.pay || null, goal = Number(priv.goal) || 0;
+  const [editing, setEditing] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => subscribeStaffPrivate(storeId, staff.id, (m) => setPriv(m[staff.id] || {})), [storeId, staff.id]);
+  const saveGoal = async () => {
+    const n = Number(editing) || 0;
+    setBusy(true);
+    try { await saveMyGoal(n); setPriv((p) => ({ ...p, goal: n })); setEditing(null); toast.success(n ? 'Meta guardada' : 'Meta quitada'); } catch (e: any) { toast.error(e?.message || 'No se pudo guardar'); } finally { setBusy(false); }
+  };
+  const month = list ? payoutFor(pay, list, monthFrom, today) : null;
+  const got = month ? (pay ? month.toStaff : month.revenue) : 0;
+  const lastDay = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate();
+  const daysLeft = lastDay - Number(today.slice(8));
   useEffect(() => {
     const from = monday < monthFrom ? monday : monthFrom;
     fetchBookingsRange(storeId, from, today).then((l) => setList(l.filter((b) => b.staffId === staff.id))).catch(() => setList([]));
@@ -1414,6 +1527,19 @@ function MyNumbersSheet({ storeId, staff, onClose }: { storeId: string; staff: A
     <Modal title="Mis números" onClose={onClose}>
       {!list ? <p className="text-cuerpo text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Cargando…</p> : (
         <div className="space-y-3">
+          <div className="pb-2">
+            {editing !== null ? (
+              <div className="flex items-end gap-2">
+                <label className="flex-1"><span className={label}>¿Cuánto querés juntar este mes?</span><input autoFocus className={input} inputMode="numeric" value={editing ? Number(editing).toLocaleString('es-AR') : ''} onChange={(e) => setEditing(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="$" /></label>
+                <button disabled={busy} onClick={saveGoal} className="ag-press h-11 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold disabled:opacity-60">Guardar</button>
+              </div>
+            ) : goal ? (<>
+              <div className="flex items-baseline justify-between gap-3"><p className="text-medio text-slate-600">Tu meta del mes</p><button onClick={() => setEditing(String(goal))} className="h-11 text-cuerpo font-semibold text-rose-700">Cambiar</button></div>
+              <p className="text-titulo font-bold text-slate-900 tabular-nums">{money(got)} <span className="text-medio font-medium text-slate-500">de {money(goal)}</span></p>
+              <div role="progressbar" aria-label="Meta del mes" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((got / goal) * 100))} className="mt-2 h-3 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, (got / goal) * 100)}%` }} /></div>
+              <p className="mt-2 text-cuerpo text-slate-600">{got >= goal ? '¡Llegaste a tu meta!' : daysLeft ? `Te faltan ${money(goal - got)} y quedan ${daysLeft} día${daysLeft === 1 ? '' : 's'}.` : `Te faltan ${money(goal - got)} y hoy termina el mes.`}</p>
+            </>) : <button onClick={() => setEditing('')} className="ag-press w-full h-12 rounded-xl bg-rose-50 text-rose-700 text-medio font-semibold">Ponerme una meta para este mes</button>}
+          </div>
           {rows.map(([t, from]) => {
             const p = payoutFor(pay, list, from, today);
             return (
@@ -1630,7 +1756,7 @@ function AddStaff({ uno, withAccess, hours, busy, onClose, onAdd }: { uno: strin
   );
 }
 
-function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSave, publicUrl, agendaOnly, page, look }: { section: ConfigSection; words: AgendaWords; agendaOnly: boolean; storeId: string; agenda: AgendaConfig; storeHours?: DayHours[]; mobile: boolean; onSave: (a: AgendaConfig) => Promise<void>; publicUrl: string | null; page?: React.ReactNode; look?: React.ReactNode }) {
+function ConfigView({ businessName, slug, whatsapp, section, words, storeId, agenda, storeHours, mobile, onSave, publicUrl, agendaOnly, page, look }: { section: ConfigSection; words: AgendaWords; businessName: string; slug?: string; whatsapp?: string; agendaOnly: boolean; storeId: string; agenda: AgendaConfig; storeHours?: DayHours[]; mobile: boolean; onSave: (a: AgendaConfig) => Promise<void>; publicUrl: string | null; page?: React.ReactNode; look?: React.ReactNode }) {
   const [a, setA] = useState<AgendaConfig>(agenda);
   const draft = a;
   const [saving, setSaving] = useState(false);
@@ -1646,6 +1772,9 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
   useEffect(() => { setA(agenda); }, [agenda]);
   const dirty = JSON.stringify(a) !== JSON.stringify(agenda);
   const [adding, setAdding] = useState(false);
+  const [sheet, setSheet] = useState<null | 'prices' | 'sort' | 'story'>(null);
+  const [vacation, setVacation] = useState<AgendaStaff | null>(null);
+  const autoNotice = usePlanStore((s) => !!s.features.reminders) && !!a.reminders?.enabled;
   // Foto de quien atiende: se elige, se encuadra y queda guardada en el momento
   const [photo, setPhoto] = useState<{ id: string; file: File } | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -1761,6 +1890,10 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
         <Toggle on={a.enabled} onChange={(v) => setA({ ...a, enabled: v })} />
       </section>
 
+      {publicUrl && agenda.enabled && !place && (
+        <Card icon={Camera} title="Historia para Instagram" hint="Una imagen con tus horarios libres, lista para subir."
+          action={<button onClick={() => setSheet('story')} className="ag-press h-11 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold shrink-0">Armarla</button>}>{null}</Card>
+      )}
       <Card tour="agenda-cfg-kind" icon={Globe} title="¿A qué te dedicás?" hint="Adapta los textos y las pantallas. Las canchas y los lavaderos tienen las suyas.">
         <div className="flex flex-wrap gap-1.5">
           {[...AGENDA_TEMPLATES.map((t) => ({ id: t.id as string, label: `${t.emoji} ${t.title}` })), { id: 'otro', label: 'Otro' }].map((o) => {
@@ -1778,6 +1911,12 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
       {section === 'servicios' && (
       <Card tour="agenda-cfg-services" icon={ClipboardList} title="Servicios" hint="Lo que el cliente elige al reservar, con cuánto dura y cuánto sale."
         action={<button onClick={() => setA({ ...a, services: [...a.services, { id: newId(), name: '', durationMin: 30, price: 0, active: true }] })} className="h-9 px-3 rounded-xl bg-rose-50 text-rose-700 text-cuerpo font-semibold flex items-center gap-1"><Plus className="w-4 h-4" /> Agregar</button>}>
+        {a.services.length > 1 && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            <button onClick={() => setSheet('prices')} className="ag-press h-11 px-4 rounded-xl border border-slate-200 text-cuerpo font-semibold text-slate-700">Aumentar precios</button>
+            <button onClick={() => setSheet('sort')} className="ag-press h-11 px-4 rounded-xl border border-slate-200 text-cuerpo font-semibold text-slate-700">Cambiar el orden</button>
+          </div>
+        )}
         {a.services.length === 0 ? (
           <div className="py-1">
             <p className="text-cuerpo text-slate-500 mb-2.5">Empezá con los servicios típicos de tu rubro y después los ajustás:</p>
@@ -1876,6 +2015,7 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
                 )}
                 <div className="mt-3 flex gap-2">
                   <button onClick={() => setEditingStaff(editingStaff === p.id ? null : p.id)} aria-expanded={editingStaff === p.id} className="ag-press flex-1 h-10 rounded-xl bg-slate-50 border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center justify-center gap-1.5"><Pencil className="w-4 h-4" /> {editingStaff === p.id ? 'Cerrar' : 'Editar y horarios'}</button>
+                  {!place && agenda.staff.some((x) => x.id === p.id) && <button onClick={() => setVacation(agenda.staff.find((x) => x.id === p.id)!)} className="ag-press h-10 px-3 rounded-xl border border-slate-200 text-cuerpo font-semibold text-slate-700">Vacaciones</button>}
                   <button onClick={() => removeStaff(p)} disabled={saving} className="ag-press h-10 px-4 rounded-xl border border-slate-200 text-cuerpo font-semibold text-red-600 flex items-center gap-1.5"><Trash2 className="w-4 h-4" /> Quitar</button>
                 </div>
                 {editingStaff === p.id && (
@@ -1930,10 +2070,12 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
       )}
 
       {section === 'reservas' && (<>
-      <Card tour="agenda-cfg-rules" icon={SlidersHorizontal} title="Reglas de reserva">
+      <Card tour="agenda-cfg-rules" icon={SlidersHorizontal} title="Cómo te reservan" hint="Elegí la forma que más se parece a cómo trabajás.">
+        <RulePresets a={a} setA={setA} />
+        <p className="mt-6 mb-3 text-medio font-bold text-slate-900">Ajustar a mano</p>
         <div className="grid sm:grid-cols-2 gap-3">
-          <div><span className={label}>Mostrar horarios cada</span>
-            <select className={input} value={a.slotStepMin} onChange={(e) => setA({ ...a, slotStepMin: Number(e.target.value) })}>{[10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} minutos</option>)}</select></div>
+          <div><span className={label}>Horarios que se ofrecen</span>
+            <select className={input} value={stepByService(a) ? 'auto' : a.slotStepMin} onChange={(e) => setA(e.target.value === 'auto' ? { ...a, slotMode: 'auto' } : { ...a, slotMode: 'fixed', slotStepMin: Number(e.target.value) })}><option value="auto">Según lo que dura el servicio (recomendado)</option>{[10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>Cada {m} minutos</option>)}</select></div>
           <div><span className={label}>Tiempo libre entre turnos</span>
             <select className={input} value={a.bufferMin} onChange={(e) => setA({ ...a, bufferMin: Number(e.target.value) })}>{[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m ? `${m} minutos` : 'Sin tiempo libre'}</option>)}</select></div>
           <div><span className={label}>Reservar con al menos</span>
@@ -1948,6 +2090,7 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
           </div>
           <Toggle on={a.autoConfirm} onChange={(v) => setA({ ...a, autoConfirm: v })} />
         </div>
+        <NoShowRule a={a} setA={setA} toggle={(on, change) => <Toggle on={on} onChange={change} />} />
       </Card>
 
       <Card icon={Wallet} title="Cobro online con Mercado Pago" hint="Una seña o el turno completo al reservar: menos clientes que no vienen.">
@@ -1956,6 +2099,12 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
 
       </>)}
       {section === 'avisos' && (<>
+      <Card icon={Check} title="¿Están llegando los avisos?" hint="Los de los últimos 7 días, por WhatsApp y por email.">
+        <NoticesStatus storeId={storeId} limit={4} />
+      </Card>
+      <Card icon={Eye} title="Así le llega a tu cliente">
+        <NoticePreview storeId={storeId} a={a} businessName={businessName} slug={slug} whatsapp={whatsapp} auto={autoNotice} />
+      </Card>
       <Card tour="agenda-cfg-avisos" icon={BellRing} title="Recordatorios por WhatsApp">
         <WhatsAppReminders a={a} setA={setA} />
         <AgendaProSettings a={a} setA={setA} />
@@ -1986,6 +2135,10 @@ function ConfigView({ section, words, storeId, agenda, storeHours, mobile, onSav
         {!COMING_SOON.emailReminders && <AgendaEmailSettings a={a} setA={setA} />}
       </Card>
       </>)}
+      {sheet === 'prices' && <RaisePrices a={a} busy={saving} onClose={() => setSheet(null)} onApply={async (n) => { if (await save(n)) setSheet(null); }} />}
+      {sheet === 'sort' && <SortServices a={a} busy={saving} onClose={() => setSheet(null)} onApply={async (n) => { if (await save(n)) setSheet(null); }} />}
+      {sheet === 'story' && <StoryShare storeId={storeId} agenda={agenda} publicUrl={publicUrl} onClose={() => setSheet(null)} />}
+      {vacation && <Vacations storeId={storeId} agenda={agenda} staff={vacation} businessName={businessName} slug={slug} onClose={() => setVacation(null)} renderMove={(b, close, done) => <RescheduleSheet storeId={storeId} agenda={agenda} booking={b} onClose={close} onDone={done} />} />}
       {adding && <AddStaff uno={words.staffUno} withAccess={!place && !IS_DEMO_BUILD} hours={baseHours()} busy={saving} onClose={() => setAdding(false)} onAdd={addStaff} />}
 
       <div className={`fixed ${mobile ? 'left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4' : 'left-auto right-6 bottom-20'} z-30 transition-all duration-300 ease-out ${dirty ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>

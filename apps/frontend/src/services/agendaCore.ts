@@ -1,5 +1,5 @@
 import type { DayHours } from './onlineStore';
-import { clashIds, withSpill, withWho, type AgendaRate, type AgendaSize, type AgendaExtra, type SizePrice, type WashStage } from './agendaRubro';
+import { clashIds, isPlaceKind, withSpill, withWho, type AgendaRate, type AgendaSize, type AgendaExtra, type SizePrice, type WashStage } from './agendaRubro';
 
 export * from './agendaRubro';
 
@@ -35,6 +35,8 @@ export interface AgendaConfig {
   staff: AgendaStaff[];
   /** Cada cuántos minutos se ofrecen horarios */
   slotStepMin: number;
+  /** 'fixed': los horarios van cada slotStepMin. Sin el campo, ver stepByService */
+  slotMode?: 'auto' | 'fixed';
   /** Minutos libres entre un turno y el siguiente */
   bufferMin: number;
   /** Anticipación mínima para reservar online (minutos) */
@@ -73,6 +75,7 @@ export interface BookingReminder {
   status: 'sending' | 'retry' | 'sent' | 'delivered' | 'read' | 'failed' | 'noquota';
   tries?: number;
   error?: string;
+  at?: any;
 }
 
 export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'DONE' | 'NO_SHOW' | 'CANCELLED' | 'BLOCK' | 'AWAITING_PAYMENT';
@@ -117,6 +120,8 @@ export interface Booking {
   customerPhone?: string;
   /** Opcional en la reserva online: para el recordatorio por email */
   customerEmail?: string;
+  /** La dirección no existe: no le llegan los emails (lo marca la nube, email-bounces.js) */
+  emailBounce?: { email: string; at?: any };
   customerNote?: string;
   customerPhoneKey?: string;
   /** Clave del nombre (nameKeyOf): agrupa los clientes sin teléfono aunque escriban el nombre distinto */
@@ -309,6 +314,17 @@ export function depositFor(agenda: AgendaConfig, service: { price?: number }) {
   return amount >= 1 ? Math.round(amount) : 0;
 }
 
+/** Los horarios se ofrecen uno atrás del otro según lo que dura el servicio (45 min: 9:00, 9:45, 10:30…). Salvo que se haya elegido un paso fijo. */
+export const stepByService = (a: AgendaConfig) => (a.slotMode ? a.slotMode === 'auto' : !isPlaceKind(a.kind) && (Number(a.slotStepMin) || 30) === 30);
+
+/** ¿Entra ese turno a esa hora, sin pisar a otro ni salirse del horario? */
+export function fitsAt(agenda: AgendaConfig, staff: AgendaStaff, service: AgendaService, dateKey: string, bookings: Booking[], t: number, ignoreId?: string) {
+  const buf = Math.max(0, Number(agenda.bufferMin) || 0), dur = Math.max(5, Number(service.durationMin) || 30);
+  const mine = clashIds(agenda, staff.id);
+  return withSpill(agenda, staff, weekday(dateKey), staffRanges(staff.hours?.[weekday(dateKey)])).some((r) => t >= r.s && t + dur <= r.e)
+    && !bookings.some((b) => b.dateKey === dateKey && occupies(b) && b.id !== ignoreId && (b.staffId === 'ALL' || mine.includes(b.staffId)) && t < b.endMin + buf && b.startMin < t + dur + buf);
+}
+
 /** Horarios de inicio libres (misma lógica que la función agendaBook y la tienda). */
 export function freeStarts(agenda: AgendaConfig, staff: AgendaStaff, service: AgendaService, dateKey: string, bookings: Booking[], minStart = 0, ignoreId?: string) {
   const step = Math.max(5, Number(agenda.slotStepMin) || 15);
@@ -319,6 +335,15 @@ export function freeStarts(agenda: AgendaConfig, staff: AgendaStaff, service: Ag
   // Canchas: las que se arman juntando otras se ocupan entre sí, y la madrugada sale del horario del día anterior
   const mine = clashIds(agenda, staff.id);
   for (const r of withSpill(agenda, staff, weekday(dateKey), staffRanges(staff.hours?.[weekday(dateKey)]))) {
+    if (stepByService(agenda)) {
+      for (let t = r.s; t + dur <= r.e;) {
+        const hit = busy.find((b) => (b.staffId === 'ALL' || mine.includes(b.staffId)) && t < b.endMin + buf && b.startMin < t + dur + buf);
+        if (hit) { t = Math.ceil((hit.endMin + buf) / 5) * 5; continue; }
+        if (t >= minStart) out.push(t);
+        t += dur + buf;
+      }
+      continue;
+    }
     for (let t = r.s; t + dur <= r.e; t += step) {
       if (t < minStart) continue;
       const clash = busy.some((b) => (b.staffId === 'ALL' || mine.includes(b.staffId)) && t < b.endMin + buf && b.startMin < t + dur + buf);
@@ -351,7 +376,8 @@ export type StaffPay =
   | { mode: 'chair'; amount: number; every: 'week' | 'month' };
 
 /** Datos privados de cada profesional (ventra_stores/{id}/agenda_staff/{staffId}): no van en la página pública */
-export interface StaffPrivate { perms?: StaffPerms; pay?: StaffPay | null }
+/** goal: cuánto se propuso juntar por mes (la pone cada uno en Mis números) */
+export interface StaffPrivate { perms?: StaffPerms; pay?: StaffPay | null; goal?: number }
 
 /** Lo que dejó un turno atendido: lo cobrado (en la agenda o pagado online) o, si no se registró, el precio */
 export const bookingRevenue = (b: Booking) =>
@@ -430,10 +456,21 @@ export interface Booking {
   rainAt?: any;
 }
 
+/** Faltas que cuentan: las que el dueño perdonó no */
+export const noShowsOf = (c: AgendaClient) => Math.max(0, (c.noShows || 0) - (c.noShowForgiven || 0));
+export interface AgendaClient {
+  /** Cuántas faltas le perdonó el dueño */
+  noShowForgiven?: number;
+}
+/** Lo que falta pagar de un turno: el precio menos lo pagado online */
+export const dueOf = (b: Partial<Booking>) => (b.payment ? 0 : Math.max(0, (Number(b.price) || 0) - depositPaid(b)));
+
 // ─── Agenda Pro (docs/plan-agenda-pro.md) ───
 // Va en un bloque aparte: las interfaces de arriba se completan acá (TypeScript junta las del mismo nombre).
 
 export interface AgendaConfig {
+  /** A los que faltan se les pide seña al reservar (agendaBook): desde cuántas faltas y qué % */
+  noShowRule?: { enabled: boolean; after: number; percent: number };
   /** Lista de espera en la página (sin el campo = prendida) */
   waitlist?: { enabled: boolean };
   /** "Te toca": aviso a los clientes a los que les toca volver. auto = lo manda Ventra (con la plantilla aprobada) */
@@ -441,9 +478,20 @@ export interface AgendaConfig {
   /** Emails a los clientes (los manda Ventra, gratis). Sin el campo = prendidos.
    *  booking: confirmación, cambios, cancelación, lugar libre · review: pedido de reseña de Google · marketing: "te toca volver" */
   emails?: { booking?: boolean; review?: boolean; marketing?: boolean };
+  /** Link de reseñas de Google: sale en el pedido de reseña y en el link del turno atendido */
+  reviewUrl?: string;
+  /** A dónde llegan las respuestas de los clientes a los emails (lo ve el cliente al responder) */
+  replyEmail?: string;
 }
 
 export interface Booking {
+  /** Cuándo llegó el cliente (milisegundos) */
+  arrivedAt?: number;
+  /** Emails que ya le mandó Ventra (agenda-emails.js): clave → cuándo */
+  emails?: Record<string, any>;
+  /** Recordatorio por email (email-reminders.js) */
+  emailRemindedAt?: any;
+  emailReminder?: { status: string; at?: any };
   /** Ficha: cómo se lo cortó / qué se hizo en esta visita (la ve todo el equipo) */
   visitNote?: string;
   /** Ficha: rutas de Storage (privadas) de las fotos de esta visita, hasta 3 */

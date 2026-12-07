@@ -17,6 +17,15 @@ type Rect = { top: number; left: number; width: number; height: number };
 const pathOf = (p: string) => p.split('?')[0];
 /** Cuánto se espera el objetivo de un paso de otra pantalla (carga de la ruta y de sus datos) */
 const ROAM_WAIT = 3000;
+/** Y si ya se está en esa pantalla: si no apareció enseguida, no va a aparecer */
+const SAME_WAIT = 700;
+/** Traerlo a la vista; lo que no entra entero en la pantalla se muestra desde arriba */
+const reveal = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  if (r.top >= 0 && r.bottom <= window.innerHeight) return;
+  if (r.height > window.innerHeight * 0.7) { if (r.top < 0 || r.top > window.innerHeight * 0.4) el.scrollIntoView({ block: 'start' }); }
+  else el.scrollIntoView({ block: 'center' });
+};
 type Side = 'bottom' | 'top' | 'right' | 'left' | 'center';
 
 function findTarget(step: TourStep): HTMLElement | null {
@@ -142,9 +151,8 @@ export default function GuidedTour() {
     const el = findTarget(step);
     if (!el) { setRect(null); return; }
     if (step.click) el.click();
-    const r = el.getBoundingClientRect();
     // Scroll instantáneo: el "smooth" fuerza muchos repintados en PCs lentas
-    if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' });
+    reveal(el);
   }, [step]);
 
   // Seguir al objetivo SIN un bucle por cuadro: se mide al entrar al paso, al
@@ -156,6 +164,7 @@ export default function GuidedTour() {
     let raf = 0;
     let missingSince = 0;
     let scrolled = false;
+    const wait = !step.path ? 1000 : steps[index - dir.current]?.path === step.path ? SAME_WAIT : ROAM_WAIT;
     // Paso de otra pantalla cuyo objetivo no llegó (no hay datos, otro plan): se saltea
     const skip = () => {
       const n = index + dir.current;
@@ -169,7 +178,7 @@ export default function GuidedTour() {
       if (!el) {
         if (step.target) {
           if (!missingSince) missingSince = Date.now();
-          else if (Date.now() - missingSince > (step.path ? ROAM_WAIT : 1000)) { if (step.path) skip(); else finish(); return; }
+          else if (Date.now() - missingSince > wait) { if (step.path) skip(); else finish(); return; }
         }
         setRect((prev) => (prev ? null : prev));
         return;
@@ -178,10 +187,12 @@ export default function GuidedTour() {
       // Recién llegado a la pantalla: traerlo a la vista (al entrar al paso todavía no estaba)
       if (step.path && !scrolled) {
         scrolled = true;
-        const r = el.getBoundingClientRect();
-        if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' });
+        reveal(el);
       }
-      const r = el.getBoundingClientRect();
+      // Solo la parte que se ve: un recuadro más grande que la pantalla queda sin bordes
+      const full = el.getBoundingClientRect(), edge = SPOT_PAD + 4;
+      const top = Math.max(full.top, edge), bottom = Math.min(full.bottom, window.innerHeight - edge);
+      const r = bottom - top > 40 ? { top, left: full.left, width: full.width, height: bottom - top } : full;
       setRect((prev) =>
         prev && Math.abs(prev.top - r.top) < 1 && Math.abs(prev.left - r.left) < 1 &&
         Math.abs(prev.width - r.width) < 1 && Math.abs(prev.height - r.height) < 1
@@ -199,7 +210,7 @@ export default function GuidedTour() {
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', schedule, true);
     };
-  }, [step, finish, index, steps.length]);
+  }, [step, finish, index, steps]);
 
   useLayoutEffect(() => {
     if (!popRef.current) return;

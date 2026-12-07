@@ -220,8 +220,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       items: [
         ...((ordersVisible || !used.caja) && used.tienda && user?.role === 'ADMIN' ? [{ label: 'Pedidos online', icon: ShoppingCart, path: '/pedidos', badge: newOrders }] : []),
         ...(user?.role === 'ADMIN' && !agendaOnly ? [{ label: consultorio ? 'Agenda' : 'Agenda de turnos', icon: CalendarDays, path: '/agenda' }] : []),
-        // Sin caja (o en un consultorio), los turnos se cobran en la agenda: clientes y cobros propios
-        ...(user?.role === 'ADMIN' && (!used.caja || consultorio) && used.agenda ? [
+        // Los turnos se cobran en la agenda, no en la caja: clientes y cobros propios
+        ...(user?.role === 'ADMIN' && used.agenda ? [
           { label: agendaOnly ? 'Clientes' : 'Clientes de la agenda', icon: Users, path: '/agenda/clientes' },
           { label: agendaOnly || consultorio ? 'Cobros' : 'Cobros de turnos', icon: Banknote, path: '/agenda/cobros' },
         ] : []),

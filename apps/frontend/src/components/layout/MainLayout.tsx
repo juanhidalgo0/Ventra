@@ -397,7 +397,7 @@ export default function MainLayout({ children }: Props) {
             className={`h-full shrink-0 fixed inset-y-0 left-0 z-50 md:static md:translate-x-0 mobile-sidebar ${
               showMobileMenu ? 'open shadow-2xl' : ''
             }`}
-            style={{ width: isCollapsed ? '80px' : '256px' }}
+            style={{ width: isCollapsed ? '5rem' : '16rem' }}
           >
             <Sidebar 
               isCollapsed={isCollapsed} 

@@ -34,9 +34,25 @@ export function AgendaProSettings({ a, setA }: { a: AgendaConfig; setA: (a: Agen
   );
 }
 
+function TextField({ id, type, label, hint, placeholder, value, bad, onChange }: { id: string; type: string; label: string; hint: string; placeholder: string; value: string; bad: string; onChange: (v: string) => void }) {
+  return (
+    <div className="py-3 last:pb-0">
+      <label htmlFor={id} className="block text-medio font-bold text-slate-900">{label}</label>
+      <p className="text-chico text-slate-500 mb-2">{hint}</p>
+      <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-invalid={!!bad}
+        className={`w-full h-11 px-3.5 rounded-xl border bg-white text-medio text-slate-900 outline-none focus:ring-2 focus:ring-rose-100 ${bad ? 'border-amber-500' : 'border-slate-200 focus:border-rose-400'}`} />
+      {bad && <p className="mt-1.5 text-chico font-semibold text-amber-700">{bad}</p>}
+    </div>
+  );
+}
+// Mismos controles que la nube (agenda-emails.js reviewUrlOf, agenda-mail.js replyOf): lo que no pasa, no se usa
+const REVIEW_RE = /^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|g\.page|goo\.gl)\//i;
+const EMAIL_RE = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]{2,}$/;
+
 /** Emails a los clientes (firebase/functions/agenda-emails.js). Sin el campo = prendidos. */
 export function AgendaEmailSettings({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfig) => void }) {
   const em = a.emails || {};
+  const review = a.reviewUrl || '', reply = a.replyEmail || '';
   const setEm = (k: 'booking' | 'review' | 'marketing', v: boolean) => setA({ ...a, emails: { ...em, [k]: v } });
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5">
@@ -49,6 +65,12 @@ export function AgendaEmailSettings({ a, setA }: { a: AgendaConfig; setA: (a: Ag
           hint="2 horas después del turno atendido, con el link de tus reseñas de Google. A todos por igual y como mucho una vez cada 3 meses por cliente." />
         <Row icon={Megaphone} title={'"Te toca volver" por email'} on={em.marketing !== false} onChange={(v) => setEm('marketing', v)}
           hint="Con el aviso automático prendido, si no se le puede escribir por WhatsApp le llega por email. Tiene link para darse de baja." />
+        <TextField id="ag-review" type="url" label="Link de tus reseñas de Google" placeholder="https://g.page/r/…" value={review} onChange={(v) => setA({ ...a, reviewUrl: v.trim() })}
+          hint="Sin este link no se piden reseñas. Buscá tu negocio en Google con tu cuenta, tocá Pedir opiniones y copiá el link."
+          bad={review && !REVIEW_RE.test(review) ? 'No es un link de Google: tiene que empezar con https://g.page o https://maps.app.goo.gl' : ''} />
+        <TextField id="ag-reply" type="email" label="Tu email para las respuestas" placeholder="tunegocio@gmail.com" value={reply} onChange={(v) => setA({ ...a, replyEmail: v.trim() })}
+          hint="Si un cliente responde un aviso, te llega acá. El cliente ve esta dirección. Vacío: le avisamos que no responda."
+          bad={reply && !EMAIL_RE.test(reply) ? 'Revisá el email' : ''} />
       </div>
     </section>
   );
