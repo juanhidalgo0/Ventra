@@ -22,3 +22,4 @@ export async function getDownloadURL(r: Ref) {
   return url;
 }
 export async function deleteObject(r: Ref) { files.delete(r.fullPath); }
+export async function getBlob(r: Ref): Promise<Blob> { return (await fetch(await getDownloadURL(r))).blob(); }
