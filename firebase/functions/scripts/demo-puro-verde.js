@@ -22,24 +22,26 @@ let n = 0;
 const P = (category, name, price, description, rank = 0) =>
   ({ productId: `pv${String(++n).padStart(2, "0")}`, name, price, category, description, inStock: true, unit: "UNIT", ...(rank ? { rank } : {}) });
 
+// 2026-12-09: Puro Verde pidió todas las ensaladas a $10.000 (redondeadas), acompañadas con una salsita
+const ENS_PRICE = 10000, SALSITA = " Viene acompañada con una salsita.";
 const items = [
-  P(ARMA, "ARMÁ TU ENSALADA", 8500, "Elegí la base, la proteína, hasta 5 vegetales, los toppings y el aderezo. ¡Como a vos te gusta!", 1),
+  P(ARMA, "ARMÁ TU ENSALADA", ENS_PRICE, "Elegí la base, la proteína, hasta 5 vegetales, los toppings y el aderezo. ¡Como a vos te gusta!", 1),
 
-  P(ENS, "CÉSAR", 9000, "Lechuga, pollo, croutones, queso parmesano y aderezo César.", 2),
-  P(ENS, "PURO VERDE", 9500, "Lechuga, rúcula, pollo, palta, tomate cherry, huevo y semillas.", 3),
-  P(ENS, "CAPRESE", 9000, "Tomate, mozzarella, albahaca, aceitunas y oliva."),
-  P(ENS, "CLÁSICA", 7500, "Lechuga, tomate, zanahoria y huevo."),
-  P(ENS, "CHICKEN MIX", 9000, "Pollo, lechuga, tomate cherry, zanahoria, choclo y huevo.", 5),
-  P(ENS, "CHEDDAR CRUNCH", 9000, "Pollo, lechuga, tomate, huevo, cheddar y croutones."),
-  P(ENS, "AVOCADO CHICKEN", 9500, "Pollo, palta, huevo, tomate cherry, rúcula y semillas."),
-  P(ENS, "POWER", 9000, "Arroz, pollo, huevo, zanahoria, choclo, tomate y palta."),
-  P(ENS, "ATÚN FRESH", 9000, "Atún, lechuga, tomate, huevo, choclo, cebolla morada y aceitunas."),
-  P(ENS, "VEGGIE", 8500, "Rúcula, lechuga, tomate cherry, zanahoria, choclo, palta, huevo y semillas."),
-  P(ENS, "CÉSAR SIN TACC", 9500, "Lechuga, pollo, croutones sin TACC, queso parmesano y aderezo César."),
-  P(ENS, "NATURAL", 8500, "Lechuga, tomate, cebolla morada, zanahoria, pepino, atún, semillas y aceite de oliva."),
-  P(ENS, "PREMIUM", 10000, "Lechuga, tomate, zanahoria, cebolla morada, pollo, palta, queso, pepino, semillas, huevo y aceite de oliva."),
-  P(ENS, "PURA Y FRESCA", 9000, "Rúcula, lechuga, pollo, cherry, palta, huevo y semillas."),
-  P(ENS, "FRESH CHICKEN", 9500, "Lechuga, rúcula, pollo, palta, tomate cherry, zanahoria, huevo, cebollas moradas y semillas."),
+  P(ENS, "CÉSAR", ENS_PRICE, "Lechuga, pollo, croutones, queso parmesano y aderezo César." + SALSITA, 2),
+  P(ENS, "PURO VERDE", ENS_PRICE, "Lechuga, rúcula, pollo, palta, tomate cherry, huevo y semillas." + SALSITA, 3),
+  P(ENS, "CAPRESE", ENS_PRICE, "Tomate, mozzarella, albahaca, aceitunas y oliva." + SALSITA),
+  P(ENS, "CLÁSICA", ENS_PRICE, "Lechuga, tomate, zanahoria y huevo." + SALSITA),
+  P(ENS, "CHICKEN MIX", ENS_PRICE, "Pollo, lechuga, tomate cherry, zanahoria, choclo y huevo." + SALSITA, 5),
+  P(ENS, "CHEDDAR CRUNCH", ENS_PRICE, "Pollo, lechuga, tomate, huevo, cheddar y croutones." + SALSITA),
+  P(ENS, "AVOCADO CHICKEN", ENS_PRICE, "Pollo, palta, huevo, tomate cherry, rúcula y semillas." + SALSITA),
+  P(ENS, "POWER", ENS_PRICE, "Arroz, pollo, huevo, zanahoria, choclo, tomate y palta." + SALSITA),
+  P(ENS, "ATÚN FRESH", ENS_PRICE, "Atún, lechuga, tomate, huevo, choclo, cebolla morada y aceitunas." + SALSITA),
+  P(ENS, "VEGGIE", ENS_PRICE, "Rúcula, lechuga, tomate cherry, zanahoria, choclo, palta, huevo y semillas." + SALSITA),
+  P(ENS, "CÉSAR SIN TACC", ENS_PRICE, "Lechuga, pollo, croutones sin TACC, queso parmesano y aderezo César." + SALSITA),
+  P(ENS, "NATURAL", ENS_PRICE, "Lechuga, tomate, cebolla morada, zanahoria, pepino, atún, semillas y aceite de oliva." + SALSITA),
+  P(ENS, "PREMIUM", ENS_PRICE, "Lechuga, tomate, zanahoria, cebolla morada, pollo, palta, queso, pepino, semillas, huevo y aceite de oliva." + SALSITA),
+  P(ENS, "PURA Y FRESCA", ENS_PRICE, "Rúcula, lechuga, pollo, cherry, palta, huevo y semillas." + SALSITA),
+  P(ENS, "FRESH CHICKEN", ENS_PRICE, "Lechuga, rúcula, pollo, palta, tomate cherry, zanahoria, huevo, cebollas moradas y semillas." + SALSITA),
 
   P(PAS, "PASTA GREEN CHICKEN", 9000, "Fideos verdes, pollo, calientito, brócoli, cherry, zanahoria y parmesano."),
   P(PAS, "PASTA CHEDDAR", 9000, "Fideos, pollo, huevo, cherry, zanahoria y cheddar."),
@@ -69,6 +71,9 @@ const items = [
   P(PLAN, "PLAN SEMANAL 3 DÍAS", 25500, "Tres almuerzos en la semana, a elección de la carta."),
   P(PLAN, "PLAN SEMANAL VARIADO", 38000, "Lunes sándwich Puro Verde, martes ensalada Power, miércoles sándwich Clásico, jueves pizzetas x3 y viernes ensalada Fresh Chicken."),
   P(PLAN, "PLAN VARIADO 3 DÍAS", 22000, "Lunes sándwich Puro Verde, miércoles ensalada César y viernes pizzetas x3."),
+
+  // Agregada al final para no correr los códigos de las demás (2026-12-02, cartel de Puro Verde: precio real)
+  P(ENS, "FRESH MIX", ENS_PRICE, "Lechuga, jamón cocido, queso, tomate cherry, choclo, zanahoria y huevo duro." + SALSITA),
 ];
 const ARMA_ID = items[0].productId;
 
@@ -85,9 +90,13 @@ const extraGroups = [
     opt("semillas", "Semillas"), opt("croutones", "Croutones"), opt("parmesano", "Queso parmesano"), opt("cheddar", "Cheddar", 800), opt("mozza", "Mozzarella", 800) ] },
   { id: "aderezo", name: "Aderezo", min: 1, max: 1, categories: [], productIds: [ARMA_ID], active: true, options: [
     opt("cesar", "Aderezo César"), opt("pv", "Salsa Puro Verde"), opt("oliva", "Aceite de oliva y limón"), opt("sin", "Sin aderezo") ] },
+  // 2026-12-09: a los sándwiches se les puede agregar aderezo (sin cargo)
+  { id: "aderezo-sand", name: "Agregale aderezo", min: 0, max: 1, categories: [SAND], productIds: [], active: true, options: [
+    opt("pv", "Aderezo Puro Verde"), opt("mostaza", "Mostaza"), opt("sesamo", "Sésamo") ] },
 ];
 
-const allDay = { open: true, from: "00:00", to: "23:59", ranges: [{ from: "00:00", to: "23:59" }] };
+// 2026-12-09: solo al mediodía, hasta las 13:30 (trabajan con Delivery GO)
+const allDay = { open: true, from: "11:00", to: "13:30", ranges: [{ from: "11:00", to: "13:30" }] };
 
 const cfg = {
   claimed: true,
@@ -125,7 +134,10 @@ const PHOTO_BY_NAME = {
   "CÉSAR": "cesar", "PURO VERDE": "puro-verde", "CAPRESE": "caprese", "CLÁSICA": "clasica", "CHICKEN MIX": "chicken-mix",
   "CHEDDAR CRUNCH": "cheddar-crunch", "AVOCADO CHICKEN": "avocado-chicken", "POWER": "power", "ATÚN FRESH": "atun-fresh",
   "VEGGIE": "veggie", "CÉSAR SIN TACC": "cesar-sin-tacc", "NATURAL": "natural", "PREMIUM": "premium",
-  "PURA Y FRESCA": "pura-y-fresca", "FRESH CHICKEN": "fresh-chicken", "ARMÁ TU ENSALADA": "arma",
+  "PURA Y FRESCA": "pura-y-fresca", "FRESH CHICKEN": "fresh-chicken", "ARMÁ TU ENSALADA": "arma", "FRESH MIX": "fresh-mix",
+  // Fotos propias que mandaron el 2026-12-02 (sándwich integral envuelto, dos tomas)
+  "SÁNDWICH PURO VERDE": "sandwich", "SÁNDWICH CHICKEN CÉSAR": "sandwich-2", "SÁNDWICH CLÁSICO": "sandwich",
+  "SÁNDWICH CRUDO & RÚCULA": "sandwich-2", "SÁNDWICH TUNA FRESH": "sandwich", "SÁNDWICH VEGGIE": "sandwich-2",
 };
 async function uploadPhotos(dir) {
   const fs = require("fs"), path = require("path"), crypto = require("crypto");
@@ -148,9 +160,8 @@ async function uploadPhotos(dir) {
     items.forEach((p) => { const k = PHOTO_BY_NAME[p.name]; if (k && u[k]) p.imageUrl = u[k]; });
     if (u.logo) cfg.logoUrl = u.logo;
     if (u.banner) cfg.bannerUrl = u.banner;
-    Object.assign(cfg.categoryImages, {
-      [ENS]: u.cesar, [ARMA]: u.arma, [PAS]: u["pasta-fresh"], [BOWL]: u.power, [SAND]: u.sandwich, [PLAN]: u.premium,
-    });
+    const catImgs = { [ENS]: u.cesar, [ARMA]: u.arma, [PAS]: u["pasta-fresh"], [BOWL]: u.power, [SAND]: u.sandwich, [PLAN]: u.premium };
+    for (const [k, v] of Object.entries(catImgs)) if (v) cfg.categoryImages[k] = v;
     console.log(`Fotos subidas: ${Object.keys(u).length}`);
   }
   if (process.argv.includes("--borrar")) {

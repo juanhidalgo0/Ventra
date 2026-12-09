@@ -17,6 +17,8 @@ import {
   runTransaction,
   deleteField,
   Timestamp,
+  arrayUnion,
+  arrayRemove,
 } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getVentraDb, getVentraStorage, ensureVentraSession, sessionProStaffId, STORE_ID_KEY } from './ventraFirebase';
@@ -159,6 +161,14 @@ export interface StoreConfig {
   couponsEnabled?: boolean;
   /** Productos pausados ("hoy no hay"): se ven como no disponibles sin volver a publicar */
   pausedIds?: string[];
+  /** Restaurantes: sin TACC, vegano… por plato (ids de components/gastro/diet.tsx) */
+  dietTags?: Record<string, string[]>;
+  /** Carta traducida: idioma → plato → [nombre, descripción] (la hace gastro → Traducir la carta) */
+  menuI18n?: Record<string, Record<string, [string, string]>>;
+  /** Muestra en la carta el botón de idioma (Español / English / Português) */
+  menuLangs?: boolean;
+  /** Link para dejar reseña en Google: se ofrece a los que puntúan bien la visita */
+  reviewUrl?: string;
   /** Promos por cantidad publicadas desde Promociones (ej. docena de empanadas de cualquier gusto) */
   onlinePromos?: OnlinePromo[];
   /**
@@ -772,6 +782,10 @@ export interface StoreOrderItem {
   note?: string;
   /** Por bulto (venta a comercios): price es el del bulto y qty la cantidad de bultos */
   packSize?: number;
+  /** Agregados elegidos (id "grupo:opción", desde 12/2026) */
+  extras?: { id?: string; name: string; price: number }[];
+  /** Pizza mitad y mitad: la otra mitad */
+  half?: { productId: string; name?: string };
 }
 
 export type OrderStage = 'NEW' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED';
@@ -922,6 +936,45 @@ export function subscribeToStoreOrders(storeId: string, onChange: (orders: Store
     cancelled = true;
     unsub?.();
   };
+}
+
+/** Aviso desde el QR de una mesa: pide la cuenta (con cómo paga) o llama al mozo */
+export interface TableCall { id: string; table: string; kind: 'BILL' | 'WAITER'; payMethod?: string; name?: string; createdAt?: any; done?: boolean }
+
+/** Los avisos de las mesas sin atender de las últimas 3 horas, en vivo (solo restaurantes) */
+export function subscribeToTableCalls(storeId: string, onChange: (calls: TableCall[]) => void): () => void {
+  let unsub: (() => void) | null = null;
+  let cancelled = false;
+  claimStore(storeId)
+    .then(() => {
+      if (cancelled) return;
+      const q = query(collection(getDb(), 'ventra_stores', storeId, 'table_calls'), orderBy('createdAt', 'desc'), limit(40));
+      unsub = onSnapshot(q, (snap) => {
+        const since = Date.now() - 3 * 3600_000;
+        // Recién creado todavía sin hora del servidor: cuenta como de ahora
+        onChange((snap.docs.map((d) => ({ id: d.id, ...d.data() })) as TableCall[]).filter((c) => !c.done && (c.createdAt?.toMillis ? c.createdAt.toMillis() : Date.now()) > since));
+      }, (err) => console.warn('[OnlineStore] Error escuchando avisos de mesas:', err.message));
+    })
+    .catch(() => undefined);
+  return () => { cancelled = true; unsub?.(); };
+}
+
+/** Aviso de mesa atendido: sale del Salón en todos los equipos */
+export async function closeTableCall(storeId: string, id: string): Promise<void> {
+  await ensureVentraSession();
+  await updateDoc(doc(getDb(), 'ventra_stores', storeId, 'table_calls', id), { done: true, doneAt: serverTimestamp() });
+}
+
+/** Opinión de una mesa (la deja el cliente desde el QR después de pedir la cuenta) */
+export interface TableFeedback { id: string; table: string; stars: number; comment?: string; name?: string; createdAt?: any }
+
+/** Las opiniones de las mesas de los últimos días, más nuevas primero */
+export async function loadTableFeedback(storeId: string, days = 30): Promise<TableFeedback[]> {
+  await claimStore(storeId);
+  const since = Timestamp.fromMillis(Date.now() - days * 86400_000);
+  const q = query(collection(getDb(), 'ventra_stores', storeId, 'table_feedback'), where('createdAt', '>=', since), orderBy('createdAt', 'desc'), limit(300));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() })) as TableFeedback[];
 }
 
 /**
@@ -1226,6 +1279,25 @@ export async function lockOrderForCharge(storeId: string, orderId: string): Prom
     if (o.preorderId || (o.reviewing && Date.now() - tsMs(o.reviewAt) <= REVIEW_LOCK_MS)) return false;
     tx.update(ref, { chargedAt: serverTimestamp(), ...(!o.stage || o.stage === 'NEW' ? { stage: 'PREPARING', stageAt: serverTimestamp() } : {}) });
     return true;
+  });
+}
+
+/** Restaurantes: un plato agotado se ve en la tienda pero no se puede pedir (pausedIds, como "hoy no hay") */
+export async function setStorePaused(storeId: string, productIds: string[], paused: boolean): Promise<void> {
+  if (!productIds.length) return;
+  await ensureVentraSession();
+  await updateDoc(doc(getDb(), 'ventra_stores', storeId), { pausedIds: paused ? arrayUnion(...productIds) : arrayRemove(...productIds) });
+}
+
+/** Devuelve a "nuevo" un pedido que se tomó con lockOrderForCharge y no se pudo pasar: que se vea de nuevo para aceptarlo */
+export async function releaseOrderLock(storeId: string, orderId: string): Promise<void> {
+  await ensureVentraSession();
+  const ref = doc(getDb(), 'ventra_stores', storeId, 'orders', orderId);
+  await runTransaction(getDb(), async (tx) => {
+    const snap = await tx.get(ref);
+    const o = snap.data() as StoreOrder | undefined;
+    if (!o || o.stage === 'DELIVERED' || o.stage === 'CANCELLED') return;
+    tx.update(ref, { chargedAt: deleteField(), stage: 'NEW', stageAt: serverTimestamp() });
   });
 }
 

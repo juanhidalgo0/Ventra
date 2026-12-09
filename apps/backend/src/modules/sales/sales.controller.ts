@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Request, ForbiddenException } from '@nestjs/common';
 import { SalesService } from './sales.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
@@ -9,7 +9,10 @@ export class SalesController {
   constructor(private salesService: SalesService) {}
 
   @Post()
-  create(@Request() req, @Body() dto: any) { return this.salesService.create(req.user.sub, dto); }
+  create(@Request() req, @Body() dto: any) {
+    if (['MOZO', 'COCINA'].includes(req.user?.workRole)) throw new ForbiddenException('El cobro se hace en la caja');
+    return this.salesService.create(req.user.sub, dto);
+  }
 
   @Get()
   findAll(

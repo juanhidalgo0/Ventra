@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../ui/Page';
 import { useClientPreview, demoShareInstead } from '../../services/clientPreview';
 import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import { copyWithToast } from '../../utils/copyText';
 import { Store, ClipboardList, Package, Tag, Settings, ExternalLink, Share2, Eye, ChevronRight, AlertTriangle, Clock, CheckCircle2, Globe, CalendarDays } from 'lucide-react';
 import api from '../../services/api';
 import { useOnlineOrders, isNewOrder, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
@@ -65,7 +65,7 @@ export default function StoreHomeScreen() {
     if (!publicUrl || demoShareInstead(storeId, 'tienda')) return;
     try {
       if ((navigator as any).share) await (navigator as any).share({ title: config?.businessName || 'Mi tienda', url: publicUrl });
-      else { await navigator.clipboard.writeText(publicUrl); toast.success('Link copiado'); }
+      else await copyWithToast(publicUrl, 'Link copiado');
     } catch { /* cancelado */ }
   };
   // La tienda como la ven los clientes (también sin publicar, y en la demo, donde el link no existe)
@@ -75,7 +75,7 @@ export default function StoreHomeScreen() {
   const status = config ? (config.isPublished ? 'Publicada' : 'Sin publicar') : storeId ? 'Cargando…' : 'Todavía no la creaste';
 
   const body = (
-    <div className={`${mobile ? 'px-4 py-4' : 'p-6 max-w-5xl w-full mx-auto'} space-y-5`}>
+    <div className={`${mobile ? 'px-4 py-4' : 'p-6 ancho-pagina w-full mx-auto'} space-y-5`}>
       {!storeId && (
         <button onClick={() => navigate('/online-store')} className="w-full text-left bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 active:scale-[0.99]">
           <span className="w-12 h-12 rounded-2xl bg-rose-50 flex items-center justify-center shrink-0"><Store className="w-6 h-6 text-rose-600" /></span>
@@ -176,7 +176,7 @@ export default function StoreHomeScreen() {
   }
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-      <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4">
+      <div className="ancho-pagina w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4">
         <PageHeader className="w-full" eyebrow="Ventra Tienda" title={title} description={`${status}${publicUrl ? ` · ${publicUrl}` : ''}`} actions={actions} />
       </div>
       {body}

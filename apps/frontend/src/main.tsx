@@ -1,5 +1,6 @@
 import './services/tenantSwap'; // caja web con varios comercios en el mismo navegador: cada uno con lo suyo (antes que todo)
 import './demo/resetEpoch'; // demo pública: reinicio general (antes que todo, los stores leen el navegador al cargar)
+import './demo/link'; // demo pública: link del bot con el nombre del negocio (antes que los stores)
 import './perfModeDefault';
 import './utils/pwaInstall';
 import './utils/externalLinks'; // en la app de escritorio, los enlaces externos abren el navegador // escucha desde el arranque el aviso de "se puede instalar"

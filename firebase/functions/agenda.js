@@ -22,6 +22,7 @@ const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const crypto = require("crypto");
 const storeSlugs = require("./store-slugs");
+const vouchers = require("./agenda-vouchers");
 const rubro = require("./agenda-rubro");
 
 const TZ_OFFSET_MIN = -180;
@@ -85,6 +86,18 @@ const phoneKeyOf = (phone) => arNational(phone).slice(-10);
 
 const canDo = (staff, service) => !service.staffIds || !service.staffIds.length || service.staffIds.includes(staff.id);
 
+/** Horarios uno atrás del otro según lo que dura el servicio, salvo que se haya elegido un paso fijo (igual en agendaCore.ts y en la tienda) */
+const stepByService = (a) => (a.slotMode ? a.slotMode === "auto" : a.kind !== "deportes" && a.kind !== "lavadero" && (Number(a.slotStepMin) || 30) === 30);
+
+/** ¿Se puede reservar a esa hora? Con horarios según el servicio alcanza con que entre: la lista pudo correrse mientras el cliente elegía */
+function canStart(agenda, staff, service, dateKey, busy, minStart, t) {
+  if (!stepByService(agenda)) return freeStarts(agenda, staff, service, dateKey, busy, minStart).includes(t);
+  const buf = Math.max(0, Number(agenda.bufferMin) || 0), dur = Math.max(5, Number(service.durationMin) || 30);
+  const mine = rubro.clashIds(agenda, staff.id);
+  return t % 5 === 0 && t >= minStart && rubro.withSpill(agenda, staff, weekday(dateKey), dayRanges((staff.hours || [])[weekday(dateKey)])).some((r) => t >= r.s && t + dur <= r.e)
+    && !busy.some((b) => (b.staffId === "ALL" || mine.includes(b.staffId)) && t < b.e + buf && b.s < t + dur + buf);
+}
+
 /**
  * Horarios de inicio libres de un profesional para un servicio en un día.
  * busy: [{ staffId, s, e }] (staffId 'ALL' bloquea a todos). minStart: minuto mínimo (anticipación).
@@ -97,6 +110,15 @@ function freeStarts(agenda, staff, service, dateKey, busy, minStart = 0) {
   // Canchas: las que se arman juntando otras se ocupan entre sí, y la madrugada sale del horario del día anterior
   const mine = rubro.clashIds(agenda, staff.id);
   for (const r of rubro.withSpill(agenda, staff, weekday(dateKey), dayRanges((staff.hours || [])[weekday(dateKey)]))) {
+    if (stepByService(agenda)) {
+      for (let t = r.s; t + dur <= r.e;) {
+        const hit = busy.find((b) => (b.staffId === "ALL" || mine.includes(b.staffId)) && t < b.e + buf && b.s < t + dur + buf);
+        if (hit) { t = Math.ceil((hit.e + buf) / 5) * 5; continue; }
+        if (t >= minStart) out.push(t);
+        t += dur + buf;
+      }
+      continue;
+    }
     for (let t = r.s; t + dur <= r.e; t += step) {
       if (t < minStart) continue;
       const clash = busy.some((b) => (b.staffId === "ALL" || mine.includes(b.staffId)) && t < b.e + buf && b.s < t + dur + buf);
@@ -241,11 +263,41 @@ async function book(db, req, res, { tokenFor } = {}) {
   // Pago online con Mercado Pago (seña o turno completo): solo si el comercio lo pidió y tiene su cuenta de MP conectada
   let deposit = depositFor(agenda, service);
   // El cliente eligió pagar en el local: se reserva como siempre, sin pago online (con seña no se puede)
-  const payLocal = clean(b.pay, 10) === "local" && deposit > 0 && !depositRequired(agenda);
+  // El que faltó otras veces deja seña aunque el comercio no la pida a todos (agenda.noShowRule, menos las que el dueño perdonó)
+  const rule = agenda.noShowRule || {};
+  let strict = false;
+  if (rule.enabled === true) {
+    const missed = mine.docs.filter((d) => d.data().status === "NO_SHOW").length;
+    const after = Math.max(1, Number(rule.after) || 2);
+    if (missed >= after) {
+      const c = await storeRef.collection("agenda_clients").doc("p" + phoneKey).get().catch(() => null);
+      strict = missed - ((c && c.exists && Number(c.data().noShowForgiven)) || 0) >= after;
+    }
+  }
+  if (strict) deposit = Math.max(deposit, Math.round((Number(service.price) || 0) * Math.min(100, Math.max(1, Number(rule.percent) || 30)) / 100));
+  // Gift card o abono: lo que cubre no se cobra (ni entra en la seña). Se descuenta en la misma transacción que reserva.
+  const vCode = vouchers.cleanCode(b.voucher);
+  const vOpts = {
+    price: Number(service.price) || 0, coverable: (Number(service.price) || 0) - service.picked.reduce((s, x) => s + (Number(x.price) || 0), 0),
+    serviceId: service.id, dateKey, today: localNow().dateKey, sized: !!service.sizeId,
+  };
+  let credit = null;
+  if (vCode) {
+    if (!vouchers.CODE_RE.test(vCode)) return res.status(400).json({ error: "Revisá el código de la gift card o del abono", voucher: true });
+    const vSnap = await vouchers.refOf(db, storeId, vCode).get();
+    const c = vouchers.cover(vSnap.exists ? vSnap.data() : null, vOpts);
+    if (c.error) return res.status(400).json({ error: c.error, voucher: true });
+    credit = { code: vCode, kind: vSnap.data().kind, label: vouchers.labelOf(vSnap.data()), amount: c.amount, status: "used" };
+  }
+  const rest = Math.max(0, vOpts.price - (credit ? credit.amount : 0));
+  if (credit) deposit = Math.min(deposit, rest);
+  const payLocal = clean(b.pay, 10) === "local" && deposit > 0 && !strict && !depositRequired(agenda);
   if (payLocal) deposit = 0;
   let mpToken = null;
   if (deposit && cfg.ownerUid && tokenFor) mpToken = await tokenFor(cfg.ownerUid).catch(() => null);
   if (!mpToken) deposit = 0;
+  // Sin Mercado Pago no hay seña para pedirle: el turno queda por confirmar y decide el dueño
+  const freeStatus = agenda.autoConfirm === false || (strict && !(credit && !rest)) ? "PENDING" : "CONFIRMED";
   const holdUntil = deposit ? admin.firestore.Timestamp.fromMillis(Date.now() + HOLD_MIN * 60000) : null;
   let chosen;
   try {
@@ -254,10 +306,19 @@ async function book(db, req, res, { tokenFor } = {}) {
       const busy = busyOf(day.docs);
       // Con "cualquiera", el que menos turnos tiene ese día
       const load = (s) => day.docs.filter((d) => d.data().staffId === s.id && ACTIVE.has(d.data().status)).length;
-      const free = staffList.filter((s) => freeStarts(agenda, s, service, dateKey, busy, minStart).includes(startMin)).sort((x, y) => load(x) - load(y));
+      const free = staffList.filter((s) => canStart(agenda, s, service, dateKey, busy, minStart, startMin)).sort((x, y) => load(x) - load(y));
       if (!free.length) return null;
       const s = free[0];
+      if (credit) {
+        const vRef = vouchers.refOf(db, storeId, vCode);
+        const vSnap = await tx.get(vRef);
+        const c = vouchers.cover(vSnap.exists ? vSnap.data() : null, vOpts);
+        // Se usó en otro turno en el medio: no se reserva con un descuento que ya no tiene
+        if (c.error || c.amount !== credit.amount) throw Object.assign(new Error(c.error || "Algo cambió en tu código. Probá de nuevo."), { voucher: true });
+        tx.update(vRef, vouchers.takePatch(vSnap.data(), bookingRef.id, { amount: c.amount, serviceId: service.id, dateKey, name }));
+      }
       tx.set(bookingRef, {
+        ...(credit ? { credit } : {}),
         kind: "booking",
         dateKey, startMin, endMin: startMin + dur,
         startAt: admin.firestore.Timestamp.fromMillis(startAtMs(dateKey, startMin)),
@@ -269,8 +330,8 @@ async function book(db, req, res, { tokenFor } = {}) {
         ...(service.picked.length ? { extras: service.picked } : {}),
         ...(agenda.kind === "lavadero" && (plate || model) ? { vehicle: { plate, model } } : {}),
         code: bookingCode, shortCode: bookingLink,
-        status: deposit ? "AWAITING_PAYMENT" : agenda.autoConfirm === false ? "PENDING" : "CONFIRMED",
-        ...(deposit ? { holdUntil, deposit: { amount: deposit, status: "pending", full: deposit >= (Number(service.price) || 0) } } : {}),
+        status: deposit ? "AWAITING_PAYMENT" : freeStatus,
+        ...(deposit ? { holdUntil, deposit: { amount: deposit, status: "pending", full: deposit >= rest } } : {}),
         ...(payLocal ? { payAt: "local" } : {}),
         source: "online",
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -278,6 +339,7 @@ async function book(db, req, res, { tokenFor } = {}) {
       return s;
     });
   } catch (err) {
+    if (err.voucher) return res.status(400).json({ error: err.message, voucher: true });
     logger.error("Agenda: no se pudo reservar", storeId, err);
     return res.status(500).json({ error: "No se pudo reservar. Probá de nuevo." });
   }
@@ -287,7 +349,7 @@ async function book(db, req, res, { tokenFor } = {}) {
     storeRateRef.set({ at: storeRecent.filter((t) => t > hourAgo).concat(Date.now()).slice(-STORE_PER_HOUR) }),
   ]).catch(() => {});
 
-  let status = agenda.autoConfirm === false ? "PENDING" : "CONFIRMED";
+  let status = freeStatus;
   let payUrl = null;
   if (deposit) {
     // Link de pago de Mercado Pago a nombre del comercio. Si falla, el turno sigue sin pago online
@@ -297,7 +359,7 @@ async function book(db, req, res, { tokenFor } = {}) {
       // La tienda sabe así si volvió pagado (mp=ok) o sin pagar (mp=fail: el horario se libera enseguida)
       const back = `https://tienda.ventra.store/${encodeURIComponent(cfg.subdomain || "")}?turno=${bookingRef.id}.${bookingCode}&mp=`;
       const pref = await mpPreference(mpToken, {
-        items: [{ title: `${deposit >= (Number(service.price) || 0) ? "Turno" : "Seña"} · ${service.name} · ${cfg.businessName || "turno"}`.slice(0, 250), quantity: 1, unit_price: deposit, currency_id: "ARS" }],
+        items: [{ title: `${deposit >= rest ? "Turno" : "Seña"} · ${service.name} · ${cfg.businessName || "turno"}`.slice(0, 250), quantity: 1, unit_price: deposit, currency_id: "ARS" }],
         external_reference: `agenda|${storeId}|${bookingRef.id}`,
         notification_url: `https://us-central1-ventra-9cba5.cloudfunctions.net/agendaPayHook?s=${encodeURIComponent(storeId)}`,
         back_urls: { success: `${back}ok`, pending: `${back}pending`, failure: `${back}fail` },
@@ -313,7 +375,7 @@ async function book(db, req, res, { tokenFor } = {}) {
       await bookingRef.update({ "deposit.payUrl": payUrl, "deposit.preferenceId": pref.id || null });
     } catch (err) {
       // Con seña obligatoria no se reserva sin seña: se borra el turno (nadie lo vio todavía) y el cliente reintenta
-      if (depositRequired(agenda)) {
+      if (strict || depositRequired(agenda)) {
         logger.warn("Agenda: no se pudo crear el link de pago de la seña, no se reserva", storeId, err.message);
         await bookingRef.delete().catch(() => {});
         return res.status(503).json({ error: "No se pudo abrir el pago de la seña. Probá de nuevo en un momento." });
@@ -327,6 +389,7 @@ async function book(db, req, res, { tokenFor } = {}) {
     ok: true, id: bookingRef.id, code: bookingCode, link: bookingLink, manageUrl: manageLink(cfg.subdomain, bookingRef.id, { code: bookingCode, shortCode: bookingLink }),
     staffName: chosen.name || "", serviceName: service.name || "",
     date: dateKey, time: hhmm(startMin), status,
+    ...(credit ? { credit: { label: credit.label, amount: credit.amount, rest } } : {}),
     ...(payUrl ? { payUrl, deposit, holdMin: HOLD_MIN } : {}),
   });
 }
@@ -607,6 +670,7 @@ async function manage(db, req, res) {
     status: holdExpired(t) ? "CANCELLED" : t.status, canCancel: upcoming,
     // Cambiar de horario desde el link: turnos confirmados o por confirmar (no mientras espera el pago)
     canMove: upcoming && (t.status === "PENDING" || t.status === "CONFIRMED"),
+    ...(t.credit && t.credit.status === "used" ? { credit: { label: t.credit.label, amount: t.credit.amount, rest: Math.max(0, (Number(t.price) || 0) - (Number(t.credit.amount) || 0)) } } : {}),
     ...(t.deposit ? { deposit: { amount: t.deposit.amount, status: t.deposit.status, full: t.deposit.full !== false, refund: !!t.deposit.refundNeeded }, ...(awaiting && t.deposit.payUrl ? { payUrl: t.deposit.payUrl, holdUntil: t.holdUntil ? t.holdUntil.toMillis() : null } : {}) } : {}),
   });
   if (action === "get") return res.json(view());
@@ -626,6 +690,7 @@ async function manage(db, req, res) {
     return res.json({ ...view(), canCancel: false, abandoned: true });
   }
   if (action === "reschedule") return reschedule(db, res, storeId, ref, t, b, view);
+  if (action === "email") return fixEmail(db, res, ref, b, upcoming);
   if (action !== "cancel") return res.status(400).json({ error: "Acción inválida" });
   if (!upcoming) return res.status(409).json({ error: "Este turno ya no se puede cancelar desde acá. Escribile al comercio." });
   const result = await db.runTransaction(async (tx) => {
@@ -647,6 +712,32 @@ async function manage(db, req, res) {
 function cancelRefundPatch(t) {
   const d = t.deposit;
   return d && d.status === "paid" && d.full !== false ? { "deposit.refundNeeded": true } : {};
+}
+
+/** Cuántas veces se puede corregir el email de un turno (cada una manda un email: que no sirva para molestar a otros) */
+const EMAIL_FIXES_MAX = 3;
+
+/**
+ * El cliente corrige su email apenas reserva (manage "email", { email }). ventraBookingWritten le manda la
+ * confirmación a la dirección nueva (emailFixes) y el recordatorio sale para esa.
+ */
+async function fixEmail(db, res, ref, b, upcoming) {
+  const email = clean(b.email, 120).toLowerCase();
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: "Revisá tu email" });
+  if (!upcoming) return res.status(409).json({ error: "Este turno ya no se puede cambiar desde acá. Escribile al comercio." });
+  const r = await db.runTransaction(async (tx) => {
+    const cur = await tx.get(ref);
+    const c = cur.exists ? cur.data() : null;
+    if (!c || !["PENDING", "CONFIRMED", "AWAITING_PAYMENT"].includes(c.status)) return "changed";
+    if (c.customerEmail === email) return "ok";
+    if ((c.emailFixes || 0) >= EMAIL_FIXES_MAX) return "max";
+    const del = admin.firestore.FieldValue.delete();
+    tx.update(ref, { customerEmail: email, emailFixes: (c.emailFixes || 0) + 1, emailBounce: del, emailRemindedAt: del, emailReminder: del });
+    return "ok";
+  });
+  if (r === "max") return res.status(429).json({ error: "Ya lo cambiaste varias veces. Escribile al comercio." });
+  if (r === "changed") return res.status(409).json({ error: "El turno cambió mientras tanto. Volvé a abrir el link." });
+  return res.json({ ok: true, email });
 }
 
 /**
@@ -678,7 +769,7 @@ async function reschedule(db, res, storeId, ref, t, b, view) {
     if (!c || (c.status !== "PENDING" && c.status !== "CONFIRMED") || c.dateKey !== t.dateKey || c.startMin !== t.startMin) return "changed";
     const day = await tx.get(storeRef.collection("bookings").where("dateKey", "==", dateKey));
     const busy = busyOf(day.docs.filter((d) => d.id !== ref.id));
-    if (!freeStarts(agenda, staff, service, dateKey, busy, minStart).includes(startMin)) return "busy";
+    if (!canStart(agenda, staff, service, dateKey, busy, minStart, startMin)) return "busy";
     const del = admin.firestore.FieldValue.delete();
     tx.update(ref, {
       dateKey, startMin, endMin: startMin + dur, startAt: admin.firestore.Timestamp.fromMillis(startAtMs(dateKey, startMin)),
@@ -696,4 +787,4 @@ async function reschedule(db, res, storeId, ref, t, b, view) {
   return res.json({ ...view(), moved: true });
 }
 
-module.exports = { fichaVisitsOf, rhythmOf, daysBetween, comebackOf, nameKeyOf, ACTIVE, busyOf, canDo, toMin, manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor };
+module.exports = { fichaVisitsOf, rhythmOf, daysBetween, comebackOf, nameKeyOf, ACTIVE, busyOf, canDo, toMin, manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor, mpPreference };

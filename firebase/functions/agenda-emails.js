@@ -6,6 +6,7 @@
 //  Del turno (salen solos al cambiar el turno, ventraBookingWritten → onBookingWritten):
 //   confirmed (reservado o confirmado, con .ics) · requested (por confirmar) · moved (cambio de horario, con .ics)
 //   cancelled (por el comercio o por el cliente) · expired (no pagó a tiempo) · noshow (te esperábamos)
+//   thanks (atendido: gracias por venir, con el pedido de reseña si el comercio cargó su link de Google)
 //  Programados (reviewRun, cada 15 minutos): review (¿cómo te fue? → reseña de Google, a todos por igual)
 //  Lista de espera: waitlistOffer (se liberó un lugar). Marketing: comeback (te toca volver), con link de baja.
 //
@@ -22,8 +23,8 @@ const { icsFor, longDay } = require("./email-reminders");
 const { waNumber } = require("./whatsapp");
 const { publicUrl } = require("./store-slugs");
 const kit = require("./mail-kit");
+const am = require("./agenda-mail");
 
-const FROM_ADDRESS = "turnos@ventra.store";
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 const QUIET_FROM = 22 * 60, QUIET_TO = 8 * 60;
 /** El pedido de reseña sale 2 h después de terminado el turno, y como mucho uno cada 90 días por cliente */
@@ -37,6 +38,8 @@ const money = kit.money;
 const ms = kit.ms;
 const first = (n) => kit.firstName(n);
 const okEmail = (e) => EMAIL_RE.test(String(e || ""));
+/** La dirección del turno no existe (email-bounces.js) */
+const bounced = (b) => !!b.emailBounce && b.emailBounce.email === String(b.customerEmail || "").toLowerCase();
 /** Qué grupos de emails tiene prendidos el comercio */
 const groupOn = (store, g) => !!(store && store.agenda && store.agenda.enabled) && !((store.agenda.emails || {})[g] === false);
 
@@ -46,8 +49,8 @@ const groupOn = (store, g) => !!(store && store.agenda && store.agenda.enabled) 
  * Email que dispara un cambio del turno (o null). Pura (se prueba sola).
  * Devuelve { kind, key } — key va en emails.<key> para no mandarlo dos veces (el cambio de horario lleva el horario nuevo).
  */
-function pickEmail(before, after) {
-  if (!after || after.kind !== "booking" || !okEmail(after.customerEmail)) return null;
+function pickEmail(before, after, nowMs = Date.now()) {
+  if (!after || after.kind !== "booking" || !okEmail(after.customerEmail) || bounced(after)) return null;
   const was = before ? before.status : null, now = after.status;
   // Nuevo o recién aceptado: confirmado (con el pago online, cuando se acredita) o pedido por confirmar
   if (now === "CONFIRMED" && was !== "CONFIRMED" && was !== "DONE") return { kind: "confirmed", key: "confirmed" };
@@ -61,6 +64,10 @@ function pickEmail(before, after) {
     if (ACTIVE.includes(was)) return { kind: "cancelled", key: "cancelled" };
   }
   if (now === "NO_SHOW" && was !== "NO_SHOW") return { kind: "noshow", key: "noshow" };
+  // Atendido. Uno de hace días que el comercio recién marca no manda nada
+  if (now === "DONE" && ACTIVE.includes(was) && nowMs - agenda.startAtMs(after.dateKey, after.endMin || after.startMin) < 48 * 3600000) return { kind: "thanks", key: "thanks" };
+  // El cliente corrigió su email (agenda.js fixEmail): se le manda de nuevo a la dirección buena
+  if (ACTIVE.includes(now) && (after.emailFixes || 0) > (before.emailFixes || 0)) return { kind: now === "PENDING" ? "requested" : "confirmed", key: `fix_${after.emailFixes}` };
   return null;
 }
 
@@ -68,13 +75,17 @@ function pickEmail(before, after) {
 
 /** Link para ver, cambiar o cancelar el turno */
 const manageOf = (b, store) => (b.code ? agenda.manageLink(store.subdomain, b.id, b) : publicUrl(store.subdomain, "turnos"));
+/** "Cambiar" y "Cancelar", si el turno tiene link propio */
+const pairOf = (b, store) => (b.code ? { pair: [["Cambiar horario", am.actionLink(manageOf(b, store), "cambiar")], ["Cancelar", am.actionLink(manageOf(b, store), "cancelar")]] } : {});
+/** "Corte de pelo con Juan" */
+const whatOf = (b, store) => `${b.serviceName || "Turno"}${rubro.withWho((store.agenda || {}).kind, b.staffName)}`;
 const bookOf = (store) => publicUrl(store.subdomain, "turnos");
 const brandOf = (store) => (/^#[0-9a-f]{6}$/i.test(store.brandColor || "") ? store.brandColor : "#167160");
 const whenOf = (dateKey, startMin, nowMs) => `${longDay(dateKey, nowMs)} a las ${agenda.hhmm(startMin)} hs`;
 
 /**
  * Arma el email con el nombre y el color del comercio. c = { subject, preheader, title, paras: [html], rows?: [[k, v]],
- * cta?: [texto, url], cta2?: [texto, url], extra?: html, unsub?: url }. Los párrafos ya vienen escapados.
+ * cta?: [texto, url], cta2?: [texto, url], pair?: dos botones chicos, extra?: html, unsub?: url }. Los párrafos ya vienen escapados.
  */
 function render(store, c) {
   const brand = brandOf(store), biz = store.businessName || "Turnos";
@@ -82,26 +93,28 @@ function render(store, c) {
   const logo = /^https:\/\//.test(store.logoUrl || "") ? `<img src="${esc(store.logoUrl)}" width="36" height="36" alt="" style="display:block;border-radius:10px;object-fit:cover">` : "";
   const rows = (c.rows || []).filter((r) => r && r[1]);
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(c.subject)}</title></head><body style="margin:0;background:#F6F2EC;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0F1F1A">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(c.preheader || "")}</div>
+${am.preheader(esc(c.preheader || ""))}
 <div style="max-width:480px;margin:0 auto;padding:24px 16px 28px">
   <table role="presentation" style="border-collapse:collapse;margin:0 0 14px"><tr>${logo ? `<td style="padding:0 10px 0 0">${logo}</td>` : ""}<td style="font-size:16px;font-weight:700;color:${brand}">${esc(biz)}</td></tr></table>
   <div style="background:#fff;border-radius:20px;padding:26px 22px;border:1px solid #E4DDD1">
     <h1 style="margin:0 0 14px;font-size:21px;line-height:1.3">${esc(c.title)}</h1>
     ${c.paras.map((t) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.55">${t}</p>`).join("\n    ")}
-    ${rows.length ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:14.5px">${rows.map(([k, v]) =>
-      `<tr><td style="padding:8px 0;border-bottom:1px solid #EFEAE2;color:#56655F">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid #EFEAE2;text-align:right;font-weight:600">${esc(v)}</td></tr>`).join("")}</table>` : ""}
+    ${rows.length ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:14.5px">${rows.map(([k, v, url]) =>
+      `<tr><td style="padding:8px 0;border-bottom:1px solid #EFEAE2;color:#56655F">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid #EFEAE2;text-align:right;font-weight:600">${esc(v)}${url ? `<br><a href="${esc(url)}" style="color:${brand};font-weight:600">Cómo llegar</a>` : ""}</td></tr>`).join("")}</table>` : ""}
     ${c.extra || ""}
     ${c.cta ? `<a href="${esc(c.cta[1])}" style="display:block;text-align:center;background:${brand};color:#fff;text-decoration:none;font-weight:600;border-radius:999px;padding:14px;margin:18px 0 0">${esc(c.cta[0])}</a>` : ""}
+    ${c.pair ? am.pairHtml(c.pair.map(([t, u]) => [esc(t), esc(u)]), brand) : ""}
     ${c.cta2 ? `<a href="${esc(c.cta2[1])}" style="display:block;text-align:center;color:${brand};text-decoration:none;font-weight:600;padding:12px 0 0">${esc(c.cta2[0])}</a>` : ""}
     ${wa && !c.noWa ? `<a href="https://wa.me/${wa}" style="display:block;text-align:center;color:#56655F;text-decoration:none;font-size:13.5px;padding:12px 0 0">¿Dudas? Escribile a ${esc(biz)} por WhatsApp</a>` : ""}
+    ${c.noWa ? "" : am.igHtml(store, brand)}
   </div>
-  <p style="margin:16px 0 0;font-size:11.5px;line-height:1.5;color:#8A958F;text-align:center">Recibís este email por tu turno en ${esc(biz)}.${c.unsub ? ` <a href="${esc(c.unsub)}" style="color:#8A958F">No quiero recibir más avisos como este</a>.` : ""}<br>Turnos online con <a href="https://ventra.store/${BEAUTY.has(store.agenda && store.agenda.kind) ? "peluquerias" : "turnos"}?utm_source=email&utm_medium=turno_cliente" style="color:#8A958F">Ventra</a> · <a href="https://ventra.store/privacidad.html#clientes" style="color:#8A958F">Privacidad</a></p>
+  <p style="margin:16px 0 0;font-size:11.5px;line-height:1.5;color:#8A958F;text-align:center">${am.noReplyNote(store)}Recibís este email por tu turno en ${esc(biz)}.${c.unsub ? ` <a href="${esc(c.unsub)}" style="color:#8A958F">No quiero recibir más avisos como este</a>.` : ""}<br>¿Das turnos? Armá tu agenda con <a href="https://ventra.store/${BEAUTY.has(store.agenda && store.agenda.kind) ? "peluquerias" : "turnos"}?utm_source=email&utm_medium=turno_cliente" style="color:#8A958F">Ventra</a> · <a href="https://ventra.store/privacidad.html#clientes" style="color:#8A958F">Privacidad</a></p>
 </div></body></html>`;
   const strip = (s) => String(s).replace(/<br>/g, "\n").replace(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g, "$2 ($1)").replace(/<[^>]+>/g, "")
     .replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-  const text = [c.title, "", ...c.paras.map(strip).flatMap((t) => [t, ""]), ...rows.map(([k, v]) => `${k}: ${v}`), "",
-    ...(c.cta ? [`${c.cta[0]}: ${c.cta[1]}`] : []), ...(c.cta2 ? [`${c.cta2[0]}: ${c.cta2[1]}`] : []),
-    ...(wa && !c.noWa ? [`WhatsApp de ${biz}: https://wa.me/${wa}`] : []), "", "—", `Recibís este email por tu turno en ${biz}.`, ...(c.unsub ? [`Para no recibir más avisos como este: ${c.unsub}`] : [])].join("\n");
+  const text = [c.title, "", ...c.paras.map(strip).flatMap((t) => [t, ""]), ...rows.map(([k, v, url]) => `${k}: ${v}${url ? ` (cómo llegar: ${url})` : ""}`), "",
+    ...(c.cta ? [`${c.cta[0]}: ${c.cta[1]}`] : []), ...(c.pair || []).map(([t, u]) => `${t}: ${u}`), ...(c.cta2 ? [`${c.cta2[0]}: ${c.cta2[1]}`] : []),
+    ...(wa && !c.noWa ? [`WhatsApp de ${biz}: https://wa.me/${wa}`] : []), ...(am.igOf(store) && !c.noWa ? [`Instagram: https://instagram.com/${am.igOf(store)}`] : []), "", "—", `${am.noReplyNote(store)}Recibís este email por tu turno en ${biz}.`, ...(c.unsub ? [`Para no recibir más avisos como este: ${c.unsub}`] : [])].join("\n");
   return { subject: c.subject, html, text };
 }
 
@@ -112,7 +125,9 @@ const byClientMove = (b, before) => b.movedBy === "client" && !!b.movedFrom && !
 function bookingRows(b, store, nowMs) {
   return [
     ["Servicio", b.serviceName || "Turno"], whoRow(store, b),
-    ["Cuándo", capFirst(whenOf(b.dateKey, b.startMin, nowMs))], ["Dónde", store.address || ""], ["Turno", b.code ? `#${b.code}` : ""],
+    ["Cuándo", capFirst(whenOf(b.dateKey, b.startMin, nowMs))], ["Dónde", store.address || "", am.mapsOf(store)],
+    // Pagado online ya lo dice el texto
+    ["Precio", Number(b.price) > 0 && !paidAmount(b) ? money(Number(b.price)) : ""], ["Turno", b.code ? `#${b.code}` : ""],
   ];
 }
 const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -139,29 +154,28 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
   if (kind === "confirmed") {
     const payLine = paid ? (paid >= price ? `Ya pagaste el turno (${money(paid)}) por Mercado Pago.` : `Pagaste la seña de ${money(paid)}${price > paid ? `; el resto (${money(price - paid)}) lo pagás en el local` : ""}. Si cancelás, la seña no se devuelve.`) : "";
     return { ics: true, ...render(store, {
-      subject: `Turno confirmado: ${b.serviceName || "turno"}, ${shortWhen}`, preheader: `Te esperamos ${when} en ${biz}.`,
+      subject: `Turno confirmado: ${shortWhen}`, preheader: whatOf(b, store),
       title: `${hi ? `¡Listo ${hi}! ` : "¡Listo! "}Tu turno está confirmado`,
-      paras: [`Te esperamos ${esc(when)} en <b>${esc(biz)}</b>.`, ...(payLine ? [esc(payLine)] : []),
-        "Adjuntamos el turno para que lo agregues a tu calendario. Si no podés ir, cancelalo o cambialo desde el link: así el horario le queda a otra persona."],
-      rows: bookingRows(b, store, nowMs), cta: ["Ver, cambiar o cancelar mi turno", manageOf(b, store)],
+      paras: payLine ? [esc(payLine)] : [],
+      rows: bookingRows(b, store, nowMs), cta: ["Ver mi turno", manageOf(b, store)], ...pairOf(b, store),
     }) };
   }
   if (kind === "requested") {
     return render(store, {
-      subject: `Recibimos tu pedido de turno en ${biz}`, preheader: `${capFirst(shortWhen)}: ${biz} te lo confirma en breve.`,
+      subject: `Pedido de turno: ${shortWhen}`, preheader: `${biz} te lo confirma en breve.`,
       title: `${hi ? `${hi}, r` : "R"}ecibimos tu pedido de turno`,
       paras: [`${esc(biz)} lo tiene que confirmar. Te avisamos por acá apenas lo haga.`],
-      rows: bookingRows(b, store, nowMs), cta: ["Ver mi turno", manageOf(b, store)],
+      rows: bookingRows(b, store, nowMs), cta: ["Ver mi turno", manageOf(b, store)], ...pairOf(b, store),
     });
   }
   if (kind === "moved") {
     const was = before ? capFirst(whenOf(before.dateKey, before.startMin, nowMs)) : "";
     return { ics: true, ...render(store, {
-      subject: `Tu turno cambió: ahora es ${shortWhen}`, preheader: `Nuevo horario en ${biz}: ${when}.`,
+      subject: `Tu turno cambió: ahora es ${shortWhen}`, preheader: whatOf(b, store),
       title: `${hi ? `${hi}, t` : "T"}u turno cambió de horario`,
       paras: [byClientMove(b, before) ? "Listo, cambiamos tu turno como pediste." : `${esc(biz)} cambió el horario de tu turno.`, `Ahora te esperamos <b>${esc(when)}</b>.`],
       rows: [["Antes", was], ["Ahora", capFirst(when)], ["Servicio", b.serviceName || ""], whoRow(store, b)],
-      cta: ["Ver, cambiar o cancelar mi turno", manageOf(b, store)],
+      cta: ["Ver mi turno", manageOf(b, store)], ...pairOf(b, store),
     }) };
   }
   if (kind === "cancelled") {
@@ -189,6 +203,18 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
       title: `${hi ? `${hi}, t` : "T"}e esperábamos`,
       paras: [`Tenías turno ${esc(when)} y no llegamos a verte. Si te surgió algo, no pasa nada.`, "La próxima, si no podés ir, cancelalo desde el link del turno así el horario le queda a otra persona."],
       cta: ["Reservar otro horario", bookOf(store)],
+    });
+  }
+  if (kind === "thanks") {
+    const total = (b.payment ? Number(b.payment.amount) || 0 : 0) + paid;
+    const stars = reviewUrl ? `<p style="margin:14px 0 0;text-align:center;font-size:15px">¿Cómo te fue? Dejanos tu opinión en Google</p><p style="margin:4px 0 0;text-align:center;font-size:30px;letter-spacing:6px">${[1, 2, 3, 4, 5].map(() => `<a href="${esc(reviewUrl)}" style="color:#F5B301;text-decoration:none">★</a>`).join("")}</p>` : "";
+    const again = ["Reservar mi próximo turno", bookOf(store)];
+    return render(store, {
+      subject: `¡Gracias por venir a ${biz}!`, preheader: whatOf(b, store),
+      title: `${hi ? `¡Gracias por venir, ${hi}!` : "¡Gracias por venir!"}`,
+      paras: ["Te esperamos la próxima."],
+      rows: [["Servicio", b.serviceName || "Turno"], whoRow(store, b), ["Pagaste", total ? money(total) : ""]],
+      extra: stars, ...(reviewUrl ? { cta: ["Dejar mi reseña en Google", reviewUrl], cta2: again } : { cta: again }),
     });
   }
   if (kind === "review") {
@@ -221,14 +247,13 @@ function emailFor(kind, b, store, { nowMs = Date.now(), before = null, offer = n
 
 // ─── Envío ───
 
-const fromFor = (store) => `${String(store.businessName || "Turnos").replace(/["<>\r\n]/g, "").slice(0, 60)} vía Ventra <${FROM_ADDRESS}>`;
-
 async function send(apiKey, store, to, msg, tag, b) {
   return kit.sendEmail(apiKey, {
-    from: fromFor(store), to: [to], subject: msg.subject, html: msg.html, text: msg.text,
+    from: am.fromFor(store), to: [to], ...am.replyFields(store), subject: msg.subject, html: msg.html, text: msg.text,
     ...(msg.ics && b ? { attachments: [{ filename: "turno.ics", content: Buffer.from(icsFor(b, store)).toString("base64") }] } : {}),
     ...(msg.unsubUrl ? { headers: { "List-Unsubscribe": `<${msg.unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
-    tags: [{ name: "kind", value: tag }],
+    // store y booking: para marcar el turno si la dirección no existe (email-bounces.js)
+    tags: [{ name: "kind", value: tag }, ...(b && b.id && b.storeId ? [{ name: "store", value: b.storeId }, { name: "booking", value: b.id }] : [])],
   });
 }
 
@@ -238,22 +263,37 @@ async function send(apiKey, store, to, msg, tag, b) {
  */
 async function onBookingWritten(db, storeId, bookingId, before, after, { apiKey, usage, nowMs = Date.now() }) {
   if (!kit.keyOk(apiKey)) return null;
-  const pick = pickEmail(before, after);
+  const pick = pickEmail(before, after, nowMs);
   if (!pick) return null;
   const storeRef = db.collection("ventra_stores").doc(storeId);
   const store = (await storeRef.get()).data();
   if (!groupOn(store, "booking")) return null;
   const ref = storeRef.collection("bookings").doc(bookingId);
+  // El "gracias por venir" ya lleva el pedido de reseña: así no le llegan dos emails (reviewRun)
+  const url = pick.kind === "thanks" && groupOn(store, "review") ? reviewUrlOf(store) : "";
+  const clientKey = url ? agenda.clientKeyOf(after) : null;
+  const clientRef = clientKey ? storeRef.collection("agenda_clients").doc(clientKey) : null;
+  let reviewUrl = null;
   const claimed = await db.runTransaction(async (tx) => {
+    reviewUrl = null;
     const cur = await tx.get(ref);
     if (!cur.exists || (cur.data().emails || {})[pick.key]) return false;
+    if (url && !(cur.data().emails || {}).review) {
+      const c = clientRef ? await tx.get(clientRef) : null;
+      const last = c && c.exists ? ms(c.data().reviewAskedAt) : 0;
+      if (!last || nowMs - last >= REVIEW_EVERY_DAYS * 86400000) {
+        reviewUrl = url;
+        tx.update(ref, { "emails.review": admin.firestore.Timestamp.fromMillis(nowMs) });
+        if (clientRef) tx.set(clientRef, { reviewAskedAt: admin.firestore.Timestamp.fromMillis(nowMs) }, { merge: true });
+      }
+    }
     tx.update(ref, { [`emails.${pick.key}`]: admin.firestore.Timestamp.fromMillis(nowMs) });
     return true;
   });
   if (!claimed) return null;
   try {
-    const b = { ...after, id: bookingId };
-    const msg = emailFor(pick.kind, b, store, { nowMs, before });
+    const b = { ...after, id: bookingId, storeId };
+    const msg = emailFor(pick.kind, b, store, { nowMs, before, reviewUrl });
     await send(apiKey, store, after.customerEmail, msg, `turno_${pick.kind}`, b);
     if (usage) usage.track(store.ownerUid, { emailReminders: 1 });
     return pick.kind;
@@ -276,7 +316,7 @@ function dueReviews(bookings, nowMs = Date.now()) {
   const local = agenda.localNow(nowMs).min;
   if (local < QUIET_TO || local >= QUIET_FROM) return [];
   return bookings.filter((b) => {
-    if (b.kind !== "booking" || !(b.status === "DONE" || b.payment) || !okEmail(b.customerEmail) || (b.emails || {}).review) return false;
+    if (b.kind !== "booking" || !(b.status === "DONE" || b.payment) || !okEmail(b.customerEmail) || bounced(b) || (b.emails || {}).review) return false;
     const end = agenda.startAtMs(b.dateKey, b.endMin || b.startMin + 30);
     return nowMs >= end + REVIEW_AFTER_MIN * 60000 && nowMs - end < 24 * 3600000;
   });
@@ -303,6 +343,7 @@ async function reviewRun(db, { apiKey, usage, nowMs = Date.now() }) {
         const last = c && c.exists ? ms(c.data().reviewAskedAt) : 0;
         tx.update(s.ref.collection("bookings").doc(d.id), { "emails.review": admin.firestore.Timestamp.fromMillis(nowMs) });
         if (last && nowMs - last < REVIEW_EVERY_DAYS * 86400000) return false; // ya se le pidió hace poco: no se insiste
+        tx.update(s.ref.collection("bookings").doc(d.id), { "emails.reviewSent": admin.firestore.Timestamp.fromMillis(nowMs) });
         if (clientRef) tx.set(clientRef, { reviewAskedAt: admin.firestore.Timestamp.fromMillis(nowMs) }, { merge: true });
         return true;
       });
@@ -362,4 +403,13 @@ async function handleUnsub(db, req, res, { secret }) {
   return page("Listo, no te mandamos más avisos", `No vas a recibir más avisos como "te toca volver" de ${esc(store.data().businessName || "este comercio")}. Los emails de tus turnos (confirmación y recordatorio) siguen llegando.`);
 }
 
-module.exports = { pickEmail, emailFor, onBookingWritten, dueReviews, reviewRun, reviewUrlOf, sendWaitlistOffer, sendComeback, handleUnsub, unsubLink, unsubToken, groupOn, render };
+/** El dueño se manda a su email uno como los que reciben sus clientes. */
+async function sendTest(apiKey, store, to, nowMs = Date.now()) {
+  const a = store.agenda || {};
+  const sv = (a.services || []).find((x) => x.active !== false) || {}, st = (a.staff || []).find((x) => x.active !== false) || {};
+  const b = { customerName: "Lucas", dateKey: agenda.addDays(agenda.localNow(nowMs).dateKey, 1), startMin: 17 * 60, endMin: 17 * 60 + 30, serviceName: sv.name || "Turno", price: Number(sv.price) || 0, staffName: st.name || "" };
+  const msg = emailFor("confirmed", b, store, { nowMs });
+  await send(apiKey, store, to, { ...msg, ics: false, subject: `Prueba: ${msg.subject}` }, "turno_prueba");
+}
+
+module.exports = { sendTest, pickEmail, emailFor, onBookingWritten, dueReviews, reviewRun, reviewUrlOf, sendWaitlistOffer, sendComeback, handleUnsub, unsubLink, unsubToken, groupOn, render };

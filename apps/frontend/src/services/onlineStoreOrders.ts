@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
 import { haptic } from '../utils/haptics';
 import { create } from 'zustand';
-import { STORE_ID_KEY, subscribeToStoreOrders, loadStoreConfig, type StoreOrder } from './onlineStore';
+import { STORE_ID_KEY, subscribeToStoreOrders, subscribeToTableCalls, loadStoreConfig, type StoreOrder, type TableCall } from './onlineStore';
 import { ensureVentraSession, sessionProStaffId } from './ventraFirebase';
 
 /**
@@ -20,9 +20,11 @@ interface OnlineOrdersState {
   published: boolean;
   /** Venta a comercios activa (null = todavía no se sabe) */
   wholesale: boolean | null;
+  /** Restaurantes: piden la cuenta o llaman al mozo desde el QR de la mesa */
+  calls: TableCall[];
 }
 
-export const useOnlineOrders = create<OnlineOrdersState>(() => ({ storeId: null, orders: [], ready: false, published: false, wholesale: null }));
+export const useOnlineOrders = create<OnlineOrdersState>(() => ({ storeId: null, orders: [], ready: false, published: false, wholesale: null, calls: [] }));
 
 /** Pedidos que todavía nadie empezó a preparar */
 export const isNewOrder = (o: StoreOrder) => !o.stage || o.stage === 'NEW';
@@ -87,6 +89,7 @@ export async function startOnlineOrdersSync() {
 
     useOnlineOrders.setState({ storeId });
     startFreeStockTimer();
+    startTableCalls(storeId);
     loadStoreConfig(storeId).then((c) => useOnlineOrders.setState({ published: !!c.isPublished, wholesale: !!c.wholesale?.enabled })).catch(() => {});
     unsubscribe = subscribeToStoreOrders(storeId, (orders) => {
       useOnlineOrders.setState({ orders, ready: true });
@@ -103,6 +106,10 @@ export async function startOnlineOrdersSync() {
           { duration: 8000, id: 'online-order' },
         );
       }
+      // Restaurantes: si el dueño eligió que los pedidos del QR de la mesa entren solos
+      if (orders.some((o) => o.delivery === 'TABLE' && isNewOrder(o))) {
+        import('../components/gastro/qrOrders').then(({ autoAcceptTableOrders }) => autoAcceptTableOrders(storeId, orders)).catch(() => {});
+      }
       fresh.forEach((o) => seen.add(o.id));
       try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-300))); } catch { /* sin espacio */ }
       first = false;
@@ -110,6 +117,29 @@ export async function startOnlineOrdersSync() {
   } finally {
     starting = false;
   }
+}
+
+/** Restaurantes (función Mesas): los avisos de las mesas, con sonido cuando llega uno nuevo */
+let unsubCalls: (() => void) | null = null;
+/** El Salón lo vuelve a pedir al abrirse: al arrancar la app el rubro puede no estar cargado todavía */
+export function watchTableCalls() { const id = useOnlineOrders.getState().storeId; if (id) startTableCalls(id); }
+function startTableCalls(storeId: string) {
+  if (unsubCalls) return;
+  import('../stores/businessStore').then(({ hasFeature }) => {
+    if (unsubCalls || !hasFeature('tables')) return;
+    let known: Set<string> | null = null;
+    unsubCalls = subscribeToTableCalls(storeId, (calls) => {
+      // Al arrancar solo se anotan: no suena por avisos viejos
+      const fresh = known ? calls.filter((c) => !known!.has(c.id)) : [];
+      known = new Set(calls.map((c) => c.id));
+      useOnlineOrders.setState({ calls });
+      if (!fresh.length) return;
+      playChime();
+      haptic([60, 80, 60]);
+      const c = fresh[0], mesa = /^\d+$/.test(c.table) ? `Mesa ${c.table}` : c.table;
+      toast(c.kind === 'BILL' ? `🧾 ${mesa} pide la cuenta${c.payMethod ? ` (${c.payMethod.toLowerCase()})` : ''}` : `🙋 ${mesa} llama al mozo`, { duration: 10000, id: `call-${c.id}` });
+    });
+  }).catch(() => {});
 }
 
 /**
@@ -131,9 +161,10 @@ function startFreeStockTimer() {
 export function stopOnlineOrdersSync() {
   if (retry) { clearTimeout(retry); retry = null; }
   if (freeStockTimer) { clearInterval(freeStockTimer); freeStockTimer = null; }
+  if (unsubCalls) { unsubCalls(); unsubCalls = null; }
   if (unsubscribe) {
     unsubscribe();
     unsubscribe = null;
   }
-  useOnlineOrders.setState({ storeId: null, orders: [], ready: false, published: false, wholesale: null });
+  useOnlineOrders.setState({ storeId: null, orders: [], ready: false, published: false, wholesale: null, calls: [] });
 }

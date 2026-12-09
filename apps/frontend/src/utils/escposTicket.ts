@@ -4,10 +4,10 @@
  * (comando print_raw de la app de escritorio). No pasa por la hoja del driver de Windows, que
  * con algunas Xprinter de 58 mm no sacaba nada aunque otras apps imprimían bien.
  */
-import type { TicketWidth } from './ticketLook';
+import { TICKET_FONT, type TicketWidth } from './ticketLook';
 
 /** Puntos por línea del cabezal (203 dpi): 48 mm útiles en el rollo de 58 y 72 mm en el de 80 */
-const DOTS: Record<TicketWidth, number> = { 58: 384, 80: 576 };
+export const DOTS: Record<TicketWidth, number> = { 58: 384, 80: 576 };
 const PRINTABLE_MM: Record<TicketWidth, number> = { 58: 48, 80: 72 };
 
 const SELECTORS = ['#printable-receipt', '#printable-receipt-test', '#printable-quote', '#printable-receipt-history'];
@@ -36,9 +36,14 @@ export async function ticketToEscPos(el: HTMLElement, width: TicketWidth): Promi
   copy.removeAttribute('id');
   copy.querySelectorAll('style').forEach((s) => s.remove());
   copy.style.cssText = `display:block;position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;z-index:-1;
-    width:${PRINTABLE_MM[width]}mm;box-sizing:border-box;padding:0 0.5mm;margin:0;background:#fff;color:#000;
-    font-family:'Courier New',Courier,monospace;font-size:${narrow ? '7.5pt' : '8.5pt'};line-height:1.4`;
+    width:${PRINTABLE_MM[width]}mm;box-sizing:border-box;padding:0 0.5mm 3mm;margin:0;background:#fff;color:#000;
+    font-family:${TICKET_FONT};font-size:${narrow ? '7.5pt' : '8.5pt'};line-height:1.3`;
   document.body.appendChild(copy);
+  // html2canvas mide la altura de la letra con una imagen de 1x1 en línea; Tailwind pone las imágenes en
+  // bloque y la medida sale mal: el texto quedaba corrido hacia abajo, pisando recuadros y cortado al pie
+  const fix = document.createElement('style');
+  fix.textContent = 'body > div > img[width="1"][height="1"]{display:inline !important}';
+  document.head.appendChild(fix);
   let canvas: HTMLCanvasElement;
   try {
     await Promise.race([
@@ -56,8 +61,14 @@ export async function ticketToEscPos(el: HTMLElement, width: TicketWidth): Promi
     });
   } finally {
     copy.remove();
+    fix.remove();
   }
+  return canvasToEscPos(canvas, width);
+}
 
+/** Un dibujo cualquiera (ticket, comanda, cuenta) en ESC/POS al ancho del cabezal */
+export function canvasToEscPos(canvas: HTMLCanvasElement, width: TicketWidth): Uint8Array {
+  const dots = DOTS[width];
   // A exactamente `dots` de ancho
   const w = dots;
   const h = Math.max(1, Math.round(canvas.height * (w / canvas.width)));
@@ -68,7 +79,7 @@ export async function ticketToEscPos(el: HTMLElement, width: TicketWidth): Promi
   ctx.drawImage(canvas, 0, 0, w, h);
   const px = ctx.getImageData(0, 0, w, h).data;
 
-  // 1 bit: la térmica no hace grises. Se corta el blanco de abajo.
+  // 1 bit: la térmica no hace grises; el corte alto engrosa los trazos finos. Se corta el blanco de abajo.
   const rowBytes = w / 8;
   const bits = new Uint8Array(rowBytes * h);
   let lastInk = 0;
@@ -76,7 +87,7 @@ export async function ticketToEscPos(el: HTMLElement, width: TicketWidth): Promi
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-      if (px[i + 3] > 0 && lum < 160) {
+      if (px[i + 3] > 0 && lum < 185) {
         bits[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
         lastInk = y;
       }

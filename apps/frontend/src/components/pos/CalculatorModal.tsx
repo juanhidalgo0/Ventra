@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Delete, Copy, Check, Calculator } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { copyWithToast } from '../../utils/copyText';
 
 interface CalculatorModalProps {
   isOpen: boolean;
@@ -114,10 +114,9 @@ export default function CalculatorModal({ isOpen, onClose }: CalculatorModalProp
     }
   }, [display, prevValue, operation]);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(display);
+  const handleCopy = async () => {
+    if (!(await copyWithToast(display, 'Copiado al portapapeles'))) return;
     setCopied(true);
-    toast.success('Copiado al portapapeles');
     setTimeout(() => setCopied(false), 2000);
   };
 

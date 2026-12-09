@@ -77,12 +77,13 @@ export type BusinessFeature =
   | 'patients'       // Pacientes: historia clínica y mediciones (consultorio de nutrición)
   | 'scaleLabels'    // Etiquetas de balanza: la caja lee el código con el precio o el peso adentro (ver utils/scaleLabel)
   | 'monthfund'      // Caja del mes: la plata guardada aparte, le entra el Z y lo que trae el chofer
+  | 'tables'         // Restaurante: mesas, comandas a la cocina y extras con precio
   | 'desposte';      // Desposte de media res: entra como compra, suma el stock de cada corte con su costo real
 
 export type BusinessProfile = 'KIOSKO' | 'CARNICERIA' | 'FIAMBRERIA' | 'VERDULERIA' | 'FERRETERIA' | 'INDUMENTARIA' | 'GASTRONOMIA' | 'MULTIRUBRO' | 'DISTRIBUIDORA' | 'IMPRENTA' | 'NUTRICION';
 
 export const ALL_FEATURES: BusinessFeature[] = [
-  'quotes', 'acopio', 'tradePricing', 'substitutes', 'fractional', 'hardwareImages', 'variants', 'expiry', 'bulk', 'delivery', 'preorders', 'workorders', 'clientorders', 'patients', 'scaleLabels', 'desposte', 'monthfund',
+  'quotes', 'acopio', 'tradePricing', 'substitutes', 'fractional', 'hardwareImages', 'variants', 'expiry', 'bulk', 'delivery', 'preorders', 'workorders', 'clientorders', 'patients', 'scaleLabels', 'desposte', 'monthfund', 'tables',
 ];
 
 export const FEATURE_LABELS: Record<BusinessFeature, { title: string; description: string }> = {
@@ -102,6 +103,7 @@ export const FEATURE_LABELS: Record<BusinessFeature, { title: string; descriptio
   patients:       { title: 'Pacientes', description: 'Ficha de cada paciente con historia clínica, consultas y mediciones (peso, IMC, pliegues, % de grasa) con gráficos de evolución.' },
   scaleLabels:    { title: 'Etiquetas de balanza', description: 'La caja lee el código de barras que imprime la balanza (con el importe o el peso adentro) y suma el producto con su precio justo.' },
   monthfund:      { title: 'Caja del mes', description: 'La plata que se guarda aparte del cajón: al hacer el Cierre Z se pasa el efectivo, lo que trae el chofer entra solo al rendir el reparto, y a fin de mes se cuenta y se hace el balance en Tesorería.' },
+  tables:         { title: 'Salón y cocina', description: 'Mesas abiertas, mozos con su celular, comandas que salen solas en la cocina, cuenta dividida y extras con precio.' },
   desposte:       { title: 'Desposte de media res', description: 'Cargás lo que pagaste y los kilos de cada corte: suma el stock y te dice cuánto te cuesta y cuánto ganás en cada corte.' },
 };
 
@@ -112,7 +114,7 @@ export const PROFILE_FEATURES: Record<BusinessProfile, BusinessFeature[]> = {
   VERDULERIA: ['scaleLabels'],
   FERRETERIA: ['quotes', 'acopio', 'tradePricing', 'substitutes', 'fractional', 'hardwareImages'],
   INDUMENTARIA: ['variants'],
-  GASTRONOMIA: ['variants', 'expiry'],
+  GASTRONOMIA: ['variants', 'expiry', 'tables'],
   MULTIRUBRO: ['quotes', 'tradePricing', 'substitutes', 'fractional', 'variants', 'expiry'],
   DISTRIBUIDORA: ['bulk', 'delivery', 'preorders', 'expiry', 'monthfund'],
   IMPRENTA: ['workorders', 'quotes'],
@@ -153,7 +155,7 @@ export const PROFILE_LABELS: Record<BusinessProfile, { emoji: string; title: str
   GASTRONOMIA: {
     emoji: '🍕',
     title: 'Gastronomía',
-    description: 'Pizzerías, rotiserías, cafeterías: productos con tamaños a distinto precio y promos por cantidad (docena de empanadas).',
+    description: 'Restaurantes, pizzerías, rotiserías, cafeterías: mesas, comandas a la cocina, productos con tamaños a distinto precio y promos por cantidad (docena de empanadas).',
   },
   MULTIRUBRO: {
     emoji: '🏪',

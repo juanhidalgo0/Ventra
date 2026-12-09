@@ -74,7 +74,7 @@ export default function ObrasSocialesScreen() {
   const thisMonth = localNow().dateKey.slice(0, 7);
 
   const body = (
-    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 max-w-4xl w-full mx-auto'} space-y-3`}>
+    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 ancho-pagina w-full mx-auto'} space-y-3`}>
       <div className="flex items-center gap-2">
         <button onClick={() => setMonth((x) => shiftMonth(x, -1))} className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center" aria-label="Mes anterior"><ChevronLeft className="w-4 h-4" /></button>
         <p className="flex-1 text-center text-medio font-bold text-slate-900 capitalize">{title}</p>
@@ -138,7 +138,7 @@ export default function ObrasSocialesScreen() {
   }
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-      <div className="max-w-4xl w-full mx-auto px-6 pt-5">
+      <div className="ancho-pagina w-full mx-auto px-6 pt-5">
         <button onClick={() => navigate('/pacientes')} className="inline-flex items-center gap-1 text-cuerpo font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4" /> Pacientes</button>
         <h1 className="mt-1 text-titulo font-bold text-slate-900 tracking-tight">Obras sociales</h1>
         <p className="text-cuerpo text-slate-500">Las consultas del mes por obra social, para presentarlas. Bajalas en Excel o PDF.</p>

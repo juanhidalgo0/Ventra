@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ticketPrintCss } from '../../utils/ticketLook';
+import { canPrintSilently, printSilently, printFailMessage } from '../../utils/ticketPrinter';
 import { motion } from 'framer-motion';
 import { FileText, X, Check, Share2, Printer, Calendar, User, Phone, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
@@ -88,8 +89,10 @@ export default function CreateQuoteModal({ cart, total, onClose, onSuccess }: Cr
     }
   };
 
-  const handlePrint = () => {
-    window.print();
+  // Como el ticket: en la PC sale directo por la térmica (con su reintento por el otro camino); en el navegador, el cuadro
+  const handlePrint = async () => {
+    if (!canPrintSilently()) { window.print(); return; }
+    try { await printSilently('ticket'); toast.success('Presupuesto impreso'); } catch (err) { toast.error(printFailMessage(err).replace('el ticket', 'el presupuesto'), { duration: 8000 }); }
   };
 
   return (
@@ -318,14 +321,14 @@ export default function CreateQuoteModal({ cart, total, onClose, onSuccess }: Cr
         {/* Printable Ticket Receipt for Quote */}
         {createdQuote && (
           <div id="printable-quote" style={{ display: 'none' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', width: '100%', fontFamily: 'monospace', fontSize: '8pt', color: '#000', gap: '8px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', width: '100%', fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '9.5pt', color: '#000', gap: '8px' }}>
               <div style={{ textAlign: 'center', borderBottom: '1px dashed #000', paddingBottom: '8px' }}>
-                {storeName && <h4 style={{ margin: 0, fontSize: '11pt', fontWeight: 'bold' }}>{storeName.toUpperCase()}</h4>}
-                <p style={{ margin: 0, fontWeight: 'bold', fontSize: '9pt', marginTop: '2px' }}>COTIZACIÓN / PRESUPUESTO</p>
-                <p style={{ margin: 0, fontSize: '7pt', color: '#555' }}>DOCUMENTO NO VÁLIDO COMO FACTURA</p>
+                {storeName && <h4 style={{ margin: 0, fontSize: '14pt', fontWeight: 'bold' }}>{storeName.toUpperCase()}</h4>}
+                <p style={{ margin: 0, fontWeight: 'bold', fontSize: '11pt', marginTop: '2px' }}>COTIZACIÓN / PRESUPUESTO</p>
+                <p style={{ margin: 0, fontSize: '8.5pt' }}>DOCUMENTO NO VÁLIDO COMO FACTURA</p>
               </div>
 
-              <div style={{ borderBottom: '1px dashed #000', paddingBottom: '6px', fontSize: '7.5pt' }}>
+              <div style={{ borderBottom: '1px dashed #000', paddingBottom: '6px', fontSize: '9.5pt' }}>
                 <div>N° PRESUPUESTO: {createdQuote.quoteNumber}</div>
                 <div>CLIENTE: {createdQuote.clientName}</div>
                 {createdQuote.clientPhone && <div>TELÉFONO: {createdQuote.clientPhone}</div>}
@@ -344,7 +347,7 @@ export default function CreateQuoteModal({ cart, total, onClose, onSuccess }: Cr
                     <span style={{ width: '55%', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                       {it.productName || it.product?.name || 'Producto'}
                     </span>
-                    <span style={{ width: '20%', textAlign: 'center' }}>{Number(it.quantity).toFixed(1)}</span>
+                    <span style={{ width: '20%', textAlign: 'center' }}>{Number(it.quantity).toLocaleString('es-AR', { maximumFractionDigits: 3 })}</span>
                     <span style={{ width: '25%', textAlign: 'right' }}>${Number(it.subtotal).toLocaleString('es-AR')}</span>
                   </div>
                 ))}
@@ -357,18 +360,18 @@ export default function CreateQuoteModal({ cart, total, onClose, onSuccess }: Cr
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10pt', fontWeight: 'bold', paddingTop: '4px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14pt', fontWeight: 'bold', paddingTop: '4px' }}>
                 <span>TOTAL ESTIMADO:</span>
                 <span>${Number(createdQuote.total).toLocaleString('es-AR')}</span>
               </div>
 
               {createdQuote.notes && (
-                <div style={{ borderTop: '1px dashed #000', paddingTop: '4px', fontSize: '7pt' }}>
+                <div style={{ borderTop: '1px dashed #000', paddingTop: '4px', fontSize: '8.5pt' }}>
                   Nota: {createdQuote.notes}
                 </div>
               )}
 
-              <p style={{ textAlign: 'center', fontSize: '6.5pt', color: '#666', borderTop: '1px dashed #000', paddingTop: '6px', margin: 0 }}>
+              <p style={{ textAlign: 'center', fontSize: '8pt', borderTop: '1px dashed #000', paddingTop: '6px', margin: 0 }}>
                 Los precios y stock están sujetos a variación sin previo aviso. Gracias por su consulta.
               </p>
             </div>

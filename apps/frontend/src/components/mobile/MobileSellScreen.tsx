@@ -7,12 +7,16 @@ import {
   Banknote, CreditCard, Smartphone, UserRound,
 } from 'lucide-react';
 import api from '../../services/api';
-import { usePOSStore } from '../../stores/posStore';
+import { useNavigate } from 'react-router-dom';
+import { isSupply } from '../gastro/names';
+import { saleNote, comandaOf } from '../pos/gastro';
+import { diningInCart, usePOSStore } from '../../stores/posStore';
 import { ScreenHeader, headerInput, Chips, Sheet, PrimaryButton, MoneyInput, EmptyState, ProductThumb, money, qty, parseAmount } from './ui';
 import BarcodeScanner, { canScanBarcodes } from './BarcodeScanner';
 import { useCashSession } from './useCashSession';
 import { setTrailContext, markTotalShown, trailRemoveLine, trailSetQuantity, trailClearCart } from '../../services/posTrail';
-import { applySurcharges, applyManualSurcharge, getPaymentMethods, manualSurchargeNote, parseSurchargeValue, serviceItems, servicesTotal, type ManualSurcharge, type ServiceCharge } from './checkout';
+import { applySurcharges, splitSurcharges, applyManualSurcharge, getPaymentMethods, manualSurchargeNote, parseSurchargeValue, serviceItems, servicesTotal, type ManualSurcharge, type ServiceCharge } from './checkout';
+import SplitPays, { splitPayments } from '../pos/SplitPays';
 import { useRubroAdd, tilePrice, MEASURE } from './SellPickers';
 import { hasFeature, hasTradeList, tradeListName } from '../../stores/businessStore';
 import { packOf } from '../../stores/posStore';
@@ -48,6 +52,16 @@ export default function MobileSellScreen() {
   // Abrir el cobro = ya se le estaba cobrando al cliente (control de anulaciones)
   useEffect(() => { if (checkoutOpen) markTotalShown(); }, [checkoutOpen]);
   const listRef = useRef<HTMLDivElement>(null);
+  // Viene del Salón a cobrar una mesa
+  const navigate = useNavigate();
+  const mesa = usePOSStore((s) => s.activeDining);
+  const fromSalon = useRef(false);
+  useEffect(() => {
+    if (!mesa?.openPay) return;
+    usePOSStore.setState({ activeDining: { ...mesa, openPay: false } });
+    fromSalon.current = true;
+    setCheckoutOpen(true);
+  }, [mesa]);
 
   // Unidad de cada producto del carrito (metro, kilo, litro) para mostrarla
   const unitOf = useMemo(() => Object.fromEntries(products.filter((p: any) => p.unit && p.unit !== 'UN').map((p: any) => [p.id, p.unit])), [products]) as Record<string, string>;
@@ -62,14 +76,14 @@ export default function MobileSellScreen() {
     return [
       { id: 'ALL', label: 'Todos' },
       ...(products.some((p: any) => p.isFavorite) ? [{ id: 'FAV', label: 'Favoritos' }] : []),
-      ...categories.filter((c: any) => used.has(c.id)).map((c: any) => ({ id: c.id as string, label: c.name as string })),
+      ...categories.filter((c: any) => used.has(c.id) && !(hasFeature('tables') && isSupply(c.name))).map((c: any) => ({ id: c.id as string, label: c.name as string })),
     ];
   }, [categories, products]);
 
   const filtered = useMemo(() => {
     const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const list = products.filter((p: any) => {
-      if (p.isActive === false || INTERNAL.has(p.id)) return false;
+      if (p.isActive === false || INTERNAL.has(p.id) || (hasFeature('tables') && isSupply(p.category?.name))) return false;
       if (category === 'FAV' && !p.isFavorite) return false;
       if (category !== 'ALL' && category !== 'FAV' && p.categoryId !== category) return false;
       if (!terms.length) return true;
@@ -266,7 +280,11 @@ export default function MobileSellScreen() {
 
       <CheckoutSheet
         open={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
+        onClose={() => {
+          setCheckoutOpen(false);
+          // Cobrada la mesa, se vuelve al salón
+          if (fromSalon.current && !usePOSStore.getState().activeDining) { fromSalon.current = false; navigate('/salon'); }
+        }}
         sessionId={cash.session?.id}
         total={total}
         clients={clients}
@@ -355,12 +373,17 @@ function Stepper({ value, onChange, unit }: { value: number; onChange: (v: numbe
   );
 }
 
-function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, appliedPromos, products, onDone }: {
+/** También lo usa el Salón para cobrar una mesa (ver TableCheckout) */
+export function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, appliedPromos, products, onDone, splitParts = 0, doneLabel = 'Nueva venta' }: {
+  /** Mesa dividida en partes iguales: entre cuántos */
+  splitParts?: number; doneLabel?: string;
   open: boolean; onClose: () => void; sessionId?: string; total: number; clients: any[];
   buildItems: () => any[]; appliedPromos: () => any[]; products: any[]; onDone: (soldCart: { productId: string; quantity: number }[]) => void;
 }) {
   const methods = useMemo(getPaymentMethods, [open]);
   const [method, setMethod] = useState('CASH');
+  const [splitMethods, setSplitMethods] = useState<(string | null)[]>([]);
+  const split = splitParts > 1;
   const [received, setReceived] = useState('');
   const [clientId, setClientId] = useState('');
   const [clientSearch, setClientSearch] = useState('');
@@ -383,17 +406,17 @@ function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, a
 
   useEffect(() => {
     if (!open) return;
-    setMethod('CASH'); setReceived(''); setClientId(''); setClientSearch(''); setDone(null); setManual(null); setManualEdit(null); setServices([]); setServiceEdit(null);
+    setMethod(split ? 'SPLIT' : 'CASH'); setSplitMethods(Array.from({ length: split ? splitParts : 0 }, () => null)); setReceived(''); setClientId(''); setClientSearch(''); setDone(null); setManual(null); setManualEdit(null); setServices([]); setServiceEdit(null);
     api.get('/surcharges').then((r) => setSurcharges(r.data || [])).catch(() => setSurcharges([]));
   }, [open]);
 
   const { items, totalSurcharge, manualTotal } = useMemo(() => {
     if (!open) return { items: [] as any[], totalSurcharge: 0, manualTotal: 0 };
     const base = buildItems();
-    const withMethod = applySurcharges(base, products, surcharges, method);
+    const withMethod = applySurcharges(base, products, split ? splitSurcharges(surcharges, splitMethods) : surcharges, split ? 'SPLIT' : method);
     const withManual = applyManualSurcharge(base, withMethod.items, products, manual);
     return { items: [...withManual.items, ...serviceItems(services)], totalSurcharge: withMethod.totalSurcharge, manualTotal: withManual.manualTotal };
-  }, [open, method, surcharges, total, manual, services]);
+  }, [open, method, surcharges, total, manual, services, splitMethods]);
   const serviceTotal = servicesTotal(services);
   const finalTotal = Math.round((total + totalSurcharge + manualTotal + serviceTotal) * 100) / 100;
   const applyService = () => {
@@ -440,14 +463,18 @@ function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, a
     if (!sessionId) return toast.error('No hay una caja abierta en este celular');
     if (needsClient && !clientId) return toast.error('Elegí el cliente');
     setProcessing(true);
+    const st = usePOSStore.getState();
+    const mesa = diningInCart(st);
     try {
       const { data } = await api.post('/sales', {
         sessionId,
         items,
-        payments: [{ method, amount: finalTotal }],
+        payments: split ? splitPayments(finalTotal, splitMethods) : [{ method, amount: finalTotal }],
         clientId: showClients && clientId ? clientId : undefined,
         appliedPromotions: appliedPromos(),
-        notes: manualSurchargeNote(manual, manualTotal, money),
+        notes: [mesa ? saleNote(st.order, st.cart) : '', manualSurchargeNote(manual, manualTotal, money)].filter(Boolean).join('\n') || undefined,
+        dining: mesa ? { orderId: mesa.orderId, items: mesa.items } : undefined,
+        comanda: !mesa && hasFeature('tables') ? comandaOf(st.order, st.cart) : undefined,
       });
       navigator.vibrate?.([20, 40, 20]);
       haptic([20, 40, 30]);
@@ -462,7 +489,7 @@ function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, a
 
   if (done) {
     return (
-      <Sheet open={open} onClose={onClose} footer={<PrimaryButton onClick={onClose}>Nueva venta</PrimaryButton>}>
+      <Sheet open={open} onClose={onClose} footer={<PrimaryButton onClick={onClose}>{doneLabel}</PrimaryButton>}>
         <div className="flex flex-col items-center text-center pt-4 pb-2">
           <motion.span
             initial={{ scale: 0.4, opacity: 0 }}
@@ -491,7 +518,7 @@ function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, a
       onClose={onClose}
       title="Cobrar"
       footer={
-        <PrimaryButton onClick={confirm} loading={processing} disabled={cashShort || (needsClient && !clientId) || total <= 0}>
+        <PrimaryButton onClick={confirm} loading={processing} disabled={cashShort || (split && splitMethods.some((m) => !m)) || (needsClient && !clientId) || total <= 0}>
           Confirmar {money(finalTotal)}
         </PrimaryButton>
       }
@@ -574,8 +601,9 @@ function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, a
         </button>
       )}
 
-      <p className="mt-3 mb-2 text-[12.5px] font-medium text-slate-500">Medio de pago</p>
-      <div className="grid grid-cols-2 gap-2">
+      <p className="mt-3 mb-2 text-[12.5px] font-medium text-slate-500">{split ? '¿Con qué paga cada uno?' : 'Medio de pago'}</p>
+      {split && <SplitPays total={finalTotal} value={splitMethods} options={methods.filter((m) => m.id !== 'DEBT')} onChange={setSplitMethods} />}
+      <div className={split ? 'hidden' : 'grid grid-cols-2 gap-2'}>
         {methods.map((m) => {
           const Icon = methodIcon(m.id);
           const on = method === m.id;

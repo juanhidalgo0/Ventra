@@ -5,7 +5,7 @@ import { noticeSummary } from '../Notices';
 import { useFitHeight } from '../useFitHeight';
 import { useTurnDrag, whyNoMove } from '../useTurnDrag';
 import {
-  addDays, canDo, clashIds, depositPaid, effService, hhmm, localNow, occupies, paidInFull, staffRanges, STAFF_COLORS, weekday, withSpill,
+  addDays, canDo, clashIds, depositPaid, dueOf, effService, hhmm, localNow, occupies, paidInFull, staffRanges, STAFF_COLORS, weekday, withSpill,
   type AgendaConfig, type AgendaStaff, type Booking,
 } from '../../../services/agenda';
 import { money } from '../../mobile/ui';
@@ -179,7 +179,7 @@ export default function PlaceGrid({ agenda, day, bookings, nowMin, loading, onOp
                                 : depositPaid(b) ? <span className="shrink-0 rounded-full bg-sky-100 text-sky-900 px-1.5 text-nota">Seña</span> : null)}
                         </span>
                         {h * z > 38 && <span className="block w-full text-chico leading-tight truncate opacity-85">{label(s)}{sport ? ` a ${label(e)}` : b.serviceName ? ` · ${b.serviceName}` : ''}{b.seriesId ? ' · fijo' : ''}</span>}
-                        {h * z > 54 && b.price ? <span className="block w-full text-chico leading-tight truncate opacity-85">{b.payment || paidInFull(b) ? 'Pagado' : depositPaid(b) ? `Debe ${money(b.price - depositPaid(b))}` : money(b.price)}</span> : null}
+                        {h * z > 54 && b.price ? <span className="block w-full text-chico leading-tight truncate opacity-85">{b.payment || paidInFull(b) ? 'Pagado' : dueOf(b) < b.price ? `Debe ${money(dueOf(b))}` : money(b.price)}</span> : null}
                       </button>
                     );
                   })}

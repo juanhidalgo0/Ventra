@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Utensils, ShoppingBag, Bike } from 'lucide-react';
 import { usePOSStore } from '../../stores/posStore';
+import { extrasFor, useGastroConfig } from '../gastro/gastroApi';
 import { lockShortcuts } from '../../utils/shortcutLock';
 
 /**
@@ -82,13 +83,13 @@ export function OrderTypeBar() {
 
 // ─── Comanda: aclaración por ítem y pizzas mitad y mitad ───
 
-const isPizza = (p: any) => /pizza/i.test(`${p?.category?.name || ''} ${p?.baseName || ''} ${p?.name || ''}`);
-const sizeOf = (p: any) => Object.values(parseAttrs(p?.variantAttrs)).join(' · ');
+export const isPizza = (p: any) => /pizza/i.test(`${p?.category?.name || ''} ${p?.baseName || ''} ${p?.name || ''}`);
+export const sizeOf = (p: any) => Object.values(parseAttrs(p?.variantAttrs)).join(' · ');
 function parseAttrs(raw: any): Record<string, string> {
   if (!raw) return {};
   try { const v = typeof raw === 'string' ? JSON.parse(raw) : raw; return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 }
-const shortName = (p: any) => String(p?.baseName || p?.name || '').replace(/^pizza\s+/i, '');
+export const shortName = (p: any) => String(p?.baseName || p?.name || '').replace(/^pizza\s+/i, '');
 
 /** Cambia la aclaración de un ítem del ticket */
 export function setItemNote(cartKey: string, note: string) {
@@ -124,15 +125,49 @@ export function makeHalf(cartKey: string, otherId: string) {
   usePOSStore.setState({ cart: st.cart.map((i) => (i.cartKey === cartKey ? half : i)) });
 }
 
+let configAsked = false;
+/** Extras del ítem ("+ cheddar"): suman al precio y quedan en el nombre de la venta. Valen para todas las unidades del renglón. */
+export function setItemExtras(cartKey: string, extras: { key: string; name: string; price: number }[]) {
+  const st = usePOSStore.getState();
+  usePOSStore.setState({ cart: st.cart.map((i) => {
+    if (i.cartKey !== cartKey) return i;
+    const sum = (l?: { price: number }[]) => (l || []).reduce((t, e) => t + e.price, 0);
+    const price = Math.round((i.price - sum(i.extras) + sum(extras)) * 100) / 100;
+    const base = st.products.find((p) => p.id === i.productId)?.name || i.name;
+    const name = extras.length ? `${base} (+ ${extras.map((e) => e.name).join(', ')})` : base;
+    // Renglón aparte: si se vuelve a tocar el producto, entra sin los extras
+    const key = i.extras ? i.cartKey : `${i.productId}_ext_${Date.now()}`;
+    return { ...i, cartKey: key, name, saleName: extras.length ? name : undefined, price, regularPrice: price, isCustomPrice: true, extras };
+  }) });
+}
+
+/** La comanda de una venta de mostrador (el servidor la manda a la cocina si está prendido en el Salón) */
+export function comandaOf(order: { type: string; table: string; address: string }, cart: any[]) {
+  return {
+    title: order.type === 'DELIVERY' ? 'DELIVERY' : orderNote(order),
+    notes: order.type === 'DELIVERY' ? order.address.trim() || undefined : undefined,
+    lines: cart.map((i) => (i.comandaSent ? { ...i, quantity: i.quantity - i.comandaSent } : i)).filter((i) => !i.isReturn && i.quantity > 0).flatMap((i) => (i.isPromo && i.productsMetadata
+      ? i.productsMetadata.map((m: any) => ({ productId: m.productId, name: m.name, quantity: m.quantity * i.quantity, note: i.note }))
+      : [{ productId: i.productId, name: i.half ? i.name : usePOSStore.getState().products.find((p) => p.id === i.productId)?.name || i.name, quantity: i.quantity, note: i.note, extras: (i.extras || []).map((e: any) => e.name) }])),
+  };
+}
+
 /** Debajo de cada ítem del ticket: su aclaración y, en las pizzas, "½ y ½" */
 export function ItemComanda({ item }: { item: any }) {
   const products = usePOSStore((s) => s.products);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(item.note || '');
   const [picking, setPicking] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  const config = useGastroConfig((s) => s.config);
+  useEffect(() => { if (!configAsked) { configAsked = true; useGastroConfig.getState().load().catch(() => { configAsked = false; }); } }, []);
   const product = products.find((p) => p.id === item.productId);
   const canHalf = !item.half && !item.isPromo && !item.isReturn && product && isPizza(product);
+  const groups = item.half || item.isPromo || item.isReturn || item.packSize ? [] : extrasFor(config, product);
   const others = canHalf ? products.filter((p) => p.id !== product.id && isPizza(p) && sizeOf(p) === sizeOf(product)) : [];
+
+  // Lo de una mesa se cambia en el Salón
+  if (item.dining) return null;
 
   const save = () => { setItemNote(item.cartKey, text); setEditing(false); };
   if (editing) {
@@ -157,7 +192,36 @@ export function ItemComanda({ item }: { item: any }) {
         {canHalf && others.length > 0 && (
           <button type="button" onClick={() => setPicking((v) => !v)} className="text-[11px] font-semibold text-slate-400 hover:text-amber-700 dark:hover:text-amber-300">½ y ½</button>
         )}
+        {groups.length > 0 && (
+          <button type="button" onClick={() => setExtrasOpen((v) => !v)} className="text-[11px] font-semibold text-slate-400 hover:text-amber-700 dark:hover:text-amber-300">+ Extras</button>
+        )}
       </div>
+      {extrasOpen && groups.length > 0 && (
+        <div className="mt-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 anim-rise">
+          {groups.map((g) => (
+            <div key={g.id}>
+              <p className="px-2 pt-1 pb-0.5 text-[11px] font-semibold text-slate-500">{g.name}</p>
+              {g.options.map((o) => {
+                const key = `${g.id}:${o.id}`;
+                const cur = item.extras || [];
+                const on = cur.some((e: any) => e.key === key);
+                const pick = () => {
+                  const mine = cur.filter((e: any) => e.key.startsWith(`${g.id}:`));
+                  const max = Math.max(1, g.max || 1);
+                  if (!on && mine.length >= max && max > 1) return;
+                  const rest = on ? cur.filter((e: any) => e.key !== key) : mine.length >= max ? cur.filter((e: any) => !e.key.startsWith(`${g.id}:`)) : cur;
+                  setItemExtras(item.cartKey, on ? rest : [...rest, { key, name: o.name, price: Number(o.price) || 0 }]);
+                };
+                return (
+                  <button key={key} type="button" aria-pressed={on} onClick={pick} className={`w-full flex justify-between gap-2 text-left px-2 py-1.5 rounded-lg text-[12.5px] font-semibold ${on ? 'bg-amber-100 text-amber-900' : 'text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-800'}`}>
+                    <span>{on ? '✓ ' : ''}{o.name}</span>{o.price > 0 && <span className="tabular-nums">+${Math.round(o.price).toLocaleString('es-AR')}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
       {picking && (
         <div className="absolute z-30 left-0 top-full mt-1 w-56 max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-1 anim-rise">
           <p className="px-2 pt-1.5 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">La otra mitad</p>

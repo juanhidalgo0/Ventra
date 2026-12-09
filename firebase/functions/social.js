@@ -6,6 +6,8 @@
 //     · carruseles "cómo se hace" (estilo ticket) y consejos para el negocio (estilo libreta),
 //       con recortes de capturas reales (social/shots.js, social/designs.js);
 //     · el reel que mejor funcionó, otra vez (historia en Instagram, video en Facebook y Threads);
+//     · afiches por rubro (social/rubros.js): una imagen para un solo nicho, que va rotando entre
+//       todos los rubros y planes, y sale también como historia;
 //     · saludos en las fechas especiales (sin hablar nunca de horarios ni de si se trabaja).
 //   Cada pieza queda en ventra_ig_posts igual que las de ig-borrador.js: el piloto automático
 //   de instagram.js decide si sale sola (aprobada, 12 h de anticipación, hasta 5 por semana)
@@ -29,6 +31,7 @@ const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
 const shots = require("./social/shots");
 const designs = require("./social/designs");
+const rubros = require("./social/rubros");
 
 const MODEL = "claude-opus-5-5";
 const USD_IN = 4 / 1e6, USD_OUT = 20 / 1e6; // Opus 5.5, por token
@@ -37,9 +40,10 @@ const TZ = "America/Argentina/Buenos_Aires";
 const FB_GRAPH = "https://graph.facebook.com/v25.0";
 const THREADS = "https://graph.threads.net/v1.0";
 const PLAN_EVERY = 6.5 * DAY;
-const DEFAULTS = { autoPlan: true, carousels: 3, reels: 1, instructions: "" };
+const DEFAULTS = { autoPlan: true, carousels: 2, reels: 1, rubros: 3, instructions: "" };
 const AUTOPILOT = { leadHours: 12, perWeek: 5 }; // el mismo tope que instagram.js
 const AUTOPILOT_BY = "piloto automático";
+const STORY_AFTER = 2 * 3600e3; // la historia del afiche sale 2 h después que la publicación
 const THREADS_MAX = 500;
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -132,7 +136,7 @@ async function learning(db) {
     const delPost = comments.filter((c) => String(c.mediaId) === String(p.mediaId));
     const when = arg(ms(p.publishAt) || ms(m.timestamp));
     rows.push({
-      gancho: designs.plainText((slides[0] || {}).title || ""), estilo: p.design.style, focos: slides.map((x) => x.foco).filter(Boolean),
+      rubro: p.rubro || null, gancho: designs.plainText((slides[0] || {}).title || ""), estilo: p.design.style, focos: slides.map((x) => x.foco).filter(Boolean),
       palabra: kw, dia: WEEKDAYS[when.weekday], hora: when.hour,
       alcance: (m.metrics || {}).reach || (m.metrics || {}).views || 0, guardados: (m.metrics || {}).saved || 0, compartidos: (m.metrics || {}).shares || 0,
       comentarios: m.comments || delPost.length, comentaronLaPalabra: kw ? delPost.filter((c) => String(c.text || "").toUpperCase().includes(kw)).length : 0,
@@ -166,6 +170,7 @@ async function learning(db) {
 
   return {
     rendimientoDeLoQueArmaste: rows.slice(0, 20),
+    porRubro: byKey(rows, (r) => r.rubro),
     porEstilo: byKey(rows, (r) => r.estilo),
     porCaptura: byKey(rows, (r) => r.focos).slice(0, 12),
     rechazadasPorElDueno: posts.filter((p) => p.status === "rejected" && (p.source === "plan" || p.design)).slice(0, 15).map((p) => ({
@@ -196,14 +201,14 @@ const PLAN_SCHEMA = {
       type: "array",
       items: {
         type: "object", additionalProperties: false,
-        required: ["kind", "style", "day", "hour", "kicker", "totalLabel", "totalValue", "slides", "reelId", "caption", "threadsText", "why"],
+        required: ["kind", "style", "day", "hour", "kicker", "totalLabel", "totalValue", "slides", "reelId", "rubroId", "caption", "threadsText", "why"],
         properties: {
-          kind: { type: "string", enum: ["carousel", "reel", "saludo"] },
+          kind: { type: "string", enum: ["carousel", "reel", "rubro", "saludo"] },
           style: { type: "string", enum: ["libreta"] },
           day: { type: "string" }, hour: { type: "integer" },
           kicker: { type: "string" }, totalLabel: { type: "string" }, totalValue: { type: "string" },
           slides: { type: "array", items: SLIDE },
-          reelId: { type: "string" }, caption: { type: "string" }, threadsText: { type: "string" }, why: { type: "string" },
+          reelId: { type: "string" }, rubroId: { type: "string" }, caption: { type: "string" }, threadsText: { type: "string" }, why: { type: "string" },
         },
       },
     },
@@ -229,6 +234,7 @@ function systemPrompt() {
     "Formatos:",
     "- carousel (siempre estilo libreta, el único que le gusta al dueño): una hoja de la libreta del mostrador, cuadriculada, con las capturas pegadas con cinta y anotaciones en birome. Sirve para \"cómo se hace\" algo en Ventra (2 a 5 pasos) o para consejos del negocio que sirvan aunque no usen Ventra, donde Ventra aparece como la forma fácil de hacerlo.",
     "- reel: vuelve a publicar uno de los reels que mejor funcionaron (reelId de reelsQueFuncionaron). En Instagram sale como historia; en Facebook y Threads como video. No repitas un reel reusado en las últimas 3 semanas.",
+    "- rubro: un afiche (una sola imagen) para un solo rubro. Armá exactamente uno por cada elemento de rubrosDeEstaSemana, con su rubroId. El dibujo, el color, el plan y la palabra a comentar ya están hechos: vos escribís una lámina role portada con title (hasta 34 caracteres, una frase que diría alguien de ese oficio y que combine con dibujo) y sub (hasta 52 caracteres, qué hace Ventra con eso, solo con lo de sirve), y la caption. foco vacío. Podés usar tituloBase si no tenés algo mejor, pero no repitas titulosYaUsados. La caption le habla a ese oficio, nombra las palabras que buscaría (\"sistema para kiosco\", \"turnos para barbería\"), pide comentar exactamente la palabra del rubro y usa hashtags de ese rubro.",
     "- saludo: solo en las fechas especiales con saludo: true (una sola imagen en la hoja de la libreta, una lámina role portada).",
     "",
     "Láminas (slides) de un carousel: la primera role portada, después los pasos (role paso) y la última role cierre. Máximo 7 láminas.",
@@ -256,7 +262,7 @@ function systemPrompt() {
     "",
     "Cómo usar lo aprendido (aprendizaje):",
     "- rechazadasPorElDueno: cada motivo es una regla nueva. No vuelvas a cometer ese error ni a proponer ese mismo tema con el mismo enfoque.",
-    "- rendimientoDeLoQueArmaste, porEstilo y porCaptura: repetí lo que dio más puntaje (estilo, tipo de gancho, capturas) y probá algo distinto en una de las piezas para seguir aprendiendo. Con menos de 3 piezas en un grupo, no saques conclusiones.",
+    "- rendimientoDeLoQueArmaste, porEstilo, porRubro y porCaptura: repetí lo que dio más puntaje (estilo, tipo de gancho, capturas) y probá algo distinto en una de las piezas para seguir aprendiendo. Con menos de 3 piezas en un grupo, no saques conclusiones.",
     "- comentaronLaPalabra: las palabras del cierre que más comentarios trajeron, usalas de nuevo; las que no trajo nadie, cambialas.",
     "- horarios: elegí las franjas con mejor puntajeMedio que tengan al menos 3 publicaciones; si no hay datos suficientes, 19 a 21 h.",
     "- preguntanPorPrivado: los temas que más pregunta la gente por mensaje son el mejor material. Al menos una pieza por semana responde uno de esos temas, y si un rubro aparece mucho, hablale a ese rubro.",
@@ -295,7 +301,7 @@ const REVIEW = [
   "Ahora revisá este plan como un editor exigente antes de que se publique. Por cada pieza fijate:",
   "1. ¿Cumple todas las reglas que no se rompen (nada inventado, nada PRÓXIMAMENTE, sin precios, sin horarios en fechas especiales)?",
   "2. ¿Cada foco muestra exactamente lo que dice el paso, en el aparato correcto? ¿Los ids existen en capturasDisponibles?",
-  "3. ¿Es estilo libreta? ¿El gancho de la portada se entiende en 2 segundos y habla de un dolor real del mostrador?",
+  "3. ¿Los carruseles son estilo libreta y hay un afiche (kind rubro) por cada rubrosDeEstaSemana, con un título que combina con su dibujo y solo lo que dice sirve? ¿El gancho de la portada se entiende en 2 segundos y habla de un dolor real del mostrador?",
   "4. ¿Repite un tema de publicacionesRecientes o un error de rechazadasPorElDueno?",
   "5. ¿Los títulos respetan los largos, la keyword del cierre coincide con la de la caption, el día y la hora siguen lo aprendido?",
   "Corregí todo lo que haga falta (podés reescribir o cambiar una pieza entera) y devolvé el plan completo corregido con el mismo formato. En resumen, agregá al final una oración con lo que corregiste (o \"Revisado sin cambios\").",
@@ -338,6 +344,14 @@ function cleanDesign(p) {
     role: s.role, title: cut(s.title, 70), sub: cut(s.sub, 90), foco: known.has(s.foco) ? s.foco : "",
     note: cut(s.note, 26), short: cut(s.short, 26), antes: cut(s.antes, 60), keyword: cut(String(s.keyword || "").replace(/[^\p{L}\p{N}]/gu, "").toUpperCase(), 10),
   });
+  if (p.kind === "rubro") {
+    const x = rubros.byId.get(p.rubroId);
+    if (!x || x.listo === false) return null;
+    const s = slide((p.slides || [])[0] || {});
+    // Sin título, o uno que no entra en el afiche: va el de siempre
+    const title = s.title && designs.plainText(s.title).length <= 40 ? s.title : x.title;
+    return { style: "rubro", rubro: x.id, kicker: "", slides: [{ role: "portada", title, sub: s.sub || x.sub, foco: "", keyword: "" }, { role: "cierre", title: "", sub: "", foco: "", keyword: x.key }] };
+  }
   if (p.kind === "saludo") {
     const first = (p.slides || [])[0] || {};
     return { style: "libreta", kicker: cut(p.kicker || "FELICES FIESTAS", 30), slides: [{ ...slide(first), role: "saludo" }] };
@@ -359,16 +373,21 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
   const stats = await mediaStats(db).catch(() => ({ posts: [], reels: [] }));
   const aprendizaje = await learning(db).catch((err) => { logger.warn("Redes: no se pudo leer lo aprendido", err); return null; });
   const recentSnap = await db.collection("ventra_ig_posts").orderBy("createdAt", "desc").limit(40).get();
-  const recent = recentSnap.docs.map((d) => d.data()).filter((p) => p.status !== "rejected" && !p.repeatOf);
+  const recent = recentSnap.docs.map((d) => d.data()).filter((p) => p.status !== "rejected" && !p.repeatOf && !p.storyOf && !p.daily);
   const days = Array.from({ length: 8 }, (_, i) => { const a = arg(now + (i + 1) * DAY); return `${WEEKDAYS[a.weekday]} ${a.day}`; });
   const year = Number(arg(now).day.slice(0, 4));
   const fechas = [year, year + 1].flatMap(specialDates).filter((f) => { const t = Date.parse(`${f.fecha}T12:00:00-03:00`); return t > now && t < now + 9 * DAY; });
+  // A qué rubros les toca el afiche de esta semana
+  const rubroSnap = await db.collection("ventra_ig_posts").orderBy("createdAt", "desc").limit(250).get();
+  const afiches = rubroSnap.docs.map((d) => d.data()).filter((p) => p.rubro && p.type !== "story" && p.status !== "rejected");
+  const turno = rubros.pick(afiches.map((p) => p.rubro), cfg.rubros);
   const content = JSON.stringify({
-    pedido: `Armá ${cfg.carousels} carruseles (todos en estilo libreta: mezclá cómo se hace y consejos) y ${stats.reels.length ? cfg.reels : 0} reel reusado, más un saludo por cada fecha especial con saludo: true.`,
+    pedido: `Armá ${cfg.carousels} carruseles (todos en estilo libreta: mezclá cómo se hace y consejos) y ${stats.reels.length ? cfg.reels : 0} reel reusado, ${turno.length} afiches por rubro (kind rubro: los de rubrosDeEstaSemana), más un saludo por cada fecha especial con saludo: true.`,
     ahora: `${WEEKDAYS[arg(now).weekday]} ${arg(now).day} ${arg(now).hour} h`,
     proximosDias: days,
     instruccionesDelDueno: [cfg.instructions, note].filter(Boolean).join("\n") || "ninguna",
     capturasDisponibles: shots.catalog(),
+    rubrosDeEstaSemana: turno.map((x) => ({ rubroId: x.id, para: x.para, plan: x.plan, palabra: x.key, dibujo: x.dibujo, sirve: x.sirve, tituloBase: x.title, subBase: x.sub, titulosYaUsados: afiches.filter((p) => p.rubro === x.id).slice(0, 6).map((p) => p.title) })),
     reelsQueFuncionaron: stats.reels,
     publicacionesDeInstagram: stats.posts,
     publicacionesRecientes: recent.slice(0, 25).map((p) => ({ tipo: p.type, tema: cut(p.title || (p.caption || "").split("\n")[0], 100), reel: p.reuseOf || null, cuando: ms(p.publishAt) ? arg(ms(p.publishAt)).day : null, estado: p.status })),
@@ -395,7 +414,23 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
   const planId = db.collection("ventra_social_plans").doc().id;
   const ids = [];
   const reelIds = new Set(stats.reels.map((r) => r.id));
-  for (const p of (out.posts || []).slice(0, 10)) {
+  // Los afiches van primero: si la semana se llena, lo que espera aprobación es un carrusel
+  const pend = new Set(turno.map((x) => x.id));
+  const posts = (out.posts || []).filter((p) => p.kind !== "rubro" || pend.delete(p.rubroId));
+  posts.sort((a, b) => (b.kind === "rubro") - (a.kind === "rubro"));
+  const rubroStory = async (design, { status, when, storyOf }) => {
+    const st = db.collection("ventra_ig_posts").doc();
+    const x = rubros.byId.get(design.rubro);
+    const buf = await render(designs.rubroStoryHtml(design), { width: designs.W, height: designs.STORY_H, quality: 92 });
+    await st.set({
+      type: "story", caption: "", media: [{ url: await upload(bucket, buf, `ventra_ig/${st.id}/1.jpg`), kind: "image" }], rubro: x.id, storyOf: storyOf || null, daily: !storyOf,
+      title: `Historia: ${designs.plainText(design.slides[0].title)}`, note: `Historia para ${x.para.toLowerCase()}`, source: "plan", planId, by, networks: { facebook: { status: "pending" } }, crossPending: true, createdAt: admin.firestore.Timestamp.now(), tries: 0,
+      status, publishAt: ts(when),
+      ...(status === "approved" ? { approvedBy: AUTOPILOT_BY, approvedAt: admin.firestore.Timestamp.now() } : {}),
+    });
+    return st.id;
+  };
+  for (const p of posts.slice(0, 12)) {
     try {
       let when = Date.parse(`${String(p.day).slice(0, 10)}T${String(Math.max(0, Math.min(23, p.hour | 0))).padStart(2, "0")}:00:00-03:00`);
       if (!(when > now) || when > now + 9 * DAY) when = now + DAY;
@@ -413,6 +448,7 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
         const design = cleanDesign(p);
         if (!design) continue;
         const media = await renderPost(design, ref.id, { bucket, render });
+        if (design.rubro) base.rubro = design.rubro;
         doc = { ...base, type: media.length > 1 ? "carousel" : "image", media, design, title: designs.plainText(design.slides[0].title), note: p.why ? cut(p.why, 300) : "" };
       }
       // Lo que sale solo (piloto) necesita 12 h de anticipación y lugar en la semana
@@ -431,8 +467,27 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
         ...(status === "approved" ? { approvedBy: AUTOPILOT_BY, approvedAt: admin.firestore.Timestamp.now() } : {}),
       });
       ids.push(ref.id);
+      // La historia del afiche. Si el afiche espera aprobación, la historia también
+      if (doc.rubro) ids.push(await rubroStory(doc.design, { status, when: when + STORY_AFTER, storyOf: ref.id }));
     } catch (err) {
       logger.error("Redes: no se pudo armar una publicación del plan", err);
+    }
+  }
+  // Una historia por día: los días que quedaron sin ninguna llevan el afiche de otro rubro (sin IA)
+  if (ids.length && cfg.dailyStory !== false) {
+    const span = Array.from({ length: 7 }, (_, i) => arg(now + (i + 1) * DAY).day);
+    const at = (day, h) => Date.parse(`${day}T${h}:00:00-03:00`);
+    const snap = await db.collection("ventra_ig_posts").where("publishAt", ">=", ts(at(span[0], "00"))).where("publishAt", "<", ts(at(span[6], "00") + DAY)).get();
+    const con = new Set(snap.docs.map((d) => d.data()).filter((p) => p.type === "story" && ["draft", "approved", "processing", "published"].includes(p.status)).map((p) => arg(ms(p.publishAt)).day));
+    const libres = span.filter((day) => !con.has(day) && at(day, "12") >= now + (autopilot ? AUTOPILOT.leadHours * 3600e3 : 0));
+    const previas = rubroSnap.docs.map((d) => d.data()).filter((p) => p.rubro && p.status !== "rejected").map((p) => p.rubro);
+    const elegidos = rubros.pick([...turno.map((x) => x.id), ...previas], libres.length);
+    for (let i = 0; i < elegidos.length; i++) {
+      try {
+        ids.push(await rubroStory(cleanDesign({ kind: "rubro", rubroId: elegidos[i].id, slides: [] }), { status: autopilot ? "approved" : "draft", when: at(libres[i], "12") }));
+      } catch (err) {
+        logger.error("Redes: no se pudo armar la historia del día", err);
+      }
     }
   }
   if (!ids.length) throw new Error("La IA armó el plan pero no salió ninguna publicación válida");
@@ -524,13 +579,19 @@ async function call(url, token, method, params = {}) {
   return data;
 }
 
-/** Página de Facebook: foto suelta, carrusel (fotos sin publicar + attached_media) o video. Devuelve el id del post. */
+/** Página de Facebook: historia, foto suelta, carrusel (fotos sin publicar + attached_media) o video. Devuelve el id del post. */
 async function publishFacebook(fb, post) {
   const page = fb.pageId, t = fb.token;
   const images = (post.media || []).filter((m) => m.kind === "image");
   const video = (post.media || []).find((m) => m.kind === "video");
   const message = post.caption || "";
   if (video) return (await call(`${FB_GRAPH}/${page}/videos`, t, "POST", { file_url: video.url, description: message })).id;
+  // Historia con imagen: la foto se sube sin publicar y sale como historia de la página (Threads no tiene historias)
+  if (post.type === "story" && images.length) {
+    const photo = await call(`${FB_GRAPH}/${page}/photos`, t, "POST", { url: images[0].url, published: false });
+    const r = await call(`${FB_GRAPH}/${page}/photo_stories`, t, "POST", { photo_id: photo.id });
+    return r.post_id || photo.id;
+  }
   if (images.length === 1) { const r = await call(`${FB_GRAPH}/${page}/photos`, t, "POST", { url: images[0].url, message }); return r.post_id || r.id; }
   if (!images.length) throw Object.assign(new Error("La publicación no tiene archivos"), { final: true });
   const ids = [];
@@ -637,7 +698,7 @@ async function overview(db) {
   const iso = (t) => (ms(t) ? new Date(ms(t)).toISOString() : null);
   const lp = lastPlan.empty ? null : lastPlan.docs[0].data();
   return {
-    autoPlan: !!cfg.autoPlan, carousels: cfg.carousels, reels: cfg.reels, instructions: cfg.instructions || "",
+    autoPlan: !!cfg.autoPlan, carousels: cfg.carousels, reels: cfg.reels, rubros: cfg.rubros, instructions: cfg.instructions || "",
     lastPlanAt: iso(cfg.lastPlanAt), nextPlanAt: cfg.lastPlanAt ? new Date(ms(cfg.lastPlanAt) + PLAN_EVERY).toISOString() : null,
     lastPlanError: cfg.lastPlanError || null, lastPlanErrorAt: iso(cfg.lastPlanErrorAt),
     lastPlan: lp ? { at: iso(lp.at), resumen: lp.resumen || "", posts: (lp.posts || []).length, usd: lp.usd || 0 } : null,
@@ -688,7 +749,7 @@ async function adminAction(db, body, user, deps) {
   }
   if (action === "socialSettings") {
     const n = (v, lo, hi, d) => (v == null || v === "" ? d : Math.max(lo, Math.min(hi, Math.round(Number(v)) || d)));
-    const patch = { autoPlan: !!body.autoPlan, carousels: n(body.carousels, 0, 5, DEFAULTS.carousels), reels: n(body.reels, 0, 2, DEFAULTS.reels), instructions: cut(body.instructions, 1000) };
+    const patch = { autoPlan: !!body.autoPlan, carousels: n(body.carousels, 0, 5, DEFAULTS.carousels), reels: n(body.reels, 0, 2, DEFAULTS.reels), rubros: n(body.rubros, 0, 5, DEFAULTS.rubros), instructions: cut(body.instructions, 1000) };
     await cfgRef(db).set(patch, { merge: true });
     return patch;
   }

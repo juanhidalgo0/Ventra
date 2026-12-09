@@ -578,6 +578,8 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
             pulled = 1;
           }
           this.pullDelay = pushed || pulled ? CYCLE_MS : Math.min(this.pullDelay * 2, PULL_IDLE_MAX_MS);
+          // Con mesas abiertas la comanda de un mozo no puede esperar un minuto para salir en la cocina
+          if (this.pullDelay > CYCLE_MS && (await (this.prisma as any).diningOrder.count({ where: { status: 'OPEN', updatedAt: { gt: new Date(Date.now() - 3 * 3600_000) } } }).catch(() => 0))) this.pullDelay = CYCLE_MS;
           // Mientras falte historia vieja, el próximo ciclo sigue bajándola sin esperar
           if (await this.pullOldHistory(tables)) this.pullDelay = CYCLE_MS;
           this.nextPullAt = Date.now() + this.pullDelay;

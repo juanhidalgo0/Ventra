@@ -2,6 +2,7 @@ import { clientPctFor, withClientPct } from '../../services/clientDiscounts';
 import { reportHeldTickets, localHeldBlock } from '../../services/heldTickets';
 import { useState, useEffect, useLayoutEffect, useRef, useTransition, useMemo } from 'react';
 import { startProductDrag } from './dragToCart';
+import { isSupply } from '../gastro/names';
 import { HeaderIcon, IconCaja, IconCuentas, IconHistorial, IconGastos, IconProveedores, IconLista, IconPedidos, IconPresupuesto, IconAcopio } from './HeaderIcons';
 import { bumpNumber, startCartRowDrag, cashInFx, markLearned, initLearned } from './cartFx';
 import OnlineOrdersScreen from '../orders/OnlineOrdersScreen';
@@ -12,7 +13,7 @@ import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/on
 import { useAutoTour } from '../common/tour/GuidedTour';
 import { useWorkRole } from '../../services/workRole';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { usePOSStore, packOf, packForClient, tradeUnitOf, lineDiscountAmount, type CartItem , WALK_IN_TRADE } from '../../stores/posStore';
+import { diningInCart, usePOSStore, packOf, packForClient, tradeUnitOf, lineDiscountAmount, type CartItem , WALK_IN_TRADE } from '../../stores/posStore';
 import { isPosDiscountsOn } from '../../utils/posDiscounts';
 import { useAuthStore } from '../../stores/authStore';
 import { flushSync } from 'react-dom';
@@ -295,9 +296,10 @@ export default function POSScreen() {
   // Sin promociones activas el botón "Promos" no tiene sentido y ocupa lugar
   const hasActivePromos = useMemo(() => (cachedPromotions || []).some((p: any) => p.isActive), [cachedPromotions]);
   useEffect(() => { if (!hasActivePromos && showPromosOnly) setShowPromosOnly(false); }, [hasActivePromos, showPromosOnly]);
+  const gastro = useBusinessStore((s) => s.profiles.includes('GASTRONOMIA'));
   const usableCategories = useMemo(
-    () => categories.filter((cat: any) => cat.name.toLowerCase() !== 'varios' && ((cat._count?.products ?? 0) > 0 || cachedProducts.some(p => p.categoryId === cat.id))),
-    [categories, cachedProducts],
+    () => categories.filter((cat: any) => !(gastro && isSupply(cat.name)) && cat.name.toLowerCase() !== 'varios' && ((cat._count?.products ?? 0) > 0 || cachedProducts.some(p => p.categoryId === cat.id))),
+    [categories, cachedProducts, gastro],
   );
   const visibleCategories = useMemo(() => {
     if (usableCategories.length <= 14) return usableCategories;
@@ -345,6 +347,20 @@ export default function POSScreen() {
   const usesDelivery = useFeature('delivery');
     const usesPreorders = useFeature('preorders');
   const workRole = useWorkRole();
+  const usesTables = useFeature('tables');
+  // Restaurantes: el mostrador lleva el estilo del Salón (barra verde y piso de madera, ver index.css). El ticket y el cobro no cambian.
+  useEffect(() => {
+    if (!usesTables) return;
+    document.documentElement.classList.add('pos-resto');
+    return () => document.documentElement.classList.remove('pos-resto');
+  }, [usesTables]);
+  const activeDining = usePOSStore(diningInCart);
+  // Viene del Salón a cobrar una mesa: se abre el cobro apenas la caja está abierta
+  useEffect(() => {
+    if (!activeDining?.openPay || !currentSession || currentSession.id === PRACTICE_SESSION_ID) return;
+    usePOSStore.setState({ activeDining: { ...activeDining, openPay: false } });
+    setShowPayment(true);
+  }, [activeDining, currentSession]);
   /**
    * Abre el cobro. Sin cliente elegido, la venta va a Consumidor final (la de mostrador de siempre);
    * en la distribuidora el cliente se puede elegir o cambiar ahí mismo, en el cobro.
@@ -363,7 +379,6 @@ export default function POSScreen() {
     focusSearch();
   };
   // Gastronomía: carta con pestañas grandes, tarjetas sin código ni stock y tipo de pedido (ver gastro.tsx)
-  const gastro = useBusinessStore((s) => s.profiles.includes('GASTRONOMIA'));
   const catCls = gastro
     ? 'px-4 py-2.5 rounded-2xl text-sm whitespace-nowrap transition-all active:scale-95 flex items-center gap-2 shrink-0 cursor-pointer '
     : 'px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all active:scale-95 flex items-center gap-1.5 shrink-0 cursor-pointer ';
@@ -372,8 +387,12 @@ export default function POSScreen() {
 
   // Indumentaria: un modelo con talles aparece una sola vez, con el stock de todas sus variantes sumado
   const displayedProducts = useMemo(
-    () => (useVariants ? collapseVariantGroups(rawDisplayedProducts, cachedProducts) : rawDisplayedProducts),
-    [useVariants, rawDisplayedProducts, cachedProducts],
+    () => {
+      // Gastronomía: los insumos no se venden, no van en la carta
+      const list = gastro ? rawDisplayedProducts.filter((p: any) => !isSupply(p.category?.name)) : rawDisplayedProducts;
+      return useVariants ? collapseVariantGroups(list, cachedProducts) : list;
+    },
+    [useVariants, rawDisplayedProducts, cachedProducts, gastro],
   );
   const [posClients, setPosClients] = useState<any[]>([]);
   const [showClientSelector, setShowClientSelector] = useState(false);
@@ -1395,12 +1414,14 @@ export default function POSScreen() {
     ventriVentaHecha(); // festejos de Ventri (primera venta, la 100…), ver VentriCaja
     cashInFx(formatPrice(getFinalTotal() + activePaymentSurcharge + activeServices)); // "la plata entra a la caja" (copias, no frena)
     applySoldStock(usePOSStore.getState().cart);
+    const mesa = usePOSStore.getState().activeDining;
     clearCart();
     setShowPayment(false);
     setActivePaymentSurcharge(0); setActiveServices(0);
     scheduleCatalogRefresh();
     loadCurrentSession();
-    focusSearch();
+    // Se cobró una mesa: se vuelve al salón
+    if (mesa) navigate('/salon'); else focusSearch();
   };
   const finishSaleRef = useRef(finishSale);
   finishSaleRef.current = finishSale;
@@ -2386,6 +2407,15 @@ export default function POSScreen() {
             </button>
           )}
 
+          {/* Restaurante: las mesas abiertas */}
+          {usesTables && (
+            <button onClick={() => navigate('/salon')} className={`${hdrBtn} pos-btn-salon bg-amber-600 hover:bg-amber-700`}>
+              <HeaderIcon><IconLista /></HeaderIcon>
+              {hdrLabel('Salón', 'Salón')}
+              {headerMode !== 0 && <span className={hdrTip}>Mesas y pedidos</span>}
+            </button>
+          )}
+
           {/* Encargos en la caja: se prende o se apaga en Configuración → Rubros y funciones */}
           {usesClientOrders && (
             <button onClick={() => setShowClientOrders(true)} className={`${hdrBtn} bg-orange-600 hover:bg-orange-700`}>
@@ -3293,7 +3323,14 @@ export default function POSScreen() {
               </div>
             )}
 
-            {gastro && <OrderTypeBar />}
+            {activeDining && (
+              <div className="mx-4 mt-2 mb-2 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
+                <span className="min-w-0 truncate">Cobrando <strong>{activeDining.label}</strong></span>
+                <button onClick={() => { clearCart(); navigate('/salon'); }} className="ml-auto font-bold underline cursor-pointer shrink-0">Volver al salón</button>
+              </div>
+            )}
+
+            {gastro && !activeDining && <OrderTypeBar />}
 
             <div className="flex-1 overflow-y-auto px-4 custom-scrollbar">
               {isCartBusy && (

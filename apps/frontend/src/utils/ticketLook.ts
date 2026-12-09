@@ -9,6 +9,8 @@ import { STORE_SETTINGS_EVENT } from '../services/storeSettings';
  */
 const WIDTH_KEY = 'ventra_ticket_width';
 export type TicketWidth = 80 | 58;
+/** Sin remates y de trazo parejo: en la térmica se lee mucho mejor que la letra de máquina de escribir */
+export const TICKET_FONT = `Arial, "Helvetica Neue", Helvetica, sans-serif`;
 /**
  * Ancho que dice el nombre de la impresora ("POS-58", "XP-58IIH", "58mm Series" → 58;
  * "POS-80", "XP-80C" → 80). null si el nombre no lo dice.
@@ -49,7 +51,7 @@ export function ticketPrintCss(selector = '#printable-receipt', width: TicketWid
     ${selector} {
       display: block !important; position: absolute !important; left: 0 !important; top: 0 !important;
       width: ${width}mm !important; max-width: ${width}mm !important;
-      font-family: 'Courier New', Courier, monospace !important; font-size: ${narrow ? '7.5pt' : '8.5pt'} !important; line-height: 1.4 !important;
+      font-family: ${TICKET_FONT} !important; font-size: ${narrow ? '7.5pt' : '8.5pt'} !important; line-height: 1.3 !important;
       color: #000 !important; background: #fff !important;
       padding: ${narrow ? '2mm 2mm 10mm 2mm' : '4mm 4mm 12mm 4mm'} !important; margin: 0 !important; box-sizing: border-box !important;
     }

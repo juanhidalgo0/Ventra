@@ -524,6 +524,109 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
               CONSTRAINT "work_order_items_order_id_fkey" FOREIGN KEY ("order_id") REFERENCES "work_orders" ("id") ON DELETE CASCADE ON UPDATE CASCADE
             );`);
             await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "work_order_items_order_id_idx" ON "work_order_items"("order_id");`);
+            // Salón de restaurantes: mesas, lo pedido y las comandas (ver GastroService)
+            await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "dining_orders" (
+              "id" TEXT NOT NULL PRIMARY KEY,
+              "type" TEXT NOT NULL DEFAULT 'MESA',
+              "table_id" TEXT,
+              "label" TEXT NOT NULL,
+              "status" TEXT NOT NULL DEFAULT 'OPEN',
+              "guests" INTEGER NOT NULL DEFAULT 0,
+              "client_name" TEXT,
+              "phone" TEXT,
+              "address" TEXT,
+              "notes" TEXT,
+              "user_id" TEXT,
+              "user_name" TEXT,
+              "bill_at" DATETIME,
+              "closed_at" DATETIME,
+              "merged_into" TEXT,
+              "paid_total" REAL NOT NULL DEFAULT 0,
+              "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              "updated_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "dining_orders_status_idx" ON "dining_orders"("status");`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "dining_orders_table_id_idx" ON "dining_orders"("table_id");`);
+            await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "dining_items" (
+              "id" TEXT NOT NULL PRIMARY KEY,
+              "order_id" TEXT NOT NULL,
+              "product_id" TEXT NOT NULL,
+              "name" TEXT NOT NULL,
+              "quantity" REAL NOT NULL,
+              "unit_price" REAL NOT NULL,
+              "note" TEXT,
+              "extras" TEXT,
+              "half" TEXT,
+              "category_id" TEXT,
+              "station" TEXT,
+              "paid_qty" REAL NOT NULL DEFAULT 0,
+              "user_name" TEXT,
+              "voided_at" DATETIME,
+              "voided_by" TEXT,
+              "void_reason" TEXT,
+              "course" INTEGER NOT NULL DEFAULT 0,
+              "held" BOOLEAN NOT NULL DEFAULT false,
+              "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              "updated_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "dining_items_order_id_idx" ON "dining_items"("order_id");`);
+            // Tandas (entrada, principal, postre): bases creadas antes de que existieran
+            const diningCols: any[] = await this.$queryRawUnsafe(`PRAGMA table_info(dining_items);`);
+            if (!diningCols.some((c) => c.name === 'course')) await this.$executeRawUnsafe(`ALTER TABLE dining_items ADD COLUMN course INTEGER NOT NULL DEFAULT 0;`);
+            if (!diningCols.some((c) => c.name === 'held')) await this.$executeRawUnsafe(`ALTER TABLE dining_items ADD COLUMN held BOOLEAN NOT NULL DEFAULT false;`);
+            await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "table_reservations" (
+              "id" TEXT NOT NULL PRIMARY KEY,
+              "name" TEXT NOT NULL,
+              "phone" TEXT,
+              "guests" INTEGER NOT NULL DEFAULT 2,
+              "date" TEXT NOT NULL,
+              "time" INTEGER NOT NULL,
+              "table_id" TEXT,
+              "notes" TEXT,
+              "status" TEXT NOT NULL DEFAULT 'BOOKED',
+              "order_id" TEXT,
+              "user_name" TEXT,
+              "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              "updated_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "table_reservations_date_idx" ON "table_reservations"("date");`);
+            await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "dining_tips" (
+              "id" TEXT NOT NULL PRIMARY KEY,
+              "order_id" TEXT,
+              "label" TEXT,
+              "user_id" TEXT,
+              "waiter" TEXT,
+              "amount" REAL NOT NULL,
+              "method" TEXT NOT NULL DEFAULT 'EFECTIVO',
+              "by" TEXT,
+              "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "dining_tips_created_at_idx" ON "dining_tips"("created_at");`);
+            await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "kitchen_tickets" (
+              "id" TEXT NOT NULL PRIMARY KEY,
+              "number" INTEGER NOT NULL DEFAULT 0,
+              "kind" TEXT NOT NULL DEFAULT 'NUEVO',
+              "order_id" TEXT,
+              "sale_id" TEXT,
+              "station" TEXT NOT NULL,
+              "title" TEXT NOT NULL,
+              "subtitle" TEXT,
+              "notes" TEXT,
+              "lines" TEXT NOT NULL,
+              "status" TEXT NOT NULL DEFAULT 'PENDIENTE',
+              "copies" INTEGER NOT NULL DEFAULT 0,
+              "printed_at" DATETIME,
+              "print_attempts" INTEGER NOT NULL DEFAULT 0,
+              "print_error" TEXT,
+              "claimed_at" DATETIME,
+              "claimed_by" TEXT,
+              "done_at" DATETIME,
+              "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              "updated_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "kitchen_tickets_status_idx" ON "kitchen_tickets"("status");`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "kitchen_tickets_created_at_idx" ON "kitchen_tickets"("created_at");`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "kitchen_tickets_order_id_idx" ON "kitchen_tickets"("order_id");`);
             // Reparto: hoja de carga y de ruta (ver DeliveryRun)
             await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "delivery_runs" (
               "id" TEXT NOT NULL PRIMARY KEY,

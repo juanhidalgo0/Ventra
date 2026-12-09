@@ -136,6 +136,23 @@ export async function sendTestEmail(storeId: string): Promise<string> {
   return data.email;
 }
 
+/** Bot de turnos por WhatsApp desde el número del comercio (firebase/functions/agenda-bot.js) */
+export interface WaBot { allowed: boolean; connected: boolean; lost: boolean; enabled: boolean; display: string }
+async function botCall(storeId: string, body: Record<string, unknown>) {
+  const user = await ensureVentraSession();
+  const res = await fetch('https://us-central1-ventra-9cba5.cloudfunctions.net/agendaBot', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+    body: JSON.stringify({ storeId, ...body }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'No se pudo completar');
+  return data;
+}
+export const waBotStatus = (storeId: string): Promise<WaBot> => botCall(storeId, { action: 'status' });
+export const waBotConnect = async (storeId: string): Promise<string> => (await botCall(storeId, { action: 'connect' })).url;
+export const waBotToggle = (storeId: string, enabled: boolean): Promise<WaBot> => botCall(storeId, { action: 'toggle', enabled });
+
 /** Días libres o vacaciones: un bloqueo de día entero por cada día (hasta 62) */
 export async function createDaysOff(storeId: string, b: { fromKey: string; toKey: string; staffId: string; staffName?: string; reason?: string }) {
   await ensureVentraSession();

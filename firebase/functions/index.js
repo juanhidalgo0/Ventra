@@ -108,7 +108,7 @@ const SIGNUP_RUBROS = new Set([
 const cleanUtm = (utm) => {
   if (!utm || typeof utm !== "object") return null;
   const out = {};
-  for (const k of ["source", "medium", "campaign"]) {
+  for (const k of ["source", "medium", "campaign", "ig"]) {
     const v = String(utm[k] || "").trim().slice(0, 60);
     if (v) out[k] = v;
   }
@@ -944,6 +944,13 @@ exports.agendaProEdit = onRequest({ cors: true, maxInstances: 5 }, async (req, r
     const ref = db.collection("ventra_stores").doc(String(storeId));
     const [pro, priv] = await Promise.all([ref.collection("agenda_pros").doc(staffId).get(), ref.collection("agenda_staff").doc(staffId).get()]);
     if (!pro.exists || pro.data().uid !== tok.uid) return res.status(403).json({ error: "Ya no tenés acceso a esta agenda" });
+    // Su meta del mes (Mis números): la pone cada uno
+    const goal = (req.body || {}).goal;
+    if (goal !== undefined) {
+      if (typeof goal !== "number" || !(goal >= 0 && goal < 1e10)) return res.status(400).json({ error: "Escribí un monto" });
+      await ref.collection("agenda_staff").doc(staffId).set({ goal: Math.round(goal) }, { merge: true });
+      return res.status(200).json({ ok: true });
+    }
     const perms = (priv.exists && priv.data().perms) || {};
     if (perms.hours !== true) return res.status(403).json({ error: "El dueño no te habilitó a cambiar tu horario" });
     const hours = cleanHours((req.body || {}).hours);
@@ -2723,6 +2730,12 @@ const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const mpTokenFor = (uid) => mercadopago.accessTokenFor(uid, mpCreds());
 exports.agendaBook = onRequest({ cors: true, maxInstances: 10, secrets: [VENTRA_MP_CLIENT_ID, VENTRA_MP_CLIENT_SECRET] }, (req, res) => agenda.book(db, req, res, { tokenFor: mpTokenFor }));
 
+/** Gift cards y abonos: el cliente consulta su código desde la página (ver agenda-vouchers.js). */
+const agendaVouchers = require("./agenda-vouchers");
+exports.agendaVoucher = onRequest({ cors: true, invoker: "public", maxInstances: 5 }, (req, res) =>
+  agendaVouchers.lookup(db, req, res, { clientIp: agenda.clientIp, today: agenda.localNow().dateKey })
+    .catch((err) => { logger.error("Agenda: error consultando un voucher", err); res.status(500).json({ error: "No se pudo consultar. Probá de nuevo." }); }));
+
 /** Aviso de Mercado Pago de un turno pagado online: confirma el turno y avisa al dueño. */
 exports.agendaPayHook = onRequest({ maxInstances: 10, secrets: [VENTRA_MP_CLIENT_ID, VENTRA_MP_CLIENT_SECRET] }, async (req, res) => {
   try {
@@ -2768,7 +2781,63 @@ exports.agendaExpireHolds = onSchedule({ schedule: "every 5 minutes", timeZone: 
 // ─── Agenda Pro (ver agenda-pro.js y docs/plan-agenda-pro.md) ───
 const agendaPro = require("./agenda-pro");
 const agendaEmails = require("./agenda-emails");
+
+/** El dueño prueba los emails de su agenda: le llega uno, solo a la dirección de su propia cuenta (5 por día) */
+exports.agendaTestEmail = onRequest({ cors: true, maxInstances: 3, secrets: [VENTRA_RESEND_KEY] }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  try {
+    const m = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
+    if (!m) return res.status(401).json({ error: "Falta la sesión" });
+    const tok = await admin.auth().verifyIdToken(m[1]);
+    const storeId = String((req.body || {}).storeId || "");
+    if (tok.vStaff || tok.vDesk || !storeId || storeId.includes("/")) return res.status(403).json({ error: "Solo el dueño puede mandar una prueba" });
+    const store = (await db.collection("ventra_stores").doc(storeId).get()).data();
+    if (!store || store.ownerUid !== tok.uid) return res.status(403).json({ error: "Solo el dueño puede mandar una prueba" });
+    const email = tok.email || (await admin.auth().getUser(tok.uid)).email;
+    if (!email) return res.status(400).json({ error: "Tu cuenta no tiene un email" });
+    const rate = db.collection("ventra_agenda_rate").doc(`test_${tok.uid}`);
+    const day = Date.now() - 86400000;
+    const recent = (((await rate.get()).data() || {}).at || []).filter((t) => t > day);
+    if (recent.length >= 5) return res.status(429).json({ error: "Ya mandaste 5 pruebas hoy. Probá mañana." });
+    await rate.set({ at: recent.concat(Date.now()) });
+    await agendaEmails.sendTest(VENTRA_RESEND_KEY.value(), store, email);
+    res.status(200).json({ ok: true, email });
+  } catch (err) {
+    if (err && /id-token|auth\//.test(String(err.code || ""))) return res.status(401).json({ error: "Sesión vencida: volvé a entrar" });
+    logger.error("Agenda: no salió el email de prueba", err);
+    res.status(500).json({ error: "No se pudo mandar la prueba" });
+  }
+});
+
 const resendKey = () => String(VENTRA_RESEND_KEY.value() || "").trim();
+
+/** Gift cards que el cliente compra en la página con Mercado Pago (ver agenda-gifts.js). */
+const agendaGifts = require("./agenda-gifts");
+exports.agendaGift = onRequest({ cors: true, invoker: "public", maxInstances: 5, secrets: [VENTRA_MP_CLIENT_ID, VENTRA_MP_CLIENT_SECRET] }, (req, res) =>
+  agendaGifts.request(db, req, res, { tokenFor: mpTokenFor })
+    .catch((err) => { logger.error("Gift card: error al comprar", err); res.status(500).json({ error: "No se pudo. Probá de nuevo." }); }));
+
+/** Aviso de Mercado Pago de una gift card: crea la tarjeta, se la manda a quien la compró y avisa al dueño. */
+exports.agendaGiftHook = onRequest({ invoker: "public", maxInstances: 5, secrets: [VENTRA_MP_CLIENT_ID, VENTRA_MP_CLIENT_SECRET, VENTRA_RESEND_KEY, VENTRA_WA_TOKEN] }, async (req, res) => {
+  try {
+    const r = await agendaGifts.payHook(db, req, { tokenFor: mpTokenFor });
+    if (r) {
+      if (r.outcome === "sold") await agendaGifts.deliver(db, r, { resendKey: resendKey(), waToken: VENTRA_WA_TOKEN.value(), whatsapp }).catch((err) => logger.error("Gift card: no se pudo mandar", err));
+      const amount = agendaGifts.pesos(r.order.amount), who = r.order.buyer;
+      const msg = {
+        sold: [`Vendiste una gift card: ${r.order.title}`, `${who} pagó ${amount} por Mercado Pago.`],
+        double: ["Pagaron dos veces una gift card", `${who} pagó ${amount} de más. Devolvéselo desde Mercado Pago.`],
+        voided: ["Se anuló una gift card", `Se devolvió el pago de ${who} (${amount}): el código ya no sirve.`],
+      }[r.outcome];
+      await notify.sendToAccount(db, r.ownerUid, "bookings", { title: msg[0], body: msg[1], url: "/#/agenda/regalos", tag: "gift-" + Date.now() }, { storeId: String(req.query.s || "") })
+        .catch((err) => logger.warn("Gift card: no se pudo avisar al dueño", err.message));
+    }
+  } catch (err) {
+    logger.error("Gift card: error procesando el pago", err);
+    return res.status(500).send("Error"); // Mercado Pago reintenta
+  }
+  res.status(200).send("OK");
+});
 const agendaProIo = (withEmail = false) => ({
   whatsapp, quota: require("./reminder-quota"), usage, GRACE_DAYS: require("./subscription-rules").GRACE_DAYS, DAY_MS: require("./subscription-rules").DAY_MS,
   // Emails al cliente (agenda-emails.js): solo en las funciones que tienen la clave de Resend
@@ -2874,13 +2943,18 @@ const SITE_EVENTS = new Set([
   "open_nav", "open_menu", "open_dock",
 ]);
 exports.ventraSiteEvent = onRequest({ cors: VENTRA_ORIGINS, maxInstances: 5, memory: "256MiB" }, async (req, res) => {
-  let e = "";
-  try { e = String((typeof req.body === "string" ? JSON.parse(req.body) : req.body || {}).e || ""); } catch { e = ""; }
+  let e = "", ig = "";
+  try {
+    const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+    e = String(b.e || ""); ig = String(b.ig || "");
+  } catch { e = ""; }
   if (req.method !== "POST" || !SITE_EVENTS.has(e)) return res.status(204).end();
   const month = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).slice(0, 7);
   await db.collection("ventra_site_stats").doc(month)
     .set({ [e]: admin.firestore.FieldValue.increment(1), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true })
     .catch((err) => logger.warn("Sitio: no se pudo contar el evento", e, err.message));
+  // Vino con un link del bot de Instagram: si no termina el alta, el bot le pregunta si se trabó
+  if (ig) await require("./instagram").signupStep(db, ig, e).catch((err) => logger.warn("Instagram: paso del alta", err.message));
   res.status(204).end();
 });
 
@@ -2910,6 +2984,15 @@ exports.agendaEmailReminders = onSchedule({ schedule: "every 15 minutes", timeZo
 /** Baja de los avisos de un comercio ("te toca volver"), con el link del pie o un toque en Gmail/Outlook */
 exports.agendaEmailBaja = onRequest({ invoker: "public", maxInstances: 5, memory: "256MiB", secrets: [VENTRA_RESEND_KEY] }, (req, res) =>
   agendaEmails.handleUnsub(db, req, res, { secret: resendKey() }).catch((err) => { logger.error("Agenda: error en la baja", err); res.status(500).send("Probá de nuevo en un rato."); }));
+
+// Emails de turnos que rebotan (webhook de Resend, ver email-bounces.js). Se publica recién cuando functions/.env tiene
+// VENTRA_RESEND_HOOK=1 y el secreto VENTRA_RESEND_WEBHOOK está cargado: un secreto sin cargar traba la publicación de todas.
+if (process.env.VENTRA_RESEND_HOOK === "1") {
+  const VENTRA_RESEND_WEBHOOK = defineSecret("VENTRA_RESEND_WEBHOOK");
+  exports.ventraResendHook = onRequest({ invoker: "public", maxInstances: 5, memory: "256MiB", secrets: [VENTRA_RESEND_WEBHOOK] }, (req, res) =>
+    require("./email-bounces").handle(db, req, res, { secret: String(VENTRA_RESEND_WEBHOOK.value() || "").trim() })
+      .catch((err) => { logger.error("Resend: error en el aviso", err); res.status(500).send(""); }));
+}
 
 // ─── Paquetes de recordatorios (ver reminder-quota.js) ───
 // El comercio lo compra solo (desde Agenda → Configurar o Mi cuenta) y se acredita solo cuando
@@ -2990,6 +3073,70 @@ exports.agendaWaHook = onRequest({ maxInstances: 10, secrets: [VENTRA_WA_TOKEN, 
   whatsapp.hook(db, req, res, { token: VENTRA_WA_TOKEN.value(), appSecret: VENTRA_WA_APP_SECRET.value(), verifyToken: VENTRA_WA_VERIFY_TOKEN.value() })
     .catch((err) => { logger.error("WhatsApp: error en el webhook", err); res.status(500).send("Error"); }));
 
+// ─── Bot de turnos por WhatsApp con el número de cada comercio (agenda-bot.js + kapso.js) ───
+// Los secretos van por nombre (no con defineSecret): así, mientras no estén cargados, no traban el deploy de las demás.
+const kapso = require("./kapso");
+const agendaBot = require("./agenda-bot");
+const BOT_HOOK_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/agendaBotHook";
+const botEnv = (name) => String(process.env[name] || "").trim();
+
+/** Avisos de Kapso: mensajes que llegan y números que se conectan o desconectan */
+exports.agendaBotHook = onRequest({ invoker: "public", maxInstances: 10, memory: "256MiB", secrets: ["VENTRA_KAPSO_KEY", "VENTRA_KAPSO_HOOK"] }, (req, res) =>
+  kapso.hook(db, req, res, { key: botEnv("VENTRA_KAPSO_KEY"), secret: botEnv("VENTRA_KAPSO_HOOK"), url: BOT_HOOK_URL })
+    .catch((err) => { logger.error("Bot de turnos: error en el aviso de Kapso", err); res.status(500).send("Error"); }));
+
+/** Contesta los mensajes encolados */
+exports.agendaBotInbox = onDocumentCreated({
+  document: "ventra_bot_inbox/{msgId}", memory: "512MiB", timeoutSeconds: 120, maxInstances: 10, retry: false,
+  secrets: [VENTRA_ANTHROPIC_KEY, "VENTRA_KAPSO_KEY", VENTRA_MP_CLIENT_ID, VENTRA_MP_CLIENT_SECRET],
+}, async (event) => {
+  if (!event.data) return;
+  const SDK = require("@anthropic-ai/sdk");
+  const key = botEnv("VENTRA_KAPSO_KEY");
+  const out = await agendaBot.processInbox(db, event.data.data(), {
+    client: new (SDK.default || SDK)({ apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(), maxRetries: 2, timeout: 40000 }),
+    forNumber: (phoneId) => kapso.sender(key, phoneId), tokenFor: mpTokenFor, logger,
+    notifyOwner: async (ctx) => {
+      if (!ctx.store.ownerUid) return;
+      await notify.sendToAccount(db, ctx.store.ownerUid, "bookings", {
+        title: `${ctx.clientName || "Un cliente"} quiere hablar con vos`, body: "Te escribió por WhatsApp. El bot dejó de contestarle: respondele desde tu celular.",
+        url: "/#/agenda", tag: "bot-" + ctx.from,
+      }, { storeId: ctx.storeId });
+    },
+  });
+  logger.info("Bot de turnos", { out, phoneId: event.data.data().phoneId });
+});
+
+/** El dueño conecta su WhatsApp y prende o apaga el bot. POST { storeId, action: 'status' | 'connect' | 'toggle', enabled? } */
+exports.agendaBot = onRequest({ cors: true, invoker: "public", maxInstances: 5, memory: "256MiB", secrets: ["VENTRA_KAPSO_KEY"] }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  try {
+    const m = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
+    if (!m) return res.status(401).json({ error: "Falta la sesión" });
+    const tok = await admin.auth().verifyIdToken(m[1]);
+    const { storeId: rawId, action, enabled } = req.body || {};
+    const storeId = String(rawId || "");
+    const only = () => res.status(403).json({ error: "Solo el dueño puede manejar el bot" });
+    if (tok.vStaff || tok.vDesk || !storeId || storeId.includes("/")) return only();
+    const store = (await db.collection("ventra_stores").doc(storeId).get()).data();
+    if (!store || store.ownerUid !== tok.uid) return only();
+    const st = await kapso.status(db, storeId);
+    if (action === "status") return res.status(200).json(st);
+    if (!st.allowed) return res.status(403).json({ error: "El bot todavía no está habilitado para tu comercio" });
+    if (action === "connect") return res.status(200).json(await kapso.connect(db, botEnv("VENTRA_KAPSO_KEY"), storeId, store.businessName));
+    if (action === "toggle") {
+      if (enabled && !st.connected) return res.status(409).json({ error: "Primero conectá tu WhatsApp" });
+      await kapso.ref(db, storeId).set({ enabled: !!enabled }, { merge: true });
+      return res.status(200).json({ ...st, enabled: !!enabled });
+    }
+    return res.status(400).json({ error: "Acción inválida" });
+  } catch (err) {
+    if (err && /id-token|auth\//.test(String(err.code || ""))) return res.status(401).json({ error: "Sesión vencida: volvé a entrar" });
+    logger.error("Bot de turnos: error", err);
+    return res.status(500).json({ error: "No se pudo completar. Probá de nuevo en un rato." });
+  }
+});
+
 /** Link del turno: el cliente ve su turno y lo puede cancelar (ver agenda.manage). */
 exports.agendaManage = onRequest({ cors: true, maxInstances: 10 }, (req, res) => agenda.manage(db, req, res));
 
@@ -3015,6 +3162,9 @@ exports.ventraBookingWritten = onDocumentWritten({ document: "ventra_stores/{sto
   for (const b of [before, after]) { const k = agenda.clientKeyOf(b); if (k && !keys.has(k)) keys.set(k, b); }
   await Promise.all([...keys].map(([k, b]) => agenda.refreshClient(db, storeId, k, b).catch((err) => logger.warn("No se pudo actualizar el cliente de la agenda", { storeId, err: err.message }))));
 
+  // Gift card o abono de un turno cancelado: vuelve el saldo o la visita
+  await agendaVouchers.onBookingWritten(db, storeId, event.params.bookingId, before, after).catch((err) => logger.error("Agenda: no se pudo devolver la gift card o el abono", { storeId, bookingId: event.params.bookingId, err: err.message }));
+
   // Lista de espera (agenda-pro.js): un horario que se libera se le ofrece al primero que encaje; al reservar, sus
   // anotaciones de ese día se cierran
   await waitlistOnWrite(storeId, before, after).catch((err) => logger.warn("Lista de espera: error", { storeId, err: err.message }));
@@ -3032,6 +3182,20 @@ exports.ventraBookingWritten = onDocumentWritten({ document: "ventra_stores/{sto
       await sendBookingPush(uid, storeId, after, {
         title: `Turno cambiado: ${after.serviceName || "turno"} · ${agenda.fmtDay(after.dateKey)} ${agenda.hhmm(after.startMin)}`,
         body: `${after.customerName || "El cliente"} lo pasó desde su link. Antes era ${agenda.fmtDay(before.dateKey)} ${agenda.hhmm(before.startMin)}: ese horario quedó libre.`,
+        url: "/#/agenda?turno=" + encodeURIComponent(event.params.bookingId), tag: "booking-" + event.params.bookingId,
+      });
+    }
+    return;
+  }
+
+  // La dirección que dejó el cliente no existe (email-bounces.js): se avisa al dueño si el turno todavía va
+  if (before && after && after.emailBounce && !before.emailBounce && ["PENDING", "CONFIRMED"].includes(after.status) && after.startAt && after.startAt.toMillis() > Date.now()) {
+    const store = await db.collection("ventra_stores").doc(storeId).get();
+    const uid = store.exists && store.data().ownerUid;
+    if (uid) {
+      await sendBookingPush(uid, storeId, after, {
+        title: `El email de ${after.customerName || "un cliente"} no existe`,
+        body: `No le llegan los avisos del turno de ${agenda.fmtDay(after.dateKey)} ${agenda.hhmm(after.startMin)}. Escribile por WhatsApp.`,
         url: "/#/agenda?turno=" + encodeURIComponent(event.params.bookingId), tag: "booking-" + event.params.bookingId,
       });
     }
@@ -3501,7 +3665,7 @@ exports.ventraIgHook = onRequest({ maxInstances: 5, memory: "256MiB", secrets: [
     .catch((err) => { logger.error("Instagram: error en el webhook", err); if (!res.headersSent) res.status(500).end(); }));
 
 exports.ventraIgInbox = onDocumentCreated({
-  document: "ventra_ig_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY, VENTRA_RESEND_KEY], memory: "256MiB", timeoutSeconds: 120, maxInstances: 5,
+  document: "ventra_ig_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY, VENTRA_RESEND_KEY], memory: "512MiB", timeoutSeconds: 180, maxInstances: 5,
 }, async (event) => {
   if (!event.data) return;
   // notify: si deja su WhatsApp o quiere comprar, aviso al celular y mail al dueño (adminNotify)
@@ -3509,12 +3673,26 @@ exports.ventraIgInbox = onDocumentCreated({
     .catch((err) => logger.error("Instagram: error procesando", event.params.itemId, err));
 });
 
+// Cada mañana, los interesados del día anterior al WhatsApp del dueño (ver ig-digest.js)
+exports.ventraIgMorning = onSchedule({
+  schedule: "30 8 * * *", timeZone: "America/Argentina/Buenos_Aires", memory: "256MiB", timeoutSeconds: 120, maxInstances: 1, secrets: [VENTRA_WA_TOKEN, VENTRA_RESEND_KEY],
+}, async () => {
+  const token = String(VENTRA_WA_TOKEN.value() || "").trim();
+  const ownerUids = (await Promise.all(support.ALERT_EMAILS.map((e) => admin.auth().getUserByEmail(e).then((u) => u.uid, () => null)))).filter(Boolean);
+  const r = await require("./ig-digest").run(db, {
+    ownerUids, notify: adminNotify, logger,
+    sendText: whatsapp.configured(token) ? (to, text) => whatsapp.sendText(token, to, text) : null,
+    sendTemplate: whatsapp.configured(token) ? (to, name, params) => whatsapp.sendTemplate(token, to, { name, lang: "es_AR" }, params) : null,
+  });
+  logger.info("Instagram: resumen de la mañana", r);
+});
+
 exports.ventraIgTick = onSchedule({
-  schedule: "every 5 minutes", timeZone: "America/Argentina/Buenos_Aires", memory: "256MiB", timeoutSeconds: 300, maxInstances: 1,
+  schedule: "every 5 minutes", timeZone: "America/Argentina/Buenos_Aires", memory: "256MiB", timeoutSeconds: 300, maxInstances: 1, secrets: [VENTRA_RESEND_KEY],
 }, async () => {
   // El video del reel reusado se pide recién cuando le toca salir (el de Instagram vence)
   await social.prepareDue(db, { bucket: admin.storage().bucket() }).catch((err) => logger.warn("Redes: preparar reels", err.message));
-  const r = await instagram.tick(db);
+  const r = await instagram.tick(db, { notify: adminNotify });
   if (!r.skipped) logger.info("Instagram: vuelta", r);
   // Facebook y Threads van aparte: si fallan, Instagram sigue igual (y al revés)
   const cross = await social.crossPost(db, { notify: adminNotify }).catch((err) => { logger.warn("Redes: Facebook/Threads", err.message); return "error"; });
@@ -3964,6 +4142,10 @@ const fechaAR = (ts) => ts && ts.toDate ? ts.toDate().toLocaleDateString("es-AR"
 // Cargó la tarjeta y arrancó la prueba gratis: todavía no pagó, el primer cobro es al terminar
 exports.ventraTrialStartAlert = onDocumentUpdated({ document: "ventra_accounts/{uid}", secrets: [VENTRA_RESEND_KEY] }, async (event) => {
   const before = event.data.before.data() || {}, a = event.data.after.data() || {};
+  // Vino del bot de Instagram: ya terminó el alta (con prueba o pagando directo)
+  if (a.signupUtm && a.signupUtm.ig && ((!before.trialStartedAt && a.trialStartedAt) || (before.status !== "active" && a.status === "active"))) {
+    await require("./instagram").signupDone(db, a.signupUtm.ig).catch((err) => logger.warn("Instagram: alta terminada", err.message));
+  }
   if (before.trialStartedAt || !a.trialStartedAt || ADMIN_EMAILS.includes(String(a.email || "").toLowerCase())) return;
   const plan = (VENTRA_PLANS[a.plan] && VENTRA_PLANS[a.plan].name) || a.plan || "sin plan";
   const body = `${plan} · cargó la tarjeta pero NO pagó todavía · primer cobro el ${fechaAR(a.trialEndsAt)}`;

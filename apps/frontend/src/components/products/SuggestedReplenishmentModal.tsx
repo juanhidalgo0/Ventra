@@ -17,6 +17,7 @@ import {
   DollarSign
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { copyWithToast } from '../../utils/copyText';
 
 interface SuggestedReplenishmentModalProps {
   onClose: () => void;
@@ -98,8 +99,7 @@ export default function SuggestedReplenishmentModal({ onClose }: SuggestedReplen
     if (phone) {
       window.open(`https://wa.me/${phone}?text=${encoded}`, '_blank');
     } else {
-      navigator.clipboard.writeText(text);
-      toast.success('Mensaje copiado al portapapeles (el proveedor no tiene teléfono cargado)');
+      copyWithToast(text, 'Mensaje copiado al portapapeles (el proveedor no tiene teléfono cargado)');
     }
   };
 

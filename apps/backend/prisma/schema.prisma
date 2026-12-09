@@ -1032,3 +1032,124 @@ model SellerCommissionPayment {
   @@index([userId, month])
   @@map("seller_commission_payments")
 }
+
+/// Salón: la cuenta abierta de una mesa, un pedido para llevar o un delivery sin cobrar (ver GastroService)
+/// Sin claves foráneas: viajan por el sync entre cajas y nunca pueden frenarlo.
+model DiningOrder {
+  id String @id @default(uuid())
+  type String @default("MESA")
+  tableId String? @map("table_id")
+  label String
+  status String @default("OPEN")
+  guests Int @default(0)
+  clientName String? @map("client_name")
+  phone String?
+  address String?
+  notes String?
+  userId String? @map("user_id")
+  userName String? @map("user_name")
+  billAt DateTime? @map("bill_at")
+  closedAt DateTime? @map("closed_at")
+  mergedInto String? @map("merged_into")
+  paidTotal Float @default(0) @map("paid_total")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([tableId])
+  @@map("dining_orders")
+}
+
+/// Lo pedido en una mesa. paidQty: cuánto ya se cobró (cuentas divididas)
+model DiningItem {
+  id String @id @default(uuid())
+  orderId String @map("order_id")
+  productId String @map("product_id")
+  name String
+  quantity Float
+  unitPrice Float @map("unit_price")
+  note String?
+  extras String?
+  half String?
+  categoryId String? @map("category_id")
+  station String?
+  paidQty Float @default(0) @map("paid_qty")
+  userName String? @map("user_name")
+  voidedAt DateTime? @map("voided_at")
+  voidedBy String? @map("voided_by")
+  voidReason String? @map("void_reason")
+  /// Tanda: 0 = sale ya, 1 entrada, 2 principal, 3 postre
+  course Int @default(0)
+  /// En espera: todavía no se mandó a la cocina (sale al "marchar" la tanda)
+  held Boolean @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@map("dining_items")
+}
+
+/// Reservas de mesa. date: día argentino AAAA-MM-DD; time: minutos desde las 00:00
+model TableReservation {
+  id String @id @default(uuid())
+  name String
+  phone String?
+  guests Int @default(2)
+  date String
+  time Int
+  tableId String? @map("table_id")
+  notes String?
+  status String @default("BOOKED")
+  orderId String? @map("order_id")
+  userName String? @map("user_name")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([date])
+  @@map("table_reservations")
+}
+
+/// Propinas: de qué mozo, de qué mesa y cómo se pagaron (para el cierre de cada mozo)
+model DiningTip {
+  id String @id @default(uuid())
+  orderId String? @map("order_id")
+  label String?
+  userId String? @map("user_id")
+  waiter String?
+  amount Float
+  method String @default("EFECTIVO")
+  by String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("dining_tips")
+}
+
+/// Comandas: lo que se manda a preparar a cada sector (cocina, barra), con su impresión
+model KitchenTicket {
+  id String @id @default(uuid())
+  number Int @default(0)
+  kind String @default("NUEVO")
+  orderId String? @map("order_id")
+  saleId String? @map("sale_id")
+  station String
+  title String
+  subtitle String?
+  notes String?
+  lines String
+  status String @default("PENDIENTE")
+  copies Int @default(0)
+  printedAt DateTime? @map("printed_at")
+  printAttempts Int @default(0) @map("print_attempts")
+  printError String? @map("print_error")
+  claimedAt DateTime? @map("claimed_at")
+  claimedBy String? @map("claimed_by")
+  doneAt DateTime? @map("done_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([orderId])
+  @@map("kitchen_tickets")
+}

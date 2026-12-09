@@ -5,7 +5,7 @@ import { useAuthStore } from '../stores/authStore';
  * en cualquier equipo: entra directo a lo suyo y ve solo eso. El administrador (el dueño) no
  * tiene: hace de todo. Sin rol, cada equipo pregunta qué hace (ver StartChooser).
  */
-export type WorkRole = 'VENDEDOR' | 'CHOFER' | 'MOSTRADOR' | 'TALLER' | 'DISENO';
+export type WorkRole = 'VENDEDOR' | 'CHOFER' | 'MOSTRADOR' | 'TALLER' | 'DISENO' | 'MOZO' | 'COCINA';
 
 export const WORK_ROLES: { key: WorkRole; label: string; text: string }[] = [
   { key: 'VENDEDOR', label: 'Vendedor', text: 'Toma pedidos en la calle (preventa)' },
@@ -24,9 +24,17 @@ export const IMPRENTA_ROLES: { key: WorkRole; label: string; text: string }[] = 
   { key: 'DISENO', label: 'Diseño', text: 'Como taller, y corrige notas y detalle' },
 ];
 
-export const WORK_PATH: Record<WorkRole, string> = { VENDEDOR: '/preventa', CHOFER: '/reparto', MOSTRADOR: '/pos', TALLER: '/encargos', DISENO: '/encargos' };
+/** Restaurante: el mozo toma pedidos en el celular y la cocina ve las comandas. Ninguno cobra. */
+export const GASTRO_ROLES: { key: WorkRole; label: string; text: string }[] = [
+  { key: 'MOZO', label: 'Mozo', text: 'Toma pedidos y pide la cuenta' },
+  { key: 'COCINA', label: 'Cocina', text: 'Ve las comandas y avisa lo listo' },
+];
+/** Lo único que ve cada uno (más "Más" en el celular, para salir) */
+export const GASTRO_PATHS: Partial<Record<WorkRole, string[]>> = { MOZO: ['/salon', '/mas'], COCINA: ['/cocina', '/mas'] };
 
-const ALL_ROLES = [...WORK_ROLES, ...IMPRENTA_ROLES];
+export const WORK_PATH: Record<WorkRole, string> = { VENDEDOR: '/preventa', CHOFER: '/reparto', MOSTRADOR: '/pos', TALLER: '/encargos', DISENO: '/encargos', MOZO: '/salon', COCINA: '/cocina' };
+
+const ALL_ROLES = [...WORK_ROLES, ...IMPRENTA_ROLES, ...GASTRO_ROLES];
 export const workRoleLabel = (w?: string | null) => ALL_ROLES.find((r) => r.key === w)?.label || '';
 
 const roleOf = (user: any): WorkRole | null =>

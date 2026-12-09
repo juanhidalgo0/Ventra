@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { TOUR_COVERS, type TourId } from './tours';
+import { usePOSStore } from '../../../stores/posStore';
 import { useAuthStore } from '../../../stores/authStore';
 
 // Tours are tracked per user: someone logging in for the first time sees them
@@ -63,6 +64,8 @@ export const useTourStore = create<TourState>((set, get) => ({
   setPaused: (paused) => set({ paused }),
   start: (id) => set({ activeTour: id }),
   startIfUnseen: (id) => {
+    // Cobrando una mesa no se interrumpe: la práctica vaciaría el ticket
+    if (usePOSStore.getState().activeDining) return;
     if (!get().paused && !get().hasSeen(id) && !get().activeTour) set({ activeTour: id });
   },
   finish: () => {

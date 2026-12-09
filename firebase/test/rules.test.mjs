@@ -323,3 +323,32 @@ test('datos privados: cada profesional lee solo los suyos y no los cambia; el du
   await assertSucceeds(setDoc(doc(as('posA'), 'ventra_stores/owned/agenda_staff/pedro'), { pay: { mode: 'commission', pct: 40 } }, { merge: true }));
   await assertFails(getDoc(doc(as('intruso'), 'ventra_stores/owned/agenda_staff/juan')));
 });
+
+// Avisos desde el QR de una mesa (pedir la cuenta, llamar al mozo)
+const call = (extra = {}) => ({ table: '4', kind: 'BILL', payMethod: 'Tarjeta', name: 'Ana', createdAt: serverTimestamp(), ...extra });
+test('desde la mesa cualquiera pide la cuenta o llama al mozo, con formato válido', async () => {
+  await assertSucceeds(addDoc(collection(as(null), 'ventra_stores/owned/table_calls'), call()));
+  await assertSucceeds(addDoc(collection(as(null), 'ventra_stores/owned/table_calls'), { table: 'Barra 2', kind: 'WAITER', createdAt: serverTimestamp() }));
+  await assertFails(addDoc(collection(as(null), 'ventra_stores/owned/table_calls'), call({ kind: 'PAGAR' })));
+  await assertFails(addDoc(collection(as(null), 'ventra_stores/owned/table_calls'), call({ table: '' })));
+  await assertFails(addDoc(collection(as(null), 'ventra_stores/owned/table_calls'), call({ table: 'x'.repeat(31) })));
+  await assertFails(addDoc(collection(as(null), 'ventra_stores/owned/table_calls'), call({ total: 0 })));
+  await assertFails(addDoc(collection(as(null), 'ventra_stores/owned/table_calls'), call({ createdAt: Timestamp.fromMillis(0) })));
+});
+test('los avisos de mesa los lee y cierra solo el comercio', async () => {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'ventra_stores/owned/table_calls/c1'), { table: '4', kind: 'WAITER' }));
+  await assertFails(getDoc(doc(as(null), 'ventra_stores/owned/table_calls/c1')));
+  await assertFails(getDoc(doc(as('intruso'), 'ventra_stores/owned/table_calls/c1')));
+  await assertFails(updateDoc(doc(as(null), 'ventra_stores/owned/table_calls/c1'), { done: true }));
+  await assertSucceeds(updateDoc(doc(as('posA'), 'ventra_stores/owned/table_calls/c1'), { done: true }));
+});
+
+test('gift cards y abonos: solo el dueño del comercio los ve y los vende', async () => {
+  await assertSucceeds(setDoc(doc(as('posA'), 'ventra_stores/owned/agenda_vouchers/AAAA1111'), { kind: 'gift', balance: 10 }));
+  await assertSucceeds(getDocs(collection(as('posA'), 'ventra_stores/owned/agenda_vouchers')));
+  for (const uid of [null, 'otro']) {
+    await assertFails(getDoc(doc(as(uid), 'ventra_stores/owned/agenda_vouchers/AAAA1111')));
+    await assertFails(updateDoc(doc(as(uid), 'ventra_stores/owned/agenda_vouchers/AAAA1111'), { balance: 99999 }));
+    await assertFails(setDoc(doc(as(uid), 'ventra_stores/owned/agenda_vouchers/BBBB2222'), { kind: 'gift', balance: 99999 }));
+  }
+});

@@ -8,6 +8,7 @@ import { useAutoTour } from '../common/tour/GuidedTour';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import { copyWithToast } from '../../utils/copyText';
 import {
   Store,
   MapPin,
@@ -420,7 +421,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
               {savedUrl ? (
                 <div data-tour="store-link" className="flex items-center gap-1 mt-0.5 min-w-0">
                   <a href={savedUrl} onClick={(e) => { e.preventDefault(); openPublicPage(savedUrl, storeId, 'tienda'); }} className="text-cuerpo text-slate-500 hover:text-rose-700 truncate">{savedUrl}</a>
-                  <IconBtn title="Copiar enlace" onClick={() => { if (demoShareInstead(storeId, 'tienda')) return; navigator.clipboard?.writeText(savedUrl); toast.success('Enlace copiado: compartilo por WhatsApp o Instagram'); }}><Copy className="w-3.5 h-3.5" /></IconBtn>
+                  <IconBtn title="Copiar enlace" onClick={() => { if (demoShareInstead(storeId, 'tienda')) return; copyWithToast(savedUrl, 'Enlace copiado: compartilo por WhatsApp o Instagram'); }}><Copy className="w-3.5 h-3.5" /></IconBtn>
                   <IconBtn title="Abrir la tienda" onClick={() => openPublicPage(savedUrl, storeId, 'tienda')}><ExternalLink className="w-3.5 h-3.5" /></IconBtn>
                 </div>
               ) : (

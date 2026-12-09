@@ -97,7 +97,7 @@
 <link rel="stylesheet" href="/landing.css?v=5">
 <link rel="stylesheet" href="/comercios.css?v=4">
 <link rel="stylesheet" href="/whatsapp-bot.css?v=3">
-<link rel="stylesheet" href="/estilo.css?v=7">
+<link rel="stylesheet" href="/estilo.css?v=8">
 <script>try{if(localStorage.getItem('ventra_cliente'))document.documentElement.classList.add('es-cliente')}catch(e){}</script>
 <style>.skip{ position:absolute; left:12px; top:-60px; z-index:100; padding:10px 16px; border-radius:10px; background:var(--green,#167160); color:#fff; font-weight:650; } .skip:focus{ top:12px; }
 
@@ -262,7 +262,7 @@
 
   /* Rubros */
   .rubs{ padding:48px 0; }
-  .rubs .rwrap{ display:grid; grid-template-columns:.75fr 2fr; gap:40px; align-items:center; }
+  .rubs .rwrap{ display:grid; grid-template-columns:.75fr 2fr; gap:40px; align-items:start; }
   @media (max-width:1020px){ .rubs .rwrap{ grid-template-columns:1fr; gap:26px; } }
   .rubs h2{ font-size:clamp(28px, 3.4vw, 40px); margin:12px 0 12px; }
   .rubs .rwrap > div > p{ color:var(--ink-2); font-size:16.5px; }
@@ -393,13 +393,19 @@
       </details>
       <details>
         <summary>Por tipo de negocio <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-        <div class="drop">
-          <a href="/sistema-de-ventas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM3 9l2-5h14l2 5"/></svg></span><b>Kioscos y almacenes</b><small>Caja rápida con lector y stock al día</small></a>
-          <a href="/sistema-de-ventas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 20h18z"/><circle cx="10" cy="14" r="1"/><circle cx="14" cy="16" r="1"/></svg></span><b>Gastronomía</b><small>Pizzerías, rotiserías y hamburgueserías</small></a>
+        <div class="drop drop-2">
+          <a href="/sistema-de-ventas/kioscos"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM3 9l2-5h14l2 5"/></svg></span><b>Kioscos y almacenes</b><small>Caja rápida con lector y stock al día</small></a>
+          <a href="/tienda-online/comida"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 20h18z"/><circle cx="10" cy="14" r="1"/><circle cx="14" cy="16" r="1"/></svg></span><b>Casas de comida</b><small>Tu carta con pedidos por WhatsApp</small></a>
           <a href="/tienda-online"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3a4 4 0 0 1-8 0z"/></svg></span><b>Ropa y emprendimientos</b><small>Tu tienda con link propio</small></a>
-          <a href="/peluquerias"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M14.5 9.5 20 4M8.1 15.9l3.4-3.4"/></svg></span><b>Peluquerías y barberías</b><small>Turnos online y recordatorios</small></a>
-          <a href="/nutricionistas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-8 0-3 2-5 4.5-5 1.5 0 2.5.7 3.5.7S14 8 15.5 8C18 8 20 10 20 13c0 4-3 8-8 8z"/><path d="M12 8.7V5c0-1 1-2 3-2"/></svg></span><b>Nutricionistas</b><small>Pacientes, planes y turnos</small></a>
-          <a href="/turnos"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><b>Consultorios, estética y clases</b><small>Agenda con reservas online</small></a>
+          <a href="/sistema-de-ventas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h12v10H2zM14 10h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><b>Distribuidoras y otros locales</b><small>Caja, stock y cuentas corrientes</small></a>
+          <a href="/turnos/barberias"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v18H8zM6 3h12M6 21h12M8 10l8-5M8 16l8-5M9 20l7-4"/></svg></span><b>Barberías</b><small>Cada barbero con su agenda</small></a>
+          <a href="/peluquerias"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M14.5 9.5 20 4M8.1 15.9l3.4-3.4"/></svg></span><b>Peluquerías y estética</b><small>Turnos online y recordatorios</small></a>
+          <a href="/turnos/unas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 10h6v9a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM10 10V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v6"/></svg></span><b>Uñas</b><small>Turnos y seña al reservar</small></a>
+          <a href="/turnos/tatuajes"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 4 6 6-9 9-7 1 1-7zM12 6l6 6M4 20l5-5"/></svg></span><b>Tatuajes</b><small>Seña, consultas y sesiones</small></a>
+          <a href="/turnos/canchas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M3 9h3v6H3M21 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg></span><b>Canchas</b><small>Reservas, señas y turnos fijos</small></a>
+          <a href="/turnos/lavaderos"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17v-4l2-1 2-5h10l2 5 2 1v4zM5 12h14"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span><b>Lavaderos de autos</b><small>Precio por vehículo y playón</small></a>
+          <a href="/nutricionistas"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-8 0-3 2-5 4.5-5 1.5 0 2.5.7 3.5.7S14 8 15.5 8C18 8 20 10 20 13c0 4-3 8-8 8z"/><path d="M12 8.700V5c0-1 1-2 3-2"/></svg></span><b>Nutricionistas</b><small>Pacientes, planes y turnos</small></a>
+          <a href="/turnos"><span class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><b>Consultorios y clases</b><small>Agenda con reservas online</small></a>
         </div>
       </details>
       <a href="#planes">Precios</a>
@@ -423,10 +429,16 @@
     <details class="mn-rub">
       <summary>Para tu rubro<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div class="rl">
-        <a href="/sistema-de-ventas">Kioscos y almacenes</a>
-        <a href="/sistema-de-ventas">Gastronomía</a>
-        <a href="/tienda-online">Ropa</a>
-        <a href="/peluquerias">Peluquerías</a>
+        <a href="/sistema-de-ventas/kioscos">Kioscos y almacenes</a>
+        <a href="/tienda-online/comida">Casas de comida</a>
+        <a href="/tienda-online">Ropa y emprendimientos</a>
+        <a href="/sistema-de-ventas">Distribuidoras y otros locales</a>
+        <a href="/turnos/barberias">Barberías</a>
+        <a href="/peluquerias">Peluquerías y estética</a>
+        <a href="/turnos/unas">Uñas</a>
+        <a href="/turnos/tatuajes">Tatuajes</a>
+        <a href="/turnos/canchas">Canchas</a>
+        <a href="/turnos/lavaderos">Lavaderos de autos</a>
         <a href="/nutricionistas">Nutricionistas</a>
         <a href="/turnos">Consultorios y clases</a>
       </div>
@@ -507,17 +519,23 @@
   <div class="shell rwrap">
     <div class="rv">
       <span class="eyebrow">Para todo tipo de negocios</span>
-      <h2>Ventra se adapta a tu comercio</h2>
-      <p>Pensado para cómo trabaja un comercio acá: el kiosco con lector, la pizzería con mitad y mitad, la peluquería con turnos.</p>
+      <h2>¿Qué negocio tenés?</h2>
+      <p>Elegí el tuyo y mirá cómo te sirve: el kiosco con lector, la cancha con reservas, la barbería con seña.</p>
     </div>
     <div>
       <div class="rub-grid">
-        <a class="rub rv" href="/sistema-de-ventas"><span class="art" style="--bg:linear-gradient(135deg,#FCE9C8,#F6D59B);--fg:#9A5B0C" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9h18v11H3z"/><path d="m3 9 2-5h14l2 5"/><path d="M8 13h3v7H8zM14 13h3v3h-3z"/></svg></span><span class="lb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 9h18v11H3zM3 9l2-5h14l2 5"/></svg><span>Kioscos y almacenes</span></span></a>
-        <a class="rub rv" style="--d:.05s" href="/tienda-online"><span class="art" style="--bg:linear-gradient(135deg,#F1E4DA,#E3CDBB);--fg:#7A4E2E" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3a4 4 0 0 1-8 0z"/></svg></span><span class="lb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3a4 4 0 0 1-8 0z"/></svg><span>Indumentaria</span></span></a>
-        <a class="rub rv" style="--d:.1s" href="/sistema-de-ventas"><span class="art" style="--bg:linear-gradient(135deg,#FBD9CC,#F2B49C);--fg:#9C3A17" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 3 20h18z"/><circle cx="10" cy="14" r="1.2"/><circle cx="14" cy="16" r="1.2"/><circle cx="12" cy="10" r="1.2"/></svg></span><span class="lb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3 3 20h18z"/></svg><span>Gastronomía</span></span></a>
-        <a class="rub rv" style="--d:.15s" href="/peluquerias"><span class="art" style="--bg:linear-gradient(135deg,#E6E0F5,#CEC3EC);--fg:#4B3A8C" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M14.5 9.5 20 4M8.1 15.9l3.4-3.4"/></svg></span><span class="lb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M14.5 9.5 20 4"/></svg><span>Peluquerías y estética</span></span></a>
-        <a class="rub rv" style="--d:.2s" href="/nutricionistas"><span class="art" style="--bg:linear-gradient(135deg,#DDF2E6,#B9E4CC);--fg:#0E5E48" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21c-5 0-8-4-8-8 0-3 2-5 4.5-5 1.5 0 2.5.7 3.5.7S14 8 15.5 8C18 8 20 10 20 13c0 4-3 8-8 8z"/><path d="M12 8.7V5c0-1 1-2 3-2"/></svg></span><span class="lb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-8 0-3 2-5 4.5-5 1.5 0 2.5.7 3.5.7S14 8 15.5 8C18 8 20 10 20 13c0 4-3 8-8 8z"/></svg><span>Nutricionistas</span></span></a>
-        <a class="rub rv" style="--d:.25s" href="/sistema-de-ventas"><span class="art" style="--bg:linear-gradient(135deg,#D7E9F5,#AFD2EA);--fg:#1D5C85" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h12v10H2zM14 10h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="lb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 7h12v10H2zM14 10h4l4 4v3h-8z"/></svg><span>Distribuidoras</span></span></a>
+        <a class="rub rv" href="/sistema-de-ventas/kioscos"><span class="art" style="--bg:linear-gradient(135deg,#FCE9C8,#F6D59B);--fg:#9A5B0C" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM3 9l2-5h14l2 5"/></svg></span><span class="lb"><span>Kioscos y almacenes</span></span></a>
+        <a class="rub rv" style="--d:0.05s" href="/tienda-online/comida"><span class="art" style="--bg:linear-gradient(135deg,#FBD9CC,#F2B49C);--fg:#9C3A17" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 20h18z"/><circle cx="10" cy="14" r="1"/><circle cx="14" cy="16" r="1"/></svg></span><span class="lb"><span>Casas de comida</span></span></a>
+        <a class="rub rv" style="--d:0.10s" href="/tienda-online"><span class="art" style="--bg:linear-gradient(135deg,#F1E4DA,#E3CDBB);--fg:#7A4E2E" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3a4 4 0 0 1-8 0z"/></svg></span><span class="lb"><span>Ropa y emprendimientos</span></span></a>
+        <a class="rub rv" href="/sistema-de-ventas"><span class="art" style="--bg:linear-gradient(135deg,#D7E9F5,#AFD2EA);--fg:#1D5C85" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h12v10H2zM14 10h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="lb"><span>Distribuidoras y otros locales</span></span></a>
+        <a class="rub rv" style="--d:0.05s" href="/turnos/barberias"><span class="art" style="--bg:linear-gradient(135deg,#E3E6EA,#C6CED6);--fg:#33414E" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v18H8zM6 3h12M6 21h12M8 10l8-5M8 16l8-5M9 20l7-4"/></svg></span><span class="lb"><span>Barberías</span></span></a>
+        <a class="rub rv" style="--d:0.10s" href="/peluquerias"><span class="art" style="--bg:linear-gradient(135deg,#F3E3EA,#E5C3D1);--fg:#85385A" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M14.5 9.5 20 4M8.1 15.9l3.4-3.4"/></svg></span><span class="lb"><span>Peluquerías y estética</span></span></a>
+        <a class="rub rv" href="/turnos/unas"><span class="art" style="--bg:linear-gradient(135deg,#FBDDE0,#F3B8BF);--fg:#9B2F41" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 10h6v9a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM10 10V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v6"/></svg></span><span class="lb"><span>Uñas</span></span></a>
+        <a class="rub rv" style="--d:0.05s" href="/turnos/tatuajes"><span class="art" style="--bg:linear-gradient(135deg,#E6E1D8,#CFC5B4);--fg:#54462F" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 4 6 6-9 9-7 1 1-7zM12 6l6 6M4 20l5-5"/></svg></span><span class="lb"><span>Tatuajes</span></span></a>
+        <a class="rub rv" style="--d:0.10s" href="/turnos/canchas"><span class="art" style="--bg:linear-gradient(135deg,#DCEFD0,#B7DC9E);--fg:#3A6B1C" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M3 9h3v6H3M21 9h-3v6h3"/><circle cx="12" cy="12" r="2.5"/></svg></span><span class="lb"><span>Canchas</span></span></a>
+        <a class="rub rv" href="/turnos/lavaderos"><span class="art" style="--bg:linear-gradient(135deg,#D3EEF3,#A6DCE6);--fg:#12626F" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17v-4l2-1 2-5h10l2 5 2 1v4zM5 12h14"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span><span class="lb"><span>Lavaderos de autos</span></span></a>
+        <a class="rub rv" style="--d:0.05s" href="/nutricionistas"><span class="art" style="--bg:linear-gradient(135deg,#DDF2E6,#B9E4CC);--fg:#0E5E48" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-8 0-3 2-5 4.5-5 1.5 0 2.5.7 3.5.7S14 8 15.5 8C18 8 20 10 20 13c0 4-3 8-8 8z"/><path d="M12 8.700V5c0-1 1-2 3-2"/></svg></span><span class="lb"><span>Nutricionistas</span></span></a>
+        <a class="rub rv" style="--d:0.10s" href="/turnos"><span class="art" style="--bg:linear-gradient(135deg,#F6EBCF,#EAD6A0);--fg:#775A12" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="lb"><span>Consultorios y clases</span></span></a>
       </div>
     </div>
   </div>
@@ -542,7 +560,7 @@
       <h2>Comercios reales que ya usan Ventra.</h2>
       <p>No es una maqueta: es el mismo sistema que vas a usar vos, todos los días en estos comercios.</p>
     </div>
-    <!-- Reseñas: BORRADORES escritos por Ventra. Publicar solo con el texto aprobado por cada dueño. -->
+    <!-- Reseñas: el dueño de Ventra confirmó el 07/12/2026 que tiene el permiso de cada comercio. -->
     <div class="rev-slider rv" role="region" aria-label="Opiniones de comercios que usan Ventra" tabindex="0">
       <div class="rev-track">
         <figure class="review">
@@ -824,7 +842,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 <script src="/menu.js?v=4"></script>
-<script src="/navidad.js?v=2" defer data-gorro=".topbar .brand img" data-luces="#topbar" data-saludo="96" data-arbolito="right:22px;bottom:140px" data-brindis></script>
+<script src="/navidad.js?v=2" defer data-gorro=".topbar .brand img" data-luces="#topbar" data-saludo="96" data-brindis></script>
 <script src="/ventra-cuenta.js?v=12"></script>
 <script src="/ventri.js?v=2" defer></script>
 <script src="/ventra-chat.js?v=3" defer></script>

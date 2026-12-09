@@ -116,7 +116,7 @@ export default function HoyScreen() {
           {todayZones.length > 0 && <p className="mt-1 text-chico text-orange-200 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> Hoy se visita {todayZones.join(', ')}</p>}
         </header>
       )}
-      <div className={`max-w-6xl mx-auto space-y-5 pb-16 ${inShell ? 'px-4 -mt-9 relative' : 'px-4 sm:px-6 py-6'}`}>
+      <div className={`ancho-pagina mx-auto space-y-5 pb-16 ${inShell ? 'px-4 -mt-9 relative' : 'px-4 sm:px-6 py-6'}`}>
         {!inShell && <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-cuerpo font-semibold text-slate-500">{today}</p>

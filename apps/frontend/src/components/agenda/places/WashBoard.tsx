@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Bike, Car, ChevronLeft, Loader2, MessageCircle, Plus, Truck } from 'lucide-react';
 import {
-  bookingsByPlate, canDo, clashIds, createManualBooking, dayLabel, depositPaid, effService, extrasOf, hhmm, localNow, occupies, plateOf, setWashStage, sizesOf,
+  bookingsByPlate, canDo, clashIds, createManualBooking, creditOf, dayLabel, depositPaid, effService, extrasOf, hhmm, localNow, occupies, plateOf, setWashStage, sizesOf,
   whatsappToCustomer, type AgendaConfig, type Booking, type WashStage,
 } from '../../../services/agenda';
 import { money } from '../../mobile/ui';
@@ -58,7 +58,7 @@ export default function WashBoard({ storeId, agenda, day, bookings, businessName
       : c.id === 'arrived' ? `Hace ${mins(since)}`
         : c.id === 'washing' ? (since > dur ? `Se pasó ${mins(since - dur)}` : `Faltan ${mins(dur - since)}`)
           : `Hace ${mins(since)}`;
-    const due = Math.max(0, (Number(b.price) || 0) - depositPaid(b));
+    const due = Math.max(0, (Number(b.price) || 0) - depositPaid(b) - creditOf(b));
     const plate = b.vehicle?.plate;
     const foot = [plate && b.customerName !== plate ? b.customerName : '', b.walkIn ? 'sin turno' : c.id !== 'coming' ? `turno ${hhmm(b.startMin)}` : '', due ? money(due) : b.price ? 'pagado' : ''].filter(Boolean).join(' · ');
     return (

@@ -28,6 +28,14 @@ export interface CartItem {
   clientPct?: number;
   productsMetadata?: { productId: string; name: string; price: number; quantity: number }[];
   imageUrl?: string;
+  /** Salón: viene de la cuenta de una mesa. No se edita acá (se edita en el Salón). */
+  dining?: boolean;
+  /** Cuánto de este renglón ya se mandó a la cocina (pedido de la tienda): al cobrar no se repite */
+  comandaSent?: number;
+  /** Extras elegidos ("+ cheddar"): su precio ya está en `price` (ver setItemExtras) */
+  extras?: { key: string; name: string; price: number }[];
+  /** Nombre con el que queda en la venta, si no es el del producto (con sus extras) */
+  saleName?: string;
   /** Gastronomía: aclaración del ítem ("sin cebolla"), va en la comanda y en el ticket */
   note?: string;
   /** Descuento puesto a mano a este producto: % de su precio o $ sobre el renglón (ver lineDiscountAmount) */
@@ -111,6 +119,12 @@ export interface ActiveOrder { id: string; number: number; clientName: string }
 /** Pedido de GO cargado al carrito (el repartidor compra en el mostrador): al cobrarlo queda unido a la venta */
 export interface ActiveGoOrder { id: string; number: string | null; driverName: string | null }
 
+/** Mesa (o pedido del Salón) cargada al carrito: al cobrar queda pago lo que se listó en items */
+export interface ActiveDining { orderId: string; label: string; items: { id: string; qty: number }[]; openPay?: boolean }
+
+/** La mesa que se está cobrando, solo si su cuenta sigue en el ticket (si no, se cerraría sin cobrarla) */
+export const diningInCart = (st: { activeDining: ActiveDining | null; cart: CartItem[] }) => (st.activeDining && st.cart.some((i) => i.dining) ? st.activeDining : null);
+
 interface POSState {
   cart: CartItem[];
   activeQuote: ActiveQuote | null;
@@ -118,6 +132,9 @@ interface POSState {
   activeOrder: ActiveOrder | null;
   setActiveOrder: (order: ActiveOrder | null) => void;
   activeGoOrder: ActiveGoOrder | null;
+  activeDining: ActiveDining | null;
+  /** Carga la cuenta de una mesa para cobrarla. Lo que hubiera en el ticket queda en espera. */
+  loadDining: (dining: ActiveDining, cart: CartItem[], table: { type: 'LLEVAR' | 'MESA' | 'DELIVERY'; table: string; address: string }) => void;
   setActiveGoOrder: (order: ActiveGoOrder | null) => void;
   /** Las promos para el cliente elegido: con la lista Comercio, el combo y el % mayorista (ver promosForClient) */
   promotions: any[];
@@ -139,7 +156,8 @@ interface POSState {
   clearCart: () => void;
   getTotal: () => number;
   getDiscounts: () => number;
-  getAppliedPromotions: () => { name: string; discount: number }[];
+  /** Con un carrito aparte (la cuenta de una mesa) calcula las promos que llevaría al cobrarla */
+  getAppliedPromotions: (cart?: CartItem[]) => { name: string; discount: number }[];
   getCartItemsWithDiscounts: () => { discountsMap: { [productId: string]: number }; appliedPromosInfo: { id: string; quantitySold: number }[] };
   getCheckoutPayload: () => { productId: string; quantity: number; discount: number; price?: number; categoryId?: string; packSize?: number; productName?: string }[];
   getFinalTotal: () => number;
@@ -236,7 +254,7 @@ function autoCombineCombos(cart: CartItem[], promotions: any[], productsList: an
       const groups = Array.from(groupsMap.values());
       if (groups.length === 0) continue;
 
-      const normalItems = newCart.filter(item => !item.isPromo && !item.isReturn && !item.comboOf);
+      const normalItems = newCart.filter(item => !item.isPromo && !item.isReturn && !item.comboOf && !item.dining && !item.extras?.length);
       const tempAvailable = new Map<string, number>();
       normalItems.forEach(item => {
         tempAvailable.set(item.productId, (tempAvailable.get(item.productId) || 0) + item.quantity);
@@ -273,7 +291,7 @@ function autoCombineCombos(cart: CartItem[], promotions: any[], productsList: an
         for (const deduction of itemsToDeduct) {
           let toRemove = deduction.quantity;
           newCart = newCart.map(item => {
-            if (!item.isPromo && !item.isReturn && !item.comboOf && item.productId === deduction.productId && toRemove > 0) {
+            if (!item.isPromo && !item.isReturn && !item.comboOf && !item.dining && !item.extras?.length && item.productId === deduction.productId && toRemove > 0) {
               const reduceBy = Math.min(item.quantity, toRemove);
               toRemove -= reduceBy;
               return { ...item, quantity: item.quantity - reduceBy };
@@ -340,6 +358,13 @@ export const usePOSStore = create<POSState>()(
     (set, get) => ({
       cart: [],
       activeQuote: null,
+      activeDining: null,
+      loadDining: (dining, cart, order) => {
+        if (get().cart.length && !get().activeDining) get().holdCart('Antes de la mesa');
+        get().clearCart();
+        if (get().selectedClient) get().setSelectedClient(null);
+        set({ cart, activeDining: dining, order });
+      },
       setActiveQuote: (activeQuote) => set({ activeQuote }),
       activeOrder: null,
       setActiveOrder: (activeOrder) => set({ activeOrder }),
@@ -356,6 +381,8 @@ export const usePOSStore = create<POSState>()(
       holdCart: (clientName) => {
         const currentCart = get().cart;
         if (currentCart.length === 0) return;
+        // La cuenta de una mesa no va a espera: ya está guardada en el Salón
+        if (get().activeDining) { get().clearCart(); return; }
         
         const newHeldCart = {
           id: Math.random().toString(36).substr(2, 9),
@@ -384,7 +411,8 @@ export const usePOSStore = create<POSState>()(
         const currentCart = get().cart;
         let newHeldCarts = get().heldCarts.filter(h => h.id !== id);
         
-        if (currentCart.length > 0) {
+        // La mesa que se estaba cobrando queda en el Salón, no en espera
+        if (currentCart.length > 0 && !get().activeDining) {
           const autoHeld = {
             id: Math.random().toString(36).substr(2, 9),
             cart: currentCart,
@@ -400,6 +428,7 @@ export const usePOSStore = create<POSState>()(
         set({
           cart: target.cart,
           heldCarts: newHeldCarts,
+          activeDining: null,
           activeQuote: target.quote || null,
           activeOrder: target.order || null,
           activeGoOrder: target.goOrder || null,
@@ -758,7 +787,7 @@ export const usePOSStore = create<POSState>()(
       for (const g of groups) {
         let needed = g.quantity;
         for (const pid of g.productIds) {
-          const inCartItem = newCart.find(i => !i.isPromo && !i.isReturn && i.productId === pid);
+          const inCartItem = newCart.find(i => !i.isPromo && !i.isReturn && !i.dining && !i.extras?.length && i.productId === pid);
           if (inCartItem && inCartItem.quantity > 0) {
             const take = Math.min(inCartItem.quantity, needed);
             itemsToDeduct.push({ productId: pid, quantity: take });
@@ -772,7 +801,7 @@ export const usePOSStore = create<POSState>()(
       for (const deduction of itemsToDeduct) {
         let toRemove = deduction.quantity;
         newCart = newCart.map(item => {
-          if (!item.isPromo && !item.isReturn && item.productId === deduction.productId && toRemove > 0) {
+          if (!item.isPromo && !item.isReturn && !item.dining && !item.extras?.length && item.productId === deduction.productId && toRemove > 0) {
             const reduceBy = Math.min(item.quantity, toRemove);
             toRemove -= reduceBy;
             return { ...item, quantity: item.quantity - reduceBy };
@@ -841,7 +870,8 @@ export const usePOSStore = create<POSState>()(
     });
   },
 
-  removeFromCart: (cartKey) => set((state) => ({ cart: state.cart.filter((i) => i.cartKey !== cartKey) })),
+  // Lo de una mesa se cobra entero: para sacar algo se anula en el Salón (con motivo y aviso a la cocina)
+  removeFromCart: (cartKey) => set((state) => ({ cart: state.cart.filter((i) => i.cartKey !== cartKey || i.dining) })),
   setLineDiscount: (cartKey, discount) => set((state) => ({
     cart: state.cart.map((i) => {
       if (i.cartKey !== cartKey) return i;
@@ -853,7 +883,7 @@ export const usePOSStore = create<POSState>()(
   updateQuantity: (cartKey, quantity) => set((state) => {
     const roundedQty = parseFloat(Number(quantity).toFixed(3));
     const updatedCart = state.cart.map((i) => {
-      if (i.cartKey !== cartKey) return i;
+      if (i.cartKey !== cartKey || i.dining) return i;
       const effectivePrice = (!i.isCustomPrice && i.wholesalePrice && i.wholesaleMinQty && roundedQty >= i.wholesaleMinQty)
         ? i.wholesalePrice
         : (i.regularPrice ?? i.price);
@@ -867,7 +897,9 @@ export const usePOSStore = create<POSState>()(
   // El precio mayorista sin cliente vale para ese ticket: el próximo arranca en minorista
   clearCart: () => {
     if (isWalkInTrade(get().selectedClient)) get().setSelectedClient(null);
-    set({ cart: [], activeQuote: null, activeOrder: null, activeGoOrder: null });
+    // La mesa no se pierde: sigue abierta en el Salón
+    if (get().activeDining) get().resetOrder();
+    set({ cart: [], activeQuote: null, activeOrder: null, activeGoOrder: null, activeDining: null });
   },
   
   getTotal: () => {
@@ -1018,9 +1050,9 @@ export const usePOSStore = create<POSState>()(
     return { discountsMap, appliedPromosInfo };
   },
 
-  getAppliedPromotions: () => {
-    const { cart, promotions, getCartItemsWithDiscounts } = get();
-    const { discountsMap } = getCartItemsWithDiscounts();
+  getAppliedPromotions: (cartArg) => {
+    const { promotions } = get();
+    const cart = cartArg ?? get().cart;
     const applied: { name: string; discount: number }[] = [];
 
     const isPromoActive = (promo: any) => {
@@ -1123,7 +1155,9 @@ export const usePOSStore = create<POSState>()(
 
   getCheckoutPayload: () => {
     const { cart, getCartItemsWithDiscounts } = get();
-    const { discountsMap } = getCartItemsWithDiscounts();
+    const { discountsMap: found } = getCartItemsWithDiscounts();
+    // El descuento es del producto: si está en dos renglones (con y sin extras) se aplica una sola vez
+    const discountsMap = { ...found };
     const exploded: { productId: string; quantity: number; discount: number; price?: number; categoryId?: string; packSize?: number; productName?: string }[] = [];
 
     const addExplodedItem = (productId: string, qty: number, disc: number, price?: number, categoryId?: string, packSize?: number, productName?: string) => {
@@ -1155,8 +1189,9 @@ export const usePOSStore = create<POSState>()(
         addExplodedItem(item.half.b, item.quantity * 0.5, 0, item.half.pb, item.categoryId);
       } else {
         // Venta rápida con nombre propio (código escaneado que no estaba cargado) y cargos por servicio: la venta los guarda así
-        const named = (item.productId === 'VENTA_RAPIDA' && item.name && item.name !== 'VENTA RÁPIDA') || (item.productId === 'SERVICIO' && item.name) ? item.name : undefined;
+        const named = item.saleName || (item.productId === 'VENTA_RAPIDA' && item.name && item.name !== 'VENTA RÁPIDA') || (item.productId === 'SERVICIO' && item.name) ? (item.saleName || item.name) : undefined;
         addExplodedItem(item.productId, item.quantity, (discountsMap[item.productId] || 0) + lineDiscountAmount(item), item.price, item.categoryId, item.packSize, named);
+        delete discountsMap[item.productId];
       }
     });
 

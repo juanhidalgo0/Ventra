@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { UserPlus, Pencil, X, Save } from 'lucide-react';
-import { WORK_ROLES, IMPRENTA_ROLES } from '../../services/workRole';
+import { WORK_ROLES, IMPRENTA_ROLES, GASTRO_ROLES } from '../../services/workRole';
 import { hasFeature } from '../../stores/businessStore';
 import { Field, Toggle, inputCls } from './SettingsUI';
 
@@ -40,6 +40,8 @@ export default function UserFormModal({
       ? { title: '¿Qué hace en la distribuidora?', all: 'Elige en cada equipo', list: WORK_ROLES, note: 'Entra directo a lo suyo en cualquier celular o PC, y ve solo eso.' }
       : hasFeature('workorders')
         ? { title: '¿Qué hace en los encargos?', all: 'Atiende y trabaja', list: IMPRENTA_ROLES, note: 'Taller y Diseño entran directo a los encargos y no ven precios. Cancelar o cambiar el precio de un encargo con seña pide la clave del administrador.' }
+        : hasFeature('tables')
+          ? { title: '¿Qué hace en el local?', all: 'Caja, salón y cocina', list: GASTRO_ROLES, note: 'El mozo entra con su celular y ve solo el salón. La cocina ve solo las comandas. Ninguno puede cobrar.' }
         : null;
 
   const submit = async (e: React.FormEvent) => {

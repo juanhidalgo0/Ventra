@@ -152,7 +152,7 @@ export default function VoidControlScreen() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl w-full mx-auto space-y-4 pb-24">
+    <div className="p-4 sm:p-6 ancho-pagina w-full mx-auto space-y-4 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-titulo font-bold text-slate-900 tracking-tight flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-red-600" /> Control de anulaciones</h1>

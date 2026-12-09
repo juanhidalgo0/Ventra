@@ -123,7 +123,7 @@ export default function TreasuryScreen() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-6 py-6 space-y-5">
+      <div className="ancho-pagina mx-auto px-6 py-6 space-y-5">
         <PageHeader
           title="Tesorería"
           description={usesFund ? 'La caja del mes, el efectivo de las cajas abiertas y los ingresos y egresos que se cargan a mano.' : 'El efectivo de las cajas y los ingresos y egresos que se cargan a mano.'}

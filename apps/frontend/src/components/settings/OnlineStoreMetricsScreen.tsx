@@ -191,7 +191,7 @@ export default function OnlineStoreMetricsScreen() {
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50 custom-scrollbar">
-      <div className="max-w-6xl mx-auto px-6 py-6 space-y-5">
+      <div className="ancho-pagina mx-auto px-6 py-6 space-y-5">
         {/* Encabezado */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <PageHeader eyebrow="Tienda online" title="Métricas y ventas" description="Lo que vendiste por tu tienda online, según los pedidos que recibiste." />

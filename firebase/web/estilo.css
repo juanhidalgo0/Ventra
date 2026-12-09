@@ -45,6 +45,7 @@ body{ background:#fff; }
 .menu details[open] summary svg{ transform:rotate(180deg); }
 .menu details{ position:relative; }
 .drop{ position:absolute; top:calc(100% + 8px); left:-8px; min-width:300px; padding:8px; border-radius:16px; background:#fff; border:1px solid var(--line); box-shadow:0 24px 50px -20px rgba(14,27,22,.3); display:grid; gap:2px; }
+.drop-2{ width:600px; max-width:calc(100vw - 40px); grid-template-columns:1fr 1fr; }
 .drop a{ display:grid; grid-template-columns:38px 1fr; gap:2px 12px; align-items:center; padding:10px; border-radius:12px; }
 .drop a:hover, .drop a:focus-visible{ background:var(--paper); }
 .drop .i{ grid-row:span 2; width:38px; height:38px; border-radius:10px; display:grid; place-items:center; background:var(--green-50); color:var(--green); }

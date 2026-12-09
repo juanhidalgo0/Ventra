@@ -99,7 +99,7 @@ export default function EmployeeConsumptionScreen() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-4xl w-full mx-auto space-y-4 pb-24">
+    <div className="p-4 sm:p-6 ancho-pagina w-full mx-auto space-y-4 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2"><Coffee className="w-5 h-5 text-emerald-600" /> Consumo propio</h1>

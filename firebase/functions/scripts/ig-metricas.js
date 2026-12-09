@@ -180,6 +180,10 @@ async function main() {
   const hot = threadsSnap.docs.map((d) => d.data()).filter((t) => t.needsHumanWhy === "Posible venta");
   if (hot.length) p(`\nPosibles ventas esperando a una persona: ${hot.length}.`);
 
+  // Prueba del primer mensaje del bot (ig-flow.js)
+  const ab = ((await db.collection("ventra_private").doc("instagram").get()).data() || {}).ab;
+  if (ab) p(`\nPrimer mensaje del bot: ${["A", "B"].map((k) => `${k === "A" ? "qué negocio tenés" : "qué te complica"}: contestaron ${(ab[k] || {}).r || 0} de ${(ab[k] || {}).n || 0}`).join(" · ")}.`);
+
   // Gasto
   const month = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
   const usage = (await db.collection("ventra_chat_usage").doc(month).get()).data() || {};

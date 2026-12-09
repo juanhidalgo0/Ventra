@@ -153,6 +153,10 @@ service cloud.firestore {
         allow read, write: if storeOwner();
         allow read: if deskUser();
       }
+      // Gift cards y abonos: los vende y los ve el dueño. El cliente los usa por las funciones agendaBook y agendaVoucher.
+      match /agenda_vouchers/{code} {
+        allow read, write: if storeOwner();
+      }
       // Lista de espera de la agenda: la anota la función agendaWaitlist (la página no escribe acá); el dueño y la
       // recepción la ven y sacan a alguien de la lista.
       match /agenda_waitlist/{entryId} {
@@ -246,6 +250,28 @@ service cloud.firestore {
       match /stock/{docId} {
         allow get: if true;
         allow list, write: if storeOwner();
+      }
+
+      // Desde el QR de una mesa: pedir la cuenta o llamar al mozo. Lo ve el Salón de Ventra.
+      match /table_calls/{callId} {
+        allow create: if request.resource.data.keys().hasOnly(['table', 'kind', 'payMethod', 'name', 'createdAt'])
+          && request.resource.data.table is string && request.resource.data.table.size() > 0 && request.resource.data.table.size() <= 30
+          && request.resource.data.kind in ['BILL', 'WAITER']
+          && (!('payMethod' in request.resource.data) || (request.resource.data.payMethod is string && request.resource.data.payMethod.size() <= 30))
+          && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+          && request.resource.data.createdAt == request.time;
+        allow read, update, delete: if storeOwner();
+      }
+
+      // Opinión de la mesa (QR, después de pedir la cuenta). La lee solo el dueño (Salón → Informe)
+      match /table_feedback/{feedbackId} {
+        allow create: if request.resource.data.keys().hasOnly(['table', 'stars', 'comment', 'name', 'createdAt'])
+          && request.resource.data.table is string && request.resource.data.table.size() > 0 && request.resource.data.table.size() <= 30
+          && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+          && (!('comment' in request.resource.data) || (request.resource.data.comment is string && request.resource.data.comment.size() <= 500))
+          && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+          && request.resource.data.createdAt == request.time;
+        allow read, delete: if storeOwner();
       }
 
       match /orders/{orderId} {

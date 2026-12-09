@@ -27,6 +27,7 @@ import { MarketingModule } from './modules/marketing/marketing.module';
 import { SurchargesModule } from './modules/surcharges/surcharges.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { PreOrdersModule } from './modules/preorders/preorders.module';
+import { GastroModule } from './modules/gastro/gastro.module';
 import { WorkOrdersModule } from './modules/workorders/workorders.module';
 import { AcopioModule } from './modules/acopio/acopio.module';
 import { MercadoPagoModule } from './modules/mercadopago/mercadopago.module';
@@ -66,6 +67,7 @@ import { PosTrailModule } from './modules/pos-trail/pos-trail.module';
     QuotesModule,
     PreOrdersModule,
     WorkOrdersModule,
+    GastroModule,
     AcopioModule,
     MercadoPagoModule,
     SettingsModule,

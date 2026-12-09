@@ -22,6 +22,8 @@ export type Firestore = { __demo: true };
 
 const DELETE = { __demoDelete: true };
 export const deleteField = () => DELETE as any;
+export const arrayUnion = (...items: any[]) => ({ __demoUnion: items }) as any;
+export const arrayRemove = (...items: any[]) => ({ __demoRemove: items }) as any;
 export const serverTimestamp = () => Timestamp.now() as any;
 
 // ─── Almacenamiento ───
@@ -149,7 +151,11 @@ function applyFields(base: Data, patch: Data) {
     let o = out;
     for (const part of keys.slice(0, -1)) { o[part] = { ...(o[part] || {}) }; o = o[part]; }
     const last = keys[keys.length - 1];
-    if (v === DELETE) delete o[last]; else o[last] = encode(v);
+    const list: any[] = Array.isArray(o[last]) ? o[last] : [];
+    if (v === DELETE) delete o[last];
+    else if (v?.__demoUnion) o[last] = [...new Set([...list, ...v.__demoUnion])];
+    else if (v?.__demoRemove) o[last] = list.filter((x) => !v.__demoRemove.includes(x));
+    else o[last] = encode(v);
   }
   return out;
 }

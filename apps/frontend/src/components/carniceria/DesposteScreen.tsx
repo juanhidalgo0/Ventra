@@ -178,7 +178,7 @@ export default function DesposteScreen() {
   const field = 'h-10 px-3 rounded-xl border border-slate-300 bg-white text-[14px] text-slate-900 outline-none focus:border-rose-500 w-full';
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-4 pb-28">
+    <div className="p-4 sm:p-6 ancho-pagina w-full mx-auto space-y-4 pb-28">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2"><Beef className="w-5 h-5 text-rose-700" /> Desposte</h1>

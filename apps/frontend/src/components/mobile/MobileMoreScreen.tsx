@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useGastroConfig } from '../gastro/gastroApi';
 import { useNavigate } from 'react-router-dom';
 import {
   Wallet, Receipt, Users, BarChart3, Truck, ShoppingBag, Tag, ClipboardCheck,
   Landmark, FileText, Settings, LogOut, ChevronRight, Store, Bell, CalendarDays, Banknote, ClipboardList,
   Printer, ShieldAlert, Beef,
-  Gift,
-} from 'lucide-react';
+  Gift, ChefHat, UtensilsCrossed } from 'lucide-react';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
@@ -36,6 +36,8 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
   {
     title: 'Mercadería',
     items: [
+      { path: '/salon', label: 'Salón', hint: 'Mesas y pedidos', icon: UtensilsCrossed, tint: 'bg-amber-50 text-amber-700' },
+      { path: '/cocina', label: 'Cocina', hint: 'Comandas', icon: ChefHat, tint: 'bg-orange-50 text-orange-800' },
       { path: '/encargos', label: 'Encargos', hint: 'Trabajos para entregar', icon: Printer, tint: 'bg-rose-50 text-rose-700' },
       { path: '/preventa', label: 'Preventa', hint: 'Pedidos de vendedores', icon: ClipboardList, tint: 'bg-sky-50 text-sky-700' },
       { path: '/reparto', label: 'Reparto', hint: 'Carga y hoja de ruta', icon: Truck, tint: 'bg-violet-50 text-violet-700' },
@@ -57,6 +59,7 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
       { path: '/agenda', label: 'Agenda', hint: 'Turnos online', icon: CalendarDays, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/clientes', label: 'Clientes', hint: 'De la agenda', icon: Users, tint: 'bg-sky-50 text-sky-700' },
       { path: '/agenda/cobros', label: 'Cobros', hint: 'De los turnos', icon: Banknote, tint: 'bg-emerald-50 text-emerald-700' },
+      { path: '/agenda/regalos', label: 'Gift cards', hint: 'Y abonos', icon: Gift, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/equipo', label: 'Equipo', hint: 'Quiénes atienden', icon: Users, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/servicios', label: 'Servicios', hint: 'Y precios', icon: Tag, tint: 'bg-sky-50 text-sky-700' },
       { path: '/agenda/pagina', label: 'Mi página', hint: 'Nombre y link', icon: Store, tint: 'bg-emerald-50 text-emerald-700' },
@@ -70,6 +73,7 @@ export default function MobileMoreScreen() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
   const owner = useOwnerAccess();
+  const kitchenOn = useGastroConfig((s) => s.config.kitchenScreen);
   const [owed, setOwed] = useState<number | null>(null);
   const planFeatures = usePlanStore((s) => s.features);
   const intents = useBusinessStore((s) => s.intents);
@@ -78,12 +82,15 @@ export default function MobileMoreScreen() {
   const sections = SECTIONS
     .map((s) => ({ ...s, items: s.items.filter((i: Tile) => menuAllows(planFeatures, intents, i.path)
       && ((i.path !== '/preventa' && i.path !== '/reparto' && i.path !== '/informes') || hasFeature('preorders'))
+      && ((i.path !== '/salon' && i.path !== '/cocina') || hasFeature('tables'))
+      && (i.path !== '/cocina' || kitchenOn)
       && (i.path !== '/encargos' || hasFeature('workorders'))
       && (i.path !== '/desposte' || (hasFeature('desposte') && owner))
       && ((i.path !== '/anulaciones' && i.path !== '/earnings-division') || owner)
       && (i.path !== '/pacientes/obras-sociales' || consultorio)
       // Solo turnos (o consultorio): agenda, clientes y cobros ya son pestañas
       && !((isAgendaOnly(planFeatures) || consultorio) && ['/agenda', '/agenda/clientes', '/agenda/cobros'].includes(i.path))
+      && !(consultorio && i.path === '/agenda/regalos')
       && (isAgendaOnly(usedFeatures(planFeatures, intents)) || !['/agenda/equipo', '/agenda/servicios', '/agenda/pagina'].includes(i.path))) }))
     .filter((s) => s.items.length > 0);
 

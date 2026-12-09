@@ -16,6 +16,7 @@
   var CREATE_SUBSCRIPTION_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/createVentraSubscription";
   var authAreas = [document.getElementById('authArea'), document.getElementById('authAreaMobile')];
   var auth = null, loading = null, firstState = null;
+  var UTM_KEY = 'ventra_signup_utm';
 
   // Métricas propias, sin cookies ni datos personales (ver ventraSiteEvent): vista de la página
   // (<html data-page>), tarjetas con data-track y botones de plan. Si falla, no pasa nada.
@@ -23,7 +24,8 @@
   function track(e){
     try { if (window.ventraMedir) window.ventraMedir(e); } catch(err){} // Analytics y Píxel (medicion.js)
     try {
-      var body = JSON.stringify({ e: e });
+      var utm = signupUtm();
+      var body = JSON.stringify(utm && utm.ig ? { e: e, ig: utm.ig } : { e: e });
       if (!(navigator.sendBeacon && navigator.sendBeacon(EVENT_URL, body))) fetch(EVENT_URL, { method:'POST', body: body, keepalive: true }).catch(function(){});
     } catch(err){}
   }
@@ -39,12 +41,14 @@
   // Las landings por rubro (/peluquerias…) marcan <html data-rubro="…">: viaja con la
   // suscripción para que la app arranque con ese rubro elegido. Las UTM de la visita
   // también, para saber qué aviso o canal trae cada alta.
-  var RUBRO_KEY = 'ventra_signup_rubro', UTM_KEY = 'ventra_signup_utm';
+  var RUBRO_KEY = 'ventra_signup_rubro';
   function currentRubro(){ return document.documentElement.getAttribute('data-rubro') || ''; }
   function signupUtm(){
     try {
       var q = new URLSearchParams(location.search), utm = {};
       ['utm_source', 'utm_medium', 'utm_campaign'].forEach(function(k){ var v = q.get(k); if (v) utm[k.slice(4)] = v.slice(0, 60); });
+      // Código de la charla de Instagram, si el link se lo pasó el bot
+      if (/^[a-f0-9]{16}$/.test(q.get('ig') || '')) utm.ig = q.get('ig');
       if (Object.keys(utm).length) sessionStorage.setItem(UTM_KEY, JSON.stringify(utm));
       return JSON.parse(sessionStorage.getItem(UTM_KEY) || 'null');
     } catch(e){ return null; }

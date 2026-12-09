@@ -332,7 +332,7 @@ export default function DistribReportsScreen() {
           </ScreenHeader>
         </div>
       )}
-      <div className={`max-w-5xl mx-auto space-y-4 ${phone ? 'px-4 pt-4 pb-24' : ''}`}>
+      <div className={`ancho-pagina mx-auto space-y-4 ${phone ? 'px-4 pt-4 pb-24' : ''}`}>
         {!phone && <div className="flex items-center gap-2">
           <button onClick={() => navigate(-1)} className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0" aria-label="Volver"><ArrowLeft className="w-5 h-5 text-slate-700" /></button>
           <h1 className="flex-1 text-titulo font-bold text-slate-900">Informes</h1>

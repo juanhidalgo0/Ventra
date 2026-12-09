@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../ui/Page';
-import { ChevronLeft, ChevronRight, Banknote, Clock, Package } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Banknote, Clock, Gift, Package } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
 import { subscribeBookings, subscribePaidBetween, localNow, addDays, weekday, dayLabel, hhmm, startAtMs, PAY_METHODS, type Booking } from '../../services/agenda';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
 import { useOwnerMobile } from '../../utils/ownerMobile';
 import { ScreenHeader, money } from '../mobile/ui';
-import { depositPaid, paidInFull } from '../../services/agendaCore';
+import { depositPaid, dueOf, paidInFull } from '../../services/agendaCore';
+import { subscribeVouchers, type Voucher } from '../../services/agendaVouchers';
 import DayClose from './DayClose';
 import { subscribeNutriPayments, type NutriPayment } from '../../services/nutri';
 import { useBusinessStore, isConsultorio } from '../../stores/businessStore';
@@ -67,6 +68,8 @@ export default function AgendaPaymentsScreen() {
   // Consultorio: los packs de consultas se cobran en la ficha del paciente y suman acá
   const consultorio = useBusinessStore((s) => isConsultorio(s.profile));
   const [packs, setPacks] = useState<NutriPayment[]>([]);
+  // Gift cards y abonos: la plata entra cuando se venden, no cuando se usan en un turno
+  const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [from, to] = rangeOf(period, anchor);
   // La plata cuenta el día que entró (cobro o pago online), no el día del turno: así cuadra con la caja y con Mercado Pago
   const fromMs = startAtMs(from, 0), toMs = startAtMs(to, 24 * 60);
@@ -83,6 +86,7 @@ export default function AgendaPaymentsScreen() {
     setPaidList(null);
     return subscribePaidBetween(storeId, fromMs, toMs, setPaidList, () => setPaidList([]));
   }, [storeId, fromMs, toMs]);
+  useEffect(() => (storeId ? subscribeVouchers(storeId, setVouchers) : undefined), [storeId]);
   useEffect(() => {
     if (!storeId || !consultorio) return setPacks([]);
     return subscribeNutriPayments(storeId, from, to, setPacks);
@@ -100,9 +104,12 @@ export default function AgendaPaymentsScreen() {
     const paid = rows.filter((r) => r.pay !== null || r.online > 0).sort((x, y) => x.b.dateKey.localeCompare(y.b.dateKey) || x.b.startMin - y.b.startMin);
     const refunds = rows.filter((r) => r.refund > 0);
     const packTotal = packs.reduce((s, k) => s + (Number(k.amount) || 0), 0);
-    const total = paid.reduce((s, r) => s + r.amount, 0) + packTotal;
+    const sales = vouchers.flatMap((v) => (v.sales || []).map((x) => ({ ...x, name: v.name }))).filter((x) => x.dateKey >= from && x.dateKey <= to).sort((a, b) => b.at - a.at);
+    const turnosTotal = paid.reduce((s, r) => s + r.amount, 0);
+    const total = turnosTotal + packTotal + sales.reduce((s, x) => s + x.amount, 0);
     const byMethod = new Map<string, number>();
     for (const k of packs) byMethod.set(k.method, (byMethod.get(k.method) || 0) + (Number(k.amount) || 0));
+    for (const x of sales) byMethod.set(x.method, (byMethod.get(x.method) || 0) + x.amount);
     const byStaff = new Map<string, number>();
     for (const r of paid) {
       if (r.pay !== null && r.b.payment) byMethod.set(r.b.payment.method, (byMethod.get(r.b.payment.method) || 0) + r.pay);
@@ -114,9 +121,9 @@ export default function AgendaPaymentsScreen() {
     const unpaid = (bookings || []).filter((b) => b.kind === 'booking' && !b.payment && !paidInFull(b) && (b.status === 'DONE' || ((b.status === 'CONFIRMED' || b.status === 'PENDING') && b.dateKey < today)));
     const methods = [...PAY_METHODS, ...[...byMethod.keys()].filter((m) => !PAY_METHODS.includes(m))]
       .map((m) => [m, byMethod.get(m) || 0] as const).filter(([, v]) => v > 0);
-    return { paid, refunds, total, methods, staff: [...byStaff].sort((a, b) => b[1] - a[1]), unpaid, packs: [...packs].sort((a, b) => b.paidAt - a.paidAt) };
+    return { paid, sales, turnosTotal, refunds, total, methods, staff: [...byStaff].sort((a, b) => b[1] - a[1]), unpaid, packs: [...packs].sort((a, b) => b.paidAt - a.paidAt) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookings, paidList, packs, today, fromMs, toMs]);
+  }, [bookings, paidList, packs, vouchers, today, fromMs, toMs]);
   const loading = bookings === null || paidList === null;
 
   const subtitle = loading ? 'Cargando…' : `${money(data.total)} cobrado · ${data.paid.length} turno${data.paid.length === 1 ? '' : 's'}`;
@@ -134,7 +141,7 @@ export default function AgendaPaymentsScreen() {
       summary: [
         { label: 'Cobrado', value: data.total, type: 'money', tone: 'good' },
         { label: 'Turnos cobrados', value: data.paid.length, type: 'int' },
-        { label: 'Promedio por turno', value: data.paid.length ? data.total / data.paid.length : 0, type: 'money' },
+        { label: 'Promedio por turno', value: data.paid.length ? data.turnosTotal / data.paid.length : 0, type: 'money' },
         { label: 'Sin cobrar', value: data.unpaid.length, type: 'int', tone: data.unpaid.length ? 'warn' : undefined },
         ...(data.refunds.length ? [{ label: 'Para devolver', value: data.refunds.reduce((t, r) => t + r.refund, 0), type: 'money' as const, tone: 'bad' as const }] : []),
       ],
@@ -164,10 +171,15 @@ export default function AgendaPaymentsScreen() {
           columns: [{ header: 'Fecha', type: 'date' as const }, { header: 'Paciente' }, { header: 'Concepto' }, { header: 'Medio de pago' }, { header: 'Importe', type: 'money' as const }],
           rows: data.packs.map((k) => [`${k.dateKey}T12:00:00`, k.patientName, k.concept, k.method, k.amount]),
         }] : []),
+        ...(data.sales.length ? [{
+          title: 'Gift cards y abonos',
+          columns: [{ header: 'Fecha', type: 'date' as const }, { header: 'Cliente' }, { header: 'Concepto' }, { header: 'Medio de pago' }, { header: 'Importe', type: 'money' as const }],
+          rows: data.sales.map((x) => [`${x.dateKey}T12:00:00`, x.name, x.concept, x.method, x.amount]),
+        }] : []),
         ...(data.unpaid.length ? [{
           title: 'Sin cobrar',
           columns: [{ header: 'Turno', type: 'datetime' as const }, { header: 'Cliente' }, { header: 'Servicio' }, { header: 'Profesional' }, { header: 'Falta cobrar', type: 'money' as const }],
-          rows: data.unpaid.map((b) => [at(b), b.customerName || '', b.serviceName || '', b.staffName || '', b.price ? Math.max(0, b.price - depositPaid(b)) : null]),
+          rows: data.unpaid.map((b) => [at(b), b.customerName || '', b.serviceName || '', b.staffName || '', b.price ? dueOf(b) : null]),
         }] : []),
         ...(data.refunds.length ? [{
           title: 'Para devolver',
@@ -201,7 +213,7 @@ export default function AgendaPaymentsScreen() {
       <section className="rounded-2xl bg-rose-600 text-white p-5">
         <p className="text-cuerpo font-medium text-white/80">Cobrado</p>
         <p className="text-[34px] font-bold tracking-tight tabular-nums leading-tight">{loading ? '…' : money(data.total)}</p>
-        <p className="text-cuerpo text-white/80">{data.paid.length} turno{data.paid.length === 1 ? '' : 's'} cobrado{data.paid.length === 1 ? '' : 's'}{data.paid.length ? ` · promedio ${money(Math.round(data.total / data.paid.length))}` : ''}</p>
+        <p className="text-cuerpo text-white/80">{data.paid.length} turno{data.paid.length === 1 ? '' : 's'} cobrado{data.paid.length === 1 ? '' : 's'}{data.paid.length ? ` · promedio ${money(Math.round(data.turnosTotal / data.paid.length))}` : ''}</p>
       </section>
 
       {period === 'day' && !loading && <button onClick={() => setClosing(true)} className="ag-press w-full sm:w-auto h-12 px-6 rounded-2xl bg-slate-900 text-white text-medio font-semibold">Cerrar el día</button>}
@@ -246,7 +258,7 @@ export default function AgendaPaymentsScreen() {
               <div key={b.id} className="flex items-center gap-3 py-2 text-cuerpo">
                 <span className="w-24 shrink-0 text-amber-800 tabular-nums">{period === 'day' ? hhmm(b.startMin) : `${dayLabel(b.dateKey, true)}`}</span>
                 <span className="flex-1 min-w-0 truncate text-amber-950 font-medium">{b.customerName} · {b.serviceName}</span>
-                {b.price ? <span className="shrink-0 tabular-nums text-amber-900">{money(Math.max(0, b.price - depositPaid(b)))}</span> : null}
+                {b.price ? <span className="shrink-0 tabular-nums text-amber-900">{money(dueOf(b))}</span> : null}
               </div>
             ))}
           </div>
@@ -283,6 +295,27 @@ export default function AgendaPaymentsScreen() {
                 <span className="text-right shrink-0">
                   <span className="block text-medio font-bold text-slate-900 tabular-nums">{money(k.amount)}</span>
                   <span className="block text-chico text-slate-500">{k.method}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {data.sales.length > 0 && (
+        <section className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+          <p className="px-4 pt-4 pb-2 text-medio font-bold text-slate-900">Gift cards y abonos</p>
+          <div className="divide-y divide-slate-100">
+            {data.sales.map((x) => (
+              <div key={x.id} className="flex items-center gap-3 px-4 py-3">
+                <span className="w-9 h-9 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center shrink-0"><Gift className="w-4 h-4" /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-medio font-semibold text-slate-900 truncate">{x.name}</span>
+                  <span className="block text-chico text-slate-500 truncate">{dayLabel(x.dateKey, true)} · {x.concept}</span>
+                </span>
+                <span className="text-right shrink-0">
+                  <span className="block text-medio font-bold text-slate-900 tabular-nums">{money(x.amount)}</span>
+                  <span className="block text-chico text-slate-500">{x.method}</span>
                 </span>
               </div>
             ))}

@@ -213,6 +213,8 @@ async function main() {
     publishAt: publishAt ? admin.firestore.Timestamp.fromMillis(publishAt) : null,
     status: decision.auto ? "approved" : "draft",
     ...(decision.auto ? { approvedBy: AUTOPILOT_BY, approvedAt: admin.firestore.FieldValue.serverTimestamp() } : {}),
+    // Reels y publicaciones salen también en Facebook y Threads (social.js, crossPost); las historias no
+    ...(type === "story" ? {} : { networks: { facebook: { status: "pending" }, threads: { status: "pending" } }, crossPending: true }),
     createdBy: "claude", createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
   const what = `(${type}, ${media.length} archivo${media.length === 1 ? "" : "s"})`;

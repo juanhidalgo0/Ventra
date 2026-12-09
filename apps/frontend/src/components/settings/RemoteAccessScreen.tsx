@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Smartphone, Laptop, Wifi, ShieldAlert, CheckCircle2, Copy, ExternalLink, QrCode, Download } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { copyWithToast } from '../../utils/copyText';
 import QRCode from 'qrcode';
 import api from '../../services/api';
 
@@ -77,8 +77,7 @@ export default function RemoteAccessScreen() {
   }, [remoteUrl, loading]);
 
   const handleCopyUrl = () => {
-    navigator.clipboard.writeText(remoteUrl);
-    toast.success('¡Enlace copiado al portapapeles!');
+    copyWithToast(remoteUrl, '¡Enlace copiado al portapapeles!');
   };
 
   return (

@@ -8,6 +8,9 @@ const db = admin.firestore();
 const ig = require(FN + "/instagram.js");
 ig.LIMITS.burstWaitMs = 250;
 ig.LIMITS.pollWaitMs = 10;
+// Los seguimientos no salen de noche: acá se prueba a cualquier hora
+Object.assign(ig.FOLLOW_UP, { fromHour: 0, toHour: 24 });
+const flow = ig.flow;
 
 const APP_SECRET = "meta-app-secret";
 const IG_ID = "17841400000000001";
@@ -45,9 +48,9 @@ global.fetch = async (input, opts = {}) => {
   calls.push({ method, p, body, params: Object.fromEntries(url.searchParams), token });
   const key = `${method} ${p}`;
   if (state.failNext[key]) { const e = state.failNext[key]; delete state.failNext[key]; return json({ error: e }, e.status || 400); }
-  // Instagram rechaza la tarjeta de Ventri (por ejemplo, no pudo bajar la imagen)
-  if (state.failCard && key === "POST me/messages" && body && body.message && body.message.attachment && body.message.attachment.payload.template_type === "generic") {
-    state.failCard = false; return json({ error: { message: "image_url not reachable", code: 100 } }, 400);
+  // Instagram rechaza las respuestas para tocar
+  if (state.failCard && key === "POST me/messages" && body.message.quick_replies) {
+    state.failCard = false; return json({ error: { message: "quick replies not allowed", code: 100 } }, 400);
   }
 
   if (p === "refresh_access_token") {
@@ -118,10 +121,9 @@ async function processId(id) {
 const thread = async (id) => (await db.collection("ventra_ig_threads").doc(id).get()).data() || {};
 // Mensajes del bot a esa conversación, sin la presentación de Ventri (esa se prueba aparte)
 const sentAll = (id) => calls.filter((c) => c.p === "me/messages" && c.body.recipient.id === id);
-// La presentación: la tarjeta de Ventri (imagen + quién es + botones) o, si falla, el texto
-const isCard = (c) => { const p = c.body.message.attachment && c.body.message.attachment.payload; return !!(p && p.template_type === "generic"); };
-const isIntro = (c) => isCard(c) || c.body.message.text === ig.VENTRI_DM || (c.body.message.attachment && c.body.message.attachment.payload && c.body.message.attachment.payload.text === ig.VENTRI_DM);
-const sentTo = (id) => sentAll(id).filter((c) => !isIntro(c));
+const textOf = (c) => c.body.message.text || ((c.body.message.attachment || {}).payload || {}).text || "";
+const isIntro = (c) => textOf(c).startsWith(ig.VENTRI_INTRO);
+const sentTo = (id) => sentAll(id);
 const adminUser = { email: "juanhidalgobass@gmail.com" };
 
 async function clear() {
@@ -156,8 +158,8 @@ async function clear() {
       && ig.withoutGreeting("Hola, gracias por pasarte.") === "Gracias por pasarte.", "saca el saludo del principio sin comerse el resto");
     ok(ig.SYSTEM.includes("Ventri") && ig.SYSTEM.includes("inteligencia artificial") && !ig.SYSTEM.includes("asistente automático"), "el prompt dice que es Ventri, una IA");
     ok(ig.SYSTEM.includes("sos la asistente") && ig.SYSTEM.includes("usá el femenino") && !/el asistente de Ventra/.test(ig.SYSTEM)
-      && [ig.VENTRI_DM, ig.VENTRI_COMMENT, ig.VENTRI_PRIVATE].every((m) => m && m.includes("la asistente")), "Ventri es mujer: se presenta y habla en femenino");
-    ok(ig.SYSTEM.includes("guía de venta por rubro") && ig.SYSTEM.includes("Función estrella: tu negocio en tu WhatsApp") && ig.SYSTEM.includes("Ventra por dentro") && ig.SYSTEM.includes("menos de 300 caracteres"), "el prompt trae la guía de venta, el bot de WhatsApp, la ayuda y respuestas cortas");
+      && [ig.VENTRI_INTRO, ig.VENTRI_COMMENT, ig.VENTRI_PRIVATE].every((m) => m && m.includes("IA")), "Ventri es mujer: se presenta y habla en femenino");
+    ok(ig.SYSTEM.includes("guía de venta por rubro") && ig.SYSTEM.includes("Función estrella: tu negocio en tu WhatsApp") && ig.SYSTEM.includes("Ventra por dentro") && ig.SYSTEM.includes("menos de 200 caracteres"), "el prompt trae la guía de venta, el bot de WhatsApp, la ayuda y respuestas cortas");
     const fu = ig.funnelFor([
       { messages: [{ by: "user" }, { by: "bot", text: "Mirá [botón: Probar demo gratis]" }], lead: { intent: "listo_para_comprar" } },
       { messages: [{ by: "user" }, { by: "bot", text: "Hola" }], lead: { intent: "interesado" }, needsHumanWhy: "Posible venta" },
@@ -241,12 +243,9 @@ async function clear() {
     ok(s[0] && !s[0].body.message.text.includes("**"), "la respuesta sale sin markdown", s[0] && s[0].body.message.text);
     ok(s[0] && s[0].token.startsWith("IGAAtoken2"), "usa el token guardado");
     const all2 = sentAll("u2");
-    ok(all2.length === 2 && !isIntro(all2[0]) && isCard(all2[1]) && !all2[0].body.message.text.startsWith("Hola"), "la primera vez va la respuesta y después la tarjeta de Ventri (2 mensajes), sin repetir el saludo", all2.map((c) => c.body.message.text || "[tarjeta]"));
-    const card = all2[1].body.message.attachment.payload.elements[0];
-    ok(card.image_url === ig.VENTRI_CARD.image && card.title.includes("Ventri") && card.title.includes("IA") && card.title.length <= 80 && card.subtitle.length <= 80 && card.buttons.length >= 1, "la tarjeta tiene la imagen de Ventri, dice que es una IA y lleva botones", card);
-    ok(!all2[0].body.message.attachment, "la respuesta del primer contacto va sola (los botones quedan en la tarjeta)");
+    ok(all2.length === 1 && isIntro(all2[0]) && !/hola/i.test(textOf(all2[0])), "la primera vez va un solo mensaje, con la presentación en una línea y sin saludo repetido", all2.map(textOf));
     const t2 = await thread("u2");
-    ok(t2.ventriAt && t2.messages[2].by === "bot" && t2.messages[2].text === ig.VENTRI_DM && t2.botMids.length === 2, "la presentación queda en la charla y su id como del bot", t2);
+    ok(t2.ventriAt && t2.messages.length === 2 && t2.botMids.length === 1, "queda anotada la presentación", t2);
     const ai = state.aiCalls[state.aiCalls.length - 1];
     ok(ai.model === "claude-haiku-5-5" && ai.output_config.effort === "low" && ai.output_config.format.type === "json_schema" && !("fallbacks" in ai), "pide a Haiku 5.5 con salida estructurada y esfuerzo bajo");
     ok(ai.system[0].cache_control && ai.messages[ai.messages.length - 1].content.startsWith("[canal: dm]"), "base cacheada y canal indicado");
@@ -264,9 +263,7 @@ async function clear() {
     await deliver(echoEvent("u2", "mid.bot.race", s[0].body.message.text));
     it = await processId(inboxId("mid.bot.race"));
     ok(it.status === "bot-echo", "eco adelantado reconocido por el texto", it);
-    await deliver(echoEvent("u2", "mid.intro.echo", ig.VENTRI_DM));
-    it = await processId(inboxId("mid.intro.echo"));
-    ok(it.status === "bot-echo" && !(await thread("u2")).pausedUntil, "el eco de la presentación no pausa el bot", it);
+    ok(!(await thread("u2")).pausedUntil, "los ecos no pausan el bot");
     await deliver(dmEvent("u2", "mid.2b", "y para kiosco?"));
     state.aiQueue.push({ action: "reply", text: "¡Hola! Para kiosco va Full.", topic: "precio", rubro: "kiosco", intent: "interesado" });
     it = await processId(inboxId("mid.2b"));
@@ -339,20 +336,69 @@ async function clear() {
     it = await processId(inboxId("mid.4"));
     t = await thread("u4");
     ok(it.status === "handoff" && t.needsHuman && t.pausedUntil.toMillis() > Date.now() + 23 * 3600e3 && sentTo("u4").length === 1, "derivación: avisa, marca y pausa 24 h", t);
-    ok(sentTo("u4")[0].body.message.text === "Perdón por eso, una persona del equipo te responde por acá.", "si la IA ya avisó que pasa al equipo, no se agrega el aviso fijo", sentTo("u4")[0].body.message.text);
+    ok(sentTo("u4")[0].body.message.text === ig.VENTRI_INTRO + "\n\nPerdón por eso, una persona del equipo te responde por acá.", "si la IA ya avisó que pasa al equipo, no se agrega el aviso fijo", sentTo("u4")[0].body.message.text);
     await deliver(dmEvent("u4b", "mid.4b", "quiero hacer un canje"));
     state.aiQueue.push({ action: "handoff", text: "¡Qué bueno que nos escribas!", topic: "canje", rubro: "", intent: "ninguna" });
     await processId(inboxId("mid.4b"));
-    ok(sentTo("u4b")[0].body.message.text === "¡Qué bueno que nos escribas!\n\n" + ig.HANDOFF_NOTICE, "derivación sin aviso: se agrega que pasa al equipo", sentTo("u4b")[0].body.message.text);
+    ok(sentTo("u4b")[0].body.message.text === ig.VENTRI_INTRO + "\n\n¡Qué bueno que nos escribas!\n\n" + ig.HANDOFF_NOTICE, "derivación sin aviso: se agrega que pasa al equipo", sentTo("u4b")[0].body.message.text);
 
-    // Si Instagram rechaza la tarjeta: la presentación va en texto con los botones (el aviso de IA no se pierde)
+    // Respuestas para tocar
+    await cfgRef.set({ videos: { caja: "https://x/caja.mp4" } }, { merge: true });
+    const tapEvent = (from, mid, text, payload) => dmEvent(from, mid, text, { quick_reply: { payload } });
+    const abOf = async () => { const ab = (await getCfg()).ab || {}; return { n: ((ab.A || {}).n || 0) + ((ab.B || {}).n || 0), r: ((ab.A || {}).r || 0) + ((ab.B || {}).r || 0) }; };
+    const idA = Array.from({ length: 40 }, (_, i) => "qa" + i).find((x) => flow.variantFor(x, null) === "A");
+    const idB = Array.from({ length: 40 }, (_, i) => "qb" + i).find((x) => flow.variantFor(x, null) === "B");
+    const ab0 = await abOf();
+    const first = { action: "reply", text: "Sale $24.900 por mes. ¿Qué negocio tenés?", opciones: "ninguna", botones: [], topic: "precio", rubro: "", intent: "consulta" };
+    await deliver(dmEvent(idA, "mid.qa1", "¿Cuánto cuesta?"));
+    state.aiQueue.push(first);
+    await processId(inboxId("mid.qa1"));
+    let m = sentAll(idA)[0].body.message;
+    ok(sentAll(idA).length === 1 && m.quick_replies.map((x) => x.title).join() === flow.RUBROS.join() && m.quick_replies.every((x) => x.title.length <= 20), "primer mensaje A: un solo mensaje con los rubros para tocar", m);
+    ok(state.aiCalls.slice(-1)[0].messages.slice(-1)[0].content.includes("[primer mensaje"), "se le avisa a la IA que es el primer mensaje");
+    await deliver(dmEvent(idB, "mid.qb1", "¿Cuánto cuesta?"));
+    state.aiQueue.push({ ...first, text: "Sale $24.900. ¿Qué te complica más?" });
+    await processId(inboxId("mid.qb1"));
+    ok(sentAll(idB)[0].body.message.quick_replies[0].payload === "problema", "primer mensaje B: los problemas para tocar");
+    ok((await abOf()).n === ab0.n + 2, "cuenta los dos primeros mensajes");
+    // Toca "Almacén"
+    await deliver(tapEvent(idA, "mid.qa2", "Almacén", "rubro:almacén"));
+    state.aiQueue.push({ ...first, text: "¡Buenísimo! ¿Qué te complica más?", opciones: "problema" });
+    it = await processId(inboxId("mid.qa2"));
+    m = sentAll(idA).slice(-1)[0].body.message;
+    ok(it.status === "replied" && (await thread(idA)).lead.rubro === "almacén" && m.quick_replies[0].title === "Cambiar precios", "toca el rubro: queda guardado y sigue con los problemas de ese rubro", m);
+    ok((await abOf()).r === ab0.r + 1, "cuenta que contestó, una vez");
+    // Toca "Sí, mostrame" de un mensaje viejo: la demo, sin video (aunque quede uno configurado) y sin gastar IA
+    const aiN = state.aiCalls.length;
+    await deliver(tapEvent(idA, "mid.qa3", "Sí, mostrame", "mostrar"));
+    it = await processId(inboxId("mid.qa3"));
+    const shown = sentAll(idA).slice(-2).map((c) => c.body.message.attachment).filter(Boolean);
+    ok(it.status === "replied" && state.aiCalls.length === aiN && shown.length === 1 && shown[0].type === "template" && shown[0].payload.buttons.length === 2, "Sí, mostrame de antes: la demo, sin video", shown);
+    ok((await abOf()).r === ab0.r + 1, "la segunda respuesta no vuelve a contar");
+    await deliver(tapEvent(idB, "mid.qb1b", "Otra pregunta", "pregunta"));
+    it = await processId(inboxId("mid.qb1b"));
+    ok(it.reply === flow.ASK_TEXT, "Otra pregunta: lo invita a preguntar", it);
+    // Toca "Ahora no"
+    await deliver(tapEvent(idB, "mid.qb2", "Ahora no", "no"));
+    it = await processId(inboxId("mid.qb2"));
+    ok(it.reply === flow.NO_TEXT && (await thread(idB)).noFollowUntil.toMillis() > Date.now() + 29 * 864e5, "Ahora no: se despide y no insiste por un mes", it);
+    // Instagram no acepta las respuestas para tocar
     state.failCard = true;
     await deliver(dmEvent("u4c", "mid.4c", "hola"));
-    state.aiQueue.push({ action: "reply", text: "Contame qué negocio tenés.", botones: ["demo"], topic: "info", rubro: "", intent: "consulta" });
+    state.aiQueue.push(first);
     await processId(inboxId("mid.4c"));
-    const fbIntro = sentAll("u4c");
-    ok(fbIntro.length === 3 && isCard(fbIntro[1]) && fbIntro[2].body.message.attachment.payload.text === ig.VENTRI_DM && fbIntro[2].body.message.attachment.payload.buttons.length === 1 && (await thread("u4c")).ventriAt,
-      "tarjeta rechazada: va la presentación en texto con los botones", fbIntro.map((c) => c.body.message));
+    const fb = sentAll("u4c");
+    ok(fb.length === 2 && !fb[1].body.message.quick_replies && isIntro(fb[1]), "si Instagram las rechaza, va el texto solo", fb.map((c) => c.body.message));
+    // Con link no van, ni en una queja
+    ok(flow.pickSet({ action: "reply", text: "¿?", opciones: "rubro", botones: ["demo"] }) === "ninguna" && flow.pickSet({ action: "reply", text: "¿?", opciones: "rubro", intent: "soporte" }) === "ninguna"
+      && flow.pickSet({ action: "reply", text: "Listo.", opciones: "rubro" }) === "ninguna" && flow.pickSet({ action: "handoff", text: "¿?", opciones: "rubro" }) === "ninguna", "sin respuestas para tocar si hay link, queja, derivación o no hay pregunta");
+    ok(flow.pickSet({ action: "reply", text: "Sale $24.900. ¿Qué tipo de negocio tenés?", opciones: "problema", variant: "B" }) === "rubro"
+      && flow.pickSet({ action: "reply", text: "Dale. ¿Qué es lo que más te complica hoy?", opciones: "rubro", variant: "A" }) === "problema", "los botones contestan la pregunta que hace el texto");
+    ok(!flow.linkOnFirst("¿Cuánto cuesta?", "consulta") && !flow.linkOnFirst("¿Puedo probarlo gratis?", "interesado") && flow.linkOnFirst("pasame el link", "consulta") && flow.linkOnFirst("hola", "listo_para_comprar")
+      && flow.PROMISES_BUTTON.test("Ya la tenés abajo.") && !flow.PROMISES_BUTTON.test("¿Qué negocio tenés?"), "primer mensaje: link solo si lo pide; promesa de botón");
+    ok(flow.variantFor("z", { A: { n: 60, r: 30 }, B: { n: 60, r: 10 } }) === "A" && flow.variantFor("z", { A: { n: 60, r: 10 }, B: { n: 60, r: 30 } }) === "B", "con 60 de cada uno queda el que más contestan");
+    ok(Object.values(flow.PROBLEMAS).flat().every((x) => x.length <= 20), "ningún botón se corta");
+    ok(flow.kindOf("barbería") === "turnos" && flow.kindOf("kiosco") === "caja" && flow.kindOf("ropa") === "ropa" && flow.kindOf("comida") === "comida", "grupos de rubros");
 
     // Quiere comprar: sigue atendiendo pero queda marcado (conversación ya presentada: botones en la respuesta)
     await db.collection("ventra_ig_threads").doc("u5").set({ ventriAt: admin.firestore.Timestamp.now() });
@@ -364,7 +410,7 @@ async function clear() {
     ok(it.status === "replied" && t.needsHuman && t.needsHumanWhy === "Posible venta" && !t.pausedUntil, "posible venta: avisa sin pausar", t);
     const tpl = sentTo("u5").slice(-1)[0].body.message.attachment;
     ok(tpl && tpl.type === "template" && tpl.payload.template_type === "button" && tpl.payload.text === "Entrá con el botón de abajo y tocá el plan." && tpl.payload.buttons.length === 2
-      && tpl.payload.buttons[0].url === "https://ventra.store/sistema-de-ventas?utm_source=instagram&utm_medium=dm&utm_campaign=bot" && tpl.payload.buttons[1].title === "Probar demo gratis"
+      && tpl.payload.buttons[0].url.startsWith("https://ventra.store/sistema-de-ventas?utm_source=instagram&utm_medium=dm&utm_campaign=bot&ig=") && tpl.payload.buttons[1].title === "Probar demo gratis"
       && tpl.payload.buttons.every((b) => b.type === "web_url" && b.title.length <= 20), "manda botones tocables (máx. 2, sin repetidos ni inventados, con UTM)", tpl);
     ok(t.messages.slice(-1)[0].text.includes("[botón: Ver Ventra Full, Probar demo gratis]") && it.buttons.length === 2, "la historia recuerda qué botón se mandó", t.messages.slice(-1)[0]);
     // El eco de un mensaje con botones es siempre del bot (no pausa aunque llegue antes de guardarse)
@@ -394,7 +440,7 @@ async function clear() {
     await deliver(dmEvent("u7", "mid.7", "algo raro"));
     state.aiQueue.push({ __raw: "no es json" });
     it = await processId(inboxId("mid.7"));
-    ok(it.status === "handoff" && (await thread("u7")).needsHuman && sentTo("u7").length === 1 && sentTo("u7")[0].body.message.text === ig.HANDOFF_NOTICE, "respuesta inválida de la IA: avisa que pasa al equipo y queda para el dueño", sentTo("u7").map((c) => c.body.message));
+    ok(it.status === "handoff" && (await thread("u7")).needsHuman && sentTo("u7").length === 1 && sentTo("u7")[0].body.message.text === ig.VENTRI_INTRO + "\n\n" + ig.HANDOFF_NOTICE, "respuesta inválida de la IA: avisa que pasa al equipo y queda para el dueño", sentTo("u7").map((c) => c.body.message));
     await deliver(dmEvent("u8", "mid.8", "hola"));
     state.aiQueue.push({ __throw: true }, { __throw: true }, { __throw: true }, { __throw: true }); // 1 intento + 3 reintentos
     it = await processId(inboxId("mid.8"));
@@ -774,38 +820,46 @@ async function clear() {
       messages: [{ by: "user", text: "¿Cuánto cuesta?", at: T.fromMillis(now - agoH * H) }, { by: "bot", text: "Full $24.900", at: T.fromMillis(now - agoH * H + 10e3) }],
       ...extra,
     });
-    ok(ig.followUpDue(base(21), now), "a las 21 h sin respuesta toca el segundo mensaje");
-    ok(!ig.followUpDue(base(10), now) && !ig.followUpDue(base(23.5), now), "antes de las 20 h o pasadas las 23 h, no");
-    ok(!ig.followUpDue(base(21, { lead: { intent: "ninguna" } }), now), "sin interés, no");
+    ok(flow.followUpDue(base(21), now), "a las 21 h sin respuesta toca el segundo mensaje");
+    ok(flow.followUpDue(base(21), now) === 2 && flow.followUpDue(base(3), now) === 0, "a las 3 h ya no ofrece mostrar nada");
+    ok(!flow.followUpDue(base(1), now) && !flow.followUpDue(base(18), now) && !flow.followUpDue(base(23.5), now), "antes de las 20 h o pasadas las 23 h, no");
+    ok(!flow.followUpDue(base(21, { noFollowUntil: T.fromMillis(now + 864e5) }), now), "si tocó Ahora no, no");
+    Object.assign(flow.FOLLOW_UP, { fromHour: 9, toHour: 22 });
+    const night = Date.parse("2026-12-08T05:00:00Z"), noon = Date.parse("2026-12-08T15:00:00Z");
+    const at = (n) => { const b = base(21), d = n - now; b.lastInboundAt = T.fromMillis(now - 21 * H + d); b.messages.forEach((x) => { x.at = T.fromMillis(x.at.toMillis() + d); }); return flow.followUpDue(b, n); };
+    ok(at(night) === 0 && at(noon) === 2, "de noche no molesta", [at(night), at(noon)]);
+    Object.assign(flow.FOLLOW_UP, { fromHour: 0, toHour: 24 });
+    ok(!flow.followUpDue(base(21, { lead: { intent: "ninguna" } }), now), "sin interés, no");
     const human = base(21);
     human.messages.push({ by: "human", text: "Hola!", at: T.fromMillis(now - 20.5 * H) });
-    ok(!ig.followUpDue(human, now), "si contestó el dueño a mano, no");
+    ok(!flow.followUpDue(human, now), "si contestó el dueño a mano, no");
     const back2 = base(21);
     back2.messages.push({ by: "user", text: "gracias", at: T.fromMillis(now - 20.8 * H) });
-    ok(!ig.followUpDue(back2, now), "si la persona fue la última en hablar, no");
-    ok(!ig.followUpDue(base(21, { followUpAt: T.fromMillis(now - 2 * 864e5) }), now), "uno por semana como mucho");
-    ok(!ig.followUpDue(base(21, { leadPhone: "2211234567" }), now), "si ya dejó su WhatsApp, no");
-    ok(!ig.followUpDue(base(21, { needsHuman: true, needsHumanWhy: "Mandó un adjunto" }), now)
-      && ig.followUpDue(base(21, { needsHuman: true, needsHumanWhy: "Posible venta" }), now), "esperando a una persona no; posible venta sí");
-    ok(/productos sin costo/.test(ig.followUpText({ lead: { rubro: "almacén" } })) && /agenda/.test(ig.followUpText({ lead: { rubro: "barbería" } })), "el texto cambia según el rubro");
+    ok(!flow.followUpDue(back2, now), "si la persona fue la última en hablar, no");
+    ok(!flow.followUpDue(base(21, { followUpAt: T.fromMillis(now - 2 * 864e5) }), now), "uno por semana como mucho");
+    ok(!flow.followUpDue(base(21, { leadPhone: "2211234567" }), now), "si ya dejó su WhatsApp, no");
+    ok(!flow.followUpDue(base(21, { needsHuman: true, needsHumanWhy: "Mandó un adjunto" }), now)
+      && flow.followUpDue(base(21, { needsHuman: true, needsHumanWhy: "Posible venta" }), now), "esperando a una persona no; posible venta sí");
+    ok(/productos sin costo/.test(flow.followUpText({ lead: { rubro: "almacén" } }, 2)) && /agenda/.test(flow.followUpText({ lead: { rubro: "barbería" } }, 2)), "el texto cambia según el rubro");
     ok(ig.phoneIn("mi cel es 221 555-1234") === "2215551234" && !ig.phoneIn("sale $24.900?") && !ig.phoneIn("7790895000997") && !ig.phoneIn("tengo 5.500 productos"), "reconoce teléfonos y no precios ni códigos");
 
     // De punta a punta con tick
     await ig.adminAction(db, { action: "bots", dm: true, comments: false }, adminUser);
     const threads = db.collection("ventra_ig_threads");
     await threads.doc("9001").set(base(21));
-    await threads.doc("9002").set(base(5));
+    await threads.doc("9002").set(base(1));
+    await threads.doc("9003").set(base(3));
     const before = calls.length;
     let r = await ig.tick(db);
     const fu = calls.slice(before).filter((c) => c.p === "me/messages");
-    ok(r.followUps === "1 seguimiento(s)" && fu.length === 1 && fu[0].body.recipient.id === "9001", "tick manda uno solo, al que le toca", { r: r.followUps, n: fu.length });
+    ok(r.followUps === "1 seguimiento(s)" && fu.length === 1 && fu[0].body.recipient.id === "9001", "tick manda el que le toca a cada uno", { r: r.followUps, n: fu.length });
     const btns = fu[0] && fu[0].body.message.attachment.payload.buttons;
     ok(btns && btns[0].url.startsWith("https://wa.me/") && btns[1].url.includes("/empezar?utm_source=instagram&utm_medium=seguimiento"), "con los botones de WhatsApp y Empezar", btns);
     const t1 = await thread("9001");
-    ok(t1.followUpAt && t1.followUps === 1 && t1.messages.slice(-1)[0].followUp === true, "queda anotado en la charla", t1);
+    ok(t1.followUpAt && t1.followUps === 1 && t1.messages.slice(-1)[0].followUp === 2, "queda anotado en la charla", t1);
     r = await ig.tick(db);
     ok(r.followUps === "0 seguimiento(s)", "la vuelta siguiente no lo repite", r.followUps);
-    await deliver(echoEvent("9001", "mid.fu.echo", ig.followUpText(t1)));
+    await deliver(echoEvent("9001", "mid.fu.echo", flow.followUpText(t1, 2)));
     const e = await processId(inboxId("mid.fu.echo"));
     ok(e.status === "bot-echo" && !(await thread("9001")).pausedUntil, "su eco no se toma como respuesta a mano", e.status);
     await cfgRef.set({ followUp: false }, { merge: true });
@@ -832,6 +886,159 @@ async function clear() {
     ok(alerts.length === 2, "una consulta común no avisa");
     const ho = (await ig.overview(db, { aiReady: true })).handoffs.find((h) => h.thread === "9101");
     ok(ho && ho.why === "Dejó su WhatsApp: 2215551234" && ho.phone === "2215551234", "el panel muestra el número en Para atender", ho);
+  }
+
+  console.log("\nAviso de bot desconectado");
+  {
+    const cfgRef = db.doc("ventra_private/instagram");
+    const dead = { message: "Error validating access token", code: 190, status: 401 };
+    const alerts = [];
+    let arrives = true;
+    const notify = async (m) => { alerts.push(m); return arrives ? { push: 1, mail: "enviado" } : { push: 0, mail: "sin clave de Resend" }; };
+    const round = (me) => { state.failNext[`GET ${IG_ID}/media`] = { ...dead }; if (me) state.failNext["GET me"] = { ...me }; return ig.tick(db, { notify }); };
+    await cfgRef.set({ bots: { dm: true, comments: true }, expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 50 * 864e5), insightsAt: admin.firestore.Timestamp.now() }, { merge: true });
+    ok((await round(null)).connection === "ok" && !alerts.length, "un error suelto con el token sano no avisa");
+    ok((await round({ message: "caída", code: 2, status: 500 })).connection === "sin confirmar" && !alerts.length, "una caída pasajera de Instagram no avisa");
+    arrives = false;
+    ok((await round(dead)).connection === "caído, sin avisar" && alerts.length === 1, "si el aviso no llega, queda pendiente");
+    arrives = true;
+    ok((await round(dead)).connection === "avisado" && alerts.length === 2, "reintenta y avisa");
+    ok((await round(dead)).connection === "caído" && alerts.length === 2, "no repite a los 5 minutos");
+    await cfgRef.set({ downAlertAt: admin.firestore.Timestamp.fromMillis(Date.now() - 25 * 3600e3) }, { merge: true });
+    await round(dead);
+    ok(alerts.length === 3 && /sigue/.test(alerts[2].title), "al otro día lo recuerda", alerts[2]);
+    const r = await ig.tick(db, { notify });
+    const c = (await cfgRef.get()).data();
+    ok(r.connection === "ok" && !c.downAt && !c.downAlertAt, "al reconectar se limpia", r);
+    await cfgRef.set({ bots: { dm: true, comments: false } }, { merge: true });
+    state.failNext["GET me"] = { ...dead };
+    await ig.tick(db, { notify });
+    ok(alerts.length === 4, "con los comentarios apagados también se entera", alerts.length);
+  }
+
+  console.log("Audios, fotos, demo con su nombre, el que vuelve, altas y resumen");
+  {
+    const { media } = ig;
+    const T = admin.firestore.Timestamp;
+    const digest = require(FN + "/ig-digest.js");
+    const CDN = "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=1";
+    await cfgRef.set({ token: "IGTOKEN" + "x".repeat(60), bots: { dm: true, comments: true } }, { merge: true });
+    const att = (type, url = CDN) => ({ attachments: [{ type, payload: { url } }] });
+    const origListen = media.listen, origLook = media.look;
+    const answer = { action: "reply", text: "Sí, sirve. ¿Qué te complica más?", opciones: "problema", botones: [], topic: "balanza", rubro: "carnicería", negocio: "", intent: "consulta" };
+
+    // Audio
+    media.listen = async () => ({ text: "tengo una carnicería, me sirve?", cost: 0.001 });
+    await deliver(dmEvent("au1", "mid.au1", undefined, att("audio")));
+    ok((await db.collection("ventra_ig_inbox").doc(inboxId("mid.au1")).get()).data().media.length === 1, "el webhook guarda el link del audio");
+    state.aiQueue.push(answer);
+    let it = await processId(inboxId("mid.au1"));
+    ok(it.status === "replied" && !it.media && state.aiCalls.slice(-1)[0].messages.slice(-1)[0].content.includes("(audio) tengo una carnicería"), "un audio se escucha y se contesta, y el link se borra", it);
+    media.listen = async () => null;
+    await deliver(dmEvent("au2", "mid.au2", undefined, att("audio")));
+    it = await processId(inboxId("mid.au2"));
+    ok(it.status === "human-needed" && textOf(sentAll("au2")[0]).includes(media.CANT_HEAR) && (await thread("au2")).needsHuman, "si no se entiende, pide que lo escriba y avisa", it);
+    await db.collection("ventra_ig_threads").doc("au3").set({ pausedUntil: T.fromMillis(Date.now() + 864e5) });
+    let heard = 0; media.listen = async () => { heard++; return null; };
+    await deliver(dmEvent("au3", "mid.au3", undefined, att("audio")));
+    await processId(inboxId("mid.au3"));
+    ok(heard === 0 && sentAll("au3").length === 0, "con el bot en pausa no se escucha ni se contesta");
+    await deliver(dmEvent("au4", "mid.au4", undefined, att("audio", "https://malo.com/x")));
+    ok(!(await db.collection("ventra_ig_inbox").doc(inboxId("mid.au4")).get()).data().media.length, "solo se bajan archivos de Meta");
+    ok(media.metaUrl("https://scontent.cdninstagram.com/a") && !media.metaUrl("https://fbsbx.com.malo.com/a") && !media.metaUrl("http://lookaside.fbsbx.com/a"), "direcciones de Meta");
+
+    // Boleta
+    const boleta = { tipo: "boleta", legible: "si", productos: 14, proveedor: "Distribuidora Sur", precios: "finales", ejemplos: [{ nombre: "Aceite de girasol 900 ml", cantidad: 2, unidades: 12, total: 54857 }] };
+    media.look = async () => ({ read: boleta, usage: { input_tokens: 1000, output_tokens: 100 } });
+    const ai0 = state.aiCalls.length;
+    await deliver(dmEvent("fo1", "mid.fo1", undefined, att("image")));
+    it = await processId(inboxId("mid.fo1"));
+    const msg = sentAll("fo1")[0].body.message;
+    ok(it.status === "replied" && state.aiCalls.length === ai0 && /14 productos/.test(JSON.stringify(msg)) && JSON.stringify(msg).includes("$2.286") && JSON.stringify(msg).includes("$3.200") && msg.attachment.payload.buttons.length === 2 && isIntro(sentAll("fo1")[0]), "lee la boleta y dice a cuánto venderlo", msg);
+    ok(!(await thread("fo1")).needsHuman && (await thread("fo1")).lead.intent === "interesado", "queda como interesado, sin esperar a una persona");
+    await deliver(dmEvent("fo1", "mid.fo1b", undefined, att("image")));
+    ok((await processId(inboxId("mid.fo1b"))).status === "merged" && sentAll("fo1").length === 1, "dos fotos juntas se contestan una vez");
+    media.look = async () => ({ read: { ...boleta, tipo: "otra", productos: 0, ejemplos: [] }, usage: {} });
+    await deliver(dmEvent("fo2", "mid.fo2", undefined, att("image")));
+    ok((await processId(inboxId("mid.fo2"))).status === "human-needed" && !sentAll("fo2").length, "otra foto la ve una persona, como antes");
+    media.look = async () => { throw new Error("boom"); };
+    await deliver(dmEvent("fo3", "mid.fo3", undefined, att("image")));
+    ok((await processId(inboxId("mid.fo3"))).status === "human-needed", "si falla la lectura, la ve una persona");
+    await db.collection("ventra_ig_threads").doc("fo4").set({ photoDay: new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }), photoCount: 3 });
+    await deliver(dmEvent("fo4", "mid.fo4", undefined, att("image")));
+    ok((await processId(inboxId("mid.fo4"))).status === "human-needed", "hasta 3 fotos por día y persona");
+    ok(media.example({ ...boleta, precios: "no se sabe" }) === null && media.example({ ...boleta, ejemplos: [{ nombre: "x", cantidad: 0, unidades: 1, total: 5 }] }) === null, "sin una cuenta segura no da ejemplo");
+    ok(Math.round(media.example({ ...boleta, precios: "sin iva" }).costo) === 2766 && media.photoReply({ ...boleta, legible: "no" }).ok === false && /lista/.test(media.photoReply({ ...boleta, tipo: "lista" }).text), "IVA aparte, foto movida y lista de precios");
+    media.listen = origListen; media.look = origLook;
+
+    // Demo con su nombre
+    await deliver(dmEvent("de1", "mid.de1", "Se llama Almacén Doña Rosa"));
+    state.aiQueue.push({ action: "reply", text: "", dm: "", opciones: "ninguna", botones: ["midemo", "demo"], topic: "demo", rubro: "almacén", negocio: "Almacén Doña Rosa", intent: "interesado" });
+    await processId(inboxId("mid.de1"));
+    const b = sentAll("de1")[0].body.message.attachment.payload;
+    const u = new URL(b.buttons[0].url);
+    ok(b.buttons.length === 1 && b.buttons[0].title === "Abrir mi demo" && u.host === "app.ventra.store" && u.searchParams.get("negocio") === "Almacén Doña Rosa" && u.searchParams.get("perfil") === "KIOSKO" && /Doña Rosa/.test(b.text), "botón con la demo de su negocio (aunque la IA no escriba texto)", b);
+    ok((await thread("de1")).lead.negocio === "Almacén Doña Rosa", "el nombre queda guardado");
+    ok(ig.buttonsFor(["midemo"], "dm")[0].url.startsWith("https://ventra.store/") && new URL(flow.demoUrl({ negocio: "X", rubro: "barbería" })).searchParams.get("agenda") === "barberia" && !flow.cleanName("ver www.x.com") && !flow.demoUrl({ rubro: "kiosco" }), "sin nombre es la demo común; con turnos, la agenda de su rubro");
+    await deliver(dmEvent("de2", "mid.de2", "hola"));
+    state.aiQueue.push({ action: "reply", text: "", dm: "Contame qué negocio tenés?", opciones: "rubro", botones: [], topic: "", rubro: "", intent: "consulta" });
+    await processId(inboxId("mid.de2"));
+    ok(sentAll("de2").length === 1 && textOf(sentAll("de2")[0]).includes("Contame"), "si la IA escribe en el campo equivocado, igual se manda");
+    await deliver(dmEvent("de3", "mid.de3", "lo quiero ya"));
+    state.aiQueue.push({ ...answer, intent: "listo_para_comprar" });
+    await processId(inboxId("mid.de3"));
+    ok(/\/empezar\?.*&ig=[a-f0-9]{16}$/.test(sentAll("de3")[0].body.message.attachment.payload.buttons[0].url), "el que quiere comprar siempre recibe el botón, con el código de la charla");
+
+    // El que vuelve
+    await db.collection("ventra_ig_threads").doc("vu1").set({ name: "sabrina lopez", profileAt: T.now(), ventriAt: T.fromMillis(1), lastInboundAt: T.fromMillis(Date.now() - 6 * 864e5), lead: { rubro: "almacén", intent: "interesado", topics: ["precio"] }, messages: [{ by: "bot", text: "Probala [botón: Probar demo gratis]", at: T.fromMillis(Date.now() - 6 * 864e5) }] });
+    await deliver(dmEvent("vu1", "mid.vu1", "hola"));
+    state.aiQueue.push(answer);
+    await processId(inboxId("mid.vu1"));
+    const back = state.aiCalls.slice(-1)[0].messages.slice(-1)[0].content;
+    ok(back.includes("después de 6 días") && back.includes("Sabrina") && back.includes("demo"), "al que vuelve se lo reconoce", back);
+    ok(!flow.backNote({ messages: [] }) && flow.firstName("💅 Uñas") === "" && flow.firstName("MARTA") === "Marta", "sin datos no se inventa el nombre");
+
+    // Alta sin terminar
+    const code = (await thread("de3")).code;
+    ok(await ig.signupStep(db, code, "signup_google") && !(await ig.signupStep(db, "0123456789abcdef", "signup_google")) && !(await ig.signupStep(db, code, "view_home")), "la página avisa hasta dónde llegó");
+    await ig.signupStep(db, code, "view_empezar");
+    ok((await thread("de3")).signup.step === 3, "se guarda el paso más lejano");
+    const d3 = db.collection("ventra_ig_threads").doc("de3");
+    const H = 3600e3;
+    const st = { signup: { step: 3, at: T.fromMillis(Date.now() - H) }, lastInboundAt: T.fromMillis(Date.now() - 2 * H), lastBotAt: T.fromMillis(Date.now() - 2 * H) };
+    ok(flow.signupDue(st) && !flow.signupDue({ ...st, signup: { ...st.signup, done: true } }) && !flow.signupDue({ ...st, signupAskedAt: T.now() }) && !flow.signupDue({ ...st, lastInboundAt: T.fromMillis(Date.now() - 23.5 * H) })
+      && !flow.signupDue({ ...st, signup: { step: 3, at: T.fromMillis(Date.now() - 10 * 60e3) } }) && !flow.signupDue({ ...st, pausedUntil: T.fromMillis(Date.now() + H) }), "se pregunta a los 40 minutos, una vez, dentro de las 24 h y sin molestar");
+    await db.collection("ventra_ig_threads").doc("77001").set({ ...st, code: "aaaaaaaaaaaaaaaa", messages: [] });
+    await ig.followUps(db, await getCfg());
+    const asked = sentAll("77001");
+    ok(asked.length === 1 && /Google/.test(asked[0].body.message.text) && asked[0].body.message.quick_replies.length === 4 && asked[0].body.message.quick_replies.every((q) => q.title.length <= 20), "le pregunta dónde se trabó", asked.map((x) => x.body.message));
+    await ig.followUps(db, await getCfg());
+    ok(sentAll("77001").length === 1, "no lo repite");
+    await deliver(dmEvent("77001", "mid.alta", "Ya la creé", { quick_reply: { payload: "alta:ok" } }));
+    ok((await processId(inboxId("mid.alta"))).reply === flow.SIGNUP_OK_TEXT, "Ya la creé: lo felicita");
+    await ig.signupDone(db, code);
+    ok((await d3.get()).data().signup.done && !(await ig.signupStep(db, code, "signup_pago")), "al terminar el alta no se pregunta más");
+
+    // Resumen de la mañana
+    for (const c of ["ventra_ig_threads", "ventra_wa_owners"]) { const s = await db.collection(c).get(); await Promise.all(s.docs.map((d) => d.ref.delete())); }
+    const put = (id, x) => db.collection("ventra_ig_threads").doc(id).set({ lastInboundAt: T.fromMillis(Date.now() - 5 * H), messages: [{ by: "user", text: "me interesa", at: T.now() }], ...x });
+    await put("r1", { username: "rosa", leadPhone: "2211234567", lead: { intent: "interesado", rubro: "almacén", negocio: "Doña Rosa" } });
+    await put("r2", { username: "tano", lead: { intent: "interesado", rubro: "verdulería" } });
+    await put("r3", { lead: { intent: "spam" } });
+    await put("r4", { lead: { intent: "listo_para_comprar" }, signup: { done: true } });
+    await put("r5", { lead: { intent: "listo_para_comprar" }, lastInboundAt: T.fromMillis(Date.now() - 80 * H) });
+    const wa = [], noti = [];
+    const deps = { ownerUids: ["dueño"], sendText: async (to, t) => wa.push([to, t]), sendTemplate: async () => {}, notify: async (n) => noti.push(n) };
+    await db.collection("ventra_wa_owners").doc("549221").set({ uid: "dueño", role: "ADMIN", lastInboundAt: Date.now() - H });
+    await cfgRef.set({ digestAt: null }, { merge: true });
+    await digest.run(db, deps);
+    ok(wa.length === 1 && !noti.length && /Instagram: 2/.test(wa[0][1]) && wa[0][1].indexOf("@rosa") < wa[0][1].indexOf("@tano") && wa[0][1].includes("wa.me/5492211234567"), "resumen por WhatsApp, el más caliente primero", wa);
+    ok((await digest.run(db, deps)) === "ya salió" && wa.length === 1, "una vez por día");
+    await cfgRef.set({ digestAt: null }, { merge: true });
+    await db.collection("ventra_wa_owners").doc("549221").set({ lastInboundAt: Date.now() - 48 * H }, { merge: true });
+    await digest.run(db, deps);
+    ok(wa.length === 1 && noti.length === 1 && noti[0].html.length === 2, "sin charla abierta en WhatsApp, va por aviso y mail", noti);
+    ok(require(FN + "/scripts/ig-examen.js").CHARLAS.length === 33, "el examen tiene 33 charlas");
   }
 
   console.log(`\n${passed} bien, ${failed} mal`);

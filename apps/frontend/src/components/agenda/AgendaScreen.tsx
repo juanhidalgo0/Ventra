@@ -23,7 +23,7 @@ import api from '../../services/api';
 import QRCode from 'qrcode';
 import {
   fullAgenda, subscribeBookings, freeStarts, canDo, occupies, localNow, addDays, weekday, dayLabel, hhmm, toMin, newId, STAFF_COLORS,
-  createManualBooking, createBlock, setBookingStatus, deleteBooking, whatsappToCustomer, chargeBooking, changePayment, attendBooking, dueOf, noShowsOf, saveMyGoal, subscribeClients, aggregateClient, clientKeyOf, PAY_METHODS, type AgendaClient,
+  createManualBooking, createBlock, setBookingStatus, deleteBooking, whatsappToCustomer, chargeBooking, changePayment, attendBooking, creditOf, dueOf, noShowsOf, saveMyGoal, subscribeClients, aggregateClient, clientKeyOf, PAY_METHODS, type AgendaClient,
   rescheduleBooking, fetchBookingsRange, fetchBooking, markReminded, depositPaid, paidInFull, waRemindersAvailable, REMINDER_WHEN,
   subscribeReminderQuota, buyReminderPack, REMINDER_PACK, seriesDates, createSeries, seriesUpcoming, cancelBookings, depositFor, subscribePending, type ReminderQuota,
   isDeskKey, permsOf, staffBookingLink, payoutFor, subscribeStaffPrivate, saveMyHours, createDaysOff, type StaffPerms, type StaffPrivate,
@@ -36,6 +36,9 @@ import { ScreenHeader, money } from '../mobile/ui';
 import { Modal, STATUS, StaffFace, input, label } from './agendaUi';
 import { publicStoreUrl, storeHost } from '../../utils/storeLinks';
 import { useConfirm } from '../common/ConfirmDialog';
+import { Gift } from 'lucide-react';
+import VoucherPicker from './VoucherPicker';
+import { removeVoucher } from '../../services/agendaVouchers';
 import { GettingStartedCard } from '../onboarding/GettingStarted';
 import { COMING_SOON, comingSoon } from '../../utils/comingSoon';
 import PageLook from './PageLook';
@@ -53,6 +56,7 @@ import Vacations, { TurnsToMove, turnsToMove } from './Vacations';
 import { RaisePrices, SortServices } from './ServiceTools';
 import { NoShowRule, RulePresets } from './BookingRules';
 import NoticePreview from './NoticePreview';
+import WhatsAppBot from './WhatsAppBot';
 import { BookingNotices, NoticesSheet, NoticesStatus, noticeSummary } from './Notices';
 import { useFitHeight } from './useFitHeight';
 import { useTurnDrag, whyNoMove } from './useTurnDrag';
@@ -644,6 +648,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
 function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClose, onMoved }: { storeId: string; agenda: AgendaConfig; slug?: string; booking: Booking; businessName: string; onClose: () => void; onMoved: (b: Booking) => void }) {
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [voucher, setVoucher] = useState(false);
   const [charging, setCharging] = useState(false);
   const [ask, askDialog] = useConfirm();
   // Consultorio: los packs se cobran en la ficha del paciente, así que atender no cobra
@@ -706,6 +711,7 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
   }
 
   const upcoming = b.status === 'PENDING' || b.status === 'CONFIRMED' || b.status === 'AWAITING_PAYMENT';
+  if (voucher) return <VoucherPicker storeId={storeId} booking={b} onClose={() => setVoucher(false)} />;
   if (charging) return <ChargeSheet storeId={storeId} booking={b} onClose={() => setCharging(false)} onDone={onClose} />;
   if (moving) return (
     <RescheduleSheet storeId={storeId} agenda={agenda} booking={b} onClose={() => setMoving(false)} onDone={(nb) => {
@@ -726,7 +732,7 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
           </div>
         ) : b.status === 'DONE' ? (
           due > 0 ? <button onClick={() => setCharging(true)} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99]"><Banknote className="w-5 h-5" /> Cobrar {money(due)}</button>
-            : paidInFull(b) ? <span className="text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-5 h-5 shrink-0" /> Pagado online {money(depositPaid(b))}</span> : undefined
+            : paidInFull(b) ? <span className="text-medio text-emerald-800 font-semibold flex items-center gap-2"><Check className="w-5 h-5 shrink-0" /> {b.credit?.status === 'used' ? `Pagado con ${b.credit.label}` : `Pagado online ${money(depositPaid(b))}`}</span> : undefined
         ) : (
           <div>
             <button disabled={busy} onClick={attend} className="w-full h-12 rounded-2xl bg-rose-600 text-white text-medio font-semibold flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60">
@@ -745,9 +751,10 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
           {(() => { const r = reminderInfo(b); return r && b.status !== 'CANCELLED' ? <span className={`text-chico font-semibold flex items-center gap-1 ${r.cls}`}><MessageCircle className="w-3.5 h-3.5" /> {r.text}{b.reminder?.status === 'failed' && b.reminder.error ? ` (${b.reminder.error})` : ''}</span> : null; })()}
           {(b.cancelledBy as string) === 'expired' && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-slate-500">No pagó a tiempo</span>}
           {b.deposit && (depositPaid(b)
-            ? <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">{paidInFull(b) ? 'Pagado online' : 'Seña pagada'} {money(depositPaid(b))} · Mercado Pago</span>
+            ? <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">{!creditOf(b) && paidInFull(b) ? 'Pagado online' : 'Seña pagada'} {money(depositPaid(b))} · Mercado Pago</span>
             : b.status === 'AWAITING_PAYMENT' ? <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700">Pago online de {money(b.deposit.amount)} sin pagar todavía</span> : null)}
-          {b.payAt === 'local' && !b.payment && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">Paga en el local</span>}
+          {b.credit && <span className={`text-chico font-semibold px-2.5 py-1 rounded-full ${b.credit.status === 'used' ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-500'}`}>{b.credit.label}{b.credit.amount ? ` ${money(b.credit.amount)}` : ''}{b.credit.status === 'returned' ? ' · devuelto' : ''}</span>}
+          {b.payAt === 'local' && !b.payment && due > 0 && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">Paga en el local</span>}
           {b.deposit?.refundNeeded && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-red-600">{b.cancelledBy === 'client' ? `Pagó ${money(depositPaid(b))} por Mercado Pago y canceló: devolvéselo desde tu cuenta de Mercado Pago` : b.cancelledBy === 'owner' || !b.cancelledBy ? `Pagó ${money(depositPaid(b))} por Mercado Pago y lo cancelaste: devolvéselo o dale otro turno` : 'Pagó tarde y el horario ya estaba ocupado: reprogramalo o devolvele el pago'}</span>}
           {!b.deposit?.refundNeeded && b.status === 'CANCELLED' && b.cancelledBy === 'client' && depositPaid(b) > 0 && <span className="text-chico font-semibold text-emerald-700">Canceló: la seña de {money(depositPaid(b))} queda para vos</span>}
           {b.seriesId && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700">Turno fijo</span>}
@@ -784,6 +791,10 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
             </div>
           </div>
         )}
+
+        {!proKey && !consultorio && !b.payment && b.status !== 'CANCELLED' && b.status !== 'NO_SHOW' && b.status !== 'AWAITING_PAYMENT' && (b.credit?.status === 'used'
+          ? <button disabled={busy} onClick={async () => { setBusy(true); try { await removeVoucher(storeId, b); toast.success('Volvió a su código'); } catch { toast.error('No se pudo guardar'); } finally { setBusy(false); } }} className="w-full h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">Quitar {b.credit.kind === 'member' ? 'el abono' : 'la gift card'} de este turno</button>
+          : due > 0 && <button onClick={() => setVoucher(true)} className="w-full h-11 rounded-xl bg-violet-50 text-violet-800 text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Gift className="w-4 h-4" /> Usar gift card o abono</button>)}
 
         {b.status !== 'CANCELLED' && !isPlaceKind(agenda.kind) && <VisitFicha storeId={storeId} booking={b} byName={(proId && agenda.staff.find((x) => x.id === proId)?.name) || (proKey ? 'Recepción' : businessName || 'El dueño')} />}
 
@@ -2105,6 +2116,7 @@ function ConfigView({ businessName, slug, whatsapp, section, words, storeId, age
       <Card icon={Eye} title="Así le llega a tu cliente">
         <NoticePreview storeId={storeId} a={a} businessName={businessName} slug={slug} whatsapp={whatsapp} auto={autoNotice} />
       </Card>
+      <WhatsAppBot storeId={storeId} />
       <Card tour="agenda-cfg-avisos" icon={BellRing} title="Recordatorios por WhatsApp">
         <WhatsAppReminders a={a} setA={setA} />
         <AgendaProSettings a={a} setA={setA} />

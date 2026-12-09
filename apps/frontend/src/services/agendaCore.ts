@@ -301,7 +301,9 @@ export const occupies = (b: Booking) => { const h = holdMs(b); return OCCUPIES.h
 /** Lo que ya pagó online por Mercado Pago (0 si no pagó) */
 export const depositPaid = (b: Partial<Booking>) => (b.deposit?.status === 'paid' ? Number(b.deposit.paidAmount ?? b.deposit.amount) || 0 : 0);
 /** Pagó el turno completo online: no queda nada por cobrar */
-export const paidInFull = (b: Partial<Booking>) => depositPaid(b) > 0 && depositPaid(b) >= (Number(b.price) || 0);
+export const paidInFull = (b: Partial<Booking>) => (depositPaid(b) > 0 || b.credit?.status === 'used') && depositPaid(b) + creditOf(b) >= (Number(b.price) || 0);
+/** Lo que cubre la gift card o el abono con el que lo pagó */
+export const creditOf = (b: Partial<Booking>) => (b.credit?.status === 'used' ? Number(b.credit.amount) || 0 : 0);
 /** Pago online de un servicio según la agenda: seña ('percent' | 'fixed', obligatoria) o turno completo ('full').
  *  Misma cuenta que depositFor en firebase/functions/agenda.js y depositOf en la tienda. */
 export function depositFor(agenda: AgendaConfig, service: { price?: number }) {
@@ -381,7 +383,7 @@ export interface StaffPrivate { perms?: StaffPerms; pay?: StaffPay | null; goal?
 
 /** Lo que dejó un turno atendido: lo cobrado (en la agenda o pagado online) o, si no se registró, el precio */
 export const bookingRevenue = (b: Booking) =>
-  b.payment ? Number(b.payment.amount) || 0 : paidInFull(b) ? depositPaid(b) : Math.max(Number(b.price) || 0, depositPaid(b));
+  b.payment ? (Number(b.payment.amount) || 0) + creditOf(b) : paidInFull(b) ? depositPaid(b) + creditOf(b) : Math.max(Number(b.price) || 0, depositPaid(b));
 
 /** Turnos que cuentan para la liquidación: atendidos o cobrados */
 export const countsForPayout = (b: Booking) => b.kind === 'booking' && (b.status === 'DONE' || !!b.payment);
@@ -463,7 +465,20 @@ export interface AgendaClient {
   noShowForgiven?: number;
 }
 /** Lo que falta pagar de un turno: el precio menos lo pagado online */
-export const dueOf = (b: Partial<Booking>) => (b.payment ? 0 : Math.max(0, (Number(b.price) || 0) - depositPaid(b)));
+export const dueOf = (b: Partial<Booking>) => (b.payment ? 0 : Math.max(0, (Number(b.price) || 0) - depositPaid(b) - creditOf(b)));
+
+// ─── Gift cards y abonos (services/agendaVouchers.ts) ───
+/** Un abono (por mes) o una gift card ("Vale por 1 corte") de las que ofrece el comercio */
+export interface Membership { id: string; name: string; price: number; includes: { serviceId: string; qty: number }[]; active?: boolean }
+export interface AgendaConfig {
+  /** online: se compran en la página con Mercado Pago (firebase/functions/agenda-gifts.js); si no, se piden por WhatsApp */
+  gifts?: { enabled: boolean; items: Membership[]; online?: boolean };
+  memberships?: Membership[];
+}
+export interface Booking {
+  /** Pagado (entero o en parte) con una gift card o un abono. returned: se canceló y volvió el saldo */
+  credit?: { code: string; kind: 'gift' | 'member'; label: string; amount: number; status: 'used' | 'returned' };
+}
 
 // ─── Agenda Pro (docs/plan-agenda-pro.md) ───
 // Va en un bloque aparte: las interfaces de arriba se completan acá (TypeScript junta las del mismo nombre).

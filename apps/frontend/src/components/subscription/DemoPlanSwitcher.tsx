@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, Smartphone, X } from 'lucide-react';
 import QRCode from 'qrcode';
+import { readDemoLink } from '../../demo/link';
 import { usePlanStore, planHome, PLANS, SOLD_PLANS, type PlanId } from '../../stores/planStore';
 import { useBusinessStore, type BusinessProfile } from '../../stores/businessStore';
 import { rubroForProfile } from '../../services/signupRubro';
@@ -74,6 +75,8 @@ export default function DemoPlanSwitcher({ mobile }: { mobile: boolean }) {
 
   if (!isDemo || !plan || !(plan in PLANS)) return null;
   const current = plan as PlanId;
+  // Demo abierta con el link del bot: va el nombre de su negocio
+  const linkName = readDemoLink()?.name;
 
   const pick = (id: PlanId) => {
     setOpen(false);
@@ -92,7 +95,7 @@ export default function DemoPlanSwitcher({ mobile }: { mobile: boolean }) {
         <button onClick={() => setOpen((v) => !v)} aria-expanded={open}
           className="h-8 pl-2 pr-2 rounded-lg flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap min-w-0 hover:bg-white/10 active:bg-white/15">
           <span className="shrink-0 rounded-[5px] bg-amber-300 text-slate-900 text-[10.5px] font-extrabold tracking-wider px-1.5 py-[3px] leading-none">DEMO</span>
-          <span className="truncate">{PLANS[current].name}</span>
+          <span className="truncate">{linkName || PLANS[current].name}</span>
           <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {!mobile && (

@@ -365,7 +365,7 @@ export default function FiscalScreen() {
   ) : <p className="text-[12.5px] text-slate-500">Solo el administrador puede cambiar esto.</p>;
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-5 w-full h-full overflow-y-auto custom-scrollbar">
+    <div className="p-4 sm:p-6 ancho-pagina mx-auto space-y-5 w-full h-full overflow-y-auto custom-scrollbar">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-[24px] font-bold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">Facturación electrónica</h2>

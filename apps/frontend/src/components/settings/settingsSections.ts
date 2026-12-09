@@ -57,6 +57,6 @@ export function settingsSection(tab: string | null | undefined): SettingsSection
 export const FEATURE_GROUPS: { title: string; features: BusinessFeature[] }[] = [
   { title: 'Ventas y clientes', features: ['quotes', 'acopio', 'tradePricing', 'substitutes', 'delivery'] },
   { title: 'Productos y stock', features: ['fractional', 'hardwareImages', 'variants', 'expiry', 'bulk'] },
-  { title: 'Pedidos y encargos', features: ['preorders', 'workorders', 'clientorders'] },
+  { title: 'Pedidos y encargos', features: ['tables', 'preorders', 'workorders', 'clientorders'] },
   { title: 'Rubros especiales', features: ['scaleLabels', 'desposte', 'patients', 'monthfund'] },
 ];

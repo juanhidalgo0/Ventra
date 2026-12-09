@@ -86,7 +86,7 @@ export default function PatientsScreen() {
       <button onClick={retry} className="mt-4 h-10 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold">Reintentar</button>
     </div>
   ) : (
-    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 max-w-5xl w-full mx-auto'} space-y-3`}>
+    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'p-6 ancho-pagina w-full mx-auto'} space-y-3`}>
       {toRemind.length > 0 && filter !== 'ARCHIVED' && (
         <div className="rounded-2xl bg-white border border-emerald-200 p-3.5">
           <p className="flex items-center gap-1.5 text-cuerpo font-bold text-slate-900"><BellRing className="w-4 h-4 text-emerald-600" /> Para recordarles el control</p>
@@ -191,7 +191,7 @@ export default function PatientsScreen() {
   }
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
-      <div className="max-w-5xl w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4">
+      <div className="ancho-pagina w-full mx-auto px-6 pt-6 flex items-end justify-between gap-4">
         <PageHeader
           className="w-full"
           eyebrow="Consultorio"

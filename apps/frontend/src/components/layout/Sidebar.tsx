@@ -1,9 +1,10 @@
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useGastroConfig } from '../gastro/gastroApi';
 import { useProductReviews } from '../products/ProductReviews';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, ChefHat, UtensilsCrossed } from 'lucide-react';
 import { openAskBusiness } from '../common/AskBusiness';
 import { useOwnerAccess, useManagerAccess } from '../../utils/managerAccess';
-import { ShoppingCart, ClipboardList, Sun, Printer, Stethoscope, ShieldAlert } from 'lucide-react';
+import { Gift, ShoppingCart, ClipboardList, Sun, Printer, Stethoscope, ShieldAlert } from 'lucide-react';
 import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/onlineStoreOrders';
 import { useAuthStore } from '../../stores/authStore';
 import { 
@@ -155,11 +156,21 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
   // Distribuidora: la caja es la venta de mostrador; el inicio es "Hoy"
   const distrib = hasFeature('preorders');
   // Taller y Diseño (imprenta) trabajan solo en los encargos: el menú no les muestra nada más
-  const production = user?.role !== 'ADMIN' && isProductionRole(user?.workRole);
-  const home = production
+  // Con la clave del dueño puesta en este equipo, el menú muestra todo (como en la caja)
+  const ownerUnlocked = sessionStorage.getItem('admin_unlocked') === 'true';
+  const production = user?.role !== 'ADMIN' && !ownerUnlocked && isProductionRole(user?.workRole);
+  // Restaurante: el mozo y la cocina ven solo lo suyo
+  const gastroRole = user?.role !== 'ADMIN' && !ownerUnlocked && (user?.workRole === 'MOZO' || user?.workRole === 'COCINA') ? user.workRole : null;
+  // La cocina aparece en el menú solo si el dueño prendió la pantalla (Configurar el salón)
+  const kitchenOn = useGastroConfig((s) => s.config.kitchenScreen);
+  const home = gastroRole === 'COCINA' ? { path: '/cocina', label: 'Cocina', icon: ChefHat, subtitle: 'Comandas' }
+    : gastroRole ? { path: '/salon', label: 'Salón', icon: UtensilsCrossed, subtitle: 'Mesas y pedidos' }
+    : production
     ? { path: '/encargos', label: 'Encargos', icon: Printer, subtitle: 'Trabajos para hacer' }
     : consultorio
     ? { path: '/pacientes', label: 'Pacientes', icon: Stethoscope, subtitle: 'Consultorio de nutrición' }
+    : used.caja && hasFeature('tables')
+    ? { path: '/salon', label: 'Salón', icon: UtensilsCrossed, subtitle: 'Mesas y pedidos' }
     : used.caja
     ? { path: '/pos', label: distrib ? 'Venta de mostrador' : 'Punto de Venta', icon: ShoppingBag, subtitle: distrib ? 'Distribuidora' : 'Sistema de ventas' }
     : agendaOnly
@@ -172,6 +183,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       title: 'Gestión',
       items: [
         ...(distrib ? [{ label: 'Hoy', icon: Sun, path: '/hoy' }] : []),
+        // Restaurante: el salón es el botón principal; acá, el mostrador (para llevar, barra) y la cocina
+        ...(hasFeature('tables') ? [{ label: 'Mostrador', icon: ShoppingBag, path: '/pos' }, ...(kitchenOn ? [{ label: 'Cocina', icon: ChefHat, path: '/cocina' }] : [])] : []),
         {
           label: 'Productos',  
           icon: Box, 
@@ -224,6 +237,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         ...(user?.role === 'ADMIN' && used.agenda ? [
           { label: agendaOnly ? 'Clientes' : 'Clientes de la agenda', icon: Users, path: '/agenda/clientes' },
           { label: agendaOnly || consultorio ? 'Cobros' : 'Cobros de turnos', icon: Banknote, path: '/agenda/cobros' },
+          ...(consultorio ? [] : [{ label: 'Gift cards y abonos', icon: Gift, path: '/agenda/regalos' }]),
         ] : []),
       ]
     },
@@ -295,7 +309,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
   ];
 
   // Solo lo que incluye el plan (Caja / Tienda / Full)
-  const visibleGroups = production ? [] : menuGroups.map((group) => ({
+  const visibleGroups = production || gastroRole ? [] : menuGroups.map((group) => ({
     ...group,
     items: group.items
       .map((item: any) => (item.subItems ? { ...item, subItems: item.subItems.filter((sub: any) => menuAllows(planFeatures, intents, sub.path)) } : item))
@@ -346,7 +360,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
             {!isCollapsed && <span>{home.label}</span>}
           </button>
 
-          {used.caja && !consultorio && !production && <button
+          {used.caja && !consultorio && !production && !gastroRole && <button
             onClick={() => handleSidebarClick('/dashboard')}
             className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg font-medium text-[13.5px] transition-colors cursor-pointer ${isActive('/dashboard') ? 'bg-white/[0.12] text-white font-semibold' : 'text-[#C3E3D5] hover:bg-white/[0.08] hover:text-white'}`}
           >

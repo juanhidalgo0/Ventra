@@ -1,14 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 
 import { Eye, EyeOff, Loader2, ArrowLeft, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { forgetStoreSettings } from '../../services/storeSettings';
 import AuthLayout, { authCard, authInput, authLabel, authLead, authPrimaryButton, authTitle } from './AuthLayout';
 import AdminRecovery from './AdminRecovery';
 import { usePlanStore, PLANS, SOLD_PLANS, type PlanId } from '../../stores/planStore';
-import { startDemo } from '../../demo/session';
+import { startDemo, applyDemoLink } from '../../demo/session';
+import { pendingDemoLink } from '../../demo/link';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -190,14 +192,27 @@ export default function LoginPage() {
     try {
       await startDemo();
       usePlanStore.getState().setDemoPlan(plan);
+      const link = pendingDemoLink();
+      // Otro negocio en el mismo navegador: lo que eligió en la demo anterior no sigue
+      if (link) forgetStoreSettings();
       await login('ADMIN', '1234');
-      navigate('/pos');
+      navigate(link ? applyDemoLink(link) : '/pos');
     } catch (err: any) {
       toast.error(err.message || 'No se pudo entrar a la demo');
     } finally {
       setDemoLoading(null);
     }
   };
+
+  // Link del bot con el nombre del negocio: entra solo, sin elegir plan
+  const demoLink = isDemo ? pendingDemoLink() : null;
+  const demoLinkUsed = useRef(false);
+  useEffect(() => {
+    if (!demoLink || !isInitialized || demoLinkUsed.current) return;
+    demoLinkUsed.current = true;
+    handleDemoLogin(SOLD_PLANS.includes(demoLink.plan as PlanId) ? (demoLink.plan as PlanId) : 'full');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemo, isInitialized]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,8 +292,8 @@ export default function LoginPage() {
     <AuthLayout topLeft={changeSetup}>
       {isDemo && isInitialized && (
         <div className={`${authCard} mb-3`}>
-          <h2 className={authTitle}>Probá Ventra</h2>
-          <p className={authLead}>Elegí un plan y entrás con un clic, sin registrarte. Adentro lo podés cambiar cuando quieras.</p>
+          <h2 className={authTitle}>{demoLink ? `La demo de ${demoLink.name}` : 'Probá Ventra'}</h2>
+          <p className={authLead}>{demoLinkUsed.current && demoLoading ? 'Abriendo…' : 'Elegí un plan y entrás con un clic, sin registrarte. Adentro lo podés cambiar cuando quieras.'}</p>
           <div className="mt-5 rounded-xl border border-slate-200 divide-y divide-slate-200 overflow-hidden">
             {SOLD_PLANS.map((id) => (
               <button key={id} type="button" onClick={() => handleDemoLogin(id)} disabled={!!demoLoading}

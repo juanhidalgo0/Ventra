@@ -54,7 +54,8 @@ const booking = (extra = {}) => ({
     assert.strictEqual(k(booking({ status: "AWAITING_PAYMENT" }), booking({ status: "CANCELLED", cancelledBy: "expired" })), "expired");
     assert.strictEqual(k(booking({ status: "AWAITING_PAYMENT" }), booking({ status: "CANCELLED", cancelledBy: "unpaid" })), null); // se fue solo del pago
     assert.strictEqual(k(booking(), booking({ status: "NO_SHOW" })), "noshow");
-    assert.strictEqual(k(booking(), booking({ status: "DONE" })), null);
+    assert.strictEqual(k(booking({ dateKey: "2020-01-02" }), booking({ dateKey: "2020-01-02", status: "DONE" })), null); // uno viejo que se marca tarde no manda nada
+    assert.strictEqual(k(booking({ dateKey: "2099-01-02" }), booking({ dateKey: "2099-01-02", status: "DONE" })), "thanks");
     assert.strictEqual(k(booking({ status: "DONE" }), booking({ status: "CONFIRMED" })), null); // deshacer "atendido" no reenvía
     assert.strictEqual(k(null, booking({ customerEmail: "" })), null);
     assert.strictEqual(k(null, booking({ customerEmail: "no-es-email" })), null);
@@ -180,6 +181,76 @@ const booking = (extra = {}) => ({
     assert.strictEqual(await E.sendWaitlistOffer(KEY, offer, NOW), true);
     assert.ok(sent[0].subject.includes("17:00"));
     assert.strictEqual(await E.sendWaitlistOffer(KEY, { ...offer, entry: { ...offer.entry, email: "" } }, NOW), false);
+  });
+
+  await t("Notificación corta, remitente, respuestas y botones de cambiar y cancelar", async () => {
+    const R = require("../functions/email-reminders"), am = require("../functions/agenda-mail");
+    const s = store(), b = { ...booking(), id: "b1" };
+    const m = E.emailFor("confirmed", b, s, { nowMs: NOW });
+    assert.strictEqual(m.subject, "Turno confirmado: mañana 18:00 hs");
+    assert.ok(/opacity:0">Corte y barba con Bruno D[^<]{300,}<\/div>/.test(m.html), "relleno después del texto corto");
+    assert.strictEqual(m.html.split("miércoles 9 de diciembre").length, 2, "la fecha una sola vez");
+    assert.ok(m.html.includes("x7k2m9pq?hacer=cambiar") && m.html.includes("x7k2m9pq?hacer=cancelar") && m.html.includes("Cómo llegar") && m.html.includes("15.000"));
+    assert.ok(!m.text.includes("847") && m.text.includes("No respondas"));
+    const r = R.emailFor(b, s, NOW);
+    assert.ok(r.html.includes("hacer=cancelar") && r.html.includes("&#847;"));
+    assert.strictEqual(am.actionLink("https://x/y#turno=a.b", "cambiar"), "https://x/y?hacer=cambiar#turno=a.b");
+    assert.strictEqual(am.fromFor({ businessName: "Ventra" }), "Ventra <turnos@ventra.store>");
+    assert.deepStrictEqual(am.replyFields({ agenda: { replyEmail: "a@b.com, c@d.com" } }), {});
+    const s2 = store({ agenda: { replyEmail: "Local@gmail.com" } });
+    const db = fakeDb({ ventra_stores: { s1: s2 }, "ventra_stores/s1/bookings": { b1: booking() } });
+    await E.onBookingWritten(db, "s1", "b1", null, booking(), { apiKey: KEY, nowMs: NOW });
+    assert.strictEqual(sent[0].reply_to, "local@gmail.com");
+    assert.ok(!sent[0].html.includes("No respondas"));
+    for (const ig of ["@lossantos.barber", "https://www.instagram.com/lossantos.barber/?hl=es", "lossantos.barber"]) assert.strictEqual(am.igOf({ instagram: ig }), "lossantos.barber");
+    assert.strictEqual(am.igOf({ instagram: '"><b>x' }), "");
+    const sig = { ...s, instagram: "@lossantos.barber" };
+    assert.ok(E.emailFor("confirmed", b, sig, { nowMs: NOW }).html.includes("instagram.com/lossantos.barber") && R.emailFor(b, sig, NOW).html.includes("instagram.com/lossantos.barber"));
+    assert.ok(!E.emailFor("review", b, sig, { nowMs: NOW, reviewUrl: "https://g.page/r/a" }).html.includes("instagram.com"), "la reseña no distrae con Instagram");
+    assert.ok(!m.html.includes("instagram.com"));
+  });
+
+  await t("Corregir el email: se guarda, se reenvía a la dirección nueva, con tope y solo con el código", async () => {
+    const A = require("../functions/agenda");
+    const id = "bookingid1234";
+    const db = fakeDb({ ventra_stores: { tienda1: store() }, "ventra_stores/tienda1/bookings": { [id]: booking({ customerEmail: "juaan@gmail.com", startAt: ts(Date.now() + 864e5), emails: { confirmed: ts(1) }, emailBounce: { email: "juaan@gmail.com" } }) } });
+    const bk = () => db.data["ventra_stores/tienda1/bookings"][id];
+    const call = async (body) => { const r = {}; const res = { status: (c) => { r.code = c; return res; }, json: (j) => { r.body = j; return res; } }; await A.manage(db, { method: "POST", body: { storeId: "tienda1", id, code: "AB12", action: "email", ...body } }, res); return r; };
+    assert.strictEqual((await call({ email: "x" })).code, 400);
+    assert.strictEqual((await call({ email: "a@b.com", code: "ZZ99" })).code, 404);
+    const before = { ...bk() };
+    assert.strictEqual((await call({ email: "Juan@gmail.com" })).body.email, "juan@gmail.com");
+    assert.ok(bk().customerEmail === "juan@gmail.com" && !bk().emailBounce && bk().emailFixes === 1);
+    assert.strictEqual(await E.onBookingWritten(db, "tienda1", id, before, { ...bk() }, { apiKey: KEY, nowMs: NOW }), "confirmed");
+    assert.deepStrictEqual(sent[0].to, ["juan@gmail.com"]);
+    assert.ok(sent[0].tags.some((x) => x.name === "booking" && x.value === id));
+    await call({ email: "juan@gmail.com" }); assert.strictEqual(bk().emailFixes, 1);
+    await call({ email: "b@gmail.com" }); await call({ email: "c@gmail.com" });
+    assert.strictEqual((await call({ email: "d@gmail.com" })).code, 429);
+    bk().status = "CANCELLED";
+    assert.strictEqual((await call({ email: "e@gmail.com" })).code, 409);
+  });
+
+  await t("Rebote: con firma buena marca el turno; sin firma, pasajero o de otro email, no", async () => {
+    const B = require("../functions/email-bounces"), crypto = require("crypto");
+    const secret = "whsec_" + Buffer.from("secreto-de-prueba").toString("base64");
+    const db = fakeDb({ "ventra_stores/tienda1/bookings": { b1: booking() } });
+    const b1 = () => db.data["ventra_stores/tienda1/bookings"].b1;
+    const ev = (extra = {}) => ({ type: "email.bounced", data: { to: ["juan@gmail.com"], bounce: { type: "Permanent" }, tags: { store: "tienda1", booking: "b1" }, ...extra } });
+    const call = async (body, { at = NOW, key = secret } = {}) => {
+      const raw = Buffer.from(JSON.stringify(body)), s = String(Math.floor(at / 1000));
+      const sig = crypto.createHmac("sha256", Buffer.from(key.slice(6), "base64")).update(`m1.${s}.`).update(raw).digest("base64");
+      let code; const res = { status: (c) => { code = c; return res; }, send: () => res };
+      await B.handle(db, { method: "POST", headers: { "svix-id": "m1", "svix-timestamp": s, "svix-signature": `v1,${sig}` }, rawBody: raw, body }, res, { secret, nowMs: NOW });
+      return code;
+    };
+    assert.strictEqual(await call(ev(), { key: "whsec_b3Rybw==" }), 401);
+    assert.strictEqual(await call(ev(), { at: NOW - 3600e3 }), 401);
+    await call(ev({ bounce: { type: "Transient" } })); await call(ev({ to: ["viejo@gmail.com"] })); await call(ev({ tags: {} }));
+    assert.ok(!b1().emailBounce);
+    assert.strictEqual(await call(ev()), 200);
+    assert.strictEqual(b1().emailBounce.email, "juan@gmail.com");
+    assert.strictEqual(E.pickEmail(booking(), { ...b1(), startMin: 600 }), null); // a esa dirección no se manda más
   });
 
   if (process.argv.includes("--html")) {

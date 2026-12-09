@@ -280,6 +280,46 @@ async fn print_raw(printer: Option<String>, data: String) -> Result<(), String> 
     }
 }
 
+/// Espera a que el trabajo salga de la cola de Windows. Que Windows lo acepte no quiere decir que se
+/// imprimió: con la impresora apagada, sin papel o en pausa queda en la cola y antes la caja decía
+/// "Ticket impreso". Si no salió, se saca de la cola (así no sale repetido cuando la prenden) y se
+/// avisa por qué. Ante la duda se da por impreso: nunca frena una impresora que anda.
+#[cfg(target_os = "windows")]
+unsafe fn wait_for_job(h: windows::Win32::Graphics::Printing::PRINTER_HANDLE, job: u32) -> Result<(), String> {
+    use std::time::{Duration, Instant};
+    use windows::Win32::Graphics::Printing::*;
+    const ERROR: u32 = 0x2; const DELETING: u32 = 0x4; const SPOOLING: u32 = 0x8; const PRINTING: u32 = 0x10;
+    const OFFLINE: u32 = 0x20; const PAPEROUT: u32 = 0x40; const PRINTED: u32 = 0x80; const DELETED: u32 = 0x100;
+    const BLOCKED: u32 = 0x200; const INTERVENTION: u32 = 0x400; const COMPLETE: u32 = 0x1000; const PAUSED: u32 = 0x1;
+    let bad = ERROR | OFFLINE | PAPEROUT | BLOCKED | INTERVENTION | PAUSED;
+    let start = Instant::now();
+    let mut bad_since: Option<Instant> = None;
+    loop {
+        let mut needed: u32 = 0;
+        let _ = GetJobW(h, job, 1, None, &mut needed);
+        if needed == 0 { return Ok(()); } // ya no está en la cola: salió
+        // u64 para que quede alineado como pide la estructura
+        let mut buf = vec![0u64; needed as usize / 8 + 1];
+        let bytes = std::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, buf.len() * 8);
+        if !GetJobW(h, job, 1, Some(bytes), &mut needed).as_bool() { return Ok(()); }
+        let status = (*(buf.as_ptr() as *const JOB_INFO_1W)).Status;
+        if status & (PRINTED | COMPLETE | DELETING | DELETED) != 0 { return Ok(()); }
+        let failing = status & bad != 0;
+        if failing { bad_since.get_or_insert_with(Instant::now); } else { bad_since = None; }
+        // Un error que dura 6 s no es pasajero; sin error pero sin moverse, 20 s (cola trabada o en pausa)
+        let stuck = !failing && status & (PRINTING | SPOOLING) == 0 && start.elapsed() > Duration::from_secs(20);
+        if stuck || bad_since.map_or(false, |t| t.elapsed() > Duration::from_secs(6)) {
+            let _ = SetJobW(h, job, 0, None, JOB_CONTROL_DELETE);
+            return Err(if status & PAPEROUT != 0 { "la impresora no tiene papel" }
+                else if status & OFFLINE != 0 { "la impresora está apagada o desconectada" }
+                else if stuck { "la impresora tiene la cola trabada o está en pausa" }
+                else { "la impresora dio error (mirá si está prendida, con papel y la tapa cerrada)" }.to_string());
+        }
+        if start.elapsed() > Duration::from_secs(45) { return Ok(()); }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
 #[cfg(target_os = "windows")]
 unsafe fn raw_to_printer(printer: Option<String>, bytes: &[u8]) -> Result<(), String> {
     use windows::core::{HSTRING, PCWSTR, PWSTR};
@@ -299,7 +339,8 @@ unsafe fn raw_to_printer(printer: Option<String>, bytes: &[u8]) -> Result<(), St
         pDatatype: PWSTR(datatype.as_mut_ptr()),
     };
     let result = (|| {
-        if StartDocPrinterW(h, 1, &info) == 0 { return Err("La impresora no aceptó el ticket".to_string()); }
+        let job = StartDocPrinterW(h, 1, &info);
+        if job == 0 { return Err("La impresora no aceptó el ticket".to_string()); }
         let mut ok = StartPagePrinter(h).as_bool();
         let mut sent = 0usize;
         while ok && sent < bytes.len() {
@@ -310,7 +351,12 @@ unsafe fn raw_to_printer(printer: Option<String>, bytes: &[u8]) -> Result<(), St
         }
         let _ = EndPagePrinter(h);
         let _ = EndDocPrinter(h);
-        if ok { Ok(()) } else { Err("No se pudo mandar el ticket a la impresora".to_string()) }
+        if !ok {
+            // Que no salga medio ticket más tarde, cuando el cajero ya lo mandó de nuevo
+            let _ = SetJobW(h, job, 0, None, JOB_CONTROL_DELETE);
+            return Err("No se pudo mandar el ticket a la impresora".to_string());
+        }
+        wait_for_job(h, job)
     })();
     let _ = ClosePrinter(h);
     result

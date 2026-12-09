@@ -4,9 +4,9 @@
  * (la común, A4). Cada PC elige las suyas. En el navegador no se puede imprimir sin preguntar,
  * así que ahí se sigue usando window.print().
  */
-import { getTicketWidth, widthFromPrinterName, type TicketWidth } from './ticketLook';
+import { TICKET_FONT, getTicketWidth, widthFromPrinterName, type TicketWidth } from './ticketLook';
 import { markSilentPrint } from './printing';
-import { findTicketToPrint, ticketToEscPos, bytesToBase64 } from './escposTicket';
+import { findTicketToPrint, ticketToEscPos, canvasToEscPos, bytesToBase64 } from './escposTicket';
 
 const invoke = () => {
   const t = (window as any).__TAURI__;
@@ -60,7 +60,94 @@ export async function listPrinters(): Promise<string[]> {
  * Imprime la pantalla actual (con su CSS de impresión) sin preguntar: los tickets por la impresora
  * de tickets y los reportes por la de reportes. Tira error si no salió.
  */
-export async function printSilently(kind: 'ticket' | 'report' = 'ticket', reportPage?: { width: number; height: number }): Promise<void> {
+export function printSilently(kind: 'ticket' | 'report' = 'ticket', reportPage?: { width: number; height: number }): Promise<void> {
+  return inLine(() => printNow(kind, reportPage));
+}
+
+/**
+ * De a una impresión por vez: si el ticket y una comanda salen juntos, la segunda espera. Por
+ * Windows se imprime "la pantalla", y dos a la vez se mezclaban en la misma hoja.
+ */
+let line: Promise<unknown> = Promise.resolve();
+function inLine<T>(job: () => Promise<T>): Promise<T> {
+  const next = line.then(job, job);
+  line = next.catch(() => undefined);
+  return next;
+}
+
+/** Ancho del rollo de una impresora: el que dice su nombre y, si no lo dice, el de Configuración */
+export const rollWidth = (name: string): TicketWidth => widthFromPrinterName(name) || getTicketWidth();
+
+/**
+ * Imprime un dibujo (comanda, cuenta de la mesa) por una impresora puntual. Igual que el ticket:
+ * directo a la térmica, por Windows a las demás, y si un camino falla prueba el otro.
+ * En el navegador abre el cuadro de impresión. Tira error si no salió.
+ */
+export function printDrawing(draw: (width: TicketWidth) => HTMLCanvasElement, printer = getTicketPrinter()): Promise<void> {
+  return inLine(async () => {
+    const inv = invoke();
+    const name = printer || (inv ? await inv('default_printer').catch(() => '') : '') || '';
+    const width = printer && printer !== getTicketPrinter() ? rollWidth(name) : ticketWidthFor(name);
+    const canvas = draw(width);
+    if (!inv) { await sheetOf(canvas, width, async () => { window.print(); }); return; }
+    const raw = () => inv('print_raw', { printer: printer || null, data: bytesToBase64(canvasToEscPos(canvas, width)) });
+    const sheet = () => sheetOf(canvas, width, async (h) => {
+      markSilentPrint(true);
+      try { await inv('silent_print', { printer: printer || null, pageWidthMm: width, pageHeightMm: h }); } finally { markSilentPrint(false); }
+    });
+    const mode = getTicketMode();
+    const rawFirst = mode === 'raw' || (mode === 'auto' && looksThermal(name));
+    try {
+      await (rawFirst ? raw() : sheet());
+    } catch (err) {
+      if (isPrinterDown(err) || (!rawFirst && !looksThermal(name))) throw err;
+      try { await (rawFirst ? sheet() : raw()); } catch { throw err; }
+    }
+  });
+}
+
+/**
+ * La impresora está apagada, sin papel o trabada (lo dice la app de escritorio, que ya sacó el
+ * trabajo de la cola): mandarlo por el otro camino lo dejaría en la misma cola y saldría después.
+ */
+const isPrinterDown = (err: any) => /^la impresora (no tiene papel|está apagada|tiene la cola|dio error)/.test(String(err?.message || err || ''));
+
+/** Muestra solo el dibujo en la hoja (todo lo demás escondido) mientras dura la impresión */
+async function sheetOf(canvas: HTMLCanvasElement, width: TicketWidth, print: (heightMm: number) => Promise<void>) {
+  const printable = width - (width === 58 ? 8 : 6);
+  const height = Math.ceil(Math.max(40, (canvas.height / canvas.width) * printable + 10));
+  const host = document.createElement('div');
+  host.id = 'printable-drawing';
+  host.style.display = 'none';
+  const img = new Image();
+  img.src = canvas.toDataURL('image/png');
+  img.style.cssText = `display:block;width:${printable}mm;height:auto;margin:2mm auto 0`;
+  host.appendChild(img);
+  const style = document.createElement('style');
+  style.textContent = `@media print {
+    @page { size: ${width}mm ${height}mm; margin: 0 !important; }
+    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; width: ${width}mm !important; overflow: hidden !important; }
+    body > *:not(#printable-drawing) { display: none !important; }
+    #printable-drawing, #printable-drawing * { display: block !important; visibility: visible !important; }
+  }`;
+  document.body.appendChild(host);
+  document.head.appendChild(style);
+  const clean = () => { host.remove(); style.remove(); };
+  try {
+    await img.decode().catch(() => undefined);
+    if (invoke()) { await print(height); clean(); return; }
+    // Navegador: en tablets y celulares window.print() vuelve antes de armar la hoja
+    await new Promise<void>((resolve) => {
+      const end = () => { window.removeEventListener('afterprint', end); clearTimeout(t); resolve(); };
+      const t = setTimeout(end, 60_000);
+      window.addEventListener('afterprint', end);
+      print(height).catch(end);
+    });
+    clean();
+  } catch (err) { clean(); throw err; }
+}
+
+async function printNow(kind: 'ticket' | 'report' = 'ticket', reportPage?: { width: number; height: number }): Promise<void> {
   const inv = invoke();
   if (!inv) throw new Error('Solo en la app de escritorio');
   const printer = (kind === 'report' ? getReportPrinter() : getTicketPrinter()) || null;
@@ -82,6 +169,7 @@ export async function printSilently(kind: 'ticket' | 'report' = 'ticket', report
   } catch (err) {
     // A prueba de fallas: si un camino da error se prueba el otro antes de avisar
     console.warn('[ticket] falló la impresión, pruebo el otro modo', err);
+    if (isPrinterDown(err)) throw err;
     // (a una impresora común no se le manda ESC/POS: sacaría hojas con símbolos)
     if (!rawFirst && !looksThermal(name)) throw err;
     try { await second(); } catch { throw err; }
@@ -143,7 +231,7 @@ async function ticketPageSize(width: TicketWidth = getTicketWidth()): Promise<{ 
     copy.removeAttribute('id');
     copy.style.cssText = `display:block;position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;
       width:${width}mm;box-sizing:border-box;padding:${narrow ? '2mm 2mm 10mm 2mm' : '4mm 4mm 12mm 4mm'};
-      font-family:'Courier New',Courier,monospace;font-size:${narrow ? '7.5pt' : '8.5pt'};line-height:1.4`;
+      font-family:${TICKET_FONT};font-size:${narrow ? '7.5pt' : '8.5pt'};line-height:1.3`;
     document.body.appendChild(copy);
     try {
       // El logo y los QR tienen que estar cargados para medir su alto

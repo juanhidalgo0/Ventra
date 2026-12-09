@@ -152,7 +152,7 @@ export default function TicketLookCard() {
 
         <div>
           <p className="text-chico font-semibold text-slate-600 mb-1.5">Vista previa</p>
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 mx-auto" style={{ width: width === 58 ? 230 : 310 }}>
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-3 mx-auto" style={{ width: width === 58 ? 230 : 310, background: "#fff" }}>
             <TicketReceipt createdSale={SAMPLE} storeName={storeName} formatPrice={money} />
           </div>
         </div>

@@ -269,6 +269,7 @@
           <div class="small">Cada 7 días la IA arma carruseles con capturas reales de Ventra y repite los reels que mejor anduvieron. Con el piloto automático prendido se programan solos; si no, quedan en "Para aprobar".</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
             <label class="small" style="display:flex;align-items:center;gap:6px">Carruseles por semana <input type="number" id="spCarousels" min="0" max="5" style="width:64px"></label>
+            <label class="small" style="display:flex;align-items:center;gap:6px">Afiches por rubro <input type="number" id="spRubros" min="0" max="5" style="width:64px"></label>
             <label class="small" style="display:flex;align-items:center;gap:6px">Reels repetidos <input type="number" id="spReels" min="0" max="2" style="width:64px"></label>
           </div>
           <div class="field" style="margin-top:8px"><label for="spInstr">Pedidos para la IA (opcional)</label><textarea id="spInstr" maxlength="1000" placeholder="Ej.: esta semana más cosas para almacenes"></textarea></div>
@@ -444,7 +445,7 @@
       if (!s) { $('socialCard').classList.add('hidden'); return; }
       $('socialCard').classList.remove('hidden');
       $('spAuto').checked = !!s.autoPlan;
-      $('spCarousels').value = s.carousels; $('spReels').value = s.reels;
+      $('spCarousels').value = s.carousels; $('spReels').value = s.reels; $('spRubros').value = s.rubros;
       if (document.activeElement !== $('spInstr')) $('spInstr').value = s.instructions || '';
       $('planPill').innerHTML = s.autoPlan ? '<span class="pill ok">Prendido</span>' : '<span class="pill off">Apagado</span>';
       var st = [];
@@ -620,7 +621,7 @@
         .then(function(){ $('tokenIn').value = ''; $('secretIn').value = ''; });
     });
     function saveSocial(okMsg){
-      return act({ action:'socialSettings', autoPlan:$('spAuto').checked, carousels:$('spCarousels').value, reels:$('spReels').value, instructions:$('spInstr').value }, okMsg || 'Guardado');
+      return act({ action:'socialSettings', autoPlan:$('spAuto').checked, carousels:$('spCarousels').value, reels:$('spReels').value, rubros:$('spRubros').value, instructions:$('spInstr').value }, okMsg || 'Guardado');
     }
     $('spAuto').addEventListener('change', function(){ saveSocial($('spAuto').checked ? 'La semana se arma sola' : 'Plan semanal apagado'); });
     $('spSave').addEventListener('click', function(){ saveSocial(); });
@@ -700,7 +701,7 @@
         ],
         handoffs:[ { thread:'t2', why:'Posible venta', lastText:'Dale, ¿cómo pago el plan Full?', at:iso(now - 40 * 60000) }, { thread:'t1', why:'El bot pidió una persona', lastText:'Me cobraron dos veces este mes', at:iso(now - 5 * 3600e3) } ],
         insightsError:null,
-        social:{ autoPlan:true, carousels:3, reels:1, instructions:'', lastPlanAt:iso(now - 2 * 864e5), nextPlanAt:iso(now + 4.5 * 864e5), lastPlanError:null, lastPlanErrorAt:null,
+        social:{ autoPlan:true, carousels:2, reels:1, rubros:3, instructions:'', lastPlanAt:iso(now - 2 * 864e5), nextPlanAt:iso(now + 4.5 * 864e5), lastPlanError:null, lastPlanErrorAt:null,
           lastPlan:{ at:iso(now - 2 * 864e5), resumen:'Cierre de caja, 3 cosas para mirar todos los días y el reel de turnos', posts:4, usd:0.42 },
           facebook:{ connected:true, name:'Ventra' }, threads:{ connected:false, username:null } },
         followers:(function(){ var a = []; for (var i = 30; i >= 0; i--) a.push({ day:new Date(now - i * 864e5).toISOString().slice(0, 10), n:1180 + Math.round((30 - i) * 7.4 + Math.sin(i) * 6) }); return a; })(),
@@ -721,7 +722,7 @@
         Object.assign(sr, { enabled:body.enabled, mediaId:body.mediaId || null, days:body.days });
         if (changed || body.restart) sr.current = null;
       }
-      if (body.action === 'socialSettings') Object.assign(demo.social, { autoPlan:body.autoPlan, carousels:Number(body.carousels), reels:Number(body.reels), instructions:body.instructions });
+      if (body.action === 'socialSettings') Object.assign(demo.social, { autoPlan:body.autoPlan, carousels:Number(body.carousels), reels:Number(body.reels), rubros:Number(body.rubros), instructions:body.instructions });
       if (body.action === 'socialConnect') demo.social[body.network] = body.network === 'facebook' ? { connected:true, name:'Ventra' } : { connected:true, username:'ventra.ok' };
       if (body.action === 'socialDisconnect') demo.social[body.network] = { connected:false };
       if (body.action === 'resolve') demo.handoffs = demo.handoffs.filter(function(h){ return h.thread !== body.thread; });

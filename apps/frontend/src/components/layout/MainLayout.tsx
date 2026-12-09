@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import ProductReviewWatcher from '../products/ProductReviews';
 import ScannedPurchasesWatcher from '../products/ScannedPurchasesWatcher';
 import ScanJobPanel from '../products/ScanJobPanel';
@@ -26,6 +26,7 @@ import UpdateBadge from '../updater/UpdateBadge';
 import NotificationBell from '../notifications/NotificationBell';
 import SubscriptionBanner from '../subscription/SubscriptionBanner';
 import HelpMenu from '../common/tour/HelpMenu';
+import ThemeToggle from '../common/ThemeToggle';
 import { SystemStatusPill } from '../common/SystemStatus';
 import { shortcutsLocked } from '../../utils/shortcutLock';
 import MobileShell, { StaffMobileShell } from '../mobile/MobileShell';
@@ -38,11 +39,13 @@ import StoreNameRequired from '../onboarding/StoreNameRequired';
 import { hasFeature, useBusinessStore, usedFeatures } from '../../stores/businessStore';
 import { usePlanStore, planHome } from '../../stores/planStore';
 import { deviceStart, START_PATH } from '../distribuidora/StartChooser';
-import { myWorkRole, useWorkRole, WORK_PATH, isProductionRole, PRODUCTION_PATHS, type WorkRole } from '../../services/workRole';
+import { myWorkRole, useWorkRole, WORK_PATH, isProductionRole, PRODUCTION_PATHS, GASTRO_PATHS, type WorkRole } from '../../services/workRole';
 import DemoPlanSwitcher from '../subscription/DemoPlanSwitcher';
 import StoreSwitcher from './StoreSwitcher';
 import { GettingStartedPill } from '../onboarding/GettingStarted';
 import { VentriImprimiendo, useVentri } from '../common/Ventri';
+
+const PrintAgent = lazy(() => import('../gastro/PrintAgent'));
 
 interface Props { children: React.ReactNode; }
 
@@ -236,6 +239,8 @@ export default function MainLayout({ children }: Props) {
 
   const location = useLocation();
   const isPOS = location.pathname === '/pos';
+  // Pantallas de trabajo sin el menú del panel: la caja, el salón y la cocina (al panel se entra con el engranaje)
+  const fullScreen = isPOS || ['/salon', '/salon/pase', '/salon/cierre', '/cocina'].includes(location.pathname);
   const navigate = useNavigate();
   const isAdminUser = user?.role === 'ADMIN';
 
@@ -286,12 +291,26 @@ export default function MainLayout({ children }: Props) {
       })
       .catch(() => {});
   }, [ownerMobile.active, location.pathname, isAdminUser]);
+  const bizProfile = useBusinessStore((s) => s.profile);
+  // Restaurante: el inicio es el salón (las mesas), no el mostrador. Una vez por sesión, al abrir;
+  // después "Caja" sí abre el mostrador. El que tiene puesto Mostrador entra a la caja como siempre.
+  useEffect(() => {
+    if (ownerMobile.active || !hasFeature('tables') || sessionStorage.getItem('gastro_started')) return;
+    if (useTourStore.getState().activeTour) return;
+    if (location.pathname !== '/pos' && location.pathname !== '/') return;
+    sessionStorage.setItem('gastro_started', '1');
+    if (myWorkRole() === 'MOSTRADOR') return;
+    navigate('/salon', { replace: true });
+  }, [ownerMobile.active, location.pathname, bizProfile]);
   // Imprenta: Taller y Diseño trabajan solo en los encargos (sin caja, precios ni cobros).
   // Si el dueño puso su clave en ese equipo (Configuración), puede ir a lo demás.
   const workRoleNow = useWorkRole();
   useEffect(() => {
     if (sessionStorage.getItem('admin_unlocked') === 'true') return;
     if (isProductionRole(workRoleNow) && !PRODUCTION_PATHS.includes(location.pathname)) navigate('/encargos', { replace: true });
+    // Restaurante: el mozo, solo el salón; la cocina, solo las comandas
+    const mine = workRoleNow && GASTRO_PATHS[workRoleNow];
+    if (mine && !mine.includes(location.pathname)) navigate(mine[0], { replace: true });
   }, [workRoleNow, location.pathname]);
   const isMobileOnlyPath = location.pathname === '/inicio' || location.pathname === '/mas';
   useEffect(() => {
@@ -377,7 +396,7 @@ export default function MainLayout({ children }: Props) {
 
   return (
     <div className="h-[100dvh] w-full flex bg-slate-50 dark:bg-slate-950 overflow-hidden relative transition-colors duration-300">
-      {!isPOS && (
+      {!fullScreen && (
         <>
           {/* Backdrop mask for mobile menu */}
           <AnimatePresence>
@@ -411,10 +430,12 @@ export default function MainLayout({ children }: Props) {
       <div className="flex-1 min-w-0 flex flex-col h-full relative overflow-hidden">
         {/* Aviso de pedido GO: franja arriba, corre el contenido hacia abajo (no tapa nada) */}
         <GoOrderAlert />
+        {/* Comandas: las imprime esta PC si tiene impresoras de cocina */}
+        <Suspense fallback={null}><PrintAgent /></Suspense>
         {/* Demo pública: qué plan se prueba y el botón para empezar, en franja (no tapa nada) */}
         <DemoPlanSwitcher mobile={false} />
         {/* TopBar */}
-        {!isPOS && (
+        {!fullScreen && (
           <header className="h-14 bg-white/95 border-b border-slate-200 px-4 md:px-5 flex items-center justify-between shrink-0 sticky top-0 z-40">
           <div className="flex items-center gap-2">
             <button
@@ -456,6 +477,7 @@ export default function MainLayout({ children }: Props) {
             )}
             <SystemStatusPill />
             <HelpMenu pathname={location.pathname} placement="header" />
+            <ThemeToggle />
             <NotificationBell />
             <UpdateBadge />
             <div className="h-6 w-px bg-slate-200 mx-1 hidden xl:block" />
@@ -474,7 +496,7 @@ export default function MainLayout({ children }: Props) {
         )}
 
         {/* Content Area */}
-        <main className={`flex-1 min-w-0 min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950 relative flex flex-col ${isPOS ? 'p-0 md:p-4' : 'p-4'}`}>
+        <main className={`flex-1 min-w-0 min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950 relative flex flex-col ${isPOS ? 'p-0 md:p-4' : /^\/(salon|cocina)/.test(location.pathname) ? 'p-0' : 'p-4'}`}>
           <SubscriptionBanner />
           {showUpdate && (
             <motion.div initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mx-2 mb-3 p-3 bg-rose-600 rounded-xl flex items-center justify-between z-50">

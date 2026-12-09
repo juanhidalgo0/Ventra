@@ -21,6 +21,7 @@
   var at = function (n) { return s.getAttribute('data-' + n); };
   var cfg = {
     gorro: at('gorro') || '',
+    gorroPegado: at('gorro-pegado') !== null && at('gorro-pegado') !== undefined, // va dentro de la página, al lado del logo: no se mueve al deslizar
     luces: at('luces') || '',
     lucesChicas: s.hasAttribute('data-luces-chicas'),
     saludo: at('saludo'),
@@ -69,6 +70,7 @@
   var FONT = '"Plus Jakarta Sans",system-ui,sans-serif';
   var css = ''
     + '.nv-gorro{position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000;transform-origin:30% 90%;transition:opacity .2s;will-change:transform}'
+    + '.nv-gorro.pegado{position:absolute;z-index:2;will-change:auto;transform:rotate(14deg)}'
     + '.nv-gorro svg{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 2px rgba(0,0,0,.18))}'
     + '.nv-luces{position:absolute;left:0;right:0;top:100%;height:20px;pointer-events:none;z-index:1;overflow:hidden;'
     + 'background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2744%27 height=%2712%27%3E%3Cpath d=%27M0 1.5 Q22 9 44 1.5%27 fill=%27none%27 stroke=%27%23314a3f%27 stroke-width=%271.4%27/%3E%3C/svg%3E") repeat-x 0 0}'
@@ -139,8 +141,12 @@
     for (var i = 0; i < lista.length && gorros.length < 6; i++) {
       var el = lista[i];
       if (gorros.some(function (g) { return g.el === el; })) continue;
-      var h = document.createElement('div'); h.className = 'nv-gorro'; h.innerHTML = GORRO; h.style.opacity = '0';
-      document.body.appendChild(h);
+      var h = document.createElement('div'); h.className = 'nv-gorro'; h.innerHTML = GORRO;
+      if (cfg.gorroPegado) {
+        var padre = el.parentElement;
+        if (getComputedStyle(padre).position === 'static') padre.style.position = 'relative';
+        h.className += ' pegado'; padre.appendChild(h);
+      } else { h.style.opacity = '0'; document.body.appendChild(h); }
       gorros.push({ el: el, hat: h });
     }
     ubicar();
@@ -171,6 +177,16 @@
   function ubicar() {
     var off = apagadoAhora();
     gorros.forEach(function (g) {
+      if (cfg.gorroPegado) {
+        var e = g.el, ok = !off && e.offsetWidth >= 16, d = ok ? '' : 'none';
+        if (g.hat.style.display !== d) g.hat.style.display = d;
+        if (!ok) return;
+        var p = Math.round(Math.max(e.offsetWidth, e.offsetHeight) * 0.85), pos = [p, Math.round(e.offsetLeft + e.offsetWidth * 0.3 - p * 0.15), Math.round(e.offsetTop - p * 0.5)].join();
+        if (g.pos === pos) return;
+        g.pos = pos; pos = pos.split(',');
+        g.hat.style.width = pos[0] + 'px'; g.hat.style.left = pos[1] + 'px'; g.hat.style.top = pos[2] + 'px';
+        return;
+      }
       var r = g.el.getBoundingClientRect();
       if (off || !visible(g.el, r)) { g.hat.style.opacity = '0'; return; }
       var w = Math.round(Math.max(r.width, r.height) * 0.85);

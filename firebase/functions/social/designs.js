@@ -16,6 +16,7 @@
 // ═══════════════════════════════════════════════════
 const fs = require("fs");
 const path = require("path");
+const rubros = require("./rubros");
 
 const W = 1080, H = 1350;
 const FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;700;800&display=block";
@@ -365,6 +366,11 @@ const STYLES = {
  * shots: Map foco → resultado de shots.crop (las que falten salen sin captura)
  */
 function carouselHtml(design, shots) {
+  // Afiche por rubro: una sola imagen (social/rubros.js)
+  if (design.style === "rubro") {
+    const p = rubros.poster(design.slides[0] || {}, design.rubro, { esc, marked, logo });
+    return [doc(p.css, p.body)];
+  }
   const st = STYLES[design.style] || STYLES.ticket;
   const steps = design.slides.filter((s) => s.role === "paso");
   let n = 0;
@@ -375,4 +381,10 @@ function carouselHtml(design, shots) {
   });
 }
 
-module.exports = { carouselHtml, STYLES: Object.keys(STYLES), W, H, plainText };
+/** El mismo afiche por rubro, en formato historia (1080×1920) */
+function rubroStoryHtml(design) {
+  const p = rubros.poster(design.slides[0] || {}, design.rubro, { esc, marked, logo }, true);
+  return doc(p.css, p.body);
+}
+
+module.exports = { rubroStoryHtml, STORY_H: 1920, carouselHtml, STYLES: Object.keys(STYLES), W, H, plainText };

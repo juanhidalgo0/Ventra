@@ -1,4 +1,5 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
+import { useApplyTheme } from './utils/panelTheme';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
 import { isStandalone } from './utils/pwaInstall';
@@ -55,6 +56,12 @@ const PreventaScreen = lazy(() => import('./components/preorders/PreventaScreen'
 const RepartoScreen = lazy(() => import('./components/reparto/RepartoScreen'));
 const DistribReportsScreen = lazy(() => import('./components/distribuidora/DistribReportsScreen'));
 const WorkOrdersScreen = lazy(() => import('./components/workorders/WorkOrdersScreen'));
+const SalonScreen = lazy(() => import('./components/gastro/SalonScreen'));
+const GastroSettings = lazy(() => import('./components/gastro/GastroSettings'));
+const KitchenScreen = lazy(() => import('./components/gastro/KitchenScreen'));
+const GastroReport = lazy(() => import('./components/gastro/GastroReport'));
+const PassScreen = lazy(() => import('./components/gastro/PassScreen'));
+const ShiftScreen = lazy(() => import('./components/gastro/ShiftScreen'));
 const QuotesScreen = lazy(() => import('./components/pos/QuotesScreen'));
 const HoyScreen = lazy(() => import('./components/distribuidora/HoyScreen'));
 const StartChooser = lazy(() => import('./components/distribuidora/StartChooser'));
@@ -101,6 +108,7 @@ const StoreHomeScreen = lazy(() => import('./components/store/StoreHomeScreen'))
 const AgendaScreen = lazy(() => import('./components/agenda/AgendaScreen'));
 const AgendaPayoutsScreen = lazy(() => import('./components/agenda/AgendaPayoutsScreen'));
 const AgendaClientsScreen = lazy(() => import('./components/agenda/AgendaClientsScreen'));
+const VouchersScreen = lazy(() => import('./components/agenda/VouchersScreen'));
 const AgendaPaymentsScreen = lazy(() => import('./components/agenda/AgendaPaymentsScreen'));
 const PatientsScreen = lazy(() => import('./components/nutri/PatientsScreen'));
 const PatientScreen = lazy(() => import('./components/nutri/PatientScreen'));
@@ -643,18 +651,8 @@ export default function App() {
     warmCache();
   }, [isAuthenticated, isWarmed]);
 
-  useEffect(() => {
-    if (location.pathname === '/pos') {
-      const savedTheme = localStorage.getItem('theme');
-      if (savedTheme === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [location.pathname]);
+  // Claro/oscuro: la caja usa su propio botón; el resto del panel, el sol/luna de arriba (utils/panelTheme).
+  useApplyTheme(location.pathname);
 
   const [globalImportStatus, setGlobalImportStatus] = useState<any>(null);
 
@@ -765,6 +763,12 @@ export default function App() {
                     <Route path="/reparto" element={<RepartoScreen />} />
                     <Route path="/informes" element={<DistribReportsScreen />} />
                     <Route path="/encargos" element={<WorkOrdersScreen />} />
+                    <Route path="/salon" element={<SalonScreen />} />
+                    <Route path="/salon/config" element={<AdminRoute><GastroSettings /></AdminRoute>} />
+                    <Route path="/salon/informe" element={<AdminRoute><GastroReport /></AdminRoute>} />
+                    <Route path="/salon/pase" element={<PassScreen />} />
+                    <Route path="/salon/cierre" element={<ShiftScreen />} />
+                    <Route path="/cocina" element={<KitchenScreen />} />
                     <Route path="/quotes" element={<QuotesScreen />} />
                     <Route path="/hoy" element={<HoyScreen />} />
                     <Route path="/empezar" element={<StartChooser />} />
@@ -789,6 +793,7 @@ export default function App() {
                     <Route path="/pedidos" element={<AdminRoute><OnlineOrdersScreen /></AdminRoute>} />
                     <Route path="/agenda/:seccion?" element={<AdminRoute><AgendaScreen /></AdminRoute>} />
                     <Route path="/agenda/clientes" element={<AdminRoute><AgendaClientsScreen /></AdminRoute>} />
+                    <Route path="/agenda/regalos" element={<AdminRoute><VouchersScreen /></AdminRoute>} />
                     <Route path="/agenda/cobros" element={<AdminRoute><AgendaPaymentsScreen /></AdminRoute>} />
                     <Route path="/agenda/liquidacion" element={<AdminRoute><AgendaPayoutsScreen /></AdminRoute>} />
                     <Route path="/pacientes" element={<AdminRoute><PatientsScreen /></AdminRoute>} />

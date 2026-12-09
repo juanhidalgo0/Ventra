@@ -69,6 +69,9 @@ export class DemoResetService implements OnModuleInit {
     const wipeSteps: Array<[string, () => Promise<unknown>]> = [
       // Cada visitante usa su propia copia (demo-visitors.ts): esta base es el molde y no
       // debería tener nada de esto, pero la de antes era compartida y puede haberlo guardado
+      ['kitchenTicket', () => (this.prisma as any).kitchenTicket.deleteMany()],
+      ['diningItem', () => (this.prisma as any).diningItem.deleteMany()],
+      ['diningOrder', () => (this.prisma as any).diningOrder.deleteMany()],
       ['workOrderItem', () => this.prisma.workOrderItem.deleteMany()],
       ['workOrder', () => this.prisma.workOrder.deleteMany()],
       ['preOrderItem', () => this.prisma.preOrderItem.deleteMany()],

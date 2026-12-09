@@ -76,6 +76,11 @@ export class EventsGateway implements OnGatewayInit, OnGatewayConnection, OnGate
     this.to()?.emit('stock:updated', updates);
   }
 
+  /** Salón y cocina: cambió una mesa o una comanda */
+  emitGastro(data: { kind: 'order' | 'kitchen'; id?: string }) {
+    this.to()?.emit('gastro:changed', data);
+  }
+
   emitCashUpdated(data: any) {
     this.to()?.emit('cash:updated', data);
   }

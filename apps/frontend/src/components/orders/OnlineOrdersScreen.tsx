@@ -2,6 +2,7 @@ import { clientPctFor, withClientPct } from '../../services/clientDiscounts';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import api from '../../services/api';
 import {
   ShoppingBag, Clock, ChefHat, PackageCheck, CheckCircle2, XCircle, MessageCircle, Phone, MapPin,
   Truck, Store as StoreIcon, CreditCard, ShoppingCart, X, Globe, Printer, ClipboardList,
@@ -13,6 +14,7 @@ import { useOwnerMobile } from '../../utils/ownerMobile';
 import { usePlanStore } from '../../stores/planStore';
 import { useFeature } from '../../stores/businessStore';
 import { ScreenHeader, Chips } from '../mobile/ui';
+import { passToTable, tableOfOrder } from '../gastro/qrOrders';
 
 type Tab = 'ACTIVE' | 'NEW' | 'PREPARING' | 'READY' | 'DONE';
 
@@ -59,7 +61,7 @@ function catalogPrice(o: StoreOrder, it: StoreOrderItem, p: any, client?: any) {
 }
 
 const deliveryText = (o: StoreOrder) =>
-  o.delivery === 'REPARTO' ? 'En el reparto' : o.delivery === 'DELIVERY' ? 'Envío a domicilio' : o.delivery === 'GODELIVERY' ? 'Envío con GoDelivery' : 'Retira en el local';
+  o.delivery === 'TABLE' ? `Pidió desde la Mesa ${tableOfOrder(o)}` : o.delivery === 'REPARTO' ? 'En el reparto' : o.delivery === 'DELIVERY' ? 'Envío a domicilio' : o.delivery === 'GODELIVERY' ? 'Envío con GoDelivery' : 'Retira en el local';
 
 const waLink = (phone: string, text: string) => {
   let d = String(phone || '').replace(/\D/g, '');
@@ -234,10 +236,30 @@ function OrderDetail({ order: o, storeId, onClose, onCharged }: { order: StoreOr
   const stage = stageOf(o);
   const subtotal = o.items.reduce((s, i) => s + i.price * i.qty, 0);
 
+  // Restaurante: el pedido de la tienda sale como comanda en la cocina al empezar a prepararlo.
+  // El servidor no la repite: va atada al número del pedido.
+  const tables = useFeature('tables');
+  const sendToKitchen = async () => {
+    try {
+      await api.post('/gastro/comanda', {
+        ref: o.id,
+        title: o.delivery && o.delivery !== 'PICKUP' && o.delivery !== 'TABLE' ? 'Delivery' : 'Para llevar',
+        subtitle: [o.customerName, o.orderCode ? `Pedido #${o.orderCode}` : ''].filter(Boolean).join(' · '),
+        notes: [o.address, o.customerNote].filter(Boolean).join('\n'),
+        lines: o.items.map((i) => ({ productId: i.productId, name: i.name, quantity: i.qty * (Number(i.packSize) || 1), note: i.note })),
+      }, { silent: true } as any);
+      return true;
+    } catch {
+      toast.error('La comanda no llegó a la cocina: avisales del pedido.', { duration: 8000 });
+      return false;
+    }
+  };
+
   const setStage = async (next: OrderStage, notify = false) => {
     setBusy(next);
     try {
       await updateOrderStage(storeId, o.id, next);
+      if (tables && next === 'PREPARING') await sendToKitchen();
       toast.success(`Pedido ${STAGES[next].label.toLowerCase()}`);
       if (notify && o.customerPhone) window.open(waLink(o.customerPhone, customerMessage(o, next)), '_blank');
     } catch {
@@ -287,6 +309,8 @@ function OrderDetail({ order: o, storeId, onClose, onCharged }: { order: StoreOr
       const lower = Number(it.price) < base - 1;
       addToCart(p, Math.abs(base - Number(it.price)) < 0.01 || (lower && useSystemPrice) ? undefined : it.price, it.qty);
     }
+    // La cocina ya lo tiene (o le llega ahora): al cobrarlo no sale otra comanda igual
+    if (tables && (stage !== 'NEW' || await sendToKitchen())) usePOSStore.setState((s) => ({ cart: s.cart.map((c) => ({ ...c, comandaSent: c.quantity })) }));
     if (missing.length) toast.error(`No encontramos en el catálogo: ${missing.join(', ')}. Cargalos a mano.`, { duration: 7000 });
     if (stage === 'NEW') await updateOrderStage(storeId, o.id, 'PREPARING').catch(() => {});
     toast.success('Pedido cargado en la caja: cobralo como una venta.');
@@ -322,6 +346,10 @@ function OrderDetail({ order: o, storeId, onClose, onCharged }: { order: StoreOr
   const reviewable = preorders && stage === 'NEW' && canAcceptOrder(o);
   const open = stage !== 'DELIVERED' && stage !== 'CANCELLED';
   const toPedidos = () => { onClose(); onCharged?.(); navigate('/preventa'); };
+  // Restaurante: lo que piden desde la mesa con el QR va a la cuenta de esa mesa (se cobra con ella)
+  const fromTable = tables && o.delivery === 'TABLE' && open && !accepted && !inReview;
+  const [passing, setPassing] = useState(false);
+  const toTable = async () => { setPassing(true); const done = await passToTable(storeId, o); setPassing(false); if (done) onClose(); };
 
   const next: { stage: OrderStage; label: string } | null =
     stage === 'NEW' ? { stage: 'PREPARING', label: 'Empezar a preparar' }
@@ -407,12 +435,17 @@ function OrderDetail({ order: o, storeId, onClose, onCharged }: { order: StoreOr
               <Printer className="w-4 h-4" /> Pasar a encargo
             </button>
           )}
-          {hasCaja && open && !accepted && !inReview && (
+          {fromTable && (
+            <button disabled={passing} onClick={toTable} className="w-full h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-medio flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
+              <ChefHat className="w-4 h-4" /> {passing ? 'Pasando…' : `Pasar a la Mesa ${tableOfOrder(o)} y a la cocina`}
+            </button>
+          )}
+          {hasCaja && open && !accepted && !inReview && !fromTable && (
             <button onClick={chargeInPos} className="w-full h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-medio flex items-center justify-center gap-2 cursor-pointer">
               <ShoppingCart className="w-4 h-4" /> Cobrar en la caja
             </button>
           )}
-          {next && (
+          {next && !fromTable && (
             <div className="flex gap-2">
               <button disabled={!!busy} onClick={() => setStage(next.stage, true)} className="flex-1 h-11 rounded-xl bg-slate-900 text-white font-semibold text-cuerpo disabled:opacity-50 cursor-pointer">
                 {next.label} y avisar

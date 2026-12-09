@@ -12,7 +12,7 @@ const input = 'w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 t
  * en una categoría entera o en productos puntuales. Los elige el cliente en la ficha del producto
  * y se suman al precio. Se guardan en la configuración de la tienda (ventra_stores.extraGroups).
  */
-export default function ExtrasEditor({ storeId, initial, onSaved }: { storeId: string; initial: ExtraGroup[]; onSaved?: (g: ExtraGroup[]) => void }) {
+export default function ExtrasEditor({ storeId, initial, onSaved, onSave, allProducts }: { storeId?: string; initial: ExtraGroup[]; onSaved?: (g: ExtraGroup[]) => void; /** Guarda en otro lado (los extras del salón) */ onSave?: (g: ExtraGroup[]) => Promise<void>; /** Todos los productos, no solo los de la tienda */ allProducts?: boolean }) {
   const [groups, setGroups] = useState<ExtraGroup[]>(initial);
   const [saving, setSaving] = useState(false);
   const [cats, setCats] = useState<string[]>([]);
@@ -22,7 +22,7 @@ export default function ExtrasEditor({ storeId, initial, onSaved }: { storeId: s
   useEffect(() => { setGroups(initial); }, [initial]);
   useEffect(() => {
     api.get('/products', { params: { take: 5000 } }).then(({ data }) => {
-      const list = ((data?.products || data || []) as any[]).filter((p) => p.isActive !== false && p.showOnline);
+      const list = ((data?.products || data || []) as any[]).filter((p) => p.isActive !== false && (allProducts || p.showOnline));
       setProducts(list.map((p) => ({ id: p.id, name: p.name, category: p.category?.name })));
       setCats(Array.from(new Set(list.map((p) => p.category?.name || 'Varios'))).sort() as string[]);
     }).catch(() => {});
@@ -40,7 +40,8 @@ export default function ExtrasEditor({ storeId, initial, onSaved }: { storeId: s
     if (bad) return toast.error(bad.name ? `"${bad.name}": cargá opciones y elegí dónde se ofrece` : 'Cada grupo necesita un nombre');
     setSaving(true);
     try {
-      await saveStoreConfig(storeId, { extraGroups: clean });
+      if (onSave) await onSave(clean);
+      else await saveStoreConfig(storeId!, { extraGroups: clean });
       setGroups(clean);
       onSaved?.(clean);
       toast.success('Extras guardados');
@@ -98,7 +99,7 @@ export default function ExtrasEditor({ storeId, initial, onSaved }: { storeId: s
           <div>
             <p className="mb-1.5 text-[12px] font-medium text-slate-500">Se ofrece en estas categorías</p>
             <div className="flex flex-wrap gap-1.5">
-              {cats.length === 0 && <span className="text-[12.5px] text-slate-400">Publicá productos en la tienda para elegir categorías.</span>}
+              {cats.length === 0 && <span className="text-[12.5px] text-slate-400">{allProducts ? 'Cargá productos con categoría.' : 'Publicá productos en la tienda para elegir categorías.'}</span>}
               {cats.map((c) => {
                 const on = g.categories.includes(c);
                 return <button key={c} onClick={() => set(g.id, { categories: on ? g.categories.filter((x) => x !== c) : [...g.categories, c] })}
@@ -146,7 +147,7 @@ export default function ExtrasEditor({ storeId, initial, onSaved }: { storeId: s
         <button onClick={add} className="h-11 px-4 rounded-xl bg-rose-50 text-rose-700 text-[13.5px] font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" /> Nuevo grupo de extras</button>
         {dirty && <button onClick={save} disabled={saving} className="flex-1 h-11 rounded-xl bg-rose-600 text-white text-[14px] font-semibold disabled:opacity-60">{saving ? 'Guardando…' : 'Guardar extras'}</button>}
       </div>
-      <p className="text-[11.5px] text-slate-400">Los cambios se ven en la tienda al instante, sin volver a publicar los productos.</p>
+      {!onSave && <p className="text-[11.5px] text-slate-400">Los cambios se ven en la tienda al instante, sin volver a publicar los productos.</p>}
     </div>
   );
 }

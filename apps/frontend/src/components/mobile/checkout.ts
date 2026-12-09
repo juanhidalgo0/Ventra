@@ -25,6 +25,12 @@ export function applySurcharges(
   return { items, totalSurcharge };
 }
 
+/** Cuenta en partes iguales: el recargo de cada categoría, según cuántos pagan con un medio que lo lleva */
+export function splitSurcharges(surcharges: { categoryId: string; paymentMethods: string[]; percentage: number }[], methods: (string | null)[]) {
+  const pct = (categoryId: string, m: string | null) => (!m || m === 'CASH' ? 0 : surcharges.find((s) => s.categoryId === categoryId && s.paymentMethods.includes(m))?.percentage || 0);
+  return [...new Set(surcharges.map((s) => s.categoryId))].map((categoryId) => ({ categoryId, paymentMethods: ['SPLIT'], percentage: methods.length ? methods.reduce((t, m) => t + pct(categoryId, m), 0) / methods.length : 0 }));
+}
+
 /** Medios de cobro configurados en el comercio (los mismos posnets que usa la PC). */
 export function getPaymentMethods() {
   let posnets: { id: string; name: string }[] = [

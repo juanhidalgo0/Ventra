@@ -722,6 +722,8 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
 
   // Pack o kit: el costo es la suma de sus piezas y lo mantiene la base (ver kit-stock.ts en el
   // servidor). Acá se muestra igual, solo si se conoce el costo de todas las piezas.
+  // Restaurante: el mismo kit es la receta del plato
+  const usesRecipes = hasFeature('tables');
   const kitCost = formData.isKit && kitItems.length > 0 && kitItems.every(k => k.costPrice !== undefined)
     ? Math.round(kitItems.reduce((s, k) => s + (Number(k.costPrice) || 0) * (Number(k.quantity) || 0), 0) * 100) / 100
     : 0;
@@ -2597,11 +2599,11 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
               )}
             </Collapsible>
 
-            {(isHardwareStore || formData.isKit) && (
+            {(isHardwareStore || formData.isKit || usesRecipes) && (
               <Collapsible
                 icon={Package}
-                title={formData.isKit && kitItems.length === 1 ? 'Pack' : 'Kit / combo armado'}
-                hint="Al venderlo descuenta el stock de sus piezas"
+                title={usesRecipes ? 'Receta' : formData.isKit && kitItems.length === 1 ? 'Pack' : 'Kit / combo armado'}
+                hint={usesRecipes ? 'Al venderlo descuenta los ingredientes' : 'Al venderlo descuenta el stock de sus piezas'}
                 defaultOpen={!!formData.isKit}
               >
                 <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-800 cursor-pointer select-none">
@@ -2611,7 +2613,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                     onChange={e => setFormData({ ...formData, isKit: e.target.checked })}
                     className="w-4 h-4 accent-rose-600 cursor-pointer"
                   />
-                  Este producto es un kit
+                  {usesRecipes ? 'Este plato lleva receta' : 'Este producto es un kit'}
                 </label>
                 {formData.isKit && (
                   <div className="space-y-2">
@@ -2628,7 +2630,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                           }
                         }}
                       >
-                        <option value="">+ Agregar pieza al kit...</option>
+                        <option value="">{usesRecipes ? '+ Agregar ingrediente...' : '+ Agregar pieza al kit...'}</option>
                         {usePOSStore.getState().products.filter(p => p.id !== product?.id).map(p => (
                           <option key={p.id} value={p.id}>{p.name} (Stock: {p.stock})</option>
                         ))}
@@ -2643,11 +2645,11 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                             <span className="text-[11px] text-slate-400">Cant.</span>
                             <input
                               type="number"
-                              min="0.1"
+                              min="0.001"
                               step="any"
                               value={item.quantity}
                               onChange={(e) => {
-                                const qty = parseFloat(e.target.value) || 1;
+                                const qty = parseFloat(e.target.value) || 0;
                                 setKitItems(kitItems.map((k, i) => i === idx ? { ...k, quantity: qty } : k));
                               }}
                               className="w-14 h-7 px-1.5 text-center font-bold border border-slate-300 rounded bg-white"
@@ -2658,7 +2660,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                           </div>
                         </div>
                       ))}
-                      {kitItems.length === 0 && <p className="text-[12px] text-amber-700">Todavía no agregaste piezas al kit.</p>}
+                      {kitItems.length === 0 && <p className="text-[12px] text-amber-700">{usesRecipes ? 'Elegí los ingredientes. Cargalos como productos en una categoría llamada Insumos, así no salen en la carta.' : 'Todavía no agregaste piezas al kit.'}</p>}
                     </div>
                   </div>
                 )}

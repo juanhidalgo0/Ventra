@@ -93,7 +93,7 @@ export default function PatientScreen() {
   );
 
   const content = (
-    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'px-6 py-5 max-w-5xl w-full mx-auto'} space-y-3`}>
+    <div className={`${mobile ? 'px-4 py-4 pb-24' : 'px-6 py-5 ancho-pagina w-full mx-auto'} space-y-3`}>
       {p.archived && <p className="rounded-xl bg-slate-100 text-slate-600 text-cuerpo px-3 py-2.5">Paciente archivado. Su historia clínica sigue guardada.</p>}
       {(tab === 'resumen' || tab === 'historia') && <IntakeBanner storeId={storeId!} p={p} />}
       {tab === 'resumen' && <Summary storeId={storeId!} p={p} consultas={sorted} points={points} onNew={newConsulta} onTab={setTab} />}
@@ -132,7 +132,7 @@ export default function PatientScreen() {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50">
       <div className="bg-white border-b border-slate-200">
-        <div className="max-w-5xl w-full mx-auto px-6 pt-5">
+        <div className="ancho-pagina w-full mx-auto px-6 pt-5">
           <button onClick={() => navigate('/pacientes')} className="inline-flex items-center gap-1 text-cuerpo font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft className="w-4 h-4" /> Pacientes</button>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3">
             <span className="w-14 h-14 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center text-[19px] font-bold shrink-0">{initials(p.name)}</span>

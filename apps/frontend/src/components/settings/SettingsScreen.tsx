@@ -636,7 +636,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="max-w-4xl"
+            className="max-w-4xl 2xl:max-w-5xl"
           >
             {!embedded && (
               <SectionHeader title={section.label} description={section.description} />

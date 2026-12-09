@@ -1,6 +1,8 @@
 // SOLO DEMO PÚBLICA: datos de ejemplo de la tienda y la agenda, guardados en el navegador del
 // visitante por la Firestore local (firebase/firestore.ts). Nada de esto existe en el Firebase real.
 import { localNow, addDays, startAtMs } from '../services/agendaCore';
+import { AGENDA_TEMPLATES } from '../services/agendaTemplates';
+import { readDemoLink } from './link';
 
 export const DEMO_UID = 'demo_owner';
 export const DEMO_STORE_ID = 'store_demo';
@@ -20,8 +22,13 @@ export function seedDemoData(put: (path: string, data: Record<string, any>) => v
     { id: 'sv_seguimiento', name: 'Seguimiento', durationMin: 30, price: 6000, staffIds: ['st_ma'], active: true },
   ];
 
+  // Link del bot: el nombre del negocio y los servicios de su rubro en lugar de los genéricos
+  const link = readDemoLink();
+  const template = link?.agenda ? AGENDA_TEMPLATES.find((t) => t.id === link.agenda) : undefined;
+  template?.services.slice(0, 3).forEach((s, i) => { Object.assign(services[i], { name: s.name, durationMin: Math.min(s.durationMin, 90) }); });
+
   put(`ventra_stores/${DEMO_STORE_ID}`, {
-    businessName: 'Ventra Demo',
+    businessName: link?.name || 'Ventra Demo',
     rubro: 'OTRO',
     subdomain: 'demo',
     whatsappNumber: '',
@@ -33,7 +40,7 @@ export function seedDemoData(put: (path: string, data: Record<string, any>) => v
     pickupEnabled: true,
     paymentMethods: ['Efectivo', 'Transferencia'],
     showOutOfStock: true,
-    agenda: { enabled: true, services, staff, slotStepMin: 30, bufferMin: 0, minNoticeMin: 60, maxDaysAhead: 30, autoConfirm: true },
+    agenda: { enabled: true, ...(template ? { kind: template.id } : {}), services, staff, slotStepMin: 30, bufferMin: 0, minNoticeMin: 60, maxDaysAhead: 30, autoConfirm: true },
     ownerUid: DEMO_UID,
     claimed: true,
     createdAt: { __ts: now },

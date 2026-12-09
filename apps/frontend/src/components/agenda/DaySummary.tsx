@@ -1,5 +1,5 @@
 import { CalendarPlus, UserRound, Wallet } from 'lucide-react';
-import { clashIds, depositPaid, hhmm, occupies, paidInFull, staffRanges, weekday, withSpill, type AgendaConfig, type Booking } from '../../services/agenda';
+import { clashIds, depositPaid, dueOf, hhmm, occupies, paidInFull, staffRanges, weekday, withSpill, type AgendaConfig, type Booking } from '../../services/agenda';
 import { money } from '../mobile/ui';
 
 /** Ratos libres de hoy, desde ahora: los que alcanzan para el servicio más corto. */
@@ -40,7 +40,7 @@ export default function DaySummary({ agenda, today, bookings, nowMin, showMoney,
   const gaps = gapsToday(agenda, today, bookings, nowMin);
   const paid = (b: Booking) => (b.payment ? Number(b.payment.amount) || 0 : 0) + depositPaid(b);
   const got = bookings.filter((b) => b.kind === 'booking').reduce((s, b) => s + paid(b), 0);
-  const due = turnos.filter((b) => !b.payment && !paidInFull(b) && b.status !== 'AWAITING_PAYMENT').reduce((s, b) => s + Math.max(0, (Number(b.price) || 0) - depositPaid(b)), 0);
+  const due = turnos.filter((b) => !b.payment && !paidInFull(b) && b.status !== 'AWAITING_PAYMENT').reduce((s, b) => s + dueOf(b), 0);
   const tile = 'bg-white px-3 py-2 lg:px-4 lg:py-2.5 text-left min-w-0 flex gap-3 items-center transition-colors';
   const disc = 'w-9 h-9 rounded-xl shrink-0 items-center justify-center';
   const pct = got + due > 0 ? Math.round((got / (got + due)) * 100) : 0;

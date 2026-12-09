@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { usePOSStore, WALK_IN_TRADE, isWalkInTrade } from '../../stores/posStore';
+import { diningInCart, usePOSStore, WALK_IN_TRADE, isWalkInTrade } from '../../stores/posStore';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
@@ -13,13 +13,14 @@ import { ticketPrintCss } from '../../utils/ticketLook';
 import { MangoIcon } from '../common/MangoLogo';
 import { useAutoTour } from '../common/tour/GuidedTour';
 import { useBusinessStore } from '../../stores/businessStore';
-import { saleNote } from './gastro';
+import { saleNote, comandaOf } from './gastro';
 import { chargeTurnosOfSale } from './turnoCobro';
 import { useTourStore } from '../common/tour/tourStore';
 import { lockShortcuts, isFunctionKey } from '../../utils/shortcutLock';
 import { hasFeature, tradeListName } from '../../stores/businessStore';
 import { getPointTerminals, isMercadoPagoMethod } from '../../utils/mpPoint';
 import PointChargeOverlay from './PointChargeOverlay';
+import SplitPays, { splitPayments } from './SplitPays';
 import SaleAddressPicker from '../clients/SaleAddressPicker';
 import { useAuthStore } from '../../stores/authStore';
 import { COMING_SOON } from '../../utils/comingSoon';
@@ -134,7 +135,7 @@ function SaleClientPicker({ onPick }: { onPick: (client: any | null) => void }) 
   );
 }
 
-export default function PaymentModal({ total, sessionId, onClose, onSuccess, onSaleRegistered, isDebtPayment, debtClient, onSurchargeChange, onServicesChange, practice }: { total: number; sessionId: string; onClose: () => void; onSuccess: () => void; /** La venta ya quedó registrada (antes de la pantalla de "Venta registrada"): la caja no debe dejar ese ticket armado */ onSaleRegistered?: (sale: any) => void; isDebtPayment?: boolean; debtClient?: any; onSurchargeChange?: (surcharge: number) => void; /** Total de los cargos por servicio, para mostrarlo en la caja */ onServicesChange?: (amount: number) => void; /** Modo práctica del recorrido: muestra un cobro en efectivo y nunca registra la venta */ practice?: boolean }) {
+export default function PaymentModal({ total, sessionId, onClose, onSuccess, onSaleRegistered, isDebtPayment, debtClient, onSurchargeChange, onServicesChange, practice, splitParts = 0 }: { /** Mesa dividida en partes iguales: entre cuántos */ splitParts?: number; total: number; sessionId: string; onClose: () => void; onSuccess: () => void; /** La venta ya quedó registrada (antes de la pantalla de "Venta registrada"): la caja no debe dejar ese ticket armado */ onSaleRegistered?: (sale: any) => void; isDebtPayment?: boolean; debtClient?: any; onSurchargeChange?: (surcharge: number) => void; /** Total de los cargos por servicio, para mostrarlo en la caja */ onServicesChange?: (amount: number) => void; /** Modo práctica del recorrido: muestra un cobro en efectivo y nunca registra la venta */ practice?: boolean }) {
   const storeName = (localStorage.getItem('gd_store_name') || 'Ventra POS').toUpperCase();
   const { cart, getCartItemsWithDiscounts, getCheckoutPayload, products, setLastSale } = usePOSStore();
   useAutoTour('payment', !isDebtPayment && !practice);
@@ -175,7 +176,12 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
     return n >= 1 && n <= 9 ? String(n) : '';
   };
 
-  const [paymentType, setPaymentType] = useState<string | null>(null);
+  const [paymentType, setPaymentType] = useState<string | null>(splitParts > 1 ? 'SPLIT' : null);
+  /** Partes iguales: con qué paga cada uno */
+  const [splitMethods, setSplitMethods] = useState<(string | null)[]>(() => Array.from({ length: splitParts }, () => null));
+  const splitReady = splitMethods.every(Boolean);
+  /** Se está cobrando la cuenta de una mesa (o un pedido del Salón) */
+  const [ofTable] = useState(() => !isDebtPayment && !!diningInCart(usePOSStore.getState()));
   // Maquinitas Point de esta caja (Configuración → Integraciones) y el cobro en curso
   const [pointTerminals] = useState(() => getPointTerminals());
   const [pointCharge, setPointCharge] = useState<{ amount: number } | null>(null);
@@ -340,6 +346,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
       let percentage = 0;
       if (paymentType === 'MIXED') {
         percentage = mixedPct[index] || 0;
+      } else if (paymentType === 'SPLIT') {
+        percentage = splitMethods.reduce((t, m) => t + getSurchargeForCategory(categoryId, m || 'CASH'), 0) / splitMethods.length;
       } else if (paymentType) {
         percentage = getSurchargeForCategory(categoryId, paymentType);
       }
@@ -411,8 +419,14 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
   }, [totalSurcharge, manualTotal, roundingTotal, serviceTotal, onSurchargeChange, onServicesChange]);
 
   /** Notas de la venta: Mesa / Para llevar / Delivery (gastronomía) y el recargo a mano */
+  const gastroData = () => {
+    const st = usePOSStore.getState();
+    const mesa = diningInCart(st);
+    if (mesa) return { dining: { orderId: mesa.orderId, items: mesa.items } };
+    return { dining: undefined, comanda: useBusinessStore.getState().features.tables ? comandaOf(st.order, st.cart) : undefined };
+  };
   const saleNotes = () => {
-    const gastro = useBusinessStore.getState().profiles.includes('GASTRONOMIA') ? saleNote(usePOSStore.getState().order, cart) : '';
+    const gastro = useBusinessStore.getState().profiles.includes('GASTRONOMIA') || diningInCart(usePOSStore.getState()) ? saleNote(usePOSStore.getState().order, cart) : '';
     return [gastro, manualSurchargeNote(manualSurcharge, manualTotal, formatPrice), roundingNote(roundingTotal, formatPrice)].filter(Boolean).join('\n') || undefined;
   };
 
@@ -555,6 +569,14 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
         return;
       }
 
+      // Partes iguales: el número le pone el medio al próximo que falta
+      if (paymentType === 'SPLIT' && /^[1-9]$/.test(e.key)) {
+        const m = ['CASH', ...posnets.map((p) => p.id)][Number(e.key) - 1];
+        e.preventDefault();
+        if (m) setSplitMethods((list) => { const i = list.indexOf(null); return i < 0 ? list : list.map((x, n) => (n === i ? m : x)); });
+        return;
+      }
+
       // Method switching with keys '1'..'9' (methodOrder)
       // Allowed when NOT in a text input (e.g. client search or cash amount typing),
       // OR when in cash mode with change calculator disabled
@@ -598,7 +620,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isProcessing, showSuccess, pointCharge, paymentType, selectedClientId, onClose, isDebtPayment, disableChangeCalc, cashReceived, finalTotal, mixedValid, posnets]);
+  }, [isProcessing, showSuccess, pointCharge, paymentType, selectedClientId, onClose, isDebtPayment, disableChangeCalc, cashReceived, finalTotal, mixedValid, posnets, splitMethods]);
 
   // ¿El comercio factura? Se consulta una vez al abrir el cobro, no en cada venta
   useEffect(() => {
@@ -627,7 +649,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
         handlePrintSalesNote();
       } else if (e.key === 'F7') {
         e.preventDefault();
-        setShowA5(true);
+        if (!ofTable) setShowA5(true);
       } else if (e.key === 'Enter' || (e.key === 'Escape' && !showInvoice)) {
         // Escape también termina la venta: antes cerraba la ventana y dejaba el ticket cobrado
         // armado en la caja, listo para cobrarlo de nuevo.
@@ -731,7 +753,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
    * del usuario conectado; el servidor lo registra a $0 y le avisa al dueño. Se activa en
    * Configuración (store_settings.employee_consumption).
    */
-  const consumptionEnabled = !isDebtPayment && !practice && localStorage.getItem('employee_consumption') === '1';
+  // En la cuenta de una mesa no va: descontaría el stock y dejaría la mesa abierta
+  const consumptionEnabled = !isDebtPayment && !practice && !diningInCart(usePOSStore.getState()) && localStorage.getItem('employee_consumption') === '1';
   /** Medio de pago con el que queda cobrado un turno de la agenda que iba en el ticket */
   /** Cómo se cobró, en palabras: "Efectivo + a cuenta" en vez de MIXED */
   const methodName = (m: string) => (m === 'CASH' ? 'Efectivo' : m === 'DEBT' ? 'A cuenta' : m === 'MIXED' ? 'Mixto' : posnets.find((p) => p.id === m)?.name || m);
@@ -829,7 +852,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
   }, [showSuccess, createdSale?.id, fiscalConfig?.enabled, fiscalConfig?.autoInvoice]);
 
   const buildPayments = (mpReference?: string): { method: string | null; amount: number; reference?: string }[] => {
-    const list = paymentType === 'MIXED'
+    const list: { method: string | null; amount: number }[] = paymentType === 'SPLIT' ? splitPayments(finalTotal, splitMethods) : paymentType === 'MIXED'
       ? [
           { method: mixedMethod1, amount: mixedAmount1 },
           { method: mixedMethod2, amount: mixedAmount2 }
@@ -856,6 +879,11 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
     const mpAmount = buildPayments()
       .filter(p => p.method && isMercadoPagoMethod(p.method, posnets))
       .reduce((t, p) => t + p.amount, 0);
+    if (paymentType === 'SPLIT' && !splitReady) return;
+    if (pointTerminals.length > 0 && splitMethods.filter((m) => m && isMercadoPagoMethod(m, posnets)).length > 1) {
+      toast.error('La maquinita cobra un solo pago por venta: dejá a una sola persona con Mercado Pago, o cobrá cada parte por separado.', { duration: 7000 });
+      return;
+    }
     if (pointTerminals.length > 0 && mpAmount > 0) {
       setPointCharge({ amount: Math.round(mpAmount * 100) / 100 });
       return;
@@ -921,7 +949,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
           goOrderId: usePOSStore.getState().activeGoOrder?.id,
           // Gastronomía: Mesa / Para llevar / Delivery, y el recargo a mano: impresos en el ticket
           notes: saleNotes(),
-        });
+          // Salón: qué parte de la mesa se está pagando. Mostrador: comanda a la cocina
+          ...gastroData(),
+          });
         if (useBusinessStore.getState().profiles.includes('GASTRONOMIA')) usePOSStore.getState().setOrder({ table: '', address: '' });
         // Turnos de la agenda que iban en el ticket: quedan cobrados con este medio
         chargeTurnosOfSale(cart, turnoMethodLabel());
@@ -962,6 +992,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
           // Pedido de GO cobrado en el mostrador: queda unido a esta venta
           goOrderId: usePOSStore.getState().activeGoOrder?.id,
           notes: saleNotes(),
+          dining: gastroData().dining,
           queuedAt: new Date().toISOString()
         };
         const offlineQueue = JSON.parse(localStorage.getItem('pos_offline_sales_queue') || '[]');
@@ -975,7 +1006,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
           saleNumber: 'OFF-' + String(Date.now()).slice(-4),
           total: finalTotal,
           createdAt: new Date().toISOString(),
-          paymentMethodSummary: paymentType,
+          paymentMethodSummary: paymentType === 'SPLIT' ? 'MIXED' : paymentType,
           payments,
           notes: saleNotes(),
           items: adjustedItems.map(ai => ({
@@ -1048,7 +1079,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
             </MotionDiv>
           </div>
 
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">¡Venta Registrada!</h2>
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">{ofTable ? '¡Cobrado!' : '¡Venta Registrada!'}</h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider mb-4">Ticket N° #{createdSale.saleNumber.toString().padStart(6, '0')}</p>
 
           {createdSale.isOffline && (
@@ -1084,7 +1115,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
           )}
 
           {/* Action buttons */}
-          <div className={`grid ${(fiscalEnabled ? 1 : 0) + (salesNoteEnabled ? 1 : 0) === 2 ? 'grid-cols-5 max-w-3xl' : fiscalEnabled || salesNoteEnabled ? 'grid-cols-4 max-w-2xl' : 'grid-cols-3 max-w-lg'} gap-3 mx-auto`}>
+          <div className={`grid ${(fiscalEnabled ? 1 : 0) + (salesNoteEnabled ? 1 : 0) === 2 ? 'grid-cols-5 max-w-3xl' : (fiscalEnabled || salesNoteEnabled) && !(ofTable && !salesNoteEnabled) ? 'grid-cols-4 max-w-2xl' : ofTable && fiscalEnabled ? 'grid-cols-3 max-w-lg' : ofTable ? 'grid-cols-2 max-w-sm' : 'grid-cols-3 max-w-lg'} gap-3 mx-auto`}>
             {fiscalEnabled && (
               invoice ? (
                 // Ya facturada: el comprobante es uno solo, así que se muestra en vez de ofrecer otro
@@ -1128,11 +1159,13 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
                 <kbd className="min-w-[34px] text-center font-mono text-[12px] font-bold tracking-wide px-2 py-0.5 rounded-md mt-1 border-b-2 text-slate-700 bg-white border border-slate-300 dark:bg-slate-900 dark:text-slate-200">F8</kbd>
               </button>
             )}
+            {!ofTable && (
             <button onClick={() => setShowA5(true)} title="Los mismos datos del ticket en una hoja A5 con los precios grandes (para los que revenden)" className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all font-bold hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-sm">
               <FileText className="w-6 h-6 stroke-[2.5]" />
               <span className="text-[10px] uppercase tracking-widest font-bold text-center leading-tight">Hoja A5</span>
               <kbd className="min-w-[34px] text-center font-mono text-[12px] font-bold tracking-wide px-2 py-0.5 rounded-md mt-1 border-b-2 text-slate-700 bg-white border border-slate-300 dark:bg-slate-900 dark:text-slate-200">F7</kbd>
             </button>
+            )}
             <button onClick={handlePrint} className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-rose-600 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-all font-bold hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-sm">
               <Printer className="w-6 h-6 stroke-[2.5]" />
               <span className="text-[10px] uppercase tracking-widest text-rose-900 dark:text-rose-200 font-bold">Imprimir Ticket</span>
@@ -1141,7 +1174,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
 
             <button onClick={handleNewSale} className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white hover:bg-emerald-600 transition-all font-bold hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-lg shadow-emerald-200">
               <CornerDownLeft className="w-6 h-6 stroke-[3]" />
-              <span className="text-[10px] uppercase tracking-widest text-white font-bold">Nueva Venta</span>
+              <span className="text-[10px] uppercase tracking-widest text-white font-bold">{ofTable ? 'Volver al salón' : 'Nueva Venta'}</span>
               <kbd className="min-w-[34px] text-center font-mono text-[12px] font-bold tracking-wide px-2 py-0.5 rounded-md mt-1 border-b-2 text-emerald-800 bg-white border border-emerald-200">Enter ↵</kbd>
             </button>
           </div>
@@ -1419,7 +1452,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
           )}
 
           <div className="space-y-3">
-            {finalTotal >= 0 ? (
+            {splitParts > 1 ? (
+              <SplitPays total={finalTotal} value={splitMethods} options={[{ id: 'CASH', name: 'Efectivo' }, ...posnets]} onChange={setSplitMethods} />
+            ) : finalTotal >= 0 ? (
               <>
                 <div data-tour="pay-metodos" className={`grid ${OTHER_GRID} gap-2.5`}>
                   {mainMethods.map((pm) => {
@@ -1847,7 +1882,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
             </button>
           )}
           <button data-tour="pay-finalizar" onClick={handleConfirm}
-            disabled={isProcessing || !paymentType || (paymentType === 'CASH' && !disableChangeCalc && cashReceived < finalTotal) || (paymentType === 'MIXED' && !mixedValid) || (paymentType === 'DEBT' && !selectedClientId && !isDebtPayment)}
+            disabled={isProcessing || !paymentType || (paymentType === 'CASH' && !disableChangeCalc && cashReceived < finalTotal) || (paymentType === 'MIXED' && !mixedValid) || (paymentType === 'SPLIT' && !splitReady) || (paymentType === 'DEBT' && !selectedClientId && !isDebtPayment)}
             className="w-full btn-success py-3.5 px-4 text-base flex items-center justify-center gap-2.5 disabled:opacity-30 disabled:grayscale shadow-lg shadow-emerald-600/20 cursor-pointer transition-all active:scale-[0.98] rounded-2xl" id="confirm-payment-btn">
             {isProcessing ? (
               <div className="flex items-center gap-2">

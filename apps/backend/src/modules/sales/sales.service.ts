@@ -9,6 +9,7 @@ import { PRODUCT_WITHOUT_IMAGE } from '../../database/product-select';
 import { FiscalService } from '../fiscal/fiscal.service';
 import { consumeLotsFefo, restoreLots } from '../products/lots.util';
 import { GoService } from '../go/go.service';
+import { settleDining, counterComanda } from '../gastro/dining';
 import { parseAddresses } from '../clients/client-addresses';
 
 interface CreateSaleDto {
@@ -362,6 +363,9 @@ export class SalesService {
         }
       }
 
+      // Salón: lo cobrado de la mesa (si ya lo había cobrado otra caja, la venta no se hace)
+      if ((dto as any).dining && !consumption) await settleDining(tx, (dto as any).dining, !!(dto as any).queuedAt);
+
       // Pedido de preventa cobrado en la caja: queda como venta (una sola vez)
       // Si estaba en un reparto que se arma, sale de ahí: ya se cobró en el mostrador
       const orderId = (dto as any).orderId;
@@ -390,6 +394,14 @@ export class SalesService {
         if (existing) return existing;
       }
       throw err;
+    }
+
+    if ((dto as any).dining) this.events.emitGastro({ kind: 'order' });
+    // Venta de mostrador de un local de comidas: la comanda sale sola a la cocina
+    if ((dto as any).comanda && !consumption) {
+      await counterComanda(this.prisma, (dto as any).comanda, sale)
+        .then((n) => { if (n) this.events.emitGastro({ kind: 'kitchen' }); })
+        .catch((err) => console.error('[Comanda] no se pudo crear', err));
     }
 
     // GO en "Lo que se vende": lo que se vendió y no estaba en la tienda se publica en unos segundos

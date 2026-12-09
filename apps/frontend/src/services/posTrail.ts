@@ -1,5 +1,6 @@
 import api from './api';
 import { usePOSStore, type CartItem } from '../stores/posStore';
+import toast from 'react-hot-toast';
 import { useAuthStore } from '../stores/authStore';
 
 /**
@@ -109,6 +110,8 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', () => { flushTrail(); });
 }
 
+const diningLocked = () => { toast('Lo de la mesa se cambia en el Salón', { id: 'mesa', icon: 'ℹ️' }); };
+
 /** Quita un renglón del ticket (y lo registra). */
 export function trailRemoveLine(cartKey: string) {
   const st = usePOSStore.getState();
@@ -116,8 +119,9 @@ export function trailRemoveLine(cartKey: string) {
   const before = cartValue(st.cart);
   const secs = secondsIn(cartKey);
   const shownAt = totalShownAt;
+  if (item?.dining) return diningLocked();
   st.removeFromCart(cartKey);
-  if (!item || item.isReturn) return;
+  if (!item || item.isReturn || item.dining) return;
   record('ITEM_REMOVED', [{ productId: item.productId, name: item.name, quantity: item.quantity, price: item.price, secondsInCart: secs }], before, cartValue(usePOSStore.getState().cart), shownAt);
 }
 
@@ -128,14 +132,15 @@ export function trailSetQuantity(cartKey: string, quantity: number) {
   const before = cartValue(st.cart);
   const secs = secondsIn(cartKey);
   const shownAt = totalShownAt;
+  if (item?.dining) return diningLocked();
   st.updateQuantity(cartKey, quantity);
-  if (!item || item.isReturn) return;
+  if (!item || item.isReturn || item.dining) return;
   const removed = Math.round((item.quantity - Math.max(0, quantity)) * 1000) / 1000;
   if (removed <= 0) return;
   record(quantity <= 0 ? 'ITEM_REMOVED' : 'QTY_REDUCED', [{ productId: item.productId, name: item.name, quantity: removed, price: item.price, secondsInCart: secs }], before, cartValue(usePOSStore.getState().cart), shownAt);
 }
 
-const toItems = (cart: CartItem[]): TrailItem[] => cart.filter((i) => !i.isReturn).map((i) => ({
+const toItems = (cart: CartItem[]): TrailItem[] => cart.filter((i) => !i.isReturn && !i.dining).map((i) => ({
   productId: i.productId, name: i.name, quantity: i.quantity, price: i.price, secondsInCart: secondsIn(i.cartKey),
 }));
 

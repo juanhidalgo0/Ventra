@@ -16,6 +16,7 @@ const rubro = require("./agenda-rubro");
 const usage = require("./usage");
 const { reminderMoment, waNumber } = require("./whatsapp");
 const { publicUrl } = require("./store-slugs");
+const am = require("./agenda-mail");
 
 const FROM_ADDRESS = "turnos@ventra.store";
 const QUIET_FROM = 22 * 60, QUIET_TO = 8 * 60;
@@ -39,6 +40,7 @@ function dueEmails(cfg, bookings, nowMs = Date.now()) {
     // Solo confirmados: uno "por confirmar" todavía no lo aceptó el comercio (el email dice "te esperamos")
     if (b.kind !== "booking" || b.status !== "CONFIRMED") return false;
     if (b.emailRemindedAt || !EMAIL_RE.test(String(b.customerEmail || ""))) return false;
+    if (b.emailBounce && b.emailBounce.email === String(b.customerEmail).toLowerCase()) return false; // no existe (email-bounces.js)
     const r = b.emailReminder || {};
     if (r.status === "sent" || r.status === "failed") return false;
     if (r.status === "sending" && nowMs - ms(r.at) < 10 * 60 * 1000) return false;
@@ -91,20 +93,22 @@ function emailFor(b, store, nowMs = Date.now()) {
   const wa = waNumber(store.whatsappNumber);
   const first = String(b.customerName || "").split(" ")[0];
   const brand = /^#[0-9a-f]{6}$/i.test(store.brandColor || "") ? store.brandColor : "#167160";
-  const subject = `Recordatorio: tu turno en ${biz}, ${longDay(b.dateKey, nowMs).split(",")[0]} ${agenda.hhmm(b.startMin)} hs`;
+  const subject = `Tu turno es ${longDay(b.dateKey, nowMs).split(",")[0]} ${agenda.hhmm(b.startMin)} hs`;
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(subject)}</title></head><body style="margin:0;background:#F6F2EC;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0F1F1A">
+${am.preheader(esc(what))}
 <div style="max-width:480px;margin:0 auto;padding:28px 16px">
   <div style="background:#fff;border-radius:20px;padding:28px 24px;border:1px solid #E4DDD1">
     <p style="margin:0 0 6px;font-size:13px;color:#56655F">${esc(biz)}</p>
     <h1 style="margin:0 0 18px;font-size:22px;line-height:1.25">${first ? `Hola ${esc(first)}, ` : ""}te esperamos ${esc(when)}</h1>
     <p style="margin:0 0 4px;font-size:16px"><b>${esc(what)}</b></p>
-    ${store.address ? `<p style="margin:0 0 4px;font-size:14px;color:#56655F">${esc(store.address)}</p>` : ""}
+    ${store.address ? `<p style="margin:0 0 4px;font-size:14px;color:#56655F">${esc(store.address)} · <a href="${esc(am.mapsOf(store))}" style="color:${brand};font-weight:600">Cómo llegar</a></p>` : ""}
     ${b.code ? `<p style="margin:0 0 20px;font-size:13px;color:#8A958F">Turno #${esc(b.code)}</p>` : ""}
-    <a href="${esc(manage)}" style="display:block;text-align:center;background:${brand};color:#fff;text-decoration:none;font-weight:600;border-radius:999px;padding:14px">Ver o cancelar mi turno</a>
+    <a href="${esc(manage)}" style="display:block;text-align:center;background:${brand};color:#fff;text-decoration:none;font-weight:600;border-radius:999px;padding:14px;margin-top:16px">Ver mi turno</a>
+    ${b.code ? am.pairHtml([["Cambiar horario", esc(am.actionLink(manage, "cambiar"))], ["Cancelar", esc(am.actionLink(manage, "cancelar"))]], brand) : ""}
     ${wa ? `<a href="https://wa.me/${wa}" style="display:block;text-align:center;color:${brand};text-decoration:none;font-weight:600;padding:14px 0 0">Escribirle a ${esc(biz)} por WhatsApp</a>` : ""}
-    <p style="margin:20px 0 0;font-size:13px;color:#56655F">Si no podés ir, cancelalo desde el link así el horario le queda a otra persona. Adjuntamos el turno para que lo agregues a tu calendario.</p>
+    ${am.igHtml(store, brand)}
   </div>
-  <p style="margin:16px 0 0;font-size:11.5px;color:#8A958F;text-align:center">Recibís este email porque reservaste un turno en ${esc(biz)}. Turnos online con <a href="https://ventra.store/${BEAUTY.has(store.agenda && store.agenda.kind) ? "peluquerias" : "turnos"}?utm_source=email&utm_medium=recordatorio" style="color:#8A958F">Ventra</a>.</p>
+  <p style="margin:16px 0 0;font-size:11.5px;color:#8A958F;text-align:center">${am.noReplyNote(store)}Recibís este email porque reservaste un turno en ${esc(biz)}. <br>¿Das turnos? Armá tu agenda con <a href="https://ventra.store/${BEAUTY.has(store.agenda && store.agenda.kind) ? "peluquerias" : "turnos"}?utm_source=email&utm_medium=recordatorio" style="color:#8A958F">Ventra</a>.</p>
 </div></body></html>`;
   const text = `${first ? `Hola ${first}, ` : ""}te esperamos ${when} en ${biz}.\n\n${what}${store.address ? `\n${store.address}` : ""}${b.code ? `\nTurno #${b.code}` : ""}\n\nVer o cancelar mi turno: ${manage}${wa ? `\nWhatsApp de ${biz}: https://wa.me/${wa}` : ""}`;
   return { subject, html, text };
@@ -149,11 +153,10 @@ async function emailRemindersRun(db, { apiKey }) {
       if (!tries) continue;
       try {
         const { subject, html, text } = emailFor(b, store, now);
-        const fromName = `${String(store.businessName || "Turnos").replace(/["<>\r\n]/g, "").slice(0, 60)} vía Ventra`;
         const data = await sendEmail(apiKey, {
-          from: `${fromName} <${FROM_ADDRESS}>`, to: [b.customerEmail], subject, html, text,
+          from: am.fromFor(store), to: [b.customerEmail], ...am.replyFields(store), subject, html, text,
           attachments: [{ filename: "turno.ics", content: Buffer.from(icsFor(b, store)).toString("base64") }],
-          tags: [{ name: "kind", value: "turno_recordatorio" }],
+          tags: [{ name: "kind", value: "turno_recordatorio" }, { name: "store", value: storeDoc.id }, { name: "booking", value: b.id }],
         });
         await ref.update({ emailRemindedAt: admin.firestore.FieldValue.serverTimestamp(), emailReminder: { status: "sent", at: admin.firestore.Timestamp.now(), tries, id: data.id || null } });
         usage.track(store.ownerUid, { emailReminders: 1 });

@@ -130,7 +130,7 @@ export default function EarningsDivisionScreen() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <div className="ancho-pagina mx-auto px-4 sm:px-6 py-6 space-y-5">
         <PageHeader
           title="División de ganancias"
           description="Cuánto le corresponde a cada socio de lo que ganó el negocio."
