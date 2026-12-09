@@ -297,6 +297,8 @@ export interface OnlineProduct {
   baseName?: string;
   /** "GRANDE", "M · NEGRO" */
   variantLabel?: string;
+  /** Las opciones por separado ({ talle: 'M', color: 'NEGRO' }): la tienda arma un selector por cada una */
+  variantAttrs?: Record<string, string>;
   /** Venta por bulto (distribuidora): unidades del bulto y precio del bulto entero */
   pack?: { size: number; price: number; discount?: number };
   /** Oferta por cantidad: desde minQty unidades, cada una a price */
@@ -344,6 +346,13 @@ export interface OnlinePromo { id: string; name: string; qty: number; price: num
 /** Combo de varios grupos: de cada grupo, qty unidades de cualquiera de sus productos; todo junto a price. */
 export interface OnlineCombo { id: string; name: string; price: number; groups: { qty: number; productIds: string[] }[] }
 
+/** Atributos de la variante sin vacíos ({ talle: 'M', color: 'NEGRO' }) */
+function cleanAttrs(attrs: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(attrs || {})) if (String(v || '').trim()) out[String(k)] = String(v).trim();
+  return out;
+}
+
 /** Un producto del sistema tal como se publica en la tienda. */
 export function toOnlineProduct(p: any, imageUrl = ''): OnlineProduct {
   let attrs: Record<string, string> = {};
@@ -369,7 +378,7 @@ export function toOnlineProduct(p: any, imageUrl = ''): OnlineProduct {
     })() } : {}),
     ...(Number(p.wholesalePrice) > 0 && Number(p.wholesaleMinQty) > 0 ? { wholesale: { price: Number(p.wholesalePrice), minQty: Number(p.wholesaleMinQty) } } : {}),
     ...(Number(p.tradePrice) > 0 ? { tradePrice: Number(p.tradePrice) } : {}),
-    ...(p.variantGroupId ? { variantGroupId: p.variantGroupId, baseName: p.baseName || p.name, variantLabel } : {}),
+    ...(p.variantGroupId ? { variantGroupId: p.variantGroupId, baseName: p.baseName || p.name, variantLabel, ...(variantLabel ? { variantAttrs: cleanAttrs(attrs) } : {}) } : {}),
   };
 }
 
@@ -1050,7 +1059,7 @@ export function diffCatalog(local: OnlineProduct[], published: OnlineProduct[] |
     return diff;
   }
   const sig = (p: OnlineProduct) => [p.name, Number(p.price) || 0, p.category || '', p.parentCategory || '', p.brand || '', p.unit || '',
-    p.description || '', ignoreStock ? '' : !!p.inStock, !!p.imageUrl, p.variantGroupId || '', p.variantLabel || '',
+    p.description || '', ignoreStock ? '' : !!p.inStock, !!p.imageUrl, p.variantGroupId || '', p.variantLabel || '', p.variantAttrs ? JSON.stringify(p.variantAttrs) : '',
     p.pack ? `${p.pack.size}x${p.pack.price}` : '', p.wholesale ? `${p.wholesale.minQty}@${p.wholesale.price}` : ''].join('|');
   const pub = new Map(published.map((p) => [p.productId, sig(p)]));
   const localIds = new Set<string>();

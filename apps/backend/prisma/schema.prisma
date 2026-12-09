@@ -485,6 +485,8 @@ model AuditLog {
 model Client {
   id        String   @id @default(uuid())
   name      String
+  // Nombre del comercio o autoservicio (la distribuidora lo conoce así): se busca y se muestra junto al nombre
+  businessName String? @map("business_name")
   dni       String?  @unique
   cuit      String?
   // Obligatoria en el comprobante y define si corresponde factura A o B

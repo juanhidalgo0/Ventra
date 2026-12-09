@@ -571,6 +571,7 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
             </button>
           </div>
         </div>
+      {confirmDialog}
     </Modal>
   );
 }

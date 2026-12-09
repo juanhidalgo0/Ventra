@@ -279,6 +279,7 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
               </div>
             </div>
           )}
+        {confirmDialog}
       </Modal>
     );
   }
@@ -389,6 +390,7 @@ export default function OrganizeModal({ onClose, onSaved }: { onClose: () => voi
             </button>
           </div>
         </div>
+      {confirmDialog}
     </Modal>
   );
 }

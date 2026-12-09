@@ -156,7 +156,7 @@ export default function MobileStoreScreen() {
 
             <Row icon={Plus} tint="bg-orange-50 text-orange-700" title="Extras y agregados" text={(config.extraGroups || []).length ? (config.extraGroups || []).map((g) => g.name).join(' · ') : 'Borde relleno, agregados con precio'} onClick={() => setPanel('extras')} />
             {(hasFeature('bulk') || hasFeature('preorders')) && (
-              <Row icon={Users} tint="bg-teal-50 text-teal-700" title="Venta a comercios" text={config.wholesale?.enabled ? (config.wholesale.publicOrders ? 'Activa · pide cualquiera' : 'Activa · cada cliente con su link') : 'Tus clientes piden por bulto con su link'} onClick={() => setPanel('wholesale')} />
+              <Row icon={Users} tint="bg-teal-50 text-teal-700" title="Venta a comercios" text={config.wholesale?.enabled ? (config.wholesale.publicOrders !== false ? 'Activa · pide cualquiera' : 'Activa · cada cliente con su link') : 'Tus clientes piden por bulto con su link'} onClick={() => setPanel('wholesale')} />
             )}
             <Row icon={Package} tint="bg-emerald-50 text-emerald-700" title="Productos en la tienda" text="Elegí qué productos ven tus clientes" onClick={() => setPanel('products')} />
 
@@ -543,7 +543,7 @@ function WholesaleSheet({ open, config, onClose, onSave }: { open: boolean; conf
         <Toggle title="Activar venta a comercios" text="Piden por bulto o por unidad, con la oferta por cantidad, para el reparto de su localidad." on={!!w.enabled} onChange={(v) => setW({ ...w, enabled: v })} />
         {w.enabled && (
           <>
-            <Toggle title="Aceptar pedidos de quien no tiene link" text="Apagado, el que entra sin su link ve el catálogo y te pide el link por WhatsApp." on={!!w.publicOrders} onChange={(v) => setW({ ...w, publicOrders: v })} />
+            <Toggle title="Aceptar pedidos de quien no tiene link" text="Apagado, el que entra sin su link ve el catálogo y te pide el link por WhatsApp." on={w.publicOrders !== false} onChange={(v) => setW({ ...w, publicOrders: v })} />
             <Field label="Aviso para los que entran sin link" hint="Opcional.">
               <input className={input} maxLength={140} value={w.note || ''} onChange={(e) => setW({ ...w, note: e.target.value })} placeholder="Repartimos en Magdalena, Verónica y Bavio" />
             </Field>

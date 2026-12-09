@@ -177,7 +177,7 @@ function ProductRow({ product: p, low, onClick }: { product: any; low: boolean; 
         <span className="block text-[14px] font-medium text-slate-800 leading-snug line-clamp-2">{p.name}</span>
         {hasStock(p) && (
           <span className={`inline-block mt-0.5 text-chico font-medium ${out ? 'text-red-600' : low ? 'text-amber-700' : 'text-slate-500'}`}>
-            {out ? 'Sin stock' : `${qty(p.stock)} en stock`}{low && !out ? ' · bajo' : ''}
+            {p.stock < 0 ? `${qty(p.stock)} (en negativo)` : out ? 'Sin stock' : `${qty(p.stock)} en stock`}{low && !out ? ' · bajo' : ''}
           </span>
         )}
       </span>

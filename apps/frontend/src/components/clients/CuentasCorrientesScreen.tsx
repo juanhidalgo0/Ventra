@@ -82,7 +82,11 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
         <div className="space-y-3">
           <div className="space-y-1">
             <label className={LABEL}>Nombre *</label>
-            <input type="text" required autoFocus={isNew} value={value.name || ''} onChange={(e) => onChange({ name: e.target.value })} placeholder={delivery ? 'Nombre del comercio' : 'Ej. Juan Pérez'} className={FIELD} />
+            <input type="text" required autoFocus={isNew} value={value.name || ''} onChange={(e) => onChange({ name: e.target.value })} placeholder="Ej. Juan Pérez" className={FIELD} />
+          </div>
+          <div className="space-y-1">
+            <label className={LABEL}>Nombre del comercio <span className="font-normal text-slate-400">(opcional)</span></label>
+            <input type="text" value={value.businessName || ''} onChange={(e) => onChange({ businessName: e.target.value })} placeholder="Ej. Autoservicio El Sol" className={FIELD} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
@@ -280,6 +284,7 @@ export default function CuentasCorrientesScreen() {
 
   const [newClient, setNewClient] = useState({
     name: '',
+    businessName: '',
     dni: '',
     phone: '',
     address: '',
@@ -344,6 +349,7 @@ export default function CuentasCorrientesScreen() {
     try {
       const payload = {
         name: newClient.name.trim(),
+        businessName: newClient.businessName?.trim() || null,
         dni: newClient.dni.trim() || null,
         phone: newClient.phone.trim() || null,
         address: newClient.address.trim() || null,
@@ -366,7 +372,7 @@ export default function CuentasCorrientesScreen() {
       };
       await api.post('/clients', payload);
       setShowAddModal(false);
-      setNewClient({ name: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, printA5: false, addresses: [], discounts: [], sellerId: null });
+      setNewClient({ name: '', businessName: '', dni: '', phone: '', address: '', email: '', creditLimit: '', authorizedPickups: '', balance: 0, priceList: 'RETAIL', tradeDiscountPercentage: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', monthlyInvoice: false, printA5: false, addresses: [], discounts: [], sellerId: null });
       loadClients();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Error al registrar el cliente. Verifique que el DNI no esté duplicado.');
@@ -385,6 +391,7 @@ export default function CuentasCorrientesScreen() {
     try {
       const payload = {
         name: editingClient.name.trim(),
+        businessName: editingClient.businessName?.trim() || null,
         dni: editingClient.dni?.trim() || null,
         phone: editingClient.phone?.trim() || null,
         address: editingClient.address?.trim() || null,
@@ -434,7 +441,7 @@ export default function CuentasCorrientesScreen() {
   };
 
   const filteredClients = clients.filter(c => {
-    const nameMatch = c.name?.toLowerCase().includes(searchQuery.toLowerCase());
+    const nameMatch = c.name?.toLowerCase().includes(searchQuery.toLowerCase()) || c.businessName?.toLowerCase().includes(searchQuery.toLowerCase());
     const dniMatch = c.dni?.toLowerCase().includes(searchQuery.toLowerCase());
     const phoneMatch = c.phone?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesSeller = !sellerFilter || (sellerFilter === 'none' ? !c.sellerId : c.sellerId === sellerFilter);

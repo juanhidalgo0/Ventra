@@ -129,7 +129,7 @@ function WholesaleSection({ config, update }: { config: StoreConfig; update: (p:
       <ToggleCard title="Activar venta a comercios" text="Los productos se piden por bulto o por unidad, con la oferta por cantidad, y el pedido va al reparto de su localidad." on={!!w.enabled} onChange={(v) => set({ enabled: v })} />
       {w.enabled && (
         <div className="space-y-4 mt-4">
-          <ToggleCard title="Aceptar pedidos de quien no tiene link" text="Apagado, el que entra sin su link de cliente ve el catálogo pero para pedir tiene que pedirte el link por WhatsApp." on={!!w.publicOrders} onChange={(v) => set({ publicOrders: v })} />
+          <ToggleCard title="Aceptar pedidos de quien no tiene link" text="Apagado, el que entra sin su link de cliente ve el catálogo pero para pedir tiene que pedirte el link por WhatsApp." on={w.publicOrders !== false} onChange={(v) => set({ publicOrders: v })} />
           <Field label="Aviso para los que entran sin link" hint="Opcional. Ej.: Hacemos reparto en Magdalena, Verónica y Bavio.">
             <input type="text" maxLength={140} value={w.note || ''} onChange={(e) => set({ note: e.target.value })} className={inputBase} placeholder="Repartimos en Magdalena, Verónica y Bavio" />
           </Field>

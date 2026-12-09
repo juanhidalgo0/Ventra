@@ -1194,7 +1194,9 @@ export default function ProductsScreen() {
                          {/* Pastilla de stock: verde hay, amarilla queda poco, roja no hay. Pack o kit: lo que alcanza con sus piezas */}
                          {p.isKit
                            ? <Chip dot={false} tono="gris" title="Lo que alcanza con sus piezas">{p.stock} alcanzan</Chip>
-                           : p.stock <= 0
+                           : p.stock < 0
+                             ? <Chip dot={false} tono="rojo" title={`Stock en negativo (se vendió más de lo cargado). Mínimo ${p.minStock}`}>{p.stock}</Chip>
+                           : p.stock === 0
                              ? <Chip dot={false} tono="rojo" title={`Mínimo ${p.minStock}`}>Sin stock</Chip>
                              : p.stock <= p.minStock
                                ? <Chip dot={false} tono="dorado" title={`Mínimo ${p.minStock}`}>Quedan {p.stock}</Chip>

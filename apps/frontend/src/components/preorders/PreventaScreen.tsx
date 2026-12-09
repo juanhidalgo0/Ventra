@@ -12,7 +12,7 @@ import { myWorkRole } from '../../services/workRole';
 import { readRouteDays, saveRouteDays, zonesFor, dayName, WEEK, ROUTE_DAYS_EVENT, type RouteDays } from '../../services/routeDays';
 import { STORE_SETTINGS_EVENT } from '../../services/storeSettings';
 import { useOwnerMobile } from '../../utils/ownerMobile';
-import { ScreenHeader, HeaderAction, Chips } from '../mobile/ui';
+import { ScreenHeader, HeaderAction, Chips, ProductThumb } from '../mobile/ui';
 import { useMobileFocus } from '../mobile/MobileShell';
 import { useAutoTour } from '../common/tour/GuidedTour';
 import { setTourScreen } from '../common/tour/tourContext';
@@ -87,12 +87,14 @@ function useCatalog() {
         unitsPerPack: p.unitsPerPack, packPrice: p.packPrice, salesCount: p.salesCount || 0,
         // Lista mayorista y oferta por cantidad: el vendedor ve el mismo precio que guarda el servidor
         tradePrice: p.tradePrice, wholesalePrice: p.wholesalePrice, wholesaleMinQty: p.wholesaleMinQty,
+        // Enlace liviano a la foto (no la foto): para mostrársela al cliente cuando hay productos parecidos
+        imageUrl: p.imageUrl || null,
       }));
       setProducts(list);
       writeJson(CATALOG_CACHE, list);
     }).catch(() => {});
     api.get('/clients', { silent: true } as any).then(({ data }) => {
-            const list = (data || []).map((c: any) => ({ id: c.id, name: c.name, locality: c.locality, address: c.address, phone: c.phone, cuit: c.cuit, dni: c.dni, ivaCondition: c.ivaCondition, balance: c.balance, creditLimit: c.creditLimit, priceList: c.priceList, tradeDiscountPercentage: c.tradeDiscountPercentage, discounts: c.discounts }));
+            const list = (data || []).map((c: any) => ({ id: c.id, name: c.name, businessName: c.businessName, locality: c.locality, address: c.address, phone: c.phone, cuit: c.cuit, dni: c.dni, ivaCondition: c.ivaCondition, balance: c.balance, creditLimit: c.creditLimit, priceList: c.priceList, tradeDiscountPercentage: c.tradeDiscountPercentage, discounts: c.discounts }));
       setClients(list);
             writeJson(CLIENTS_CACHE, list);
     }).catch(() => {});
@@ -354,7 +356,7 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
                 {(showAllVisit ? toVisit : toVisit.slice(0, 5)).map((c) => (
                   <button key={c.id} onClick={() => onNewFor(c)} className="w-full text-left px-4 py-2.5 flex items-center gap-3 cursor-pointer hover:bg-slate-50">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-medio font-semibold text-slate-900 truncate">{c.name}</span>
+                      <span className="block text-medio font-semibold text-slate-900 truncate">{c.name}{c.businessName ? <span className="font-normal text-slate-500"> · {c.businessName}</span> : null}</span>
                       <span className="block text-chico text-slate-500 truncate">{[c.address, c.locality].filter(Boolean).join(', ') || 'Sin dirección'}</span>
                     </span>
                     <span className="text-chico font-bold text-rose-700 shrink-0 flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Pedido</span>
@@ -550,17 +552,17 @@ const IVA_OPTIONS: [string, string][] = [
 
 /** Alta de un cliente en la calle, sin salir del pedido: lo mínimo para entregarle y facturarle. */
 function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }: { zones: string[]; defaultZone: string; defaultName: string; onCancel: () => void; onCreated: (c: any) => void }) {
-  const [f, setF] = useState({ name: defaultName, address: '', locality: defaultZone, phone: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', priceList: 'RETAIL' });
+  const [f, setF] = useState({ name: defaultName, businessName: '', address: '', locality: defaultZone, phone: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', priceList: 'RETAIL' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const input = 'w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-medio outline-none focus:border-rose-500 focus:bg-white';
   const save = async () => {
-    if (!f.name.trim()) { toast.error('Poné el nombre del comercio'); return; }
+    if (!f.name.trim()) { toast.error('Poné el nombre del cliente'); return; }
     if (!f.locality.trim()) { toast.error('Poné la localidad: con eso sale en el reparto de su zona'); return; }
     setBusy(true);
     try {
       const { data } = await api.post('/clients', {
-        name: f.name.trim(), address: f.address.trim() || undefined, locality: f.locality.trim(), phone: f.phone.trim() || undefined,
+        name: f.name.trim(), businessName: f.businessName.trim() || undefined, address: f.address.trim() || undefined, locality: f.locality.trim(), phone: f.phone.trim() || undefined,
         cuit: f.cuit.replace(/\D/g, '') || undefined, ivaCondition: f.ivaCondition,
         ...(hasTradeList() ? { priceList: f.priceList } : {}),
       });
@@ -575,7 +577,8 @@ function NewClientCard({ zones, defaultZone, defaultName, onCancel, onCreated }:
   return (
     <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5">
       <p className="text-medio font-bold text-slate-900">Cliente nuevo</p>
-      <input className={input} placeholder="Nombre del comercio" value={f.name} onChange={set('name')} autoFocus />
+      <input className={input} placeholder="Nombre y apellido" value={f.name} onChange={set('name')} autoFocus />
+      <input className={input} placeholder="Nombre del comercio (opcional)" value={f.businessName} onChange={set('businessName')} />
       <input className={input} placeholder="Dirección" value={f.address} onChange={set('address')} />
       <div className="grid grid-cols-2 gap-2">
         <input className={input} placeholder="Localidad" list="nuevo-cliente-zonas" value={f.locality} onChange={set('locality')} />
@@ -650,7 +653,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
   const foundClients = useMemo(() => {
     const q = norm(clientQuery);
     return clients
-            .filter((c) => (!zone || (zone === TODAY ? todayZones.includes((c.locality || '').trim()) : (c.locality || '').trim() === zone)) && (!q || norm(`${c.name} ${c.locality || ''} ${c.address || ''}`).includes(q)))
+            .filter((c) => (!zone || (zone === TODAY ? todayZones.includes((c.locality || '').trim()) : (c.locality || '').trim() === zone)) && (!q || norm(`${c.name} ${c.businessName || ''} ${c.locality || ''} ${c.address || ''}`).includes(q)))
       .sort((a, b) => (a.locality || '~').localeCompare(b.locality || '~', 'es') || a.name.localeCompare(b.name, 'es'))
       .slice(0, 80);
   }, [clients, clientQuery, zone]);
@@ -678,6 +681,8 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
 
   // Cuenta corriente del cliente: lo que debe y su límite (del último catálogo bajado)
   const cli = (client && clients.find((c) => c.id === client.id)) || client;
+  // Foto en grande (tocando la miniatura del resultado)
+  const [photo, setPhoto] = useState<{ src: string; name: string } | null>(null);
   // Al cambiar de cliente, lo suelto pasa a su lista (mayorista o minorista). No al abrir un pedido ya guardado.
   const pricedFor = useRef(client?.id || null);
   useEffect(() => {
@@ -854,7 +859,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                       {(c.name || '?').trim().charAt(0).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-medio font-semibold text-slate-900 truncate">{c.name}</span>
+                      <span className="block text-medio font-semibold text-slate-900 truncate">{c.name}{c.businessName ? <span className="font-normal text-slate-500"> · {c.businessName}</span> : null}</span>
                                             <span className="block text-chico text-slate-500 truncate">{[c.address, c.locality].filter(Boolean).join(', ') || 'Sin dirección cargada'}</span>
                     </span>
                     {Number(c.balance) > 0.009 && (
@@ -983,11 +988,18 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
               const short = Number.isFinite(stock) && mineUnits > free + 1e-9;
               return (
                                 <div key={p.id} data-tour="pedido-product" className={`px-3 py-3 rounded-2xl bg-white border flex items-center gap-2.5 ${mine.length ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'}`}>
+                  {p.imageUrl
+                    ? <button type="button" onClick={() => setPhoto({ src: p.imageUrl, name: p.name })} aria-label={`Ver foto de ${p.name}`} className="shrink-0 cursor-pointer">
+                        <ProductThumb src={p.imageUrl} className="w-14 h-14 rounded-xl border border-slate-200 p-0.5" />
+                      </button>
+                    : <ProductThumb src={null} className="w-14 h-14 rounded-xl border border-slate-100 shrink-0" />}
                   <div className="min-w-0 flex-1">
                     <p className="text-medio font-semibold text-slate-900 leading-tight">{p.name}</p>
                     <p className="text-chico text-slate-600 mt-1">
-                      {pack && <><strong className="text-slate-800">Bulto x{pack.size}</strong> {money(pack.price)}<span className="text-slate-300"> · </span></>}
-                      Unidad {money(p.salePrice)}
+                      {/* El precio de la lista del cliente (mayorista, su descuento): el mismo que entra al pedido */}
+                      {pack && <><strong className="text-slate-800">Bulto x{pack.size}</strong> {money(Math.round(priceFor(p, true, cli).unitPrice * pack.size * 100) / 100)}<span className="text-slate-300"> · </span></>}
+                      Unidad {money(priceFor(p, false, cli).unitPrice)}
+                      {cli?.priceList === 'TRADE' && <span className="ml-1 font-bold text-amber-700">{tradeListName()}</span>}
                     </p>
                                         <p className={`text-chico mt-0.5 ${free <= 0 || short ? 'text-amber-700 font-semibold' : 'text-slate-400'}`}>
                       {mine.length ? <span className="text-rose-700 font-bold">En el pedido: {mineText}</span> : stockText}
@@ -1032,6 +1044,15 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
           </button>
         </div>
       </div>
+      {photo && (
+        <div role="dialog" aria-label={photo.name} onClick={() => setPhoto(null)} className="fixed inset-0 z-[9000] bg-slate-900/70 flex flex-col items-center justify-center p-4 cursor-pointer">
+          <div className="bg-white rounded-2xl p-3 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+            <img src={photo.src} alt={photo.name} className="w-full max-h-[65vh] object-contain rounded-xl" />
+            <p className="mt-2 text-medio font-semibold text-slate-900 leading-tight">{photo.name}</p>
+            <button onClick={() => setPhoto(null)} className="mt-3 w-full h-11 rounded-xl border border-slate-300 text-medio font-bold text-slate-700 cursor-pointer">Cerrar</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -57,7 +57,7 @@ export default function MobileClientsScreen() {
       .filter((c) => (filter === 'DEBT' ? c.balance > 0.5 : true))
       .filter((c) => !zone || (c.locality || '').trim() === zone)
       .filter((c) => !seller || (seller === 'none' ? !c.sellerId : c.sellerId === seller))
-      .filter((c) => !t || `${c.name} ${c.dni || ''} ${c.phone || ''}`.toLowerCase().includes(t))
+      .filter((c) => !t || `${c.name} ${c.businessName || ''} ${c.dni || ''} ${c.phone || ''}`.toLowerCase().includes(t))
       .sort((a, b) => (filter === 'DEBT' ? b.balance - a.balance : a.name.localeCompare(b.name, 'es')));
   }, [clients, search, filter, zone, seller]);
 
@@ -156,7 +156,7 @@ export default function MobileClientsScreen() {
                 <button key={c.id} onClick={() => setSelectedId(c.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
                   <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-700 font-semibold flex items-center justify-center shrink-0">{(c.name || '?')[0].toUpperCase()}</span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[14.5px] font-medium text-slate-800 truncate">{c.name}</span>
+                    <span className="block text-[14.5px] font-medium text-slate-800 truncate">{c.name}{c.businessName ? <span className="font-normal text-slate-500"> · {c.businessName}</span> : null}</span>
                     <span className="block text-[12px] text-slate-500 truncate">{c.phone || c.dni || 'Sin teléfono'}</span>
                   </span>
                   <span className={`text-[15px] font-bold tabular-nums shrink-0 ${c.balance > 0.5 ? 'text-red-600' : c.balance < -0.5 ? 'text-emerald-700' : 'text-slate-400'}`}>
@@ -333,7 +333,7 @@ const IVA_OPTIONS: [string, string][] = [
   ['MONOTRIBUTO', 'Monotributo'],
   ['EXENTO', 'Exento'],
 ];
-const EMPTY = { name: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[], priceList: 'RETAIL', discounts: [] as any[], sellerId: '' };
+const EMPTY = { name: '', businessName: '', phone: '', dni: '', address: '', locality: '', cuit: '', ivaCondition: 'CONSUMIDOR_FINAL', creditLimit: '', monthlyInvoice: false, addresses: [] as any[], priceList: 'RETAIL', discounts: [] as any[], sellerId: '' };
 
 /**
  * Crear o corregir un cliente. En la distribuidora también la localidad (la zona del reparto),
@@ -351,7 +351,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
   useEffect(() => {
     if (!open) return;
     setForm(editing ? {
-      name: editing.name || '', phone: editing.phone || '', dni: editing.dni || '', address: editing.address || '',
+      name: editing.name || '', businessName: editing.businessName || '', phone: editing.phone || '', dni: editing.dni || '', address: editing.address || '',
       locality: editing.locality || '', cuit: editing.cuit || '', ivaCondition: editing.ivaCondition || 'CONSUMIDOR_FINAL',
       creditLimit: editing.creditLimit ? String(editing.creditLimit) : '',
       monthlyInvoice: !!editing.monthlyInvoice,
@@ -368,6 +368,7 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
     setBusy(true);
     const body: any = {
       name: form.name.trim(),
+      businessName: form.businessName.trim() || null,
       phone: form.phone.trim() || undefined,
       dni: form.dni.trim() || undefined,
       address: form.address.trim() || undefined,
@@ -399,7 +400,8 @@ function NewClientSheet({ open, onClose, onCreated, editing, localities = [] }: 
   return (
     <Sheet open={open} onClose={onClose} title={editing ? 'Datos del cliente' : 'Nuevo cliente'} footer={<PrimaryButton onClick={save} loading={busy}>{editing ? 'Guardar' : 'Crear cliente'}</PrimaryButton>}>
       <div className="space-y-3 pt-1">
-        <input className={input} placeholder={delivery ? 'Nombre del comercio' : 'Nombre y apellido'} value={form.name} onChange={set('name')} autoFocus={!editing} />
+        <input className={input} placeholder="Nombre y apellido" value={form.name} onChange={set('name')} autoFocus={!editing} />
+        <input className={input} placeholder="Nombre del comercio (opcional)" value={form.businessName} onChange={set('businessName')} />
         <input className={input} placeholder="Teléfono (para WhatsApp)" inputMode="tel" value={form.phone} onChange={set('phone')} />
         <input className={input} placeholder="Dirección (opcional)" value={form.address} onChange={set('address')} />
         {hasTradeList() && (
