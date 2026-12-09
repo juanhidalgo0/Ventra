@@ -1191,7 +1191,9 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3 md:p-4"
-      onClick={onClose}
+      // Solo el fondo cierra: los clics en ventanas que se abren encima (Buscar foto, IA) también
+      // suben hasta acá por React aunque se dibujen aparte, y cerraban la ficha sin guardar la foto
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
         ref={modalRef}
