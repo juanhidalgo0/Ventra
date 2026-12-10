@@ -1717,7 +1717,7 @@ function render(){
     +   googleChip()
     +   '<span class="chip brand">'+ic('clock')+'Reservás online, las 24 h</span>'
     +   (AG().autoConfirm!==false?'<span class="chip">'+ic('check')+'Confirmación al instante</span>':'')
-    +   ((AG().deposit||{}).enabled?'<span class="chip">'+(depositRequired()?'Reservás con una seña online':'Pagás online o en el local')+'</span>':'')
+    +   ((AG().deposit||{}).enabled?'<span class="chip">'+(depositNewOnly()?'Seña online solo la primera vez':depositRequired()?'Reservás con una seña online':'Pagás online o en el local')+'</span>':'')
     + '</div>'
     + '<div class="hero-actions">'
     +   '<button class="btn btn-brand btn-book" data-act="book-open">'+ic('clock')+'Reservar turno</button>'
@@ -2471,6 +2471,8 @@ async function sendOrder(btn){
    'full' (o sin modo): el turno completo, el cliente puede elegir pagar en el local;
    'percent'/'fixed': seña obligatoria para reservar (depositRequired) */
 function depositRequired(){ var d=(S.cfg.agenda||{}).deposit; return !!(d&&d.enabled&&(d.mode==='percent'||d.mode==='fixed')); }
+/* Seña solo para los nuevos: quién ya vino lo sabe la nube al reservar (si no corresponde, no manda a pagar) */
+function depositNewOnly(){ return depositRequired()&&S.cfg.agenda.deposit.newOnly===true; }
 function depositOf(sv){
   var d=(S.cfg.agenda||{}).deposit; if(!d||!d.enabled||!sv) return 0;
   var price=Number(sv.price)||0;
@@ -2639,6 +2641,43 @@ window.addEventListener('pageshow',function(e){ if(e.persisted && S.storeId){ cl
 /* ───────── turnos ─────────
    Misma lógica de horarios libres que firebase/functions/agenda.js (que valida la reserva). */
 var BOOK_URL='https://us-central1-ventra-9cba5.cloudfunctions.net/agendaBook';
+/* De dónde llegó el cliente (lo ve el comercio en su agenda): ?utm_source / ?ref, el navegador de la app (Instagram y
+   Facebook abren los links adentro) o la página anterior. Se toma al cargar y se recuerda en la pestaña. */
+var BK_CHANNEL=(function(){
+  try{ var kept=sessionStorage.getItem('ventra_ch'); if(kept) return kept; }catch(e){}
+  var q=new URLSearchParams(location.search), u=String(q.get('utm_source')||q.get('ref')||q.get('src')||'').toLowerCase(),
+      r=String(document.referrer||'').toLowerCase(), ua=navigator.userAgent||'';
+  var c=/^(ig|insta|instagram)/.test(u)||/Instagram/.test(ua)||/instagram\.com/.test(r)?'instagram'
+    :/^(fb|facebook)/.test(u)||/FBAN|FBAV|FB_IAB/.test(ua)||/(facebook|fb)\.com/.test(r)?'facebook'
+    :/^tiktok/.test(u)||/tiktok/i.test(ua)||/tiktok\.com/.test(r)?'tiktok'
+    :/^(google|gbp|maps|gmb)/.test(u)||/(^|\.)google\./.test(r.replace(/^https?:\/\//,''))?'google'
+    :/^(wa|whatsapp)$/.test(u)||/whatsapp/.test(r)?'whatsapp':'link';
+  try{ sessionStorage.setItem('ventra_ch',c); }catch(e){}
+  return c;
+})();
+/* Horario apartado mientras completa sus datos: nadie más lo toma (5 min). Si se ocupó, se entera antes de escribir. */
+function bkHoldTake(){
+  var b=S.bk; if(!b||b.move||S.cfg.isDemo||b.time==null||!b.day) return;
+  var sv=bkService(), prev=S.bkHold, mark=b.day+'|'+b.time+'|'+b.serviceId;
+  if(prev&&prev.mark===mark) return;
+  S.bkHold={mark:mark,pending:true};
+  fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'hold',storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,time:hhmm(b.time),sizeId:sv?sv.sizeId:null,extraIds:b.extraIds||[],prev:prev&&prev.id?{id:prev.id,key:prev.key}:null})})
+    .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(d){ return {status:res.status,d:d}; }); })
+    .then(function(r){
+      if(!S.bkHold||S.bkHold.mark!==mark) return;
+      if(r.status===409&&S.bk.step==='data'&&S.bk.day===b.day&&S.bk.time===b.time){
+        S.bkHold=null; toast(r.d.error||'Ese horario se acaba de ocupar. Elegí otro.');
+        delete S.bkBusy[b.day]; S.bk.step='time'; S.bk.time=null; renderBooking(); return;
+      }
+      S.bkHold=r.d&&r.d.ok&&r.d.id?{mark:mark,id:r.d.id,key:r.d.key}:null;
+    }).catch(function(){ if(S.bkHold&&S.bkHold.mark===mark) S.bkHold=null; });
+}
+/* Volvió a elegir otro horario: se suelta el que tenía */
+function bkHoldRelease(){
+  var h=S.bkHold; S.bkHold=null;
+  if(h&&h.id) fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'release',storeId:S.storeId,prev:{id:h.id,key:h.key}}),keepalive:true}).catch(function(){});
+}
+function bkHoldFor(b){ var h=S.bkHold; return h&&h.id&&h.mark===b.day+'|'+b.time+'|'+b.serviceId?{id:h.id,key:h.key}:null; }
 // Emails al cliente (confirmación, recordatorio, cambios…): habilitados el 2026-12-07. En true no se pide el email
 var EMAIL_REMINDERS_SOON=false;
 function wantEmail(){ return !EMAIL_REMINDERS_SOON && !(AG().emailReminders&&AG().emailReminders.enabled===false); }
@@ -3003,7 +3042,7 @@ function againHtml(){
 function openAgain(){
   var l=lastBk(), sv=l&&agServices().filter(function(v){ return v.id===l.serviceId; })[0]; if(!sv){ openBooking(null); return; }
   var st=l.staffId&&agStaff().filter(function(x){ return x.id===l.staffId&&canDo(x,sv); })[0];
-  S.bk={step:'time',serviceId:sv.id,staffId:st?st.id:(bkStaffFor(sv).length===1?bkStaffFor(sv)[0].id:'ANY'),day:null,time:null,dayPicked:false,sizeId:myCar().sizeId||null};
+  S.bk={step:'time',serviceId:sv.id,staffId:st?st.id:(bkStaffFor(sv).length===1?bkStaffFor(sv)[0].id:'ANY'),chose:!!st&&bkStaffFor(sv).length>1,day:null,time:null,dayPicked:false,sizeId:myCar().sizeId||null};
   if(agPlace()){ if(rbCars().length&&!S.bk.sizeId) S.bk.step='car'; else bkAfterService(); }
   S.bkLast=S.bk.step; S.bkProgFrom=0; renderBooking(); openSheet('bookSheet');
 }
@@ -3069,7 +3108,7 @@ function bkTakeWant(slots){
   var b=S.bk, w=b.want; if(!w||w.day!==b.day) return false;
   b.want=null;
   if(slots.indexOf(w.t)<0){ toast('Ese horario ya se ocupó. Elegí otro.'); return false; }
-  b.time=w.t; b.step='data'; renderBooking(); return true;
+  b.time=w.t; b.step='data'; renderBooking(); bkHoldTake(); return true;
 }
 
 /* ── Lista de espera (función agendaWaitlist): sin lugar, el cliente se anota y le avisan si se libera ── */
@@ -3157,7 +3196,9 @@ function slotsFor(k){
 }
 /* Al cambiar el turno desde su link: el turno mismo no cuenta como ocupado (se puede correr media hora) */
 function bkBusyFor(k){
-  var busy=S.bkBusy[k]||[], mv=S.bk.move&&S.bk.move.from;
+  /* Los apartados de otros clientes ocupan hasta que vencen; el propio no */
+  var now=Date.now(), own=S.bkHold&&S.bkHold.id;
+  var busy=(S.bkBusy[k]||[]).filter(function(x){ return !x.until||(x.until>now&&x.hold!==own); }), mv=S.bk.move&&S.bk.move.from;
   if(!mv||k!==mv.date) return busy;
   var s=toMin(mv.time), e=s+(Number(mv.durationMin)||30), gone=false;
   return busy.filter(function(x){ if(!gone&&x.staffId===mv.staffId&&x.s===s&&x.e===e){ gone=true; return false; } return true; });
@@ -3405,7 +3446,7 @@ function bkPickTime(btn){
   b.time=v;
   document.querySelectorAll('#bookSheet .slot').forEach(function(x){ x.classList.toggle('on', x===btn); });
   /* Se ve el horario elegido un instante antes de pasar a los datos */
-  setTimeout(function(){ if(S.bk.time===v && S.bk.step==='time'){ S.bk.step=S.bk.move?'moveok':'data'; renderBooking(); } }, 170);
+  setTimeout(function(){ if(S.bk.time===v && S.bk.step==='time'){ S.bk.step=S.bk.move?'moveok':'data'; renderBooking(); bkHoldTake(); } }, 170);
 }
 
 /* Cambiar el turno desde su link: se elige otro día y horario con el mismo profesional y servicio */
@@ -3433,6 +3474,7 @@ async function confirmMove(btn){
 /* Texto del botón de reservar según cómo paga */
 function bkConfirmLabel(sv){
   var dep=bkDep(sv), price=bkRest(sv);
+  if(dep&&depositNewOnly()) return 'Reservar turno';
   if(dep&&depositRequired()) return (price>dep?'Reservar y pagar la seña · ':'Reservar y pagar · ')+money(dep);
   return dep&&S.bk.pay!=='local'?'Reservar y pagar · '+money(dep):'Confirmar turno'+(price>0?' · '+money(price):'');
 }
@@ -3469,6 +3511,8 @@ function bkRest(sv){ var c=vcCover(sv); return Math.max(0,(Number(sv&&sv.price)|
 function bkDep(sv){ var d=depositOf(sv), c=vcCover(sv); return c&&!c.error?Math.min(d,bkRest(sv)):d; }
 function payHtml(sv){
   var b=S.bk, dep=bkDep(sv), price=bkRest(sv);
+  if(dep&&depositNewOnly()) return '<p class="bk-sub" style="margin-top:6px">Seña solo la primera vez</p><div class="bk-pay"><div class="bk-opt on"><span class="bk-opt-main"><b>Si ya viniste, no pagás nada ahora</b><span>'
+    +'Si es tu primera vez, reservás con una seña de '+money(dep)+' con Mercado Pago'+(price>dep?' (el resto lo pagás en el local)':'')+'. Si después cancelás, la seña no se devuelve.</span></span></div></div>';
   return (dep&&depositRequired()?'<p class="bk-sub" style="margin-top:6px">Seña para reservar</p><div class="bk-pay"><div class="bk-opt on"><span class="bk-opt-main"><b>'+money(dep)+' con Mercado Pago</b><span>'
         +(price>dep?'El resto ('+money(price-dep)+') lo pagás en el local. ':'')+'El turno queda confirmado al pagar la seña. Si después cancelás, la seña no se devuelve.</span></span></div></div>'
       :dep?'<p class="bk-sub" style="margin-top:6px">¿Cómo querés pagar?</p><div class="bk-pay">'
@@ -3666,7 +3710,7 @@ function bkBack(){
   if(b.move && b.step==='time'){ var mv=b.move; S.bk={step:'service'}; openManage(mv.id,mv.code); return; }
   if(b.step==='moveok'){ b.step='time'; b.time=null; }
   else if(b.step==='wait'){ b.step='time'; }
-  else if(b.step==='data'){ b.step='time'; }
+  else if(b.step==='data'){ b.step='time'; bkHoldRelease(); }
   else if(b.step==='time'){ b.step=!agPlace()&&!b.pre&&bkStaffFor(bkService()).length>1?'staff':bkHasExtras()?'extras':'service'; b.time=null; if(b.step==='service') b.staffId=null; }
   else if(b.step==='staff'){ b.step=bkHasExtras()?'extras':'service'; }
   else if(b.step==='extras'){ b.step='service'; }
@@ -3700,7 +3744,8 @@ async function confirmBooking(btn){
       toast('Es una página de muestra: el turno no se guardó');
       return;
     }
-    var res=await fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,time:hhmm(b.time),name:name,phone:phone,email:email,note:note,sizeId:sv0?sv0.sizeId:null,extraIds:b.extraIds||[],plate:car.plate,model:car.model,pay:b.pay==='local'&&!depositRequired()?'local':'mp',voucher:(function(c){ return c&&!c.error?vcState().code:''; })(vcCover(sv0))})});
+    var res=await fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,time:hhmm(b.time),name:name,phone:phone,email:email,note:note,sizeId:sv0?sv0.sizeId:null,extraIds:b.extraIds||[],plate:car.plate,model:car.model,pay:b.pay==='local'&&!depositRequired()?'local':'mp',voucher:(function(c){ return c&&!c.error?vcState().code:''; })(vcCover(sv0)),
+      channel:BK_CHANNEL,picked:!!(b.staffId&&b.staffId!=='ANY'&&(b.pre||b.chose)),hold:bkHoldFor(b)})});
     var data=await res.json().catch(function(){ return {}; });
     if(!res.ok){
       toast(data.error||'No se pudo reservar');
@@ -3708,7 +3753,7 @@ async function confirmBooking(btn){
       if(res.status===409){ delete S.bkBusy[b.day]; b.step='time'; b.time=null; renderBooking(); return; }
       btn.disabled=false; btn.innerHTML=label; return;
     }
-    delete S.bkBusy[b.day];
+    delete S.bkBusy[b.day]; S.bkHold=null;
     S.vc=null; /* el saldo cambió: se vuelve a consultar en la próxima reserva */
     S.em=email&&data.id?{id:data.id,code:data.code,email:email.toLowerCase()}:null;
     if(data.payUrl&&S.em) try{ sessionStorage.setItem('ventra_em',JSON.stringify(S.em)); }catch(e){}
@@ -3897,7 +3942,7 @@ document.addEventListener('click',function(e){
     case 'bk-extra': (function(){ var x=S.bk.extraIds||(S.bk.extraIds=[]), i=x.indexOf(id), on=i<0; if(on) x.push(id); else x.splice(i,1); t.classList.toggle('on',on); t.setAttribute('aria-checked',String(on)); bkExtrasSum(); })(); break;
     case 'bk-extras-ok': S.bk.step=S.bk.staffId?'time':'staff'; renderBooking(); break;
     case 'bk-court': S.bk.staffId=id; document.querySelectorAll('#bookSheet .bk-court').forEach(function(x){ var on=x===t; x.classList.toggle('on',on); x.setAttribute('aria-pressed',String(on)); }); break;
-    case 'bk-pick-staff': S.bk.staffId=id; S.bk.time=null; S.bk.step='time'; renderBooking(); break;
+    case 'bk-pick-staff': S.bk.staffId=id; S.bk.chose=id!=='ANY'; S.bk.time=null; S.bk.step='time'; renderBooking(); break;
     case 'bk-day': bkSelectDay(t.getAttribute('data-v'), true); break;
     case 'bk-time': bkPickTime(t); break;
     case 'bk-back': bkBack(); break;

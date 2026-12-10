@@ -50,7 +50,8 @@ export interface AgendaConfig {
    * conectada del comercio). full: el turno completo, al precio del servicio (lo único que ofrece
    * la app). percent / fixed: señas de configuraciones viejas.
    */
-  deposit?: { enabled: boolean; mode: 'full' | 'percent' | 'fixed'; value?: number };
+  /** newOnly: la seña solo a clientes que nunca vinieron (solo con seña en % o fija; ver agenda.js) */
+  deposit?: { enabled: boolean; mode: 'full' | 'percent' | 'fixed'; value?: number; newOnly?: boolean };
   /** Tipo de servicio (plantilla con la que arrancó: peluqueria, salud...). Adapta textos y recorridos. */
   kind?: string;
   /** Recordatorio automático por WhatsApp desde el número de Ventra (firebase/functions/whatsapp.js) */
@@ -133,9 +134,68 @@ export interface Booking {
   /** Cobro del turno (planes sin caja): queda como atendido */
   payment?: BookingPayment;
   source?: 'online' | 'manual';
+  /** De dónde llegó el cliente (CHANNEL_LABEL): online lo detecta la página; a mano lo elige el comercio */
+  channel?: BookingChannel;
+  /** Online: el cliente eligió a este profesional (no "cualquiera") */
+  staffPicked?: boolean;
+  /** Primera vez que reserva en el comercio */
+  firstTime?: boolean;
   reason?: string;
   createdAt?: any;
 }
+
+/** De dónde llegan los clientes. Los cinco primeros los detecta la página; los demás, solo a mano. Misma lista que CHANNELS en agenda.js */
+export const CHANNEL_LABEL = {
+  instagram: 'Instagram', facebook: 'Facebook', google: 'Google', tiktok: 'TikTok', whatsapp: 'WhatsApp', link: 'Link directo',
+  llamada: 'Llamó', local: 'Vino al local', recomendacion: 'Recomendación', otro: 'Otro',
+} as const;
+export type BookingChannel = keyof typeof CHANNEL_LABEL;
+/** Lo que se le ofrece al comercio al cargar un turno a mano */
+export const MANUAL_CHANNELS: BookingChannel[] = ['whatsapp', 'instagram', 'llamada', 'local', 'recomendacion', 'google', 'otro'];
+
+/** Links por red: la marca (?utm_source) que la página reconoce (BK_CHANNEL en firebase/tienda/index.html) */
+export const CHANNEL_LINKS: { ch: BookingChannel; src: string; where: string; hint: string }[] = [
+  { ch: 'instagram', src: 'ig', where: 'Bio de Instagram', hint: 'En tu perfil y en las historias' },
+  { ch: 'whatsapp', src: 'wa', where: 'WhatsApp', hint: 'En tu estado, el perfil del negocio y los mensajes' },
+  { ch: 'google', src: 'google', where: 'Google Maps', hint: 'En "Sitio web" o "Reservas" de tu perfil de Google' },
+  { ch: 'facebook', src: 'fb', where: 'Facebook', hint: 'En tu página y en las publicaciones' },
+  { ch: 'tiktok', src: 'tiktok', where: 'TikTok', hint: 'En la bio de tu perfil' },
+];
+export function channelLink(url: string, src: string) {
+  try { const u = new URL(url); u.searchParams.set('utm_source', src); return u.toString(); } catch { return url; }
+}
+
+/** De dónde vienen los clientes, por red: nuevos, turnos, lo cobrado y cuántos de los nuevos volvieron */
+export interface ChannelRow { ch: BookingChannel; fresh: number; turns: number; money: number; back: number }
+export function channelStats(list: Booking[], today: string): { rows: ChannelRow[]; unknown: number; since: string | null } {
+  const live = list.filter((b) => b.kind === 'booking' && b.status !== 'CANCELLED');
+  const by = new Map<BookingChannel, ChannelRow>();
+  // Cada cliente nuevo queda de la red por la que llegó: todo lo que gastó después cuenta para esa red
+  const origin = new Map<string, BookingChannel>();
+  for (const b of live) { const k = b.firstTime && b.channel && clientKeyOf(b); if (k && !origin.has(k)) origin.set(k, b.channel!); }
+  let since: string | null = null;
+  for (const b of live) {
+    const k = clientKeyOf(b);
+    const ch = (k && origin.get(k)) || b.channel;
+    if (!ch || !(ch in CHANNEL_LABEL)) continue;
+    if (!since || b.dateKey < since) since = b.dateKey;
+    const r = by.get(ch) || { ch, fresh: 0, turns: 0, money: 0, back: 0 };
+    r.turns++;
+    if (b.status === 'DONE') r.money += bookingRevenue(b);
+    if (b.channel !== ch) { by.set(ch, r); continue; }
+    if (b.firstTime) {
+      r.fresh++;
+      if (k && live.some((x) => x.id !== b.id && x.status === 'DONE' && x.dateKey > b.dateKey && x.dateKey <= today && clientKeyOf(x) === k)) r.back++;
+    }
+    by.set(ch, r);
+  }
+  // Clientes nuevos sin dato desde que se empezó a anotar (cargados a mano sin elegir de dónde vino)
+  const unknown = since ? live.filter((b) => !b.channel && b.firstTime && b.dateKey >= since!).length : 0;
+  return { rows: [...by.values()].sort((a, b) => b.fresh - a.fresh || b.turns - a.turns || b.money - a.money), unknown, since };
+}
+/** Horario apartado mientras un cliente completa sus datos en la página (agenda_holds, ver pickHold en agenda.js) */
+export interface AgendaHold { id: string; dateKey: string; startMin: number; endMin: number; staffId: string; staffName?: string; serviceName?: string; until: any }
+export const holdLive = (h: AgendaHold, now = Date.now()) => !!h.until?.toMillis && h.until.toMillis() > now;
 
 export interface BookingPayment { method: string; amount: number; at?: any }
 

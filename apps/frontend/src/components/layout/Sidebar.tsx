@@ -1,7 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useGastroConfig } from '../gastro/gastroApi';
 import { useProductReviews } from '../products/ProductReviews';
-import { MessageCircle, ChefHat, UtensilsCrossed } from 'lucide-react';
+import { MessageCircle, ChefHat, UtensilsCrossed , TrendingUp } from 'lucide-react';
 import { openAskBusiness } from '../common/AskBusiness';
 import { useOwnerAccess, useManagerAccess } from '../../utils/managerAccess';
 import { Gift, ShoppingCart, ClipboardList, Sun, Printer, Stethoscope, ShieldAlert } from 'lucide-react';
@@ -259,6 +259,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       items: [
         // Tu año en Ventra: arriba de todo y con "Nuevo" del 2 de enero a fin de febrero (solo el dueño)
         ...(isOwner && yearVisible ? [{ label: `Tu ${reviewYear()} en Ventra`, icon: Sparkles, path: '#year-review', action: () => openYearReview(), isNew: !yearSeen }] : []),
+        // Cómo viene la agenda en frases, mapa de calor y logros
+        ...(user?.role === 'ADMIN' && used.agenda ? [{ label: agendaOnly ? 'Números' : 'Números de la agenda', icon: TrendingUp, path: '/agenda/numeros' }] : []),
         { label: 'Reportes', icon: BarChart3, path: '/reports' },
         ...(isOwner ? [{ label: 'División de ganancias', icon: Users2, path: '/earnings-division' }] : []),
         // Preguntarle a Ventra por WhatsApp: abre el panel de la IA en esa parte (no es una pantalla)

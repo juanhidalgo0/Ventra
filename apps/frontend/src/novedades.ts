@@ -34,6 +34,17 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.142',
+    fecha: '2026-12-10',
+    items: [
+      { tipo: 'nuevo', titulo: 'Números que te hablan', detalle: 'En "Números" ves cómo viene el mes comparado con el anterior a la misma altura ("Vas 30 % arriba de noviembre"), tus días y horarios fuertes, el momento más flojo de la semana y un mapa de cuándo viene la gente.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Logros para compartir', detalle: 'Cuando llegás a 100, 500 o 1.000 turnos atendidos te armamos una historia de Instagram para festejarlo con tus clientes.', plan: 'agenda' },
+      { tipo: 'mejora', titulo: 'El turno se abre al costado', detalle: 'En la compu el turno se abre a la derecha y seguís viendo la agenda. Arriba ves quién es: si es la primera vez, cuántas veces vino y cuánto gastó. Con "Vino" y "Faltó" lo marcás de un toque, y abajo está todo lo que pasó con el turno.', plan: 'agenda' },
+      { tipo: 'mejora', titulo: 'Los huecos libres a la vista', detalle: 'En la vista por profesional cada hueco dice "Libre 14:45 a 17:00". Tocalo y cargás un turno a esa hora.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Sabé de dónde vienen tus clientes', detalle: 'Cada red tiene su link (Instagram, WhatsApp, Google…) y en Clientes ves cuántos llegaron por cada una y cuánto te dejaron. Mientras alguien reserva, el horario queda apartado 5 minutos para que nadie se lo saque, y podés pedir seña solo a los clientes nuevos.', plan: 'agenda' },
+    ],
+  },
+  {
     version: '1.0.141',
     fecha: '2026-12-10',
     items: [

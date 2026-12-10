@@ -6,6 +6,7 @@ import { Search, Users, Phone, MessageCircle, CalendarDays, AlertTriangle, Stick
 import { loadStoreConfig } from '../../services/onlineStore';
 import { markComebackSent } from '../../services/agendaPro';
 import { FichaPanel } from './ClientFicha';
+import { ChannelStats } from './ChannelInsights';
 import { openExternal } from '../subscription/SubscriptionPanel';
 import { publicStoreUrl } from '../../utils/storeLinks';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
@@ -103,6 +104,7 @@ export default function AgendaClientsScreen() {
         ))}
       </div>
 
+      {filter === 'ALL' && !q && <ChannelStats storeId={storeId} />}
       {filter === 'DUE' && <p className="px-1 text-chico text-slate-500">Clientes a los que, por cada cuánto vienen, ya les toca volver y no tienen turno. Mandales el link con su servicio y su barbero de siempre.</p>}
       {filter === 'RISK' && <p className="px-1 text-chico text-slate-500">Venían seguido y hace rato que no vienen (60 días o el doble de lo que tardaban). Un mensaje a tiempo los recupera.</p>}
       <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">

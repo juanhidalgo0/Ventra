@@ -157,6 +157,13 @@ service cloud.firestore {
       match /agenda_vouchers/{code} {
         allow read, write: if storeOwner();
       }
+      // Horarios apartados mientras un cliente completa sus datos en la página: los escribe la función agendaBook
+      // (action hold); el dueño, la recepción y el profesional (los suyos) los ven en la agenda.
+      match /agenda_holds/{holdId} {
+        allow read: if storeOwner() || deskUser();
+        allow read: if resource.data.get('staffId', null) in [request.auth.token.get('vStaff', ''), 'ALL'] && proStaff();
+        allow write: if false;
+      }
       // Lista de espera de la agenda: la anota la función agendaWaitlist (la página no escribe acá); el dueño y la
       // recepción la ven y sacan a alguien de la lista.
       match /agenda_waitlist/{entryId} {

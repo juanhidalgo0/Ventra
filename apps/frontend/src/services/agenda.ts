@@ -3,7 +3,7 @@ import { getVentraDb, ensureVentraSession, sessionProStaffId } from './ventraFir
 import { IS_DEMO_BUILD } from '../demo/flag';
 import { publicStoreUrl, RESERVED_SLUGS } from '../utils/storeLinks';
 import { claimStore } from './onlineStore';
-import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, clashIds, withWho, isDeskKey, dueOf, PAY_METHODS, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate, type WashStage } from './agendaCore';
+import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, clashIds, withWho, isDeskKey, dueOf, PAY_METHODS, type AgendaHold, type BookingChannel, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate, type WashStage } from './agendaCore';
 import type { DayHours } from './onlineStore';
 
 export * from './agendaCore';
@@ -182,6 +182,19 @@ export function subscribeBookings(storeId: string, fromKey: string, toKey: strin
   return () => { cancelled = true; unsub?.(); };
 }
 
+/** Horarios que un cliente tiene apartados mientras completa sus datos en la página, en vivo (vencidos incluidos: filtrar con holdLive) */
+export function subscribeHolds(storeId: string, fromKey: string, toKey: string, onChange: (list: AgendaHold[]) => void) {
+  if (IS_DEMO_BUILD) { onChange([]); return () => {}; }
+  let unsub: (() => void) | null = null;
+  let cancelled = false;
+  claimStore(storeId).then(() => {
+    if (cancelled) return;
+    const q = query(collection(getVentraDb(), 'ventra_stores', storeId, 'agenda_holds'), ...scoped(), where('dateKey', '>=', fromKey), where('dateKey', '<=', toKey));
+    unsub = onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }))), () => onChange([]));
+  }).catch(() => onChange([]));
+  return () => { cancelled = true; unsub?.(); };
+}
+
 function code(n = 4) {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const r = crypto.getRandomValues(new Uint32Array(n));
@@ -201,6 +214,9 @@ export async function createManualBooking(storeId: string, b: {
   quiet?: boolean;
   /** Canchas y lavaderos: vehículo, extras, estado en el playón */
   more?: Partial<Pick<Booking, 'sizeId' | 'sizeName' | 'extras' | 'vehicle' | 'stage' | 'stageAt' | 'walkIn'>>;
+  /** Cómo llegó (lo elige el comercio) y si es la primera vez que viene */
+  channel?: BookingChannel | null;
+  firstTime?: boolean;
 }) {
   await ensureVentraSession();
   const dur = Math.max(5, Number(b.service.durationMin) || 30);
@@ -215,6 +231,9 @@ export async function createManualBooking(storeId: string, b: {
     customerName: b.customerName.trim(), customerNameKey: nameKeyOf(b.customerName), customerPhone: phone, customerPhoneKey: phoneKeyOf(phone), customerNote: (b.customerNote || '').trim(),
     code: code(), shortCode: code(8), status: 'CONFIRMED' as const, source: 'manual' as const,
     ...(b.seriesId ? { seriesId: b.seriesId } : {}),
+    ...(b.channel ? { channel: b.channel } : {}),
+    // En un turno fijo, "primera vez" es solo el primero
+    ...(b.firstTime && !b.quiet ? { firstTime: true } : {}),
     ...Object.fromEntries(Object.entries(b.more || {}).filter(([, v]) => v !== undefined && v !== null)),
     ...(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) ? { customerEmail: email, ...(b.quiet ? { emails: { confirmed: true } } : {}) } : {}),
   };

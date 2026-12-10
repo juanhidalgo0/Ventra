@@ -28,12 +28,13 @@ import {
   subscribeReminderQuota, buyReminderPack, REMINDER_PACK, seriesDates, createSeries, seriesUpcoming, cancelBookings, depositFor, subscribePending, type ReminderQuota,
   isDeskKey, permsOf, staffBookingLink, payoutFor, subscribeStaffPrivate, saveMyHours, createDaysOff, type StaffPerms, type StaffPrivate,
   stepByService, fitsAt, clashIds, effService, extrasOf, sizesOf, movedPrice, isPlaceKind, plateOf,
+  subscribeHolds, holdLive, phoneKeyOf, CHANNEL_LABEL, MANUAL_CHANNELS, type AgendaHold, type BookingChannel,
   type ReminderWhen, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus,
 } from '../../services/agenda';
 import { useOwnerMobile } from '../../utils/ownerMobile';
 import { openExternal } from '../subscription/SubscriptionPanel';
 import { ScreenHeader, money } from '../mobile/ui';
-import { Modal, STATUS, StaffFace, input, label } from './agendaUi';
+import { Modal, STATUS, StaffFace, TurnMarks, TurnMarksLegend, input, label } from './agendaUi';
 import { publicStoreUrl, storeHost } from '../../utils/storeLinks';
 import { useConfirm } from '../common/ConfirmDialog';
 import { Gift } from 'lucide-react';
@@ -48,6 +49,8 @@ import { WaitlistBanner } from './Waitlist';
 import { VisitFicha } from './ClientFicha';
 import { AgendaProSettings, AgendaEmailSettings } from './ProSettings';
 import PlaceGrid from './places/PlaceGrid';
+import { ChannelLinks } from './ChannelInsights';
+import { ClientSummary, CameOrNot, TurnHistory } from './TurnPanel';
 import DaySummary from './DaySummary';
 import NextTurn, { PayMethods } from './NextTurn';
 import FillGaps from './FillGaps';
@@ -384,6 +387,10 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
     setLoading(true);
     return subscribeBookings(storeId, from, to, (list) => { setBookings(list); setLoading(false); }, () => setLoading(false));
   }, [storeId, from, to]);
+  // Horarios que un cliente está reservando ahora en la página (se ven hasta que reserva o se le vence el rato)
+  const [holdsAll, setHolds] = useState<AgendaHold[]>([]);
+  useEffect(() => subscribeHolds(storeId, from, to, setHolds), [storeId, from, to]);
+  const holds = holdsAll.filter((h) => holdLive(h) && (staffFilter === 'ALL' || view === 'place' || h.staffId === staffFilter));
 
   const staff = agenda.staff.filter((s) => s.active !== false);
   const staffById = useMemo(() => Object.fromEntries(agenda.staff.map((s, i) => [s.id, { ...s, color: s.color || STAFF_COLORS[i % STAFF_COLORS.length] }])), [agenda.staff]);
@@ -550,13 +557,13 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
       )}
 
       {view === 'week' ? (
-        <div data-tour="agenda-list"><WeekGrid key={`${monday}-${staffFilter}`} className={dir} days={weekDays} today={today} nowMin={nowMin} loading={loading} agenda={agenda} staffById={staffById}
+        <div data-tour="agenda-list"><WeekGrid key={`${monday}-${staffFilter}`} className={dir} days={weekDays} today={today} nowMin={nowMin} loading={loading} agenda={agenda} staffById={staffById} holds={holds}
           bookings={bookings.filter((b) => weekDays.includes(b.dateKey) && b.status !== 'CANCELLED' && (staffFilter === 'ALL' || b.staffId === staffFilter || b.staffId === 'ALL'))}
           onOpen={setOpen} onMove={(b, to) => setMoveTo({ b, to })} onDay={(k) => { setDay(k); changeView(gridFirst ? 'place' : 'day'); }} /></div>
       ) : view === 'place' ? (
         <div key={day} className={dir} data-tour="agenda-list">
           {agenda.kind !== 'lavadero'
-            ? <PlaceGrid agenda={agenda} day={day} bookings={bookings} nowMin={nowMin} loading={loading} onOpen={setOpen} onNew={(at) => { setPreset(at); setCreating(true); }} onMove={(b, to) => setMoveTo({ b, to })} />
+            ? <PlaceGrid agenda={agenda} day={day} bookings={bookings} holds={holds} selectedId={open?.id} nowMin={nowMin} loading={loading} onOpen={setOpen} onNew={(at) => { setPreset(at); setCreating(true); }} onMove={(b, to) => setMoveTo({ b, to })} />
             : <WashBoard storeId={storeId} agenda={agenda} day={day} bookings={bookings} businessName={businessName} slug={slug} loading={loading} mobile={mobile} phones={perms.phones} onOpen={setOpen} />}
         </div>
       ) : (
@@ -612,6 +619,7 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
                       <span className="flex items-center gap-1.5 text-medio font-semibold text-slate-900 min-w-0">
                         {live && <span className="relative w-2 h-2 rounded-full bg-emerald-500 shrink-0 ag-live" aria-label="En curso" />}
                         <span className="truncate">{b.customerName}</span>
+                        <TurnMarks b={b} />
                       </span>
                       <span className="block text-chico text-slate-500 truncate">{live ? 'En curso · ' : ''}{b.serviceName}{b.staffName ? ` · ${b.staffName}` : ''}{b.source === 'online' ? ' · online' : ''}</span>
                       {(() => { const r = perms.phones ? noticeSummary(b) : null; return r && !past ? <span className={`flex items-center gap-1 text-chico font-semibold ${r.cls}`}>{r.bad ? <X className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />} {r.text}</span> : null; })()}
@@ -629,6 +637,13 @@ function DayView({ storeId, agenda, businessName, slug, mobile, onConfigure }: {
         })}
       </div></div>
       )}
+      {view === 'day' && holds.some((h) => h.dateKey === day) && (
+        <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/60 px-4 py-2.5 text-cuerpo text-amber-900 flex items-center gap-2.5">
+          <span className="relative w-2 h-2 rounded-full bg-amber-500 ag-live shrink-0" />
+          <span className="flex-1 min-w-0">{holds.filter((h) => h.dateKey === day).sort((a, b) => a.startMin - b.startMin).map((h) => `${hhmm(h.startMin)}${h.staffName && staff.length > 1 ? ` con ${h.staffName}` : ''}`).join(', ')}: un cliente lo está reservando ahora en tu página. Si no termina, se libera solo.</span>
+        </div>
+      )}
+      {view !== 'place' && !loading && <TurnMarksLegend paid={view === 'week'} holds={view === 'week'} className="px-1" />}
       {view === 'day' && cancelled.length > 0 && <p className="text-chico text-slate-400 px-1">{cancelled.length} cancelado{cancelled.length === 1 ? '' : 's'} este día</p>}
 
       {open && <BookingDetail storeId={storeId} agenda={agenda} slug={slug} booking={bookings.find((b) => b.id === open.id) || open} businessName={businessName} onClose={() => setOpen(null)} onMoved={(b) => setDay(b.dateKey)} />}
@@ -711,6 +726,8 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
   }
 
   const upcoming = b.status === 'PENDING' || b.status === 'CONFIRMED' || b.status === 'AWAITING_PAYMENT';
+  // Desde el día del turno: "Vino / Faltó" a mano (canchas y lavaderos tienen su propio tablero)
+  const cameAsk = upcoming && b.dateKey <= localNow().dateKey && !isPlaceKind(agenda.kind);
   if (voucher) return <VoucherPicker storeId={storeId} booking={b} onClose={() => setVoucher(false)} />;
   if (charging) return <ChargeSheet storeId={storeId} booking={b} onClose={() => setCharging(false)} onDone={onClose} />;
   if (moving) return (
@@ -720,7 +737,7 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
     }} />
   );
   return (
-    <Modal title={b.customerName || 'Turno'} onClose={onClose}
+    <Modal side title={b.customerName || 'Turno'} onClose={onClose}
       footer={b.status !== 'CANCELLED' && b.status !== 'NO_SHOW' ? (
         b.payment ? (
           <div className="space-y-2.5">
@@ -743,10 +760,13 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
         )
       ) : undefined}>
       <div className="space-y-4">
+        {perms.phones && <ClientSummary storeId={storeId} b={b} />}
         <div className="flex items-center gap-2 flex-wrap">
           <span className={`text-chico font-semibold px-2.5 py-1 rounded-full ring-1 ring-inset ${st.cls}`}>{st.label}</span>
           {b.code && <span className="text-chico font-mono font-semibold text-slate-500 bg-slate-100 rounded-md px-2 py-1">#{b.code}</span>}
-          <span className="text-chico text-slate-400">{b.source === 'online' ? 'Reservado desde la tienda' : 'Cargado a mano'}</span>
+          <span className="text-chico text-slate-400">{b.source === 'online' ? 'Reservó online' : 'Cargado a mano'}{b.channel && CHANNEL_LABEL[b.channel] ? ` · ${b.source === 'online' ? 'llegó por' : 'vino por'} ${CHANNEL_LABEL[b.channel]}` : ''}</span>
+          {b.firstTime && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">Primera vez</span>}
+          {b.staffPicked && b.staffName && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-pink-50 text-pink-700">Eligió a {b.staffName}</span>}
           {b.cancelledBy === 'client' && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-red-600">Lo canceló el cliente {b.cancelVia === 'whatsapp' ? 'desde el recordatorio de WhatsApp' : 'desde su link'}</span>}
           {(() => { const r = reminderInfo(b); return r && b.status !== 'CANCELLED' ? <span className={`text-chico font-semibold flex items-center gap-1 ${r.cls}`}><MessageCircle className="w-3.5 h-3.5" /> {r.text}{b.reminder?.status === 'failed' && b.reminder.error ? ` (${b.reminder.error})` : ''}</span> : null; })()}
           {(b.cancelledBy as string) === 'expired' && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-slate-500">No pagó a tiempo</span>}
@@ -777,6 +797,10 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
           {b.customerNote && <p className="text-cuerpo text-slate-500 whitespace-pre-line border-t border-slate-200 pt-2.5">“{b.customerNote}”</p>}
         </div>
 
+        {cameAsk && <CameOrNot storeId={storeId} b={b} busy={busy} onNoShow={() => act('NO_SHOW', 'Marcado: faltó')} />}
+
+        <TurnHistory b={b} title={label} />
+
         {perms.phones && <div>
           <p className={label}>Avisos que ya le llegaron</p>
           <BookingNotices b={b} />
@@ -803,7 +827,7 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
           <div className="grid grid-cols-2 gap-2">
             {b.status === 'AWAITING_PAYMENT' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado sin pago online')} className="h-11 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar sin pagar</button>}
             {b.status === 'PENDING' && <button disabled={busy} onClick={() => act('CONFIRMED', 'Turno confirmado')} className="h-11 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> Confirmar</button>}
-            {upcoming && <button disabled={busy} onClick={() => act('NO_SHOW', 'Marcado: no vino')} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">No vino</button>}
+            {upcoming && !cameAsk && <button disabled={busy} onClick={() => act('NO_SHOW', 'Marcado: no vino')} className="h-11 rounded-xl bg-slate-100 text-slate-700 text-cuerpo font-semibold">No vino</button>}
             {upcoming && (
               <button disabled={busy} onClick={async () => {
                 if (!(await ask({ title: '¿Cancelar este turno?', message: depositPaid(b) ? `El horario queda libre. Pagó ${money(depositPaid(b))} online: devolvéselo desde tu cuenta de Mercado Pago.` : 'El horario queda libre para otro cliente.', confirmLabel: 'Cancelar turno', cancelLabel: 'Volver', danger: true }))) return;
@@ -877,8 +901,8 @@ function ChargeSheet({ storeId, booking: b, onClose, onDone }: { storeId: string
  * Semana en calendario: una columna por día (lunes a domingo) y los turnos ubicados por hora,
  * con el color de quien atiende. Si dos turnos se pisan (varios profesionales), van lado a lado.
  */
-function WeekGrid({ onMove, days, today, nowMin, loading, agenda, staffById, bookings, onOpen, onDay, className }: {
-  days: string[]; today: string; nowMin: number; loading: boolean; agenda: AgendaConfig; staffById: Record<string, any>;
+function WeekGrid({ onMove, days, today, nowMin, loading, agenda, staffById, bookings, holds = [], onOpen, onDay, className }: {
+  days: string[]; today: string; nowMin: number; loading: boolean; agenda: AgendaConfig; staffById: Record<string, any>; holds?: AgendaHold[];
   bookings: Booking[]; onOpen: (b: Booking) => void; onDay: (k: string) => void; className?: string;
   onMove: (b: Booking, to: BookingPreset & { outside: boolean }) => void;
 }) {
@@ -952,6 +976,13 @@ function WeekGrid({ onMove, days, today, nowMin, loading, agenda, staffById, boo
                     Bloqueado{b.reason ? ` · ${b.reason}` : ''}
                   </button>
                 ))}
+                {holds.filter((h) => h.dateKey === k).map((h) => (
+                  <div key={'h' + h.id} title={`${hhmm(h.startMin)}: un cliente lo está reservando ahora en tu página`}
+                    className="absolute inset-x-0.5 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/80 text-nota font-semibold text-amber-900 px-1 overflow-hidden flex items-start gap-1 pt-0.5"
+                    style={{ top: top(h.startMin) + 1, height: Math.max(14, (h.endMin - h.startMin) * PX - 2) }}>
+                    <span className="relative mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 ag-live shrink-0" /><span className="truncate">Reservando…</span>
+                  </div>
+                ))}
                 {list.filter((b) => b.kind === 'booking').map((b, i) => {
                   const color = staffById[b.staffId]?.color || '#94a3b8';
                   const l = lane.get(b.id) || 0;
@@ -962,7 +993,7 @@ function WeekGrid({ onMove, days, today, nowMin, loading, agenda, staffById, boo
                       className={`ag-item absolute rounded-lg select-none ${whyNoMove(b) ? '' : 'cursor-grab'} ${drag?.b.id === b.id ? 'opacity-40' : ''} px-1.5 ${h < 20 ? 'py-0 flex items-center' : 'py-0.5'} text-left overflow-hidden hover:brightness-95 transition ${faded ? 'opacity-60' : ''}`}
                       title={`${hhmm(b.startMin)} ${b.customerName} · ${b.serviceName}`}>
                       <span className="block text-nota font-bold truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
-                      {h > 30 && <span className="block text-nota opacity-80 truncate leading-tight">{b.serviceName}</span>}
+                      {h > 30 && <span className="flex items-center gap-1 text-nota opacity-80 leading-tight min-w-0"><TurnMarks b={b} size="w-3 h-3" /><span className="truncate">{b.serviceName}</span></span>}
                       {b.payment && h > 44 && <span className="block text-nota font-semibold text-emerald-700">Cobrado</span>}
                     </button>
                   );
@@ -1181,6 +1212,8 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
+  // Cómo llegó (solo para clientes nuevos): de ahí sale "de dónde vienen tus clientes"
+  const [channel, setChannel] = useState<BookingChannel | null>(null);
   // Turno fijo: cada cuántas semanas (0 = no se repite) y cuántas veces en total
   const [every, setEvery] = useState(0);
   const [times, setTimes] = useState(8);
@@ -1244,6 +1277,9 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
   useEffect(() => { if (preset && dayBookings && start === preset.start && !slots.includes(start)) { setCustom(hhmm(start)); } }, [dayBookings]);
   const at = custom ? toMin(custom) : start;
   const final = raw && effService(agenda, raw, { sizeId, extraIds, dateKey: day, startMin: at });
+  // Ya vino antes: lo eligió de la lista o su WhatsApp es de un cliente conocido
+  const pk = phoneKeyOf(phone);
+  const known = !!picked || (pk.length >= 6 && clients.some((c) => phoneKeyOf(c.phone) === pk));
 
   const save = async () => {
     const t = custom ? toMin(custom) : start;
@@ -1255,7 +1291,9 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
     if (custom && !fitsAt(agenda, staff, service, day, dayBookings || [], t) && !(await ask({ title: '¿Cargarlo igual?', message: 'Ese horario se superpone con otro turno o está fuera del horario.', confirmLabel: 'Cargarlo igual', cancelLabel: 'Volver' }))) return;
     const car = { plate: plateOf(plate), model: model.trim() };
     const more = { sizeId: final.sizeId || undefined, sizeName: final.sizeName || undefined, extras: final.picked.length ? final.picked : undefined, vehicle: car.plate || car.model ? car : undefined };
-    const data = { dateKey: day, startMin: t, service: final, staff, customerName: who, more, customerPhone: phone, customerEmail: email, customerNote: note };
+    // "Primera vez" solo lo puede saber quien ve todos los clientes (el dueño o la recepción)
+    const data = { dateKey: day, startMin: t, service: final, staff, customerName: who, more, customerPhone: phone, customerEmail: email, customerNote: note,
+      channel: known ? null : channel, firstTime: !known && !proId && perms.phones && clients.length > 0 };
     setBusy(true);
     try {
       if (!every) {
@@ -1298,6 +1336,17 @@ function NewBooking({ storeId, agenda, initialDay, preset, onClose }: { storeId:
           )}
           {picked && noShowsOf(picked) >= 2 && <p className="mt-2 rounded-xl bg-amber-50 text-amber-900 text-cuerpo px-3.5 py-2.5">{picked.name.split(' ')[0]} faltó {noShowsOf(picked)} veces. Conviene confirmarle el turno el día antes.</p>}
         </div>
+        {!known && agenda.kind !== 'lavadero' && (
+          <div className="anim-rise">
+            <span className={label}>¿Cómo llegó? <span className="text-slate-400">(opcional, para saber de dónde vienen tus clientes)</span></span>
+            <div className="flex flex-wrap gap-1.5">
+              {MANUAL_CHANNELS.map((c) => (
+                <button key={c} type="button" aria-pressed={channel === c} onClick={() => setChannel(channel === c ? null : c)}
+                  className={`ag-press h-9 px-3.5 rounded-full text-cuerpo font-semibold border ${channel === c ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}`}>{CHANNEL_LABEL[c]}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <div>
           <span className={label}>Servicio</span>
           <select className={input} value={serviceId} onChange={(e) => { setServiceId(e.target.value); setExtraIds([]); }}>
@@ -1901,6 +1950,11 @@ function ConfigView({ businessName, slug, whatsapp, section, words, storeId, age
         <Toggle on={a.enabled} onChange={(v) => setA({ ...a, enabled: v })} />
       </section>
 
+      {publicUrl && a.enabled && (
+        <Card icon={Share2} title="Un link para cada red" hint="Pegá en cada lugar su link: así sabés si tus clientes llegan por Instagram, WhatsApp o Google (lo ves en Clientes).">
+          <ChannelLinks publicUrl={publicUrl} storeId={storeId} />
+        </Card>
+      )}
       {publicUrl && agenda.enabled && !place && (
         <Card icon={Camera} title="Historia para Instagram" hint="Una imagen con tus horarios libres, lista para subir."
           action={<button onClick={() => setSheet('story')} className="ag-press h-11 px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold shrink-0">Armarla</button>}>{null}</Card>
@@ -2286,8 +2340,8 @@ function OnlinePayment({ a, setA, mobile }: { a: AgendaConfig; setA: React.Dispa
   const d = a.deposit;
   const on = !!d?.enabled;
   const mode: PayMode = d?.mode === 'percent' || d?.mode === 'fixed' ? d.mode : 'full';
-  const setMode = (m: PayMode) => setA({ ...a, deposit: m === 'full' ? { enabled: true, mode: 'full' } : { enabled: true, mode: m, value: m === 'percent' ? 50 : undefined } });
-  const setValue = (v: number) => setA({ ...a, deposit: { enabled: true, mode, value: v || undefined } });
+  const setMode = (m: PayMode) => setA({ ...a, deposit: m === 'full' ? { enabled: true, mode: 'full' } : { enabled: true, mode: m, value: m === 'percent' ? 50 : undefined, ...(d?.newOnly ? { newOnly: true } : {}) } });
+  const setValue = (v: number) => setA({ ...a, deposit: { enabled: true, mode, value: v || undefined, ...(d?.newOnly ? { newOnly: true } : {}) } });
   const who = mp.nickname || mp.email || mp.name;
   const example = a.services.find((s) => s.active !== false && s.name.trim() && Number(s.price) > 0);
   const exAmount = example ? depositFor(a, example) : 0;
@@ -2327,6 +2381,16 @@ function OnlinePayment({ a, setA, mobile }: { a: AgendaConfig; setA: React.Dispa
               </div>
             </div>
           )}
+          {mode !== 'full' && (
+            <div>
+              <span className={label}>¿A quién se la pedís?</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button onClick={() => setA({ ...a, deposit: { ...d!, newOnly: false } })} className={pill(!d?.newOnly)}>A todos</button>
+                <button onClick={() => setA({ ...a, deposit: { ...d!, newOnly: true } })} className={pill(!!d?.newOnly)}>Solo a clientes nuevos</button>
+              </div>
+              {d?.newOnly && <p className="mt-1.5 text-chico text-slate-500">El que ya vino alguna vez reserva sin pagar. Si prendés “Pedir seña a los que faltan”, el que faltó la deja igual.</p>}
+            </div>
+          )}
           {mode === 'fixed' && (
             <div className="relative w-40"><span className="absolute left-3 inset-y-0 flex items-center text-slate-400">$</span>
               <input className={`${input} pl-7`} inputMode="numeric" aria-label="Monto de la seña" placeholder="Ej: 5000" value={d?.value || ''}
@@ -2341,7 +2405,7 @@ function OnlinePayment({ a, setA, mobile }: { a: AgendaConfig; setA: React.Dispa
             </p>
           )}
           <ul className="space-y-1 text-chico text-slate-500">
-            <li>{mode === 'full' ? 'El cliente elige: pagar ahora con Mercado Pago o en el local.' : 'La seña es obligatoria para reservar online.'} El horario se le guarda 10 minutos mientras paga; si no paga, se libera solo.</li>
+            <li>{mode === 'full' ? 'El cliente elige: pagar ahora con Mercado Pago o en el local.' : d?.newOnly ? 'La seña es obligatoria para los clientes nuevos.' : 'La seña es obligatoria para reservar online.'} El horario se le guarda 10 minutos mientras paga; si no paga, se libera solo.</li>
             <li>{mode === 'full'
               ? 'Si un cliente cancela un turno que ya pagó, Ventra te avisa y la devolución la hacés vos desde Mercado Pago.'
               : 'Si el cliente cancela, la seña no se devuelve: para eso es (se lo avisamos antes de pagar). Si cancelás vos, se la devolvés desde Mercado Pago.'}</li>

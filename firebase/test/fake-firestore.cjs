@@ -65,7 +65,7 @@ function fakeDb(data = {}) {
     data,
     collection,
     getAll: async (...refs) => refs.map((r) => snap(r._n, r.id)),
-    runTransaction: async (fn) => fn({ get: (r) => r.get(), set: (r, v) => merge(col(r._n)[r.id] = col(r._n)[r.id] || {}, v), update: (r, v) => merge(col(r._n)[r.id], dotted(v)) }),
+    runTransaction: async (fn) => fn({ get: (r) => r.get(), set: (r, v) => merge(col(r._n)[r.id] = col(r._n)[r.id] || {}, v), update: (r, v) => merge(col(r._n)[r.id], dotted(v)), delete: (r) => { delete col(r._n)[r.id]; } }),
   };
 }
 

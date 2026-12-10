@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { AlertTriangle, Check, CheckCheck, Loader2 } from 'lucide-react';
-import { StaffFace } from '../agendaUi';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Check, CheckCheck, Loader2, Plus } from 'lucide-react';
+import { StaffFace, TurnMarks, TurnMarksLegend } from '../agendaUi';
 import { noticeSummary } from '../Notices';
 import { useFitHeight } from '../useFitHeight';
 import { useTurnDrag, whyNoMove } from '../useTurnDrag';
 import {
-  addDays, canDo, clashIds, depositPaid, dueOf, effService, hhmm, localNow, occupies, paidInFull, staffRanges, STAFF_COLORS, weekday, withSpill,
-  type AgendaConfig, type AgendaStaff, type Booking,
+  addDays, canDo, clashIds, depositPaid, dueOf, effService, hhmm, holdLive, localNow, occupies, paidInFull, staffRanges, STAFF_COLORS, weekday, withSpill,
+  type AgendaConfig, type AgendaHold, type AgendaStaff, type Booking,
 } from '../../../services/agenda';
 import { money } from '../../mobile/ui';
 
@@ -21,8 +21,22 @@ const rangesOf = (agenda: AgendaConfig, st: AgendaStaff, day: string) => {
  * La planilla del día: una columna por cancha. Tocar un rato libre carga un turno ahí.
  * Verde = pagado, celeste = señado, naranja = falta cobrar.
  */
-export default function PlaceGrid({ agenda, day, bookings, nowMin, loading, onOpen, onNew, onMove }: {
+/** Tramos libres seguidos (los pedacitos de a un turno, juntos) */
+const bandsOf = (free: { t: number; dur: number }[]) => {
+  const out: { s: number; e: number }[] = [];
+  for (const f of [...free].sort((x, y) => x.t - y.t)) {
+    const last = out[out.length - 1];
+    if (last && f.t <= last.e) last.e = Math.max(last.e, f.t + f.dur); else out.push({ s: f.t, e: f.t + f.dur });
+  }
+  return out;
+};
+
+export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedId, nowMin, loading, onOpen, onNew, onMove }: {
   agenda: AgendaConfig; day: string; bookings: Booking[]; nowMin: number; loading: boolean;
+  /** El turno abierto en el panel: se resalta en la planilla */
+  selectedId?: string;
+  /** Horarios que un cliente está reservando en la página en este momento */
+  holds?: AgendaHold[];
   onOpen: (b: Booking) => void; onNew: (at: { day: string; staffId: string; start: number }) => void;
   /** Soltó el turno en otra hora o con otra persona (`outside`: fuera del horario de atención) */
   onMove?: (b: Booking, to: { day: string; staffId: string; start: number; outside: boolean }) => void;
@@ -97,6 +111,13 @@ export default function PlaceGrid({ agenda, day, bookings, nowMin, loading, onOp
         : b.status === 'DONE' || b.payment ? { background: `linear-gradient(${color}12, ${color}12), #fff`, borderColor: `${color}66`, color: '#475569' }
           : { background: `linear-gradient(${color}2e, ${color}2e), #fff`, borderColor: color, color: ink(color) });
   const HATCH = 'repeating-linear-gradient(135deg, rgb(100 116 139 / .10) 0 1px, transparent 1px 8px)';
+  // Columnas angostas (celular, muchos profesionales): un solo ícono por turno para que se lea el nombre
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    const el = scroller.current; if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setTight((el.clientWidth - 56) / Math.max(1, courts.length) < 190));
+    ro.observe(el); return () => ro.disconnect();
+  }, [courts.length]);
 
   return (
     <div className="space-y-2">
@@ -128,7 +149,9 @@ export default function PlaceGrid({ agenda, day, bookings, nowMin, loading, onOp
               // La ocupa otra cancha con la que comparte el piso
               const shared = items.filter((x) => x.b.staffId !== c.id && ids.includes(x.b.staffId) && occupies(x.b));
               const open = rangesOf(agenda, c, day);
-              const taken = [...mine.filter((x) => occupies(x.b)), ...shared];
+              // Lo que un cliente está reservando ahora en la página (se libera solo si no termina)
+              const picking = holds.filter((h) => h.dateKey === day && h.staffId === c.id && holdLive(h)).map((h) => ({ h, s: h.startMin, e: h.endMin }));
+              const taken = [...mine.filter((x) => occupies(x.b)), ...shared, ...picking];
               const svc = agenda.services.find((s) => s.active !== false && canDo(c, s));
               const free: { t: number; dur: number }[] = [];
               for (const r of open) for (let t = r.s, dur = step; t < r.e; t += dur) {
@@ -146,7 +169,23 @@ export default function PlaceGrid({ agenda, day, bookings, nowMin, loading, onOp
                 <div key={c.id} data-col className="relative border-l border-slate-100 bg-slate-50" style={{ backgroundImage: HATCH }}>
                   {open.map((r) => <span key={r.s} className="absolute inset-x-0 bg-white" style={{ top: px(r.s - first), height: px(r.e - r.s) }} />)}
                   {hours.map((h, i) => <span key={h} className="absolute inset-x-0 border-t border-slate-100" style={{ top: px(i * 60) }} />)}
-                  {svc && free.map(({ t, dur }) => {
+                  {/* Huecos libres: una franja por tramo seguido ("Libre 11:45 a 13:00"); se carga el turno en el horario tocado */}
+                  {svc && !sport && bandsOf(free).map(({ s: bs, e: be }) => (
+                    <button key={'f' + bs} aria-label={`Libre de ${label(bs)} a ${label(be)} con ${c.name}: cargar un turno`}
+                      onClick={(ev) => {
+                        const r = ev.currentTarget.getBoundingClientRect();
+                        const m = bs + (ev.clientY - r.top) / z;
+                        const slot = free.find((f) => f.t <= m && m < f.t + f.dur) || free.find((f) => f.t >= bs)!;
+                        const at = { dateKey: slot.t >= 1440 ? next : day, startMin: slot.t % 1440 };
+                        onNew({ day: at.dateKey, staffId: c.id, start: at.startMin });
+                      }}
+                      className="group absolute inset-x-1 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80 hover:border-emerald-400 focus-visible:bg-emerald-100 text-left px-2 overflow-hidden flex items-start pt-1 gap-1 text-chico font-semibold leading-tight"
+                      style={{ top: px(bs - first + 2), height: px(be - bs - 4) }}>
+                      {(be - bs) * z >= 14 && <Plus className="w-3.5 h-3.5 shrink-0 mt-px" />}
+                      {(be - bs) * z >= 14 && <span className="min-w-0 truncate">{(be - bs) * z >= 34 && tight ? <>Libre<br /><span className="whitespace-nowrap">{label(bs)} a {label(be)}</span></> : (be - bs) * z >= 22 && !tight ? `Libre ${label(bs)} a ${label(be)}` : 'Libre'}</span>}
+                    </button>
+                  ))}
+                  {svc && sport && free.map(({ t, dur }) => {
                     const at = { dateKey: t >= 1440 ? next : day, startMin: t % 1440 };
                     const p = effService(agenda, svc, at).price;
                     return (
@@ -162,15 +201,24 @@ export default function PlaceGrid({ agenda, day, bookings, nowMin, loading, onOp
                       Ocupada por {x.b.staffName || 'otra cancha'}
                     </button>
                   ))}
+                  {picking.map(({ h, s, e }) => (
+                    <div key={'h' + h.id} title="Un cliente está completando sus datos en tu página. Si no termina en unos minutos, el horario se libera solo."
+                      className="absolute inset-x-1 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/70 px-2.5 pt-1 text-left overflow-hidden z-[2] flex flex-col justify-start text-amber-900"
+                      style={{ top: px(s - first + 1), height: px(Math.max(16 / z, e - s - 2)) }}>
+                      <span className="flex items-center gap-1.5 text-chico font-bold leading-tight"><span className="relative w-2 h-2 rounded-full bg-amber-500 ag-live shrink-0" /> Reservando online…</span>
+                      {(e - s) * z > 38 && <span className="block text-nota leading-tight truncate opacity-80">{label(s)}{h.serviceName ? ` · ${h.serviceName}` : ''}</span>}
+                    </div>
+                  ))}
                   {mine.map(({ b, s, e }) => {
                     const top = Math.max(s, first) - first + 1, h = Math.max(16 / z, Math.min(e, last) - Math.max(s, first) - 2);
                     if (b.kind === 'block') return (
                       <button key={b.id} onClick={() => onOpen(b)} className="absolute inset-x-1 rounded-lg bg-slate-100 text-chico font-semibold text-slate-600 px-2.5 pt-1.5 text-left overflow-hidden z-[2] flex items-start" style={{ top: px(top), height: px(h), backgroundImage: HATCH }}>{b.reason || 'Bloqueado'}</button>
                     );
                     return (
-                      <button key={b.id} onPointerDown={(ev) => startDrag(ev, b, s, e - s, ci)} onClick={() => openIfClick(b)} className={`${drag?.b.id === b.id ? 'opacity-40' : ''} ${canDrag(b) ? 'cursor-grab' : ''} absolute inset-x-1 rounded-lg select-none px-2.5 ${h * z < 32 ? 'py-0 justify-center' : 'py-1 justify-start'} text-left overflow-hidden z-[3] transition-shadow hover:shadow-md hover:z-[4] flex flex-col ${sport ? `border-l-4 ${tone(b)}` : `${unsure(b) ? 'border-2' : 'border-l-4'}`} ${sport && isToday && e <= nowMin && drag?.b.id !== b.id ? 'opacity-75' : ''}`} style={{ top: px(top), height: px(h), ...(sport ? {} : look(b, colorOf(c), liveNow(b, s, e))) }} title={`${label(s)} a ${label(e)} · ${b.customerName} · ${b.serviceName}`}>
+                      <button key={b.id} onPointerDown={(ev) => startDrag(ev, b, s, e - s, ci)} onClick={() => openIfClick(b)} className={`${drag?.b.id === b.id ? 'opacity-40' : ''} ${canDrag(b) ? 'cursor-grab' : ''} absolute inset-x-1 rounded-lg select-none px-2.5 ${selectedId === b.id ? 'ring-2 ring-slate-900 ring-offset-1 z-[5]' : ''} ${h * z < 32 ? 'py-0 justify-center' : 'py-1 justify-start'} text-left overflow-hidden z-[3] transition-shadow hover:shadow-md hover:z-[4] flex flex-col ${sport ? `border-l-4 ${tone(b)}` : `${unsure(b) ? 'border-2' : 'border-l-4'}`} ${sport && isToday && e <= nowMin && drag?.b.id !== b.id ? 'opacity-75' : ''}`} style={{ top: px(top), height: px(h), ...(sport ? {} : look(b, colorOf(c), liveNow(b, s, e))) }} title={`${label(s)} a ${label(e)} · ${b.customerName} · ${b.serviceName}`}>
                         <span className="flex w-full items-center gap-1.5 text-cuerpo font-bold leading-tight min-w-0">
                           <span className={`truncate flex-1 ${b.status === 'NO_SHOW' ? 'line-through' : ''}`}>{b.customerName}{h * z <= 38 && b.serviceName ? <span className="font-normal opacity-80"> · {b.serviceName}</span> : null}</span>
+                          {!sport && <TurnMarks b={b} plain={liveNow(b, s, e)} max={tight ? 1 : 4} />}
                           {(() => { const n = b.status === 'CONFIRMED' && !b.payment ? noticeSummary(b) : null; return !n ? null : n.bad ? <span className="shrink-0 text-red-600" title={n.text}><AlertTriangle className="w-4 h-4" /></span> : <span className="shrink-0 opacity-80" title={n.text}><CheckCheck className="w-4 h-4" /></span>; })()}
                           {!sport && (b.payment || paidInFull(b)
                             ? <span className="shrink-0 w-4.5 h-4.5 p-0.5 rounded-full bg-emerald-600 text-white" title="Pagado"><Check className="w-3.5 h-3.5" strokeWidth={3} /></span>
@@ -205,6 +253,7 @@ export default function PlaceGrid({ agenda, day, bookings, nowMin, loading, onOp
         <span className="hidden md:flex items-center gap-1"><CheckCheck className="w-4 h-4 text-emerald-700" /> Ya le avisamos.</span>
         {onMove && <span>Para cambiar un turno, arrastralo.</span>}
       </p>
+      {!sport && <TurnMarksLegend paid holds className="px-1" />}
     </div>
   );
 }

@@ -182,7 +182,7 @@ async function confirm(ctx, p) {
   });
   if (!mine) return;
   if (p.kind === "book") {
-    const r = await call(agenda.book, db, { storeId, serviceId: p.serviceId, staffId: p.staffId, date: p.date, time: p.time, name: p.name, phone: from, pay: "local" }, from, { tokenFor: ctx.io.tokenFor });
+    const r = await call(agenda.book, db, { storeId, serviceId: p.serviceId, staffId: p.staffId, date: p.date, time: p.time, name: p.name, phone: from, pay: "local", channel: "whatsapp", picked: !!p.staffId && p.staffId !== "ANY" }, from, { tokenFor: ctx.io.tokenFor });
     if (r.status !== 200) return say(ctx, r.data.error || "No pude reservarlo. Probá de nuevo en un momento.");
     const d = r.data;
     const when = `${dayLong(d.date)} a las ${d.time}`;

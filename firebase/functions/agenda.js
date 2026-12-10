@@ -34,6 +34,23 @@ const HOLD_MIN = 10;
 /** Esperando seña con el plazo vencido: ya no ocupa (aunque la tarea que lo cancela no haya pasado) */
 const holdExpired = (b) => b.status === "AWAITING_PAYMENT" && b.holdUntil && b.holdUntil.toMillis() < Date.now();
 
+/**
+ * Horario apartado mientras el cliente completa sus datos en la página (ventra_stores/{id}/agenda_holds/{id}):
+ * { dateKey, startMin, endMin, staffId, staffName, serviceName, until, keyHash }. Nadie más puede tomar ese horario
+ * hasta `until`; al reservar con su clave, el apartado se convierte en el turno. Lo ve el dueño en la agenda.
+ */
+const PICK_HOLD_MIN = 5;
+const holdKeyHash = (key) => crypto.createHash("sha256").update(String(key || "")).digest("hex");
+const holdActive = (h, now = Date.now()) => !!(h && h.until && h.until.toMillis() > now);
+/** Lo que ocupan los apartados vigentes del día (menos el del propio cliente) */
+const holdsBusyOf = (docs, exceptId) => docs
+  .filter((d) => d.id !== exceptId && holdActive(d.data()))
+  .map((d) => ({ staffId: d.data().staffId, s: d.data().startMin, e: d.data().endMin }));
+
+/** De dónde llegó el cliente. Online: lo detecta la página (Instagram, Google…); a mano: lo elige el comercio. */
+const CHANNELS = new Set(["instagram", "facebook", "google", "tiktok", "whatsapp", "link", "llamada", "local", "recomendacion", "otro"]);
+const channelOf = (v) => { const c = String(v || "").toLowerCase().trim(); return CHANNELS.has(c) ? c : null; };
+
 const toMin = (hhmm) => { const p = String(hhmm || "0:0").split(":"); return (+p[0]) * 60 + (+p[1] || 0); };
 const pad = (n) => String(n).padStart(2, "0");
 const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -164,6 +181,8 @@ const depositRequired = (agenda) => {
   const d = agenda && agenda.deposit;
   return !!(d && (d.mode === "percent" || d.mode === "fixed"));
 };
+/** Seña solo a clientes nuevos (solo con seña, no con el turno completo) */
+const newOnlyDeposit = (agenda) => depositRequired(agenda) && agenda.deposit.newOnly === true;
 
 function code(n = 4) {
   const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -203,6 +222,8 @@ function clientIp(req) {
 async function book(db, req, res, { tokenFor } = {}) {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido" });
   const b = req.body || {};
+  // Apartar el horario elegido (o soltarlo) mientras el cliente completa sus datos: misma dirección que reservar
+  if (b.action === "hold" || b.action === "release") return pickHold(db, req, res);
   const storeId = clean(b.storeId, 80), serviceId = clean(b.serviceId, 60), staffId = clean(b.staffId, 60) || "ANY";
   const dateKey = clean(b.date, 10), time = clean(b.time, 5);
   const name = clean(b.name, 80), note = clean(b.note, 500);
@@ -262,6 +283,9 @@ async function book(db, req, res, { tokenFor } = {}) {
 
   // Pago online con Mercado Pago (seña o turno completo): solo si el comercio lo pidió y tiene su cuenta de MP conectada
   let deposit = depositFor(agenda, service);
+  // Seña solo para los nuevos (agenda.deposit.newOnly): el que ya vino alguna vez reserva sin pagar.
+  // El que falta igual la deja si está prendida la regla de faltazos (strict, más abajo).
+  if (deposit && newOnlyDeposit(agenda) && mine.docs.some((d) => d.data().status === "DONE")) deposit = 0;
   // El cliente eligió pagar en el local: se reserva como siempre, sin pago online (con seña no se puede)
   // El que faltó otras veces deja seña aunque el comercio no la pida a todos (agenda.noShowRule, menos las que el dueño perdonó)
   const rule = agenda.noShowRule || {};
@@ -299,16 +323,24 @@ async function book(db, req, res, { tokenFor } = {}) {
   // Sin Mercado Pago no hay seña para pedirle: el turno queda por confirmar y decide el dueño
   const freeStatus = agenda.autoConfirm === false || (strict && !(credit && !rest)) ? "PENDING" : "CONFIRMED";
   const holdUntil = deposit ? admin.firestore.Timestamp.fromMillis(Date.now() + HOLD_MIN * 60000) : null;
+  // El horario que el cliente apartó al elegirlo (pickHold): con su clave, ese apartado no le ocupa el lugar a él
+  const myHold = b.hold && typeof b.hold === "object" ? { id: clean(b.hold.id, 40), key: clean(b.hold.key, 80) } : null;
+  // De dónde llegó, si eligió a alguien en especial y si es la primera vez que reserva acá (para la agenda del dueño)
+  const channel = channelOf(b.channel);
+  const staffPicked = !!b.picked && staffId !== "ANY";
+  const firstTime = mine.empty;
   let chosen;
   try {
     chosen = await db.runTransaction(async (tx) => {
       const day = await tx.get(storeRef.collection("bookings").where("dateKey", "==", dateKey));
-      const busy = busyOf(day.docs);
-      // Con "cualquiera", el que menos turnos tiene ese día
+      const holds = await tx.get(storeRef.collection("agenda_holds").where("dateKey", "==", dateKey));
+      const own = myHold && myHold.id ? holds.docs.find((d) => d.id === myHold.id && d.data().keyHash === holdKeyHash(myHold.key)) : null;
+      const busy = busyOf(day.docs).concat(holdsBusyOf(holds.docs, own && own.id));
+      // Con "cualquiera", el que menos turnos tiene ese día (o a quien ya le apartó el horario)
       const load = (s) => day.docs.filter((d) => d.data().staffId === s.id && ACTIVE.has(d.data().status)).length;
       const free = staffList.filter((s) => canStart(agenda, s, service, dateKey, busy, minStart, startMin)).sort((x, y) => load(x) - load(y));
       if (!free.length) return null;
-      const s = free[0];
+      const s = (own && free.find((x) => x.id === own.data().staffId)) || free[0];
       if (credit) {
         const vRef = vouchers.refOf(db, storeId, vCode);
         const vSnap = await tx.get(vRef);
@@ -334,8 +366,12 @@ async function book(db, req, res, { tokenFor } = {}) {
         ...(deposit ? { holdUntil, deposit: { amount: deposit, status: "pending", full: deposit >= rest } } : {}),
         ...(payLocal ? { payAt: "local" } : {}),
         source: "online",
+        ...(channel ? { channel } : {}),
+        ...(staffPicked ? { staffPicked: true } : {}),
+        ...(firstTime ? { firstTime: true } : {}),
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
+      if (own) tx.delete(own.ref);
       return s;
     });
   } catch (err) {
@@ -392,6 +428,80 @@ async function book(db, req, res, { tokenFor } = {}) {
     ...(credit ? { credit: { label: credit.label, amount: credit.amount, rest } } : {}),
     ...(payUrl ? { payUrl, deposit, holdMin: HOLD_MIN } : {}),
   });
+}
+
+/**
+ * POST { action: 'hold', storeId, serviceId, staffId, date, time, sizeId?, extraIds?, prev?: { id, key } }
+ *   Aparta ese horario PICK_HOLD_MIN minutos mientras el cliente completa sus datos (y suelta el que tenía antes).
+ *   200 { id, key, until, staffId } · 409 si ya se ocupó (así se entera antes de escribir todo).
+ * POST { action: 'release', storeId, prev: { id, key } }: lo suelta (volvió para elegir otro horario).
+ * Topes: 30 apartados por hora por IP y por comercio, y uno solo vigente por IP en cada comercio.
+ */
+async function pickHold(db, req, res) {
+  const b = req.body || {};
+  const storeId = clean(b.storeId, 80);
+  if (!/^store_[a-z0-9]{8,64}$|^[A-Za-z0-9_-]{6,80}$/.test(storeId)) return res.status(400).json({ error: "Tienda inválida" });
+  const storeRef = db.collection("ventra_stores").doc(storeId);
+  const holdsCol = storeRef.collection("agenda_holds");
+  const prev = b.prev && typeof b.prev === "object" ? { id: clean(b.prev.id, 40), key: clean(b.prev.key, 80) } : null;
+  const ipHash = crypto.createHash("sha256").update(storeId + "|hold|" + clientIp(req)).digest("hex").slice(0, 32);
+  // Suelta el anterior (con su clave) y cualquier otro que esta misma conexión tuviera apartado en el comercio
+  const drop = async () => {
+    const mineSnap = await holdsCol.where("ipHash", "==", ipHash).get().catch(() => ({ docs: [] }));
+    const refs = mineSnap.docs.map((d) => d.ref);
+    if (prev && prev.id && !refs.some((r) => r.id === prev.id)) {
+      const p = await holdsCol.doc(prev.id).get().catch(() => null);
+      if (p && p.exists && p.data().keyHash === holdKeyHash(prev.key)) refs.push(p.ref);
+    }
+    await Promise.all(refs.map((r) => r.delete().catch(() => {})));
+  };
+  if (b.action === "release") { await drop(); return res.status(200).json({ ok: true }); }
+
+  const serviceId = clean(b.serviceId, 60), staffId = clean(b.staffId, 60) || "ANY";
+  const dateKey = clean(b.date, 10), time = clean(b.time, 5);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !/^\d{2}:\d{2}$/.test(time)) return res.status(400).json({ error: "Fecha u hora inválida" });
+  const store = await storeRef.get();
+  const cfg = store.exists ? store.data() : null;
+  const agenda = cfg && cfg.agenda;
+  if (!cfg || !cfg.claimed || !cfg.isPublished || !agenda || !agenda.enabled) return res.status(404).json({ error: "Este comercio no está tomando turnos online" });
+  const baseService = (agenda.services || []).find((s) => s.id === serviceId && s.active !== false);
+  if (!baseService) return res.status(400).json({ error: "Ese servicio ya no está disponible" });
+  const extraIds = (Array.isArray(b.extraIds) ? b.extraIds : []).slice(0, 20).map((x) => clean(x, 60));
+  const service = rubro.effService(agenda, baseService, { sizeId: clean(b.sizeId, 60), extraIds, dateKey, startMin: toMin(time) });
+  const staffList = (agenda.staff || []).filter((s) => s.active !== false && canDo(s, service) && (staffId === "ANY" || s.id === staffId));
+  if (!staffList.length) return res.status(400).json({ error: "Ese profesional ya no está disponible" });
+  const startMin = toMin(time), dur = Math.max(5, Number(service.durationMin) || 30);
+  const minStart = minStartFor(agenda, dateKey);
+  if (startMin < minStart) return res.status(409).json({ error: "Ese horario ya no se puede reservar. Elegí otro." });
+
+  const hourAgo = Date.now() - 3600000;
+  const rateRef = db.collection("ventra_agenda_rate").doc("hold_" + ipHash);
+  const recent = ((await rateRef.get()).data() || {}).at || [];
+  if (recent.filter((t) => t > hourAgo).length >= 30) return res.status(429).json({ error: "Demasiados intentos seguidos. Probá en un rato." });
+  await drop();
+
+  const ref = holdsCol.doc();
+  const key = crypto.randomBytes(18).toString("base64url");
+  const until = admin.firestore.Timestamp.fromMillis(Date.now() + PICK_HOLD_MIN * 60000);
+  const staff = await db.runTransaction(async (tx) => {
+    const day = await tx.get(storeRef.collection("bookings").where("dateKey", "==", dateKey));
+    const holds = await tx.get(holdsCol.where("dateKey", "==", dateKey));
+    const busy = busyOf(day.docs).concat(holdsBusyOf(holds.docs));
+    const load = (s) => day.docs.filter((d) => d.data().staffId === s.id && ACTIVE.has(d.data().status)).length;
+    const free = staffList.filter((s) => canStart(agenda, s, service, dateKey, busy, minStart, startMin)).sort((x, y) => load(x) - load(y));
+    if (!free.length) return null;
+    const s = free[0];
+    tx.set(ref, {
+      dateKey, startMin, endMin: startMin + dur, staffId: s.id, staffName: s.name || "", serviceName: service.name || "",
+      until, keyHash: holdKeyHash(key), ipHash, createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return s;
+  }).catch((err) => { logger.warn("Agenda: no se pudo apartar el horario", storeId, err.message); return undefined; });
+  await rateRef.set({ at: recent.filter((t) => t > hourAgo).concat(Date.now()).slice(-30) }).catch(() => {});
+  // No se pudo guardar el apartado: no es grave, la reserva igual se revisa al final
+  if (staff === undefined) return res.status(200).json({ ok: false });
+  if (!staff) return res.status(409).json({ error: "Ese horario se acaba de ocupar. Elegí otro." });
+  return res.status(200).json({ ok: true, id: ref.id, key, until: until.toMillis(), staffId: staff.id, minutes: PICK_HOLD_MIN });
 }
 
 async function mpPreference(token, body) {
@@ -487,14 +597,23 @@ async function expireHolds(db) {
     tx.update(d.ref, { status: "CANCELLED", cancelledBy: "expired", statusAt: admin.firestore.FieldValue.serverTimestamp() });
     return 1;
   }).catch((err) => { logger.warn("Agenda: no se pudo liberar un turno sin pagar", d.ref.path, err.message); return 0; })));
+  // Horarios apartados mientras el cliente completaba sus datos y que nunca se reservaron: se borran (y con eso
+  // ventraHoldWritten recalcula lo ocupado). Son pocos y viven minutos, así que se leen todos sin índice.
+  const picks = await db.collectionGroup("agenda_holds").get().catch(() => ({ docs: [] }));
+  await Promise.all(picks.docs.filter((d) => !holdActive(d.data(), now)).map((d) => d.ref.delete().catch(() => {})));
   return done.reduce((s, n) => s + n, 0);
 }
 
-/** Recalcula lo ocupado del día (público, sin datos personales) */
+/** Recalcula lo ocupado del día (público, sin datos personales). Los apartados van con `until` (milisegundos) y su
+ *  id: la página los deja de contar al vencer, y el que lo apartó no ve su propio horario como ocupado. */
 async function refreshBusy(db, storeId, dateKey) {
   const storeRef = db.collection("ventra_stores").doc(storeId);
-  const day = await storeRef.collection("bookings").where("dateKey", "==", dateKey).get();
-  const items = busyOf(day.docs);
+  const [day, holds] = await Promise.all([
+    storeRef.collection("bookings").where("dateKey", "==", dateKey).get(),
+    storeRef.collection("agenda_holds").where("dateKey", "==", dateKey).get().catch(() => ({ docs: [] })),
+  ]);
+  const items = busyOf(day.docs).concat(holds.docs.filter((d) => holdActive(d.data()))
+    .map((d) => ({ staffId: d.data().staffId, s: d.data().startMin, e: d.data().endMin, until: d.data().until.toMillis(), hold: d.id })));
   const ref = storeRef.collection("agenda_busy").doc(dateKey);
   if (!items.length) return ref.delete().catch(() => {});
   return ref.set({ items, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
@@ -787,4 +906,4 @@ async function reschedule(db, res, storeId, ref, t, b, view) {
   return res.json({ ...view(), moved: true });
 }
 
-module.exports = { fichaVisitsOf, rhythmOf, daysBetween, comebackOf, nameKeyOf, ACTIVE, busyOf, canDo, toMin, manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor, mpPreference };
+module.exports = { pickHold, holdActive, channelOf, PICK_HOLD_MIN, fichaVisitsOf, rhythmOf, daysBetween, comebackOf, nameKeyOf, ACTIVE, busyOf, canDo, toMin, manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor, mpPreference };

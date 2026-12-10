@@ -1,7 +1,7 @@
 // SOLO DESARROLLO: reemplaza a services/agenda en /reel-tienda.html (ver vite.reel.config.ts).
 // Los turnos viven en memoria, con algunos de ejemplo para hoy y mañana.
 import { dueOf } from '../services/agendaCore';
-import { localNow, addDays, startAtMs, dayLabel, hhmm, clientKeyOf, aggregateClient, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type AgendaClient, type StaffPrivate } from '../services/agendaCore';
+import { localNow, addDays, weekday, startAtMs, dayLabel, hhmm, clientKeyOf, aggregateClient, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type AgendaClient, type StaffPrivate, type AgendaHold } from '../services/agendaCore';
 
 export * from '../services/agendaCore';
 
@@ -18,23 +18,23 @@ const CORTE: [string, string, number] = ['corte', 'Corte', 15000], COLOR: [strin
 const BARBA: [string, string, number] = ['barba', 'Corte y barba', 19000];
 const confirmo = { remindedAt: 1, remindedBy: 'auto' as const, reminder: { status: 'read' as const }, clientConfirmedAt: 1 };
 const PELU_LIST: Booking[] = [
-  t('p1', 0, '09:30', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', confirmo),
+  t('p1', 0, '09:30', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { ...confirmo, staffPicked: true, channel: 'instagram' }),
   t('p2', 0, '10:30', 90, 's', COLOR, 'Flor Ríos', '221 555-0102', confirmo),
-  t('p3', 0, '11:00', 45, 'm', BARBA, 'Juan Paz', '221 555-0103', confirmo),
+  t('p3', 0, '11:00', 45, 'm', BARBA, 'Juan Paz', '221 555-0103', { ...confirmo, firstTime: true, channel: 'google' }),
   { id: 'pb', kind: 'block', dateKey: today, startMin: 780, endMin: 840, staffId: 'ALL', status: 'BLOCK', reason: 'Almuerzo' },
-  t('p4', 0, '14:00', 45, 'm', CORTE, 'Valentina Medina', '221 555-0104', confirmo),
+  t('p4', 0, '14:00', 45, 'm', CORTE, 'Valentina Medina', '221 555-0104', { ...confirmo, seriesId: 'sv' }),
   t('p5', 0, '15:00', 45, 's', CORTE, 'Matías Gómez', '221 555-0105', { remindedAt: 1, remindedBy: 'auto', reminder: { status: 'read' } }),
-  t('p6', 0, '17:00', 45, 'm', BARBA, 'Lucas Torres', '221 555-0106', confirmo),
+  t('p6', 0, '17:00', 45, 'm', BARBA, 'Lucas Torres', '221 555-0106', { ...confirmo, customerNote: 'Viene con el hijo', staffPicked: true }),
   t('p7', 0, '18:00', 90, 's', COLOR, 'Caro Sosa', '221 555-0107', confirmo),
   t('p8', 1, '10:00', 45, 'm', CORTE, 'Julián Herrera', '221 555-0108', { remindedAt: 1, remindedBy: 'auto', reminder: { status: 'delivered' } }),
   t('p9', 1, '12:00', 90, 's', COLOR, 'Pau Acosta', '221 555-0109', confirmo),
   t('h1', -7, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Mercado Pago', amount: 15000 } }),
-  t('h2', -3, '16:00', 90, 's', COLOR, 'Caro Sosa', '221 555-0107', { status: 'DONE', payment: { method: 'Transferencia', amount: 38000 } }),
+  t('h2', -3, '16:00', 90, 's', COLOR, 'Caro Sosa', '221 555-0107', { status: 'DONE', payment: { method: 'Transferencia', amount: 38000 }, firstTime: true, channel: 'whatsapp' }),
   t('h3', -1, '11:00', 45, 'm', BARBA, 'Lucas Torres', '221 555-0106', { status: 'DONE', payment: { method: 'Efectivo', amount: 12000 } }),
   // Agenda Pro: historia para "te toca", "en riesgo" y la ficha
   t('h4', -28, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 }, visitNote: 'Degradé en 1 a los costados, arriba tijera 3 cm. Raya al costado izquierdo.' }),
-  t('h5', -49, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
-  t('h6', -44, '18:00', 45, 'm', CORTE, 'Tomás Ríos', '221 555-0110', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
+  t('h5', -49, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 }, firstTime: true, channel: 'instagram' }),
+  t('h6', -44, '18:00', 45, 'm', CORTE, 'Tomás Ríos', '221 555-0110', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 }, firstTime: true, channel: 'instagram' }),
   t('h7', -23, '18:00', 45, 'm', CORTE, 'Tomás Ríos', '221 555-0110', { status: 'DONE', payment: { method: 'Mercado Pago', amount: 15000 }, visitNote: 'Fade alto, línea marcada. Pide que no le toquen la barba.' }),
   t('h8', -150, '12:00', 45, 's', CORTE, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
   t('h9', -120, '12:00', 45, 's', CORTE, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
@@ -104,6 +104,14 @@ export function subscribeBookings(_storeId: string, fromKey: string, toKey: stri
   subs.add(f); setTimeout(f, 50);
   return () => { subs.delete(f); };
 }
+// Un cliente reservando ahora en la página (se vence en 4 minutos, como en la nube)
+export function subscribeHolds(_storeId: string, fromKey: string, toKey: string, onChange: (l: AgendaHold[]) => void) {
+  const until = { toMillis: () => HOLD_AT + 4 * 60000 };
+  const l: AgendaHold[] = PELU ? [{ id: 'hold1', dateKey: today, startMin: 960, endMin: 1005, staffId: 's', staffName: 'Sofi', serviceName: 'Corte', until }] : [];
+  setTimeout(() => onChange(l.filter((h) => h.dateKey >= fromKey && h.dateKey <= toKey)), 60);
+  return () => {};
+}
+const HOLD_AT = Date.now();
 export function subscribePending(_storeId: string, onChange: (l: Booking[]) => void) {
   const f = () => onChange(list.filter((b) => mine(b) && b.status === 'PENDING' && b.dateKey >= today).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startMin - b.startMin));
   subs.add(f); setTimeout(f, 50);
@@ -124,7 +132,7 @@ export function subscribePaidBetween(_storeId: string, fromMs: number, toMs: num
   return () => { subs.delete(f); };
 }
 export async function createManualBooking(_s: string, b: { dateKey: string; startMin: number; service: AgendaService; staff: AgendaStaff; customerName: string; customerPhone?: string; customerNote?: string; more?: Partial<Booking> }) {
-  list = [...list, { id: 'm' + Date.now() + list.length, ...JSON.parse(JSON.stringify(b.more || {})), kind: 'booking', dateKey: b.dateKey, startMin: b.startMin, endMin: b.startMin + b.service.durationMin, staffId: b.staff.id, staffName: b.staff.name, serviceId: b.service.id, serviceName: b.service.name, price: b.service.price, customerName: b.customerName, customerPhone: b.customerPhone, customerNote: b.customerNote, status: 'CONFIRMED', source: 'manual', code: 'NEW1' }];
+  list = [...list, { id: 'm' + Date.now() + list.length, ...JSON.parse(JSON.stringify(b.more || {})), kind: 'booking', dateKey: b.dateKey, startMin: b.startMin, endMin: b.startMin + b.service.durationMin, staffId: b.staff.id, staffName: b.staff.name, serviceId: b.service.id, serviceName: b.service.name, price: b.service.price, customerName: b.customerName, customerPhone: b.customerPhone, customerNote: b.customerNote, status: 'CONFIRMED', source: 'manual', code: 'NEW1', ...((b as any).channel ? { channel: (b as any).channel } : {}), ...((b as any).firstTime ? { firstTime: true } : {}) }];
   emit(); void startAtMs;
 }
 export async function createBlock(_s: string, b: { dateKey: string; startMin: number; endMin: number; staffId: string; staffName?: string; reason?: string }) {
@@ -134,7 +142,8 @@ export async function setBookingStatus(_s: string, id: string, status: BookingSt
 export async function chargeBooking(_s: string, b: Booking, payment: { method: string; amount: number }) { const at = { toMillis: () => Date.now() }; list = list.map((x) => (x.id === b.id ? { ...x, status: 'DONE', payment: { ...payment, at } } : x)); emit(); }
 export async function unchargeBooking(_s: string, b: Booking) { list = list.map((x) => (x.id === b.id ? { ...x, payment: undefined } : x)); emit(); }
 export function subscribeClients(_s: string, onChange: (l: AgendaClient[]) => void) {
-  const f = () => onChange(clientsNow());
+  // En Números: clientes con más historia, para que se vea un logro
+  const f = () => onChange(NUMEROS() ? clientsNow().map((c) => ({ ...c, visits: (c.visits || 0) + 14 })) : clientsNow());
   subs.add(f); setTimeout(f, 50);
   return () => { subs.delete(f); };
 }
@@ -145,7 +154,30 @@ export async function saveClientNote(_s: string, c: AgendaClient, note: string) 
 export async function hasAnyBooking() { return list.some((b) => b.kind === 'booking'); }
 export async function rebuildClients() { return clientsNow().length; }
 export async function fetchBookingsRange(_s: string, fromKey: string, toKey: string) {
-  return list.filter((b) => mine(b) && b.dateKey >= fromKey && b.dateKey <= toKey).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startMin - b.startMin);
+  const all = [...list, ...(NUMEROS() ? history() : [])];
+  return all.filter((b) => mine(b) && b.dateKey >= fromKey && b.dateKey <= toKey).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startMin - b.startMin);
+}
+// Pantalla Números: 90 días de turnos viejos inventados (más jueves y viernes a la tarde), solo ahí
+const NUMEROS = () => location.hash.includes('/agenda/numeros');
+let past: Booking[] | null = null;
+function history(): Booking[] {
+  if (past) return past;
+  const today = localNow().dateKey, out: Booking[] = [];
+  let seed = 7; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const names = ['Nico', 'Juan', 'Fede', 'Tomi', 'Lucas', 'Martín', 'Seba', 'Agus', 'Pablo', 'Leo', 'Bruno', 'Facu', 'Mati', 'Santi', 'Gonza'];
+  for (let i = 1; i <= 90; i++) {
+    const d = addDays(today, -i), wd = weekday(d);
+    if (wd === 0) continue;
+    const n = (wd === 4 || wd === 5 ? 9 : wd === 1 ? 3 : 6) + Math.floor(rnd() * 3) - (i > 40 ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+      const h = wd === 1 ? 15 + Math.floor(rnd() * 5) : rnd() < 0.6 ? 16 + Math.floor(rnd() * 4) : 10 + Math.floor(rnd() * 6);
+      const st = rnd() < 0.55 ? { id: 'm', name: 'Diego' } : { id: 's', name: 'Sofi' };
+      const svc = rnd() < 0.6 ? ['Corte', 15000] as const : rnd() < 0.5 ? ['Corte y barba', 19000] as const : ['Color', 38000] as const;
+      const who = names[Math.floor(rnd() * names.length)] + ' ' + String.fromCharCode(65 + Math.floor(rnd() * 20)) + '.';
+      out.push({ id: `h${i}-${k}`, kind: 'booking', dateKey: d, startMin: h * 60, endMin: h * 60 + 45, status: rnd() < 0.05 ? 'NO_SHOW' : 'DONE', staffId: st.id, staffName: st.name, serviceId: svc[0], serviceName: svc[0], price: svc[1], customerName: who, customerPhone: '221555' + String(Math.floor(rnd() * 9000) + 1000) } as Booking);
+    }
+  }
+  return (past = out);
 }
 export async function waRemindersAvailable() { return true; }
 export async function markReminded(_s: string, id: string) { list = list.map((b) => (b.id === id ? { ...b, remindedAt: Date.now() } : b)); emit(); }
@@ -219,3 +251,9 @@ export const __bookings = () => list;
 export function __patchBooking(id: string, patch: Partial<Booking>) { list = list.map((b) => (b.id === id ? { ...b, ...patch } : b)); emit(); }
 export function __onChange(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
 export function __patchClient(key: string, patch: Partial<AgendaClient>) { clientPatch[key] = { ...clientPatch[key], ...patch }; emit(); }
+// Bot de turnos por WhatsApp: sin conectar
+export interface WaBot { allowed: boolean; connected: boolean; lost: boolean; enabled: boolean; display: string }
+export async function waBotStatus(_s: string): Promise<WaBot> { return { allowed: true, connected: false, lost: false, enabled: false, display: '' }; }
+export async function waBotConnect(_s: string) { return 'https://wa.me'; }
+export async function waBotToggle(_s: string, enabled: boolean): Promise<WaBot> { return { allowed: true, connected: true, lost: false, enabled, display: '221 555-0000' }; }
+export const bookingManageUrl = (b: Booking) => `https://ventra.store/turno/${b.id}`;

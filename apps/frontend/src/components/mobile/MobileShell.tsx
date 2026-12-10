@@ -41,6 +41,7 @@ const SCREEN_TITLES: Record<string, string> = {
   '/agenda': 'Agenda',
   '/agenda/clientes': 'Clientes',
   '/agenda/cobros': 'Cobros',
+  '/agenda/numeros': 'Números',
   '/agenda/liquidacion': 'Liquidación',
   '/agenda/regalos': 'Gift cards y abonos',
   '/pacientes': 'Pacientes',
@@ -115,7 +116,7 @@ export function useMobileFocus(active = true) {
 }
 const isTab = (tabs: Tab[], pathname: string) => tabs.some((t) => t.path === pathname);
 /** Pantallas de "Más" que ya tienen su versión móvil (traen su propio encabezado con "volver"). */
-export const NATIVE_MOBILE_PATHS = ['/salon', '/salon/config', '/salon/informe', '/salon/pase', '/salon/cierre', '/cocina', '/preventa', '/reparto', '/informes', '/encargos', '/hoy', '/empezar', '/cash-control', '/gastos', '/clients', '/suppliers', '/stock-control', '/purchases', '/promos', '/treasury', '/earnings-division', '/reports', '/fiscal', '/settings', '/online-store', '/pedidos', '/agenda', '/agenda/clientes', '/agenda/cobros', '/agenda/regalos', '/agenda/liquidacion', '/agenda/servicios', '/agenda/equipo', '/agenda/reservas', '/agenda/avisos', '/agenda/pagina', '/pacientes', '/notificaciones'];
+export const NATIVE_MOBILE_PATHS = ['/salon', '/salon/config', '/salon/informe', '/salon/pase', '/salon/cierre', '/cocina', '/preventa', '/reparto', '/informes', '/encargos', '/hoy', '/empezar', '/cash-control', '/gastos', '/clients', '/suppliers', '/stock-control', '/purchases', '/promos', '/treasury', '/earnings-division', '/reports', '/fiscal', '/settings', '/online-store', '/pedidos', '/agenda', '/agenda/clientes', '/agenda/cobros', '/agenda/numeros', '/agenda/regalos', '/agenda/liquidacion', '/agenda/servicios', '/agenda/equipo', '/agenda/reservas', '/agenda/avisos', '/agenda/pagina', '/pacientes', '/notificaciones'];
 /** Las pantallas que no son pestañas se abren desde "Más" y la marcan activa. */
 const tabFor = (tabs: Tab[], pathname: string) => tabs.find((t) => pathname === t.path)?.path ?? (pathname === '/inventory' ? '/products' : pathname.startsWith('/pacientes/') ? '/pacientes' : '/mas');
 

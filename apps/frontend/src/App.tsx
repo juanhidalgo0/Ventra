@@ -110,6 +110,7 @@ const AgendaPayoutsScreen = lazy(() => import('./components/agenda/AgendaPayouts
 const AgendaClientsScreen = lazy(() => import('./components/agenda/AgendaClientsScreen'));
 const VouchersScreen = lazy(() => import('./components/agenda/VouchersScreen'));
 const AgendaPaymentsScreen = lazy(() => import('./components/agenda/AgendaPaymentsScreen'));
+const AgendaNumbersScreen = lazy(() => import('./components/agenda/AgendaNumbersScreen'));
 const PatientsScreen = lazy(() => import('./components/nutri/PatientsScreen'));
 const PatientScreen = lazy(() => import('./components/nutri/PatientScreen'));
 const ObrasSocialesScreen = lazy(() => import('./components/nutri/ObrasSocialesScreen'));
@@ -795,6 +796,7 @@ export default function App() {
                     <Route path="/agenda/clientes" element={<AdminRoute><AgendaClientsScreen /></AdminRoute>} />
                     <Route path="/agenda/regalos" element={<AdminRoute><VouchersScreen /></AdminRoute>} />
                     <Route path="/agenda/cobros" element={<AdminRoute><AgendaPaymentsScreen /></AdminRoute>} />
+                    <Route path="/agenda/numeros" element={<AdminRoute><AgendaNumbersScreen /></AdminRoute>} />
                     <Route path="/agenda/liquidacion" element={<AdminRoute><AgendaPayoutsScreen /></AdminRoute>} />
                     <Route path="/pacientes" element={<AdminRoute><PatientsScreen /></AdminRoute>} />
                     <Route path="/pacientes/obras-sociales" element={<AdminRoute><ObrasSocialesScreen /></AdminRoute>} />

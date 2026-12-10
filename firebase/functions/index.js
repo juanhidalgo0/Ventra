@@ -2729,6 +2729,11 @@ const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 /** Reserva pública desde la tienda: valida y crea el turno sin superponerse con otro. */
 const mpTokenFor = (uid) => mercadopago.accessTokenFor(uid, mpCreds());
 exports.agendaBook = onRequest({ cors: true, maxInstances: 10, secrets: [VENTRA_MP_CLIENT_ID, VENTRA_MP_CLIENT_SECRET] }, (req, res) => agenda.book(db, req, res, { tokenFor: mpTokenFor }));
+/** Horario apartado mientras el cliente completa sus datos (agenda.pickHold): se recalcula lo ocupado de ese día */
+exports.ventraHoldWritten = onDocumentWritten("ventra_stores/{storeId}/agenda_holds/{holdId}", async (event) => {
+  const h = (event.data && event.data.after.exists ? event.data.after : event.data && event.data.before).data();
+  if (h && h.dateKey) await agenda.refreshBusy(db, event.params.storeId, h.dateKey);
+});
 
 /** Gift cards y abonos: el cliente consulta su código desde la página (ver agenda-vouchers.js). */
 const agendaVouchers = require("./agenda-vouchers");

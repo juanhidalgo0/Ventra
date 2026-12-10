@@ -5,7 +5,7 @@ import {
   Wallet, Receipt, Users, BarChart3, Truck, ShoppingBag, Tag, ClipboardCheck,
   Landmark, FileText, Settings, LogOut, ChevronRight, Store, Bell, CalendarDays, Banknote, ClipboardList,
   Printer, ShieldAlert, Beef,
-  Gift, ChefHat, UtensilsCrossed } from 'lucide-react';
+  Gift, ChefHat, UtensilsCrossed , TrendingUp } from 'lucide-react';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
@@ -59,6 +59,7 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
       { path: '/agenda', label: 'Agenda', hint: 'Turnos online', icon: CalendarDays, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/clientes', label: 'Clientes', hint: 'De la agenda', icon: Users, tint: 'bg-sky-50 text-sky-700' },
       { path: '/agenda/cobros', label: 'Cobros', hint: 'De los turnos', icon: Banknote, tint: 'bg-emerald-50 text-emerald-700' },
+      { path: '/agenda/numeros', label: 'Números', hint: 'Cómo viene el mes', icon: TrendingUp, tint: 'bg-amber-50 text-amber-700' },
       { path: '/agenda/regalos', label: 'Gift cards', hint: 'Y abonos', icon: Gift, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/equipo', label: 'Equipo', hint: 'Quiénes atienden', icon: Users, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/servicios', label: 'Servicios', hint: 'Y precios', icon: Tag, tint: 'bg-sky-50 text-sky-700' },

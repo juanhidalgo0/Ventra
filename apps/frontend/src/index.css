@@ -477,6 +477,12 @@ html.dark #pos-search {
   .ag-sheet-out { transform: translateY(8px) scale(0.97); opacity: 0; transition: transform 160ms ease-in, opacity 160ms ease-in; }
 }
 /* pointer-events: none para que el detector de capas trabadas (overlayWatchdog) nunca la vea como fantasma */
+/* Panel del turno al costado (PC grande): entra y sale por la derecha */
+@media (min-width: 1024px) {
+  .ag-sheet.ag-side { animation: ag-side 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .ag-sheet-out.ag-side { transform: translateX(100%); opacity: 1; transition: transform 190ms ease-in; }
+}
+@keyframes ag-side { from { transform: translateX(100%); } }
 .ag-veil-out { opacity: 0; pointer-events: none; transition: opacity 200ms ease-in; }
 .ag-press { transition: transform 120ms ease-out; }
 .ag-press:active { transform: scale(0.97); }
