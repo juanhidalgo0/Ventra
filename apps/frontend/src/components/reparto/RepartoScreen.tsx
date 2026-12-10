@@ -14,7 +14,7 @@ import { ScreenHeader, HeaderAction, Chips } from '../mobile/ui';
 import { useMobileFocus } from '../mobile/MobileShell';
 import { useAutoTour } from '../common/tour/GuidedTour';
 import { setTourScreen } from '../common/tour/tourContext';
-import { loadEmisor, MissingStoreNameError, readNoteCopies, type Emisor } from '../pos/SalesNoteSheet';
+import { loadEmisor, MissingStoreNameError, readNoteCopies, useNoteHalf, type Emisor } from '../pos/SalesNoteSheet';
 import SheetOptions from '../pos/SheetOptions';
 import DocumentPreview from '../common/DocumentPreview';
 import { LoadSheet, RouteSheet, RunRemitos, consolidate, liveOrders, bultosOf, looseOf } from './RunSheets';
@@ -420,6 +420,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
   // Hojas para el cliente: con precios (lo de siempre) o sin precios; con duplicado si se elige
   const [remitoMode, setRemitoMode] = useState<'note' | 'remito'>('note');
   const [copies, setCopies] = useState(readNoteCopies);
+  const half = useNoteHalf();
   const [adding, setAdding] = useState<any[] | null>(null);
   const [addSel, setAddSel] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -823,6 +824,7 @@ function RunDetail({ id, onBack }: { id: string; onBack: () => void }) {
           ] : undefined}
           notice={doc === 'remitos' ? <SheetOptions copies={copies} onCopies={setCopies} onSaved={reloadEmisor} /> : undefined}
           option={remitoMode}
+          fixedPaper={doc === 'remitos' && half ? 'A5L' : undefined}
           onOption={(k) => setRemitoMode(k as 'note' | 'remito')}
           fileName={`${doc === 'carga' ? 'Hoja_de_carga' : doc === 'ruta' ? 'Hoja_de_ruta' : 'Remitos'}_${baseName}`}
           whatsapp={doc !== 'remitos' ? {

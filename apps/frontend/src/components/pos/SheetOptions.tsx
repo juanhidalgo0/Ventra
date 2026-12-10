@@ -4,7 +4,7 @@ import { Settings2, ChevronDown, ChevronUp } from 'lucide-react';
 import api from '../../services/api';
 import { setStoreSetting } from '../../services/storeSettings';
 import { useAuthStore } from '../../stores/authStore';
-import { CopiesToggle, readDocNumbering, printedNumber, type SalesNoteCopies } from './SalesNoteSheet';
+import { CopiesToggle, SignaturesToggle, HalfToggle, readDocNumbering, printedNumber, type SalesNoteCopies } from './SalesNoteSheet';
 import StoreLogoField from '../common/StoreLogoField';
 
 const IVA_OPTIONS: [string, string][] = [
@@ -81,7 +81,7 @@ export default function SheetOptions({ copies, onCopies, onSaved }: { copies: Sa
   return (
     <div>
       <div className="flex items-center gap-2 pr-4">
-        <div className="flex-1 min-w-0"><CopiesToggle copies={copies} onChange={onCopies} /></div>
+        <div className="flex-1 min-w-0"><CopiesToggle copies={copies} onChange={onCopies} /><HalfToggle /><SignaturesToggle /></div>
         {isAdmin && (
           <button onClick={toggle} className="shrink-0 h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-1.5">
             <Settings2 className="w-3.5 h-3.5" /> Datos de la hoja {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}

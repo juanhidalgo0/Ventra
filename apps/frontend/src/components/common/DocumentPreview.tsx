@@ -65,7 +65,7 @@ export default function DocumentPreview({
   /** false: todavía no hay nada para imprimir (los botones quedan apagados) */
   printable?: boolean;
   /** Hoja de tamaño fijo (la A5 de la venta): no muestra A4/A5 ni cambia lo guardado en la PC */
-  fixedPaper?: 'A4' | 'A5';
+  fixedPaper?: 'A4' | 'A5' | 'A5L';
 }) {
   const [busy, setBusy] = useState<'print' | 'pdf' | 'wa' | null>(null);
   // A4 o A5: se elige acá y queda guardado en esta PC (también para las notas que salen sin vista previa)
@@ -210,7 +210,7 @@ export default function DocumentPreview({
             {busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />} <span className="hidden sm:inline">Guardar</span> PDF
           </button>
           <span className="flex-1" />
-          {fixedPaper ? <span className="shrink-0 px-3 h-8 inline-flex items-center rounded-lg bg-slate-100 border border-slate-200 text-[12.5px] font-bold text-slate-700">Hoja {fixedPaper}</span> : <div className="flex items-center gap-2 shrink-0" title="Tamaño de la hoja: queda guardado en esta PC">
+          {fixedPaper ? <span className="shrink-0 px-3 h-8 inline-flex items-center rounded-lg bg-slate-100 border border-slate-200 text-[12.5px] font-bold text-slate-700">Hoja {fixedPaper === 'A5L' ? 'A4, media hoja' : fixedPaper}</span> : <div className="flex items-center gap-2 shrink-0" title="Tamaño de la hoja: queda guardado en esta PC">
             <span className="hidden md:inline text-[12px] font-semibold text-slate-500">Hoja</span>
             <div className="flex p-1 rounded-xl bg-slate-100 border border-slate-200">
               {(['A4', 'A5'] as const).map((s) => (

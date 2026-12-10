@@ -34,6 +34,14 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.141',
+    fecha: '2026-12-10',
+    items: [
+      { tipo: 'nuevo', titulo: 'Notas de venta en media hoja', detalle: 'Tildá "Media hoja (A5)" arriba de la hoja: la nota sale en la mitad de arriba de una A4, con la letra de siempre, como los pedidos de otros sistemas. Gastás menos papel y se lee igual de bien.', plan: 'caja', rubros: ['DISTRIBUIDORA'], pedido: true },
+      { tipo: 'mejora', titulo: 'Sacá las firmas si no las usás', detalle: 'Destildá "Lugar para las firmas" y la nota de venta y las hojas de entrega salen sin el "Recibí conforme", la firma ni la aclaración. Queda guardado en cada compu.', plan: 'caja', rubros: ['DISTRIBUIDORA'], pedido: true },
+    ],
+  },
+  {
     version: '1.0.140',
     fecha: '2026-12-09',
     items: [

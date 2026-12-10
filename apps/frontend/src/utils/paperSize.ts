@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
  * En A5 sale la misma hoja achicada en proporción (A5 = A4 al 70,7 %): nada se corta ni se desarma.
  */
 export type PaperSize = 'A4' | 'A5';
+/** Además de A4/A5: la media hoja (A5) de las notas de venta: una A4 con la nota en la mitad de arriba */
+export type SheetSize = PaperSize | 'A5L';
 
 const KEY = 'ventra_sheet_size';
 const EVENT = 'ventra:sheet-size';
@@ -34,4 +36,5 @@ export function usePaperSize(): [PaperSize, (s: PaperSize) => void] {
 export const PAPER = {
   A4: { w: 210, h: 297, margin: 10, scale: 1 },
   A5: { w: 148, h: 210, margin: 7, scale: 0.705 },
+  A5L: { w: 210, h: 148, margin: 6, scale: 1 },
 } as const;

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { afterPaint } from './printToPdf';
 import { printReport } from './ticketPrinter';
-import { getPaperSize, PAPER, type PaperSize } from './paperSize';
+import { getPaperSize, PAPER, type SheetSize } from './paperSize';
 
 /**
  * Imprime hojas A4 (notas de venta, remitos, hojas de carga y de ruta) sin tocar la pantalla:
@@ -11,9 +11,9 @@ import { getPaperSize, PAPER, type PaperSize } from './paperSize';
  * si la PC tiene una elegida; si no, abre el cuadro de impresión. Cada hoja que tenga que
  * empezar en una página nueva lleva `breakBefore: 'page'`.
  */
-const printCss = (size: PaperSize) => `
+const printCss = (size: SheetSize) => `
   @media print {
-    @page { size: ${size} portrait !important; margin: ${PAPER[size].margin}mm !important; }
+    @page { size: ${size === 'A5L' ? 'A4' : size} portrait !important; margin: ${PAPER[size].margin}mm !important; }
     html, body, #root { width: auto !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
     body * { visibility: hidden !important; }
     #printable-receipt { display: none !important; }
@@ -23,7 +23,9 @@ const printCss = (size: PaperSize) => `
 `;
 
 /** `size`: A4 o A5 (por defecto, el elegido en esta PC; ver utils/paperSize) */
-export async function printA4(content: ReactNode, size: PaperSize = getPaperSize()) {
+export async function printA4(content: ReactNode, sheet: SheetSize = getPaperSize()) {
+  // Media hoja: va en una A4 y cada nota ocupa solo la mitad de arriba (como los sistemas de pedidos)
+  const size = sheet === 'A5L' ? 'A4' : sheet;
   const host = document.createElement('div');
   host.id = 'ventra-a4-print';
   host.style.cssText = 'position:fixed;left:-20000px;top:0;width:190mm;background:#fff;';

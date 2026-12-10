@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { SalesNoteSheet, loadSalesNoteContext, MissingStoreNameError, readNoteCopies, printedNumber, type SalesNoteContext, type SalesNoteShow } from './SalesNoteSheet';
+import { SalesNoteSheet, useNoteHalf, loadSalesNoteContext, MissingStoreNameError, readNoteCopies, printedNumber, type SalesNoteContext, type SalesNoteShow } from './SalesNoteSheet';
 import SheetOptions from './SheetOptions';
 import DocumentPreview from '../common/DocumentPreview';
 
@@ -19,6 +19,7 @@ export default function SalesNotePreview({ sale, paymentLabel, initialShow = 'no
   const [ctx, setCtx] = useState<SalesNoteContext | null>(null);
   const [show, setShow] = useState<SalesNoteShow>(initialShow);
   const [copies, setCopies] = useState(readNoteCopies);
+  const half = useNoteHalf();
 
   useEffect(() => {
     let alive = true;
@@ -46,6 +47,7 @@ export default function SalesNotePreview({ sale, paymentLabel, initialShow = 'no
       option={show}
       onOption={(k) => setShow(k as SalesNoteShow)}
       loading={!ctx}
+      fixedPaper={half ? 'A5L' : undefined}
       fileName={`${FILE_LABEL[show]}_${impreso}${client?.name ? '_' + safe(client.name) : ''}`}
       whatsapp={ctx ? {
         phone: client?.phone,

@@ -8,6 +8,7 @@
  * Los renglones vendidos por bulto (sale_items.pack_size) se muestran en bultos con el precio del
  * bulto; la cantidad guardada sigue en unidades.
  */
+import { useEffect, useState } from 'react';
 import api from '../../services/api';
 import { usePOSStore } from '../../stores/posStore';
 import { printA4 } from '../../utils/printA4';
@@ -188,6 +189,49 @@ const COPIES_KEY = 'ventra_note_copies';
 export const readNoteCopies = (): SalesNoteCopies => { try { return localStorage.getItem(COPIES_KEY) === '2' ? 2 : 1; } catch { return 1; } };
 export const saveNoteCopies = (c: SalesNoteCopies) => { try { localStorage.setItem(COPIES_KEY, String(c)); } catch { /* sin espacio */ } };
 
+/**
+ * Lugar para las firmas ("Recibí conforme…", firma del chofer): se puede sacar para los que no lo
+ * usan (reparten en confianza y prefieren una hoja más corta). Se recuerda en este equipo.
+ */
+const SIGN_KEY = 'ventra_note_signatures';
+const SIGN_EVENT = 'ventra:note-signatures';
+export const readNoteSignatures = (): boolean => { try { return localStorage.getItem(SIGN_KEY) !== '0'; } catch { return true; } };
+export const saveNoteSignatures = (on: boolean) => {
+  try { localStorage.setItem(SIGN_KEY, on ? '1' : '0'); } catch { /* sin espacio */ }
+  window.dispatchEvent(new Event(SIGN_EVENT));
+};
+function useNoteSignatures(): boolean {
+  const [on, setOn] = useState(readNoteSignatures);
+  useEffect(() => {
+    const h = () => setOn(readNoteSignatures());
+    window.addEventListener(SIGN_EVENT, h);
+    return () => window.removeEventListener(SIGN_EVENT, h);
+  }, []);
+  return on;
+}
+
+/**
+ * Media hoja (A5): la nota va en una A4 y ocupa solo la mitad de arriba (21 × 14,8 cm), con la letra
+ * de siempre. Así imprimen los pedidos los sistemas que usaban las distribuidoras (Limpissimo); la
+ * A5 parada achica toda la hoja de A4. Se recuerda en este equipo.
+ */
+const HALF_KEY = 'ventra_note_half';
+const HALF_EVENT = 'ventra:note-half';
+export const readNoteHalf = (): boolean => { try { return localStorage.getItem(HALF_KEY) === '1'; } catch { return false; } };
+const saveNoteHalf = (on: boolean) => {
+  try { localStorage.setItem(HALF_KEY, on ? '1' : '0'); } catch { /* sin espacio */ }
+  window.dispatchEvent(new Event(HALF_EVENT));
+};
+export function useNoteHalf(): boolean {
+  const [on, setOn] = useState(readNoteHalf);
+  useEffect(() => {
+    const h = () => setOn(readNoteHalf());
+    window.addEventListener(HALF_EVENT, h);
+    return () => window.removeEventListener(HALF_EVENT, h);
+  }, []);
+  return on;
+}
+
 /** Lugar para las firmas: quien recibe y el chofer */
 function Signatures() {
   return (
@@ -223,14 +267,19 @@ export function SalesNoteSheet({ sale, client, emisor, paymentLabel, codeOf, sho
   paper?: boolean;
 }) {
   const items: any[] = (sale.items || []).filter((i: any) => Number(i.quantity) !== 0);
+  const signatures = useNoteSignatures();
+  const half = useNoteHalf();
   const lines = items.map(lineOf);
   const discounts = lines.reduce((s, l) => s + l.discount, 0);
   // Cada hoja ocupa la página entera (A4 menos los 10 mm de margen): las firmas y el pie quedan
   // siempre abajo. Si el pedido es largo y sigue en otra página, van al final del último.
-  const page = { width: '100%', color: '#000', background: '#fff', fontFamily: 'Arial, Helvetica, sans-serif', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', ...(paper ? {} : { minHeight: '276mm' }) } as const;
+  const page = { width: '100%', color: '#000', background: '#fff', fontFamily: 'Arial, Helvetica, sans-serif', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', ...(paper ? {} : { minHeight: half ? '128mm' : '276mm' }) } as const;
   // Sin códigos cargados, la columna no ocupa lugar
   const hasCodes = items.some((it) => codeOf(it.productId));
-  const paperStyle = paper ? { width: '210mm', minHeight: '297mm', padding: '10mm', boxShadow: '0 4px 18px rgba(15,23,42,.18)', borderRadius: '2px' } : {};
+  // En media hoja, la vista previa muestra la A4 entera con la nota arriba y la línea de la mitad
+  const paperStyle = paper ? (half
+    ? { width: '210mm', height: '148.5mm', padding: '10mm 10mm 6mm', borderBottom: '1px dashed #cbd5e1' }
+    : { width: '210mm', minHeight: '297mm', padding: '10mm', boxShadow: '0 4px 18px rgba(15,23,42,.18)', borderRadius: '2px' }) : {};
 
   // Las hojas a dibujar, con el rótulo de cada copia
   const kinds: ('note' | 'remito')[] = show === 'both' ? ['note', 'remito'] : [show];
@@ -289,8 +338,8 @@ export function SalesNoteSheet({ sale, client, emisor, paymentLabel, codeOf, sho
         </div>
       </div>
       {/* Sola, la nota hace de comprobante de entrega; con las dos hojas, se firma el remito */}
-      <div style={{ marginTop: 'auto', paddingTop: '28px', breakInside: 'avoid' }}>
-        {show !== 'both' && <Signatures />}
+      <div style={{ marginTop: 'auto', paddingTop: half ? '10px' : '28px', breakInside: 'avoid' }}>
+        {show !== 'both' && signatures && <Signatures />}
         <VentraFooter />
       </div>
     </section>
@@ -328,8 +377,8 @@ export function SalesNoteSheet({ sale, client, emisor, paymentLabel, codeOf, sho
       <div style={{ marginTop: '10px', fontSize: '9.5pt', breakInside: 'avoid' }}>
         <strong>Total de mercadería:</strong> <Totals lines={lines} />
       </div>
-      <div style={{ marginTop: 'auto', paddingTop: '28px', breakInside: 'avoid' }}>
-        <Signatures />
+      <div style={{ marginTop: 'auto', paddingTop: half ? '10px' : '28px', breakInside: 'avoid' }}>
+        {signatures && <Signatures />}
         <VentraFooter />
       </div>
     </section>
@@ -337,7 +386,12 @@ export function SalesNoteSheet({ sale, client, emisor, paymentLabel, codeOf, sho
 
   return (
     <div style={paper ? { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '18px' } : undefined}>
-      {sheets.map((sh, i) => (sh.kind === 'note' ? noteSheet(sh.copy, i > 0, `${sh.kind}${i}`) : remitoSheet(sh.copy, i > 0, `${sh.kind}${i}`)))}
+      {sheets.map((sh, i) => {
+        const el = sh.kind === 'note' ? noteSheet(sh.copy, i > 0, `${sh.kind}${i}`) : remitoSheet(sh.copy, i > 0, `${sh.kind}${i}`);
+        return paper && half
+          ? <div key={`a4${i}`} style={{ width: '210mm', height: '297mm', background: '#fff', boxShadow: '0 4px 18px rgba(15,23,42,.18)', borderRadius: '2px' }}>{el}</div>
+          : el;
+      })}
     </div>
   );
 }
@@ -390,7 +444,29 @@ export async function loadSalesNoteContext(sale: any, client?: any): Promise<Sal
  */
 export async function printSalesNote(sale: any, opts: { client?: any; paymentLabel?: string; show?: SalesNoteShow; ctx?: SalesNoteContext } = {}) {
   const { emisor, client, codeOf } = opts.ctx || await loadSalesNoteContext(sale, opts.client);
-  await printA4(<SalesNoteSheet sale={sale} client={client} emisor={emisor} paymentLabel={opts.paymentLabel} codeOf={codeOf} show={opts.show} copies={readNoteCopies()} />);
+  await printA4(<SalesNoteSheet sale={sale} client={client} emisor={emisor} paymentLabel={opts.paymentLabel} codeOf={codeOf} show={opts.show} copies={readNoteCopies()} />, readNoteHalf() ? 'A5L' : undefined);
+}
+
+/** "Media hoja (A5)": se recuerda en este equipo */
+export function HalfToggle() {
+  const on = useNoteHalf();
+  return (
+    <label className="flex items-center gap-2.5 px-5 py-2 text-[12.5px] text-slate-700 cursor-pointer select-none">
+      <input type="checkbox" checked={on} onChange={(e) => saveNoteHalf(e.target.checked)} className="w-4 h-4 accent-rose-600" />
+      <span><b>Media hoja (A5)</b> · la nota ocupa la mitad de arriba de la A4, con la letra de siempre: como los pedidos de otros sistemas</span>
+    </label>
+  );
+}
+
+/** "Lugar para las firmas": se recuerda en este equipo */
+export function SignaturesToggle() {
+  const on = useNoteSignatures();
+  return (
+    <label className="flex items-center gap-2.5 px-5 py-2 text-[12.5px] text-slate-700 cursor-pointer select-none">
+      <input type="checkbox" checked={on} onChange={(e) => saveNoteSignatures(e.target.checked)} className="w-4 h-4 accent-rose-600" />
+      <span><b>Lugar para las firmas</b> · "Recibí conforme", firma y aclaración del que recibe y del chofer. Sacalo si no lo usan: la hoja queda más corta</span>
+    </label>
+  );
 }
 
 /** "Imprimir con duplicado": se recuerda en este equipo */
