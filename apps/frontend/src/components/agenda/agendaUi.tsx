@@ -74,7 +74,7 @@ export function Modal({ title, onClose, children, footer, side }: { title: strin
     return () => window.removeEventListener('keydown', onKey);
   }, [close]);
   return (
-    <div className={`fixed inset-0 z-[70] flex items-end sm:items-center justify-center ${side ? 'lg:items-stretch lg:justify-end' : ''}`}>
+    <div className={`ag-warm fixed inset-0 z-[70] flex items-end sm:items-center justify-center ${side ? 'lg:items-stretch lg:justify-end' : ''}`}>
       <div className={`absolute inset-0 bg-slate-900/40 anim-veil ${side ? 'lg:bg-slate-900/10' : ''} ${closing ? 'ag-veil-out' : ''}`} onClick={close} />
       <div role="dialog" aria-modal="true" className={`relative w-full sm:max-w-lg max-h-[92dvh] flex flex-col bg-white rounded-t-[26px] sm:rounded-3xl shadow-2xl ag-sheet ${side ? 'ag-side lg:max-w-[440px] lg:h-full lg:max-h-none lg:rounded-none lg:rounded-l-3xl' : ''} ${closing ? 'ag-sheet-out' : ''}`}>
         <div className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-slate-200" aria-hidden />

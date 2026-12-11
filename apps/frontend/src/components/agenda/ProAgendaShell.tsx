@@ -83,7 +83,7 @@ export default function ProAgendaShell({ staffId }: { staffId: string }) {
 
   return (
     <AgendaProCtx.Provider value={staffId}>
-      <div className={`${mobile ? 'mobile-app h-[100dvh]' : 'h-screen'} flex flex-col bg-slate-50`}>
+      <div className={`${mobile ? 'mobile-app h-[100dvh]' : 'h-screen'} flex flex-col bg-slate-50 ag-warm`}>
         {failed ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-6 gap-3">
             <CalendarX className="w-10 h-10 text-slate-300" />

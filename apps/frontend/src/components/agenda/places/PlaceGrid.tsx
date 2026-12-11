@@ -179,7 +179,7 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
                         const at = { dateKey: slot.t >= 1440 ? next : day, startMin: slot.t % 1440 };
                         onNew({ day: at.dateKey, staffId: c.id, start: at.startMin });
                       }}
-                      className="group absolute inset-x-1 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80 hover:border-emerald-400 focus-visible:bg-emerald-100 text-left px-2 overflow-hidden flex items-start pt-1 gap-1 text-chico font-semibold leading-tight"
+                      className="ag-free group absolute inset-x-1 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80 hover:border-emerald-400 focus-visible:bg-emerald-100 text-left px-2 overflow-hidden flex items-start pt-1 gap-1 text-chico font-semibold leading-tight"
                       style={{ top: px(bs - first + 2), height: px(be - bs - 4) }}>
                       {(be - bs) * z >= 14 && <Plus className="w-3.5 h-3.5 shrink-0 mt-px" />}
                       {(be - bs) * z >= 14 && <span className="min-w-0 truncate">{(be - bs) * z >= 34 && tight ? <>Libre<br /><span className="whitespace-nowrap">{label(bs)} a {label(be)}</span></> : (be - bs) * z >= 22 && !tight ? `Libre ${label(bs)} a ${label(be)}` : 'Libre'}</span>}

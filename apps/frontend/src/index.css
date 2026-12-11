@@ -1294,3 +1294,49 @@ html.dark .mesa-cuenta { --silla-ocupada: #FFD869; }
   html.dark.pos-resto [id^="product-btn-"] { border-bottom-color: #0d0b08; }
   html.dark.pos-resto [id^="product-btn-"] .dark\:bg-amber-950\/30 { background-color: #4A3A1C; border-color: #4A3A1C; }
 }
+
+/* ======================================================
+   Agenda: estilo Cálido (fondo crema, tarjetas blancas que flotan, títulos con carácter).
+   Solo en la agenda (.ag-warm en su <main>, el armazón del barbero y sus ventanas) y solo en modo claro.
+   ====================================================== */
+html:not(.dark) .ag-warm {
+  --w-canvas: #FBF7F2; --w-tile: #F7F1E9; --w-tile-2: #F1E8DD;
+  --w-line: #ECE2D5; --w-line-soft: #F3EBE1;
+  --w-ink: #251F1A; --w-ink-2: #4A4038; --w-ink-3: #5F554B; --w-muted: #7B6F63; --w-faint: #A69A8D;
+  --w-shadow: 0 1px 2px rgba(90, 60, 30, 0.05), 0 8px 22px -12px rgba(90, 60, 30, 0.18);
+  --w-shadow-hover: 0 2px 4px rgba(90, 60, 30, 0.06), 0 14px 30px -14px rgba(90, 60, 30, 0.26);
+}
+html:not(.dark) main.ag-warm, html:not(.dark) .ag-warm.bg-slate-50, html:not(.dark) .ag-warm .bg-slate-50.overflow-y-auto { background-color: var(--w-canvas); }
+html:not(.dark) .ag-warm .bg-slate-50 { background-color: var(--w-tile); }
+html:not(.dark) .ag-warm .bg-slate-100 { background-color: var(--w-tile-2); }
+html:not(.dark) .ag-warm .border-slate-200, html:not(.dark) .ag-warm .border-slate-200\/80 { border-color: var(--w-line); }
+html:not(.dark) .ag-warm .border-slate-100 { border-color: var(--w-line-soft); }
+html:not(.dark) .ag-warm .text-slate-900 { color: var(--w-ink); }
+html:not(.dark) .ag-warm .text-slate-800, html:not(.dark) .ag-warm .text-slate-700 { color: var(--w-ink-2); }
+html:not(.dark) .ag-warm .text-slate-600 { color: var(--w-ink-3); }
+html:not(.dark) .ag-warm .text-slate-500 { color: var(--w-muted); }
+html:not(.dark) .ag-warm .text-slate-400 { color: var(--w-faint); }
+
+/* Tarjetas que flotan */
+html:not(.dark) .ag-warm .bg-white:is(.rounded-2xl, .rounded-3xl) { border-color: var(--w-line); box-shadow: var(--w-shadow); }
+html:not(.dark) .ag-warm :is(button, a).bg-white.rounded-2xl { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease; }
+html:not(.dark) .ag-warm :is(button, a).bg-white.rounded-2xl:hover { transform: translateY(-2px); box-shadow: var(--w-shadow-hover); }
+html:not(.dark) .ag-warm [data-col] > button.z-\[3\] { box-shadow: 0 1px 2px rgba(90, 60, 30, 0.08); transition: box-shadow 160ms ease; }
+html:not(.dark) .ag-warm [data-col] > button.z-\[3\]:hover { box-shadow: var(--w-shadow-hover); }
+
+/* Títulos con más carácter */
+.ag-warm h1, .ag-warm h2, .ag-warm h3, .ag-warm .text-titulo { font-family: 'Bricolage Grotesque Variable', 'Plus Jakarta Sans Variable', sans-serif; letter-spacing: -0.02em; }
+.ag-warm h1 { font-size: 26px; font-weight: 700; }
+
+/* Huecos libres: arena punteada en vez de verde */
+html:not(.dark) .ag-warm .ag-free { border-color: #E3C9A8; background-color: #FDF6EC; color: #93642F; }
+html:not(.dark) .ag-warm .ag-free:hover { border-color: #D4AE80; background-color: #FAEBD7; }
+
+/* Las tarjetas de la página entran de a una, apenas */
+@media (prefers-reduced-motion: no-preference) {
+  .ag-warm .ancho-pagina > *, .ag-warm .ancho-pagina > .grid > * { animation: ag-warm-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .ag-warm .ancho-pagina > :nth-child(2), .ag-warm .ancho-pagina > .grid > :nth-child(2) { animation-delay: 50ms; }
+  .ag-warm .ancho-pagina > :nth-child(3), .ag-warm .ancho-pagina > .grid > :nth-child(3) { animation-delay: 100ms; }
+  .ag-warm .ancho-pagina > :nth-child(n + 4), .ag-warm .ancho-pagina > .grid > :nth-child(n + 4) { animation-delay: 150ms; }
+}
+@keyframes ag-warm-in { from { opacity: 0; transform: translateY(8px); } }

@@ -34,6 +34,13 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.143',
+    fecha: '2026-12-11',
+    items: [
+      { tipo: 'mejora', titulo: 'La agenda, más linda', detalle: 'Le dimos un estilo nuevo a toda la agenda: fondo crema, tarjetas que flotan, títulos con más personalidad y los huecos libres en color arena. Más cómoda para mirar todo el día.', plan: 'agenda' },
+    ],
+  },
+  {
     version: '1.0.142',
     fecha: '2026-12-10',
     items: [

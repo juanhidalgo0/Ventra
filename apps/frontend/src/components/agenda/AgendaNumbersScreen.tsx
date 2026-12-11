@@ -144,7 +144,7 @@ function Heat({ n }: { n: AgendaNumbers }) {
                     return (
                       <td key={h} title={`${WEEKDAYS[d]} ${h} h: ${v} turno${v === 1 ? '' : 's'}`} aria-label={`${WEEKDAYS[d]} a las ${h}: ${v} turnos`}
                         className={`h-7 min-w-[18px] rounded-md ${!o && !v ? 'bg-slate-50' : ''}`}
-                        style={v ? { background: `rgba(22, 113, 96, ${a})` } : o ? { background: '#EEF2F1' } : undefined} />
+                        style={v ? { background: `rgba(22, 113, 96, ${a})` } : o ? { background: 'var(--w-tile-2, #EEF2F1)' } : undefined} />
                     );
                   })}
                 </tr>
