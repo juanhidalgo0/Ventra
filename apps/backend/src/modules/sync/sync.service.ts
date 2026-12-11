@@ -1266,16 +1266,34 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
    * la tanda entera y esa caja no recibía nada más, nunca (CE-2). Ahora gana siempre la del id
    * menor, igual en todas las cajas: la otra queda sin el código (o con el nombre marcado, si no
    * puede quedar vacío). No se pierde ningún producto: los dos siguen, el dueño ve el repetido.
+   *
+   * Usuarios: gana el creado primero (y recién si empatan, el id menor). Una PC nueva crea su
+   * administrador al instalarse y después se vincula: con "id menor" a veces ganaba ese usuario
+   * recién hecho y el de la nube, con la clave que el dueño usa en la web, quedaba renombrado
+   * "BRIAN (1a2b3c)" en la PC (Limpissimo, 11/12). El creado primero es el mismo en todas las cajas.
    */
   private async settleUniqueClashes(tx: Tx, t: string, datas: any[]) {
     const uniq = await this.uniqueCols(tx, t);
     if (!uniq.length || !datas.length) return;
     const loser = (u: { nullable: boolean }, value: any, id: string) => (u.nullable ? null : `${value} (${String(id).slice(0, 6)})`);
+    const byAge = t === 'users';
+    const age = (v: any) => {
+      const n = typeof v === 'number' || typeof v === 'bigint' ? Number(v) : v instanceof Date ? v.getTime() : /^\d+(\.\d+)?$/.test(String(v ?? '')) ? Number(v) : Date.parse(String(v ?? ''));
+      return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY;
+    };
+    // a gana sobre b (va primero)
+    const first = (a: { id: any; created_at?: any }, b: { id: any; created_at?: any }) => {
+      if (byAge) {
+        const da = age(a.created_at), db = age(b.created_at);
+        if (da !== db) return da < db;
+      }
+      return String(a.id) < String(b.id);
+    };
     const batchIds = new Set(datas.map((d) => String(d.id)));
     for (const u of uniq) {
       // Dentro de la misma tanda (una caja nueva baja las dos filas juntas)
       const holder = new Map<string, any>();
-      for (const d of [...datas].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))) {
+      for (const d of [...datas].sort((a, b) => (first(a, b) ? -1 : first(b, a) ? 1 : 0))) {
         const v = d[u.col];
         if (v === null || v === undefined || v === '') continue;
         if (holder.has(String(v))) { d[u.col] = loser(u, v, String(d.id)); continue; }
@@ -1284,17 +1302,18 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       if (!holder.size) continue;
       // Contra lo que ya tiene esta caja con otro id
       const local: any[] = await tx.$queryRawUnsafe(
-        `SELECT id, "${u.col}" AS v FROM "${t}" WHERE "${u.col}" IN (SELECT value FROM json_each(?))`, JSON.stringify([...holder.keys()]));
+        `SELECT id, "${u.col}" AS v${byAge ? ', created_at' : ''} FROM "${t}" WHERE "${u.col}" IN (SELECT value FROM json_each(?))`, JSON.stringify([...holder.keys()]));
       for (const l of local) {
         const lid = String(l.id);
         const d = holder.get(String(l.v));
         if (!d || batchIds.has(lid) || String(d.id) === lid) continue;
-        if (String(d.id) < lid) {
+        const incomingWins = first(d, l);
+        if (incomingWins) {
           await tx.$executeRawUnsafe(`UPDATE "${t}" SET "${u.col}" = ? WHERE id = ?`, loser(u, l.v, lid), lid);
         } else {
           d[u.col] = loser(u, d[u.col], String(d.id));
         }
-        console.warn(`[Sync] ${t}: "${l.v}" estaba en dos registros (${lid} y ${d.id}); se queda en ${String(d.id) < lid ? d.id : lid}`);
+        console.warn(`[Sync] ${t}: "${l.v}" estaba en dos registros (${lid} y ${d.id}); se queda en ${incomingWins ? d.id : lid}`);
       }
     }
   }

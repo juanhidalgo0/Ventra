@@ -236,8 +236,9 @@ export class PdfImagesService {
       if (al < 1) for (let k = 0; k < 3; k++) img.bitmap.data[idx + k] = Math.round(img.bitmap.data[idx + k] * al + 255 * (1 - al));
       img.bitmap.data[idx + 3] = 255;
     });
-    if (width > 300 || height > 300) img.resize(width >= height ? { w: 300 } : { h: 300 });
-    const buf = await img.getBuffer('image/jpeg', { quality: 60 });
+    // 600 px y calidad 80: en el celular la foto ocupa media pantalla y con 300 px / 60 se pixelaba
+    if (width > 600 || height > 600) img.resize(width >= height ? { w: 600 } : { h: 600 });
+    const buf = await img.getBuffer('image/jpeg', { quality: 80 });
     return `data:image/jpeg;base64,${buf.toString('base64')}`;
   }
 }

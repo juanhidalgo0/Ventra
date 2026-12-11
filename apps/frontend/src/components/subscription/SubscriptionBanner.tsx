@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, Lock } from 'lucide-react';
+import { Clock, Gift, Lock } from 'lucide-react';
 import api from '../../services/api';
 import { usePlanStore } from '../../stores/planStore';
-import { openExternal, SUBSCRIPTION_CHANGED, type SubscriptionStatus } from './SubscriptionPanel';
+import { CARD_URL, LOAD_HELP_URL, openExternal, SUBSCRIPTION_CHANGED, type SubscriptionStatus } from './SubscriptionPanel';
 
 /** Franja superior cuando la suscripción está en gracia o en solo lectura. */
 export default function SubscriptionBanner() {
@@ -28,6 +28,35 @@ export default function SubscriptionBanner() {
       window.removeEventListener(SUBSCRIPTION_CHANGED, load);
     };
   }, []);
+
+  // Prueba gratis sin tarjeta: los días que quedan y, al final, pedir la tarjeta (sin gracia: al terminar, solo lectura)
+  if (status?.trialNoCard && (status.state === 'ACTIVE' || status.state === 'READ_ONLY')) {
+    const ended = status.state === 'READ_ONLY';
+    const days = status.daysLeft ?? 0;
+    const end = status.trialEndsAt ? new Date(status.trialEndsAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : null;
+    const ask = ended || days <= 3;
+    const text = ended
+      ? 'Terminó tu prueba gratis: Ventra quedó en solo lectura. Dejá la tarjeta y seguís vendiendo; tus datos están guardados.'
+      : ask
+        ? `${days <= 1 ? 'Hoy es tu último día gratis' : `Te quedan ${days} días gratis`}. Dejá la tarjeta para seguir sin cortes: no se cobra nada${end ? ` hasta el ${end}` : ''}.`
+        : `Prueba gratis: te quedan ${days} días. ¿Te cargamos los productos? Mandanos tu lista o tu Excel y lo hacemos gratis.`;
+    const tone = ended ? 'bg-red-50 border-red-200 text-red-800' : ask ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900';
+    const btn = ended ? 'bg-red-600 hover:bg-red-700' : ask ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800';
+    return (
+      <div role={ask ? 'alert' : 'status'} className={`keep-style mx-2 md:mx-0 mb-3 px-4 py-2.5 rounded-xl border flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] font-semibold ${tone}`}>
+        {ended ? <Lock className="w-4 h-4 shrink-0" /> : <Gift className="w-4 h-4 shrink-0" />}
+        <span className="flex-1 min-w-[200px]">{text}</span>
+        {!ask && (
+          <button onClick={() => openExternal(LOAD_HELP_URL)} className={`h-8 px-3 rounded-lg text-white text-[12px] font-bold ${btn}`}>
+            Que me ayuden
+          </button>
+        )}
+        <button onClick={() => openExternal(CARD_URL)} className={ask ? `h-8 px-3 rounded-lg text-white text-[12px] font-bold ${btn}` : 'h-8 px-3 rounded-lg border border-current/30 text-[12px] font-bold hover:bg-white/60'}>
+          Dejar la tarjeta
+        </button>
+      </div>
+    );
+  }
 
   if (!status || !['GRACE', 'READ_ONLY', 'NEEDS_LINK'].includes(status.state)) return null;
 

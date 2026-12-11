@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ArcaEnvironment, MONEDA_PESOS } from './arca-endpoints';
+import { FiscalEnvironment, MONEDA_PESOS } from './arca-endpoints';
 import { ArcaTransport } from './arca-transport';
 import { ArcaError } from './arca-error';
 import { Importes } from './comprobante';
 
 export interface WsfeContext {
   transport: ArcaTransport;
-  environment: ArcaEnvironment;
+  environment: FiscalEnvironment;
   /** CUIT del comercio que factura. Con delegación no es el del certificado. */
   cuit: string;
 }

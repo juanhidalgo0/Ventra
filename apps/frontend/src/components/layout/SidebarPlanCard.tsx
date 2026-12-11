@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, AlertTriangle, Lock, Link2 } from 'lucide-react';
+import { Sparkles, AlertTriangle, Lock, Link2, Gift } from 'lucide-react';
 import api from '../../services/api';
-import { openExternal, SUBSCRIPTION_CHANGED, type SubscriptionStatus } from '../subscription/SubscriptionPanel';
+import { CARD_URL, openExternal, SUBSCRIPTION_CHANGED, type SubscriptionStatus } from '../subscription/SubscriptionPanel';
 
 /**
  * Tarjeta del plan arriba de Configuración, en el lateral verde (prueba 2026-12-02):
@@ -39,7 +39,14 @@ export default function SidebarPlanCard({ collapsed }: { collapsed: boolean }) {
   const renew = s.paidUntil ? new Date(s.paidUntil).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' }) : null;
 
   let v: { tone: 'ok' | 'warn' | 'bad'; icon: any; title: string; detail: string; cta?: string; onCta?: () => void; bar?: number } | null = null;
-  if (s.state === 'ACTIVE') {
+  const addCard = () => openExternal(CARD_URL);
+  if (s.trialNoCard && s.state === 'ACTIVE') {
+    // Prueba gratis sin tarjeta: días que quedan y el botón para dejarla
+    const days = s.daysLeft ?? 0;
+    v = { tone: days <= 3 ? 'warn' : 'ok', icon: Gift, title: 'Prueba gratis', detail: days <= 1 ? 'Hoy es el último día' : `Te quedan ${days} días`, cta: 'Dejar la tarjeta', onCta: addCard, bar: days > 3 ? Math.max(0.06, Math.min(1, days / 7)) : undefined };
+  } else if (s.trialNoCard && s.state === 'READ_ONLY') {
+    v = { tone: 'bad', icon: Lock, title: 'Terminó la prueba', detail: 'Dejá la tarjeta para seguir', cta: 'Dejar la tarjeta', onCta: addCard };
+  } else if (s.state === 'ACTIVE') {
     const days = s.daysLeft ?? 30;
     v = days <= 3
       ? { tone: 'warn', icon: AlertTriangle, title: `Plan ${name}`, detail: days <= 0 ? 'Vence hoy' : `Vence en ${days} ${days === 1 ? 'día' : 'días'}`, cta: 'Revisar pago', onCta: goAccount }

@@ -21,6 +21,20 @@ export const isStandalone = () =>
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !(window as any).MSStream;
 
 /** 'prompt' = el navegador puede instalarla con un toque · 'ios' = mostrar instrucciones · null = no aplica */
+/**
+ * En iPhone la app instalada no comparte la sesión de Safari. Se pide un pase de un solo uso (empleados en la
+ * caja web) y se pone en la ficha de la app: al abrirla desde la pantalla de inicio entra sin volver a pedir la
+ * clave. Hay que llamarlo antes de "Agregar a inicio". En la PC o con Google (el dueño) no hace nada.
+ */
+export async function prepareIphoneApp(to: string) {
+  const body = { to, accessToken: localStorage.getItem('accessToken'), refreshToken: localStorage.getItem('refreshToken'), user: JSON.parse(localStorage.getItem('user') || 'null') };
+  const res = await fetch('/_ventra/app-pass', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) return;
+  const { pass } = await res.json();
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (pass && link) link.href = `/_ventra/app.webmanifest?k=${pass}`;
+}
+
 export function usePwaInstall() {
   const [, force] = useState(0);
   useEffect(() => {

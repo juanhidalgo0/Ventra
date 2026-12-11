@@ -17,9 +17,13 @@
     try { localStorage.setItem(KEY, '1'); } catch(e){}
     if (!root.classList.contains('es-cliente')) { root.classList.add('es-cliente'); dockCliente(); }
   };
-  document.addEventListener('click', function(e){
-    if (e.target && e.target.closest && e.target.closest('a[href^="https://web.ventra.store"]')) window.ventraRecordarCliente();
-  }, true);
+  // Solo se recuerda con plan vigente (ventra-cuenta.js y cuenta.html). Antes alcanzaba con tocar
+  // el botón: el que entraba a mirar sin plan quedaba con "Mi Ventra" y sin ver "Iniciar sesión".
+  // La entrada web manda acá con ?sinplan=1 a la cuenta sin plan: se le borra la marca.
+  if (/[?&]sinplan=1/.test(location.search)) {
+    try { localStorage.removeItem(KEY); } catch(e){}
+    root.classList.remove('es-cliente');
+  }
   function dockCliente(){
     var dk = document.getElementById('dock'); if (!dk || dk.getAttribute('data-cliente')) return;
     var a = dk.querySelector('a.btn'), t = dk.querySelector('span'); if (!a) return;
@@ -33,14 +37,19 @@
   // El botón de entrar: el que todavía no es cliente ve "Iniciar sesión" (antes decía "Abrir mi
   // Ventra" y no se entendía que ahí se entra); el cliente recordado ve "Abrir mi Ventra"
   var m = document.getElementById('mnav');
+  // Sin sesión iniciada dice siempre "Iniciar sesión", aunque sea cliente (pedido del dueño 10/12):
+  // ventra-cuenta.js avisa cuando hay sesión con window.ventraEtiquetaEntrar
   function etiquetaEntrar(){
-    var cli = root.classList.contains('es-cliente');
+    var cli = !!window.ventraLogueado;
     tb.querySelectorAll('.open-btn .ob-l').forEach(function(s){ s.textContent = cli ? 'Abrir mi Ventra' : 'Iniciar sesión'; });
-    tb.querySelectorAll('.open-btn .ob-s').forEach(function(s){ s.textContent = cli ? 'Mi Ventra' : 'Entrar'; });
+    tb.querySelectorAll('.open-btn .ob-s').forEach(function(s){ s.textContent = cli ? 'Mi Ventra' : 'Iniciar sesión'; });
+    var dka = document.querySelector('#dock[data-cliente] a.btn');
+    if (dka) dka.textContent = cli ? 'Abrir mi Ventra' : 'Iniciar sesión';
     var mo = m && m.querySelector('.mn-open a');
     if (mo && mo.lastChild && mo.lastChild.nodeType === 3) mo.lastChild.textContent = cli ? 'Abrir mi Ventra' : 'Iniciar sesión';
   }
   etiquetaEntrar();
+  window.ventraEtiquetaEntrar = etiquetaEntrar;
   var recordar = window.ventraRecordarCliente;
   window.ventraRecordarCliente = function(){ recordar(); etiquetaEntrar(); };
 

@@ -34,6 +34,17 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.144',
+    fecha: '2026-12-11',
+    items: [
+      { tipo: 'nuevo', titulo: 'Probá la factura electrónica sin trámites', detalle: 'En Facturación tocá "Probar ya, sin ARCA": facturás como siempre, sin cargar CUIT ni certificado, y ves cómo salen el ticket, la A4 y las notas de crédito. Son de práctica y no tienen validez. Cuando quieras facturar de verdad, completás los pasos y elegís Modo real.', plan: 'caja', pedido: true },
+      { tipo: 'arreglo', titulo: 'Recargos con tus propios medios de pago', detalle: 'En los recargos por categoría ahora aparecen los posnets que creaste vos, como "Tarjeta de crédito", además de Clover y Mercado Pago.', plan: 'caja', pedido: true },
+      { tipo: 'nuevo', titulo: 'El vendedor tiene su app en el celular', detalle: 'Abajo ve Pedidos, Cobrar, Vender (grande, en el medio), Productos y Mi caja. Cobra en la calle sin abrir la caja antes y ve los precios y el stock sin poder cambiarlos. Para que lo vea así, ponele el rol Vendedor en Usuarios.', plan: 'caja', rubros: ['DISTRIBUIDORA'], pedido: true },
+      { tipo: 'mejora', titulo: 'Ventra instalado en el iPhone del empleado', detalle: 'Desde Mi caja, "Instalá Ventra en tu celular" lo deja en la pantalla de inicio y entra directo, sin volver a poner la clave.', plan: 'caja' },
+      { tipo: 'arreglo', titulo: 'Fotos del catálogo PDF nítidas', detalle: 'Las fotos que sacás de un catálogo PDF ya no se ven borrosas en el celular. Si ya las habías cargado, volvé a subir el PDF desde "Fotos desde catálogo PDF".', plan: 'caja' },
+    ],
+  },
+  {
     version: '1.0.143',
     fecha: '2026-12-11',
     items: [

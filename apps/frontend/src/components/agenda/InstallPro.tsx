@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, Check, Compass, Copy, Download, MoreVertical, Share, SquarePlus } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { isIOS, isStandalone, usePwaInstall } from '../../utils/pwaInstall';
+import { isIOS, isStandalone, usePwaInstall, prepareIphoneApp } from '../../utils/pwaInstall';
 import { useAuthStore } from '../../stores/authStore';
 import type { PushState } from '../../services/pushNotifications';
 
@@ -18,18 +18,8 @@ const mark = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* s
 /** Instagram, Facebook, etc.: su navegador interno no deja instalar nada */
 const inAppBrowser = () => /FBAN|FBAV|Instagram|Line\/|; wv\)/i.test(navigator.userAgent);
 
-/**
- * En iPhone la app instalada no comparte la sesión de Safari. Se pide un pase de un solo uso y se pone en la
- * ficha de la app: al abrirla desde la pantalla de inicio entra derecho a su agenda, sin volver a pedir la clave.
- */
-async function prepareIphone() {
-  const body = { accessToken: localStorage.getItem('accessToken'), refreshToken: localStorage.getItem('refreshToken'), user: JSON.parse(localStorage.getItem('user') || 'null') };
-  const res = await fetch('/_ventra/app-pass', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) return;
-  const { pass } = await res.json();
-  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-  if (pass && link) link.href = `/_ventra/app.webmanifest?k=${pass}`;
-}
+/** En iPhone: al abrir el ícono entra derecho a su agenda, sin volver a pedir la clave (ver prepareIphoneApp) */
+const prepareIphone = () => prepareIphoneApp('/agenda');
 
 export function useInstallPro(mobile: boolean, push: PushState) {
   const userId = useAuthStore((s) => s.user?.id) || '';

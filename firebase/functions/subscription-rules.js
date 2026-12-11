@@ -22,12 +22,15 @@ function addMonths(date, months) {
   return d;
 }
 
-/** Nueva fecha de vencimiento al acreditarse un pago de `months` meses. */
-function nextPaidUntil(currentPaidUntil, paymentDate, months = 1) {
+/**
+ * Nueva fecha de vencimiento al acreditarse un pago de `months` meses. `graceDays`: los de la cuenta
+ * (graceDaysFor); después de una prueba sin tarjeta es 0, así no se cobran los días que estuvo bloqueada.
+ */
+function nextPaidUntil(currentPaidUntil, paymentDate, months = 1, graceDays = GRACE_DAYS) {
   const paidAt = new Date(paymentDate);
   if (!currentPaidUntil) return addMonths(paidAt, months);
   const current = new Date(currentPaidUntil);
-  const graceEnd = new Date(current.getTime() + GRACE_DAYS * DAY_MS);
+  const graceEnd = new Date(current.getTime() + graceDays * DAY_MS);
   // Todavía vigente o en gracia: se extiende desde el vencimiento original
   if (paidAt.getTime() <= graceEnd.getTime()) return addMonths(current, months);
   // Ya estaba en solo lectura: arranca desde el pago
@@ -75,4 +78,75 @@ function trialEnd(sub, nowMs, days = TRIAL_DAYS) {
 /** Clave de ventra_trials para un correo (sin guardar el correo a la vista). */
 const trialKey = (email) => require("crypto").createHash("sha256").update(String(email || "").trim().toLowerCase()).digest("hex").slice(0, 40);
 
-module.exports = { GRACE_DAYS, DAY_MS, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, addMonths, nextPaidUntil, trialEligible, trialDates, trialEnd, trialKey };
+// ─── Prueba sin tarjeta (desde 2026-12-10) ───
+// Entra con Google y usa su Ventra TRIAL_DAYS días sin cargar nada (startVentraTrial). En la cuenta:
+//   trialNoCard: true      mientras no cargó la tarjeta (se borra cuando Mercado Pago la autoriza)
+//   trialNoCardAt          cuándo empezó (queda para siempre: así se sabe de dónde vino)
+//   trialEndsAt = paidUntil   fin de la prueba
+// Sin tarjeta no hay gracia: al terminar la prueba queda en solo lectura. Si carga la tarjeta antes,
+// la suscripción de Mercado Pago se arma con los días que le quedan (primer cobro al terminar).
+
+const tsMs = (v) => (v == null ? null : typeof v === "number" ? v : v.toMillis ? v.toMillis() : v.toDate ? v.toDate().getTime() : Date.parse(v) || null);
+
+/** Días de gracia de una cuenta: 0 mientras está en la prueba sin tarjeta. Pura. */
+function graceDaysFor(account) {
+  return account && account.trialNoCard ? 0 : GRACE_DAYS;
+}
+
+/**
+ * Gracia para acreditar un cobro: 0 si es el primero después de una prueba sin tarjeta que ya había
+ * terminado (cargó la tarjeta tarde y MP cobró en el acto: el mes arranca ese día). Pura.
+ */
+function paymentGraceDaysFor(account) {
+  const a = account || {};
+  if (a.trialNoCardAt && !a.trialCardAt && tsMs(a.trialEndsAt) && tsMs(a.trialEndsAt) === tsMs(a.paidUntil)) return 0;
+  return GRACE_DAYS;
+}
+
+/**
+ * Días de prueba que le quedan a una cuenta sin tarjeta (para la suscripción de MP: el primer cobro
+ * cae al terminar). 0 si no está en esa prueba o ya terminó. Pura.
+ */
+function noCardTrialDaysLeft(account, nowMs) {
+  const a = account || {};
+  const end = tsMs(a.trialEndsAt);
+  if (!a.trialNoCard || !end || end <= nowMs) return 0;
+  return Math.max(1, Math.ceil((end - nowMs) / DAY_MS));
+}
+
+/**
+ * ¿Qué hacer cuando alguien toca "Empezá gratis"? Pura.
+ *   "start"  → arranca la prueba sin tarjeta
+ *   "open"   → ya tiene Ventra andando (prueba o pago): se lo abre
+ *   "pay"    → ya usó la prueba (o pagó alguna vez y venció): tiene que suscribirse
+ * account: ventra_accounts/{uid} (o null); usedEmail: el correo ya está en ventra_trials.
+ */
+function noCardTrialAction(account, usedEmail, nowMs) {
+  const a = account || {};
+  const until = tsMs(a.paidUntil);
+  if (until && nowMs <= until + graceDaysFor(a) * DAY_MS) return "open";
+  if (a.status === "active" && a.mpPreapprovalId) return "open"; // cobro en camino
+  if (a.coveredBy) return "open"; // lo paga otra cuenta de su grupo
+  return trialEligible(a, usedEmail || !!a.trialDenied) ? "start" : "pay";
+}
+
+/** Días después del fin de la prueba sin tarjeta (sin pagar) en que se borran los datos */
+const PURGE_DAYS = 60;
+
+/**
+ * ¿Toca borrar los datos de esta cuenta? Solo pruebas sin tarjeta que nunca dejaron la tarjeta ni
+ * pagaron, con el plan sin extender a mano (paidUntil sigue siendo el fin de la prueba), fuera de
+ * un grupo de comercios y con PURGE_DAYS cumplidos desde que terminó.
+ */
+function noCardPurgeDue(account, nowMs) {
+  const a = account || {};
+  if (!a.trialNoCard || a.status === "purged" || a.status === "active" || a.trialCardAt || a.trialCardAddedAt || a.coveredBy || a.groupId) return false;
+  const until = tsMs(a.paidUntil);
+  if (!until || until !== tsMs(a.trialEndsAt)) return false;
+  return nowMs >= until + PURGE_DAYS * DAY_MS;
+}
+
+module.exports = {
+  GRACE_DAYS, DAY_MS, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, PURGE_DAYS, addMonths, nextPaidUntil, trialEligible, trialDates, trialEnd, trialKey,
+  graceDaysFor, paymentGraceDaysFor, noCardTrialDaysLeft, noCardTrialAction, noCardPurgeDue,
+};

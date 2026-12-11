@@ -17,6 +17,7 @@ import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
 import ClientAddressesEditor from '../clients/ClientAddressesEditor';
 import { parseClientAddresses } from '../clients/clientAddresses';
+import { useStaffMobile } from '../../utils/ownerMobile';
 
 type Filter = 'DEBT' | 'ALL';
 
@@ -28,6 +29,8 @@ const waLink = (phone: string, text: string) => {
 
 /** Cuentas corrientes (fiado) en el celular: quién debe, cuánto, cobrar y recordar por WhatsApp. */
 export default function MobileClientsScreen() {
+  // Vendedor en la calle: es su pestaña "Cobrar" (sin volver ni exportar, que son cosas del dueño)
+  const isStaff = useStaffMobile().active;
   const [clients, setClients] = useState<any[] | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('DEBT');
@@ -89,12 +92,12 @@ export default function MobileClientsScreen() {
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <ScreenHeader
-        back
-        title="Fiado"
-        subtitle="Cuentas corrientes"
+        back={!isStaff}
+        title={isStaff ? 'Cobrar' : 'Fiado'}
+        subtitle={isStaff ? 'Tocá el negocio y registrá lo que te paga' : 'Cuentas corrientes'}
         action={
           <div className="flex items-center gap-1.5">
-          <ExportButtons variant="header" build={buildReport} disabled={!clients} />
+          {!isStaff && <ExportButtons variant="header" build={buildReport} disabled={!clients} />}
           <button onClick={() => setCreating(true)} className="h-10 px-3.5 rounded-full bg-orange-200 text-orange-900 flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform">
             <UserPlus className="w-[18px] h-[18px]" />
             <span className="text-[13px] font-bold">Cliente</span>
@@ -103,7 +106,7 @@ export default function MobileClientsScreen() {
         }
       >
         <div className="rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-4 py-3 mb-3">
-          <p className="text-[12px] text-rose-100">Te deben en total</p>
+          <p className="text-[12px] text-rose-100">{isStaff ? 'Deben en total' : 'Te deben en total'}</p>
           <p className="text-[26px] font-bold tabular-nums tracking-tight">{money(totalDebt)}</p>
           <p className="text-[12px] text-rose-100">{debtors.length} {debtors.length === 1 ? 'cliente' : 'clientes'} con deuda</p>
         </div>
@@ -283,14 +286,19 @@ function PaymentForm({ client, onCancel, onDone }: { client: any; onCancel: () =
   const value = parseAmount(amount);
 
   const save = async () => {
-    if (!cash.session) return toast.error('Abrí una caja para registrar el cobro');
     if (value <= 0) return;
     setBusy(true);
+    // Sin caja abierta (el vendedor en la calle): se abre la suya en $0 y el cobro queda ahí hasta que la cierre al rendir
+    let session = cash.session;
+    if (!session) {
+      try { session = await cash.open(0); } catch (err: any) { setBusy(false); return toast.error(err.response?.data?.message || 'No se pudo abrir la caja para cobrar'); }
+      if (!session) { setBusy(false); return toast.error('No se pudo abrir la caja para cobrar'); }
+    }
     const desc = `Pago a Cuenta Corriente (Método: ${method})`;
     try {
       await api.post(`/clients/${client.id}/movement`, { type: 'PAYMENT', amount: value, description: desc });
       await api.post('/sales', {
-        sessionId: cash.session.id,
+        sessionId: session.id,
         clientId: client.id,
         payments: [{ method, amount: value }],
         items: [{ productId: 'PAGO_CTA_CTE', productName: `PAGO CUENTA CORRIENTE - ${client.name}`, quantity: 1, price: value, total: value }],
@@ -317,11 +325,11 @@ function PaymentForm({ client, onCancel, onDone }: { client: any; onCancel: () =
         ))}
       </div>
       {!cash.loading && !cash.session && (
-        <p className="text-[12.5px] text-amber-700 bg-amber-50 rounded-xl px-3 py-2">Para cobrar necesitás una caja abierta. Abrila desde "Vender".</p>
+        <p className="text-[12.5px] text-slate-600 bg-slate-50 rounded-xl px-3 py-2">Al cobrar se abre tu caja. La cerrás en <b>Más → Cerrar caja</b> cuando entregás la plata.</p>
       )}
       <div className="flex gap-2 pt-1">
         <button onClick={onCancel} className="h-12 px-5 rounded-2xl bg-slate-100 text-[15px] font-semibold text-slate-700">Volver</button>
-        <PrimaryButton onClick={save} loading={busy} disabled={value <= 0 || !cash.session}>Cobrar {value > 0 ? money(value) : ''}</PrimaryButton>
+        <PrimaryButton onClick={save} loading={busy} disabled={value <= 0 || cash.loading}>Cobrar {value > 0 ? money(value) : ''}</PrimaryButton>
       </div>
     </div>
   );

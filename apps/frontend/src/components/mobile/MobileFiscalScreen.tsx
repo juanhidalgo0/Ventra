@@ -77,8 +77,8 @@ export default function MobileFiscalScreen() {
         <button onClick={() => setConfigOpen(true)} className="w-full text-left rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-4 py-3 mb-3 active:bg-white/15">
           {config === null ? <p className="text-[13px] text-rose-100">Cargando…</p> : enabled ? (
             <>
-              <p className="text-[12px] text-rose-100 flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-200" /> Activa{config.environment === 'HOMOLOGACION' ? ' · modo prueba' : ''}</p>
-              <p className="text-[17px] font-bold truncate">{config.razonSocial || 'Sin razón social'}</p>
+              <p className="text-[12px] text-rose-100 flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-200" /> Activa{config.environment === 'HOMOLOGACION' ? ' · modo prueba' : config.environment === 'PRACTICA' ? ' · modo práctica' : ''}</p>
+              <p className="text-[17px] font-bold truncate">{config.razonSocial || (config.environment === 'PRACTICA' ? 'Comercio de práctica' : 'Sin razón social')}</p>
               <p className="text-[12px] text-rose-100">CUIT {config.cuit || '—'} · Punto de venta {config.pointOfSale ?? '—'}{config.autoInvoice ? ' · factura sola' : ''}</p>
             </>
           ) : (
@@ -217,6 +217,7 @@ function DocSheet({ item: d, enabled, onClose, onDone }: { item: any | null; ena
           </div>
           {d.error && <p className={`rounded-2xl px-4 py-3 text-[13px] ${d.status === 'REJECTED' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>{d.error}</p>}
           {d.environment === 'HOMOLOGACION' && <p className="text-[12px] text-amber-700 text-center">Comprobante de prueba: sin validez fiscal.</p>}
+          {d.environment === 'PRACTICA' && <p className="text-[12px] text-amber-700 text-center">Comprobante de práctica: Ventra lo simuló, no fue a ARCA y no tiene validez.</p>}
         </div>
       )}
     </Sheet>
@@ -305,11 +306,14 @@ function FiscalConfigSheet({ open, config, onClose, onSaved }: { open: boolean; 
         </Field>
 
         <Field label="Entorno">
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => set({ environment: 'HOMOLOGACION' })} className={seg(form.environment !== 'PRODUCCION')}>Pruebas</button>
+          <div className="grid grid-cols-3 gap-2">
+            <button onClick={() => set({ environment: 'PRACTICA' })} className={seg(form.environment === 'PRACTICA')}>Práctica</button>
+            <button onClick={() => set({ environment: 'HOMOLOGACION' })} className={seg(form.environment !== 'PRODUCCION' && form.environment !== 'PRACTICA')}>Pruebas</button>
             <button onClick={() => set({ environment: 'PRODUCCION' })} className={seg(form.environment === 'PRODUCCION')}>Producción</button>
           </div>
-          {form.environment !== 'PRODUCCION' && <p className="text-[12px] text-amber-700 mt-1.5">En pruebas los comprobantes no tienen validez fiscal.</p>}
+          {form.environment === 'PRACTICA'
+            ? <p className="text-[12px] text-amber-700 mt-1.5">Sin ARCA ni certificado: Ventra simula las facturas para que veas cómo funciona. No hace falta cargar CUIT. No tienen validez.</p>
+            : form.environment !== 'PRODUCCION' && <p className="text-[12px] text-amber-700 mt-1.5">En pruebas los comprobantes no tienen validez fiscal.</p>}
         </Field>
 
         <Toggle title="Facturar cada venta sola" text="Apagado, se factura solo cuando el cliente la pide." on={!!form.autoInvoice} onChange={(v) => set({ autoInvoice: v })} />

@@ -6,11 +6,11 @@ import { PrismaService } from '../../database/prisma.service';
 import { nodeIndex, numberRange } from '../sync/numbering';
 import { WsaaService } from './wsaa.service';
 import { WsfeContext, WsfeService, RespuestaCae, CbteAsociado } from './wsfe.service';
-import { ArcaTransport, DirectTransport, GatewayTransport } from './arca-transport';
+import { ArcaTransport, DirectTransport, GatewayTransport, PracticeTransport } from './arca-transport';
 import { ArcaError } from './arca-error';
 import { buildCertificateRequest, certificateToPem, certificateMatchesKey, OWN_CERT_ALIAS } from './own-certificate';
 import { isSealed, sealSecret, openSecret } from './key-vault';
-import { ArcaEnvironment, IvaCondition } from './arca-endpoints';
+import { FISCAL_ENVIRONMENTS, FiscalEnvironment, IvaCondition, PRACTICE_CUIT } from './arca-endpoints';
 import {
   buildImportes,
   ComprobanteError,
@@ -64,7 +64,7 @@ interface Plan {
   tipo: ComprobanteTipo;
   importes: Importes;
   receptor: Receptor;
-  environment: ArcaEnvironment;
+  environment: FiscalEnvironment;
   cuit: string;
   pointOfSale: number;
   cbtesAsoc?: CbteAsociado[];
@@ -123,15 +123,30 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
 
   // ─── Configuración ────────────────────────────────────────────────
 
-  private async loadConfig() {
+  /** La configuración tal cual está guardada (para la pantalla y para cambiarla). */
+  private async loadRawConfig() {
     const config = await this.prisma.fiscalConfig.findUnique({ where: { id: 'fiscal_config' } });
     return config || this.prisma.fiscalConfig.create({ data: { id: 'fiscal_config' } });
+  }
+
+  /**
+   * La configuración con la que se factura. En modo práctica completa lo que falte (CUIT ficticia,
+   * nombre) para que se pueda probar sin cargar nada; lo guardado no se toca.
+   */
+  private async loadConfig() {
+    const config = await this.loadRawConfig();
+    if (config.environment !== 'PRACTICA') return config;
+    return {
+      ...config,
+      cuit: cuitValida(config.cuit) ? config.cuit : PRACTICE_CUIT,
+      razonSocial: config.razonSocial || 'Comercio de práctica',
+    };
   }
 
   async getConfig() {
     // Una clave guardada antes de cifrarlas se cifra apenas esta caja tiene la llave
     this.sealStoredKeys().catch(() => {});
-    return this.publicConfig(await this.loadConfig());
+    return this.publicConfig(await this.loadRawConfig());
   }
 
   /** La clave privada nunca sale del servidor, ni siquiera hacia la pantalla de configuración. */
@@ -180,7 +195,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
   private infoRequest: Promise<void> | null = null;
 
   async updateConfig(data: any) {
-    const current = await this.loadConfig();
+    const current = await this.loadRawConfig();
     const update: any = {};
     const text = (v: any, max = 200) => String(v ?? '').trim().slice(0, max);
 
@@ -203,7 +218,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       update.pointOfSale = pv;
     }
     if (data.environment !== undefined) {
-      if (!['HOMOLOGACION', 'PRODUCCION'].includes(data.environment)) throw new BadRequestException('Entorno inválido');
+      if (!FISCAL_ENVIRONMENTS.includes(data.environment)) throw new BadRequestException('Entorno inválido');
       update.environment = data.environment;
     }
     if (data.defaultIvaRate !== undefined) {
@@ -252,7 +267,8 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
     }
 
     const next = { ...current, ...update };
-    if (next.enabled) {
+    // Práctica: no va a ARCA, así que no pide CUIT, razón social ni certificado
+    if (next.enabled && next.environment !== 'PRACTICA') {
       const faltan: string[] = [];
       if (!cuitValida(next.cuit)) faltan.push('la CUIT');
       if (!next.razonSocial) faltan.push('la razón social');
@@ -326,7 +342,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
    * sube a ARCA. Repetirlo arma un pedido nuevo (el anterior ya no sirve).
    */
   async createCertificateRequest() {
-    const config = await this.loadConfig();
+    const config = await this.loadRawConfig();
     if (!cuitValida(config.cuit)) throw new BadRequestException('Primero cargá y guardá la CUIT del comercio.');
     if (!config.razonSocial) throw new BadRequestException('Primero cargá y guardá la razón social del comercio.');
     const { keyPem, csrPem } = buildCertificateRequest(config.cuit, config.razonSocial);
@@ -342,7 +358,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
    * se vuelve a cargar el mismo) y desde ahí la caja firma con él.
    */
   async installCertificate(data: { certPem?: string; certDerBase64?: string }) {
-    const config: any = await this.loadConfig();
+    const config: any = await this.loadRawConfig();
     let certPem: string;
     try {
       certPem = certificateToPem(data);
@@ -372,7 +388,17 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Con qué se habla con ARCA desde esta caja. */
-    private async transportFor(config: any): Promise<ArcaTransport> {
+    private async transportFor(config: any, environment?: string | null): Promise<ArcaTransport> {
+    // El entorno del comprobante manda: la nota de una factura de práctica nunca va a ARCA
+    if ((environment || config.environment) === 'PRACTICA') {
+      return new PracticeTransport(async (pointOfSale, cbteTipo) => {
+        const agg = await this.prisma.fiscalDocument.aggregate({
+          where: { environment: 'PRACTICA', pointOfSale, cbteTipo, status: 'AUTHORIZED' },
+          _max: { number: true },
+        });
+        return agg._max.number || 0;
+      });
+    }
     if (config.certSource === 'OWN') {
       if (!config.certPem || !config.keyPem) throw new ArcaError('CONFIG', 'Falta cargar el certificado del comercio', 'NO_CERT');
       const desc = this.wsaa.describeCertificate(config.certPem);
@@ -397,13 +423,18 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
    */
   async testConnection() {
     const config = await this.loadConfig();
-    const environment = config.environment as ArcaEnvironment;
+    const environment = config.environment as FiscalEnvironment;
     const checks: { key: string; label: string; ok: boolean; level: 'ok' | 'warn' | 'error'; detail: string }[] = [];
     const add = (key: string, label: string, level: 'ok' | 'warn' | 'error', detail: string) => checks.push({ key, label, ok: level !== 'error', level, detail });
     let ultimoComprobante: number | null = null;
 
     // 1. Datos del comercio
     const faltan: string[] = [];
+    if (environment === 'PRACTICA') {
+      add('practica', 'Modo práctica', 'ok', 'Ventra simula a ARCA: no hace falta CUIT ni certificado y nada se manda. Las facturas salen marcadas "PRÁCTICA – sin validez".');
+      this.kick();
+      return { ok: true, environment, checks, ultimoComprobante: null, puntoVenta: config.pointOfSale };
+    }
     if (!config.razonSocial) faltan.push('razón social');
     if (!config.domicilio) faltan.push('domicilio comercial');
     if (!config.inicioActividades) faltan.push('inicio de actividades');
@@ -919,11 +950,9 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
     await this.prisma.fiscalDocument.update({ where: { id }, data: { attempts: { increment: 1 }, lastAttemptAt: new Date() } });
 
     try {
-            const transport = await this.transportFor(config);
-
       // 1. Un pedido anterior quedó sin respuesta: ¿ARCA lo emitió?
       if (doc.reservedNumber != null && doc.cbteTipo) {
-        const ctx: WsfeContext = { transport, environment: doc.environment as ArcaEnvironment, cuit: doc.emisorCuit };
+        const ctx: WsfeContext = { transport: await this.transportFor(config, doc.environment), environment: doc.environment as FiscalEnvironment, cuit: doc.emisorCuit };
         const found = await this.wsfe.consultar(ctx, doc.cbteTipo, doc.pointOfSale, doc.reservedNumber);
         if (found && (await this.isOurs(doc, found))) {
           await this.markAuthorized(doc, {
@@ -959,7 +988,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
           ...this.receptorData(plan.receptor),
         },
       });
-      const ctx: WsfeContext = { transport, environment: plan.environment, cuit: plan.cuit };
+      const ctx: WsfeContext = { transport: await this.transportFor(config, plan.environment), environment: plan.environment, cuit: plan.cuit };
 
       // 3. Número y CAE. Si otra caja emitió en el medio, se pide el siguiente
       for (let intento = 0; intento < 3; intento++) {
@@ -1048,7 +1077,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
     if (resp.replayed && doc.cbteTipo) {
       try {
         const config = await this.loadConfig();
-        const found = await this.wsfe.consultar({ transport: await this.transportFor(config), environment: doc.environment as ArcaEnvironment, cuit: doc.emisorCuit }, doc.cbteTipo, doc.pointOfSale, resp.numero);
+        const found = await this.wsfe.consultar({ transport: await this.transportFor(config, doc.environment), environment: doc.environment as FiscalEnvironment, cuit: doc.emisorCuit }, doc.cbteTipo, doc.pointOfSale, resp.numero);
         if (found) {
           data.total = found.impTotal;
           data.receptorDocTipo = found.docTipo;
@@ -1119,7 +1148,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
     const items = sale.items.filter((i: any) => esFacturable(i.productId)).map((i: any) => ({ total: i.total, taxRate: i.product?.taxRate ?? 0 }));
     if (!items.length) throw new ComprobanteError('La venta no tiene productos para facturar (los pagos de cuenta corriente y las cargas virtuales no se facturan)');
     const importes = buildImportes(items, sale.discountAmount, tipo, config.defaultIvaRate);
-    return { tipo, importes, receptor, environment: config.environment as ArcaEnvironment, cuit: config.cuit, pointOfSale: config.pointOfSale };
+    return { tipo, importes, receptor, environment: config.environment as FiscalEnvironment, cuit: config.cuit, pointOfSale: config.pointOfSale };
   }
 
   private async buildPlan(doc: FiscalDocument, sale: any, config: any): Promise<Plan> {
@@ -1141,7 +1170,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
         ImpTotal: round2(src.total), ImpNeto: round2(src.neto), ImpIVA: round2(src.iva),
         ImpTotConc: 0, ImpOpEx: 0, ImpTrib: 0, ...(tipo.discriminatesIva && iva?.length ? { Iva: iva } : {}),
       },
-      environment: factura.environment as ArcaEnvironment,
+      environment: factura.environment as FiscalEnvironment,
       cuit: factura.emisorCuit,
       pointOfSale: factura.pointOfSale,
       cbtesAsoc: [{ tipo: factura.cbteTipo, ptoVta: factura.pointOfSale, nro: factura.number, cuit: factura.emisorCuit, fecha: factura.issueDate }],
@@ -1289,7 +1318,8 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       verifying: doc.reservedNumber != null,
       observations: doc.observations,
       createdAt: doc.createdAt,
-      qrUrl: authorized
+      // El QR lleva a ARCA: un comprobante de práctica no tiene qué mostrar ahí
+      qrUrl: authorized && doc.environment !== 'PRACTICA'
         ? qrUrl({
             issueDate: doc.issueDate!, cuit: doc.emisorCuit, pointOfSale: doc.pointOfSale, cbteTipo: doc.cbteTipo!, number: doc.number!,
             total: doc.total, docTipo: doc.receptorDocTipo, docNro: doc.receptorDocNro, cae: doc.cae!,
@@ -1603,7 +1633,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
         num(d.neto, sign),
         num(d.iva, sign),
         num(d.total, sign),
-        d.environment === 'PRODUCCION' ? 'Producción' : 'Prueba',
+        d.environment === 'PRODUCCION' ? 'Producción' : d.environment === 'PRACTICA' ? 'Práctica' : 'Prueba',
         saleNumber.get(d.saleId) ?? '',
       ].map(cell).join(';');
     });

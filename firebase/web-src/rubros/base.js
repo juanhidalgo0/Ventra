@@ -7,9 +7,9 @@ const madre = leer('turnos.html');
 const entre = (a, b) => { const i = madre.indexOf(a), j = madre.indexOf(b, i); if (i < 0 || j < 0) throw new Error('turnos.html cambió: no encuentro ' + a); return madre.slice(i, j + b.length); };
 
 const PRODUCTO = {
-  agenda: { madre: ['Agenda de turnos', '/turnos'], need: 'turnos', demo: 'https://app.ventra.store/?plan=agenda', planes: 'Ventra Agenda', cat: 'Agenda de turnos online', so: 'Web, Android, iOS' },
-  full: { madre: ['Sistema de ventas', '/sistema-de-ventas'], need: 'local', demo: 'https://app.ventra.store', planes: 'Ventra Full', cat: 'Sistema de ventas y stock', so: 'Windows, Web, Android, iOS' },
-  tienda: { madre: ['Tienda online', '/tienda-online'], need: 'online', demo: 'https://app.ventra.store', planes: 'Ventra Tienda', cat: 'Tienda online con pedidos por WhatsApp', so: 'Web, Android, iOS' },
+  agenda: { madre: ['Agenda de turnos', '/turnos'], need: 'turnos', demo: 'https://ventra.store/demo/?plan=agenda', planes: 'Ventra Agenda', cat: 'Agenda de turnos online', so: 'Web, Android, iOS' },
+  full: { madre: ['Sistema de ventas', '/sistema-de-ventas'], need: 'local', demo: 'https://ventra.store/demo/', planes: 'Ventra Full', cat: 'Sistema de ventas y stock', so: 'Windows, Web, Android, iOS' },
+  tienda: { madre: ['Tienda online', '/tienda-online'], need: 'online', demo: 'https://ventra.store/demo/', planes: 'Ventra Tienda', cat: 'Tienda online con pedidos por WhatsApp', so: 'Web, Android, iOS' },
 };
 // Los precios se comparan con VENTRA_PLANS (functions/index.js) al generar
 const PLANES = { agenda: ['Ventra Agenda', 9900], agenda_pro: ['Ventra Agenda Pro', 19900], tienda: ['Ventra Tienda', 9900], full: ['Ventra Full', 24900] };
@@ -61,7 +61,7 @@ const ayudas = (p) => {
       <div class="plan-box ${i ? 'lado' : 'featured'} rv">${i ? '' : `<span class="badge">${x.badge}</span>`}
         <div class="pname">${n}</div><div class="pfor">${x.para}</div>
         <div class="price"><span class="amt">${pesos(m)}</span><span class="per">/ mes</span></div>
-        <div class="perday"><b>$0 hoy</b> · 7 días gratis, después mes a mes</div>
+        <div class="perday"><b>7 días gratis, sin tarjeta</b> · después mes a mes</div>
         <ul>${x.trae.map((t) => `<li>${tilde}<span>${t}</span></li>`).join('')}</ul>
         <button type="button" class="btn ${i ? 'btn-ghost ' : ''}btn-block plan-btn" data-plan="${x.id}" aria-label="Probar ${n} 7 días gratis">Probalo 7 días gratis</button>
       </div>`; }).join('')}
@@ -103,7 +103,7 @@ function datosEstructurados(p) {
 function pagina(p, { css, js, vCss, vJs }) {
   const P = PRODUCTO[p.producto], u = 'https://ventra.store' + p.url, img = `https://ventra.store/og/${p.id}.jpg`;
   const barra = entre('<header class="topbar"', '</header>').replace('/empezar?need=turnos', '/empezar?need=' + P.need);
-  const menu = entre('<nav class="mnav"', '</nav>').replace('href="https://app.ventra.store"', `href="${P.demo}"`);
+  const menu = entre('<nav class="mnav"', '</nav>').replace('href="https://ventra.store/demo/"', `href="${P.demo}"`);
   const pie = entre('<footer>', '</footer>');
   const guiones = entre('<script src="/landing.js', '</body>').replace('</body>', '').trim();
   const h = ayudas(p);

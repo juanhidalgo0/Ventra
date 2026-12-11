@@ -349,9 +349,10 @@
     var fromCheckout = !fromPack && (params.has('preapproval_id') || params.has('status') || params.has('pago'));
 
     // Mismas reglas que la app: vigente → gracia de 7 días → solo lectura
-    function stateOf(paidUntil){
+    // Prueba sin tarjeta: sin gracia (al terminar queda en solo lectura)
+    function stateOf(paidUntil, grace){
       if (!paidUntil) return { state:'UNPAID', days:null };
-      var now = Date.now(), until = paidUntil.getTime(), graceEnd = until + GRACE_DAYS * DAY;
+      var now = Date.now(), until = paidUntil.getTime(), graceEnd = until + (grace == null ? GRACE_DAYS : grace) * DAY;
       if (now <= until) return { state:'ACTIVE', days:Math.ceil((until - now) / DAY) };
       if (now <= graceEnd) return { state:'GRACE', days:Math.ceil((graceEnd - now) / DAY) };
       return { state:'READ_ONLY', days:0 };
@@ -365,7 +366,8 @@
       $('openBtn').textContent = agendaOnly ? 'Abrir mi agenda' : storeOnly ? 'Abrir mi tienda' : 'Abrir mi Ventra';
       $('panelBtn').classList.toggle('hidden', storeOnly);
       var paidUntil = data.paidUntil && data.paidUntil.toDate ? data.paidUntil.toDate() : null;
-      var s = stateOf(paidUntil);
+      var noCard = !!data.trialNoCard;
+      var s = stateOf(paidUntil, noCard ? 0 : null);
       // Ya es cliente: en la web le aparece 'Abrir mi Ventra' en verde (ver menu.js)
       if (paidUntil) { try { localStorage.setItem('ventra_cliente', '1'); } catch(e){} }
 
@@ -380,14 +382,17 @@
       $('statePill').textContent = s.state === 'ACTIVE' && cancelled ? 'Dada de baja' : inTrial ? 'Prueba gratis' : waitingTrial ? 'Esperando la tarjeta' : STATE_LABEL[s.state];
       $('price').textContent = plan.amount ? money(plan.amount) + ' / mes' : '—';
       $('paidUntil').textContent = paidUntil ? fdate(paidUntil) : 'Pendiente';
-      $('untilLabel').textContent = inTrial ? (cancelled ? 'Gratis hasta' : 'Primer cobro')
+      $('untilLabel').textContent = inTrial ? (cancelled || noCard ? 'Gratis hasta' : 'Primer cobro')
+        : noCard ? 'Terminó el' 
         : s.state === 'ACTIVE' && cancelled ? 'Funciona hasta'
         : s.state === 'ACTIVE' || s.state === 'UNPAID' ? 'Paga hasta' : 'Venció el';
       $('daysLabel').textContent = s.state === 'GRACE' ? 'Días de gracia' : 'Días restantes';
       $('daysLeft').textContent = s.days == null ? '—' : String(s.days);
 
       var notice = $('notice'), text = '';
-      if (s.state === 'GRACE') text = 'Tu suscripción venció. Ventra sigue funcionando ' + (s.days === 1 ? '1 día más' : s.days + ' días más') + '. Los días de gracia que uses se descuentan del próximo mes.';
+      if (noCard && inTrial) text = 'Estás en la prueba gratis, sin tarjeta, hasta el ' + fdate(paidUntil) + '. Para seguir después sin cortes, dejá la tarjeta: no se cobra nada hasta ese día' + (plan.amount ? ' y después son ' + money(plan.amount) + ' por mes' : '') + '.';
+      else if (noCard && s.state === 'READ_ONLY') text = 'Terminó tu prueba gratis y Ventra quedó en solo lectura. Tus datos están guardados: dejá la tarjeta y seguís vendiendo, el mes empieza ese día.';
+      else if (s.state === 'GRACE') text = 'Tu suscripción venció. Ventra sigue funcionando ' + (s.days === 1 ? '1 día más' : s.days + ' días más') + '. Los días de gracia que uses se descuentan del próximo mes.';
       else if (s.state === 'READ_ONLY') text = 'Terminaron los días de gracia: Ventra está en modo solo lectura y no permite vender. Renová para volver a usarlo normalmente.';
       else if (s.state === 'UNPAID' && data.status === 'trial_denied') text = 'La cuenta de Mercado Pago con la que pagaste ya había usado la prueba gratis, así que esa suscripción se canceló sola y no se te cobró nada. Podés suscribirte sin prueba con el botón de abajo.';
       else if (s.state === 'UNPAID') text = waitingTrial
@@ -410,9 +415,9 @@
       }
       notice.textContent = text; notice.classList.toggle('hidden', !text);
       var denied = s.state === 'UNPAID' && data.status === 'trial_denied';
-      $('renewBtn').classList.toggle('hidden', !(s.state === 'GRACE' || s.state === 'READ_ONLY' || cancelled || denied));
-      $('renewBtn').textContent = denied ? 'Suscribirme' : cancelled ? 'Volver a suscribirme' : 'Renovar suscripción';
-      if (PLANS[data.plan] && data.plan !== 'caja') $('renewBtn').href = '/empezar?plan=' + data.plan;
+      $('renewBtn').classList.toggle('hidden', !(s.state === 'GRACE' || s.state === 'READ_ONLY' || cancelled || denied || noCard));
+      $('renewBtn').textContent = noCard ? 'Dejar la tarjeta' : denied ? 'Suscribirme' : cancelled ? 'Volver a suscribirme' : 'Renovar suscripción';
+      if (PLANS[data.plan] && data.plan !== 'caja') $('renewBtn').href = noCard ? '/empezar?tarjeta=1' : '/empezar?plan=' + data.plan;
       var welcome = renderStart(data, s.state, agendaOnly, storeOnly, inTrial);
 
       $('heroTitle').textContent = fromCheckout ? '¡Bienvenido a Ventra!' : 'Mi cuenta';
@@ -446,7 +451,7 @@
     function renderAuto(data, state, paidUntil, cancelled){
       var p = PLANS[data.plan];
       var charging = data.mpPreapprovalId && (data.status === 'active' || data.status === 'paused');
-      if (!p || !paidUntil || charging || cancelled || data.plan === 'caja' || data.plan === 'prueba') return false;
+      if (!p || !paidUntil || charging || cancelled || data.trialNoCard || data.plan === 'caja' || data.plan === 'prueba') return false;
       if (state !== 'ACTIVE' && state !== 'GRACE') return false;
       $('autoText').textContent = 'Dejá la tarjeta cargada en Mercado Pago y se cobra solo cada mes. No perdés ningún día: se cobran ' +
         money(p.amount) + ' ahora y el mes nuevo se suma desde tu vencimiento del ' + fdate(paidUntil) + '.';

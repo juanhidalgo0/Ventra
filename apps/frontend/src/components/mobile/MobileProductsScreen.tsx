@@ -11,6 +11,7 @@ import ProductPhoto from './ProductPhoto';
 import BarcodeScanner, { canScanBarcodes } from './BarcodeScanner';
 import { useSearchParams } from 'react-router-dom';
 import ExpiringProductsModal from '../dashboard/ExpiringProductsModal';
+import { useStaffMobile } from '../../utils/ownerMobile';
 
 type Filter = 'ALL' | 'LOW' | 'OUT';
 const PAGE = 50;
@@ -20,6 +21,8 @@ const hasStock = (p: any) => typeof p.stock === 'number' && p.stock < 99999;
 /** También es "Control de stock" (desde Más): arranca filtrado en stock bajo, con botón volver. */
 export default function MobileProductsScreen({ initialFilter = 'ALL', title = 'Productos', back = false }: { initialFilter?: Filter; title?: string; back?: boolean }) {
   const products = usePOSStore((s) => s.products);
+  // Empleado (vendedor, cajero): solo consulta precio y stock; crear o cambiar productos es del dueño
+  const readOnly = useStaffMobile().active;
   const setProducts = usePOSStore((s) => s.setProducts);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>(initialFilter);
@@ -67,7 +70,8 @@ export default function MobileProductsScreen({ initialFilter = 'ALL', title = 'P
     const p = usePOSStore.getState().products.find((x: any) =>
       (x.barcode || '').toUpperCase() === c || (x.sku || '').toUpperCase() === c ||
       x.additionalBarcodes?.some((b: any) => (b.barcode || '').toUpperCase() === c));
-    if (p) setSelectedId(p.id);
+    if (p && !readOnly) setSelectedId(p.id);
+    else if (p) setSearch(p.name);
     else { setSearch(code); toast(`No hay un producto con el código ${code}`); }
   }, []);
 
@@ -76,8 +80,8 @@ export default function MobileProductsScreen({ initialFilter = 'ALL', title = 'P
       <ScreenHeader
         back={back}
         title={title}
-        subtitle={`${catalog.length} productos`}
-        action={
+        subtitle={readOnly ? 'Precios y stock' : `${catalog.length} productos`}
+        action={readOnly ? undefined :
           <button onClick={() => setCreating(true)} className="h-10 px-3.5 rounded-full bg-orange-200 text-orange-900 flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform">
             <Plus className="w-[18px] h-[18px]" />
             <span className="text-[13px] font-semibold">Nuevo</span>
@@ -137,7 +141,7 @@ export default function MobileProductsScreen({ initialFilter = 'ALL', title = 'P
           <div className="px-4 py-3">
             <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
               {filtered.slice(0, limit).map((p: any) => (
-                <ProductRow key={p.id} product={p} low={lowIds.has(p.id)} onClick={() => setSelectedId(p.id)} />
+                <ProductRow key={p.id} product={p} low={lowIds.has(p.id)} onClick={readOnly ? undefined : () => setSelectedId(p.id)} />
               ))}
             </div>
           </div>
@@ -168,10 +172,10 @@ export default function MobileProductsScreen({ initialFilter = 'ALL', title = 'P
   );
 }
 
-function ProductRow({ product: p, low, onClick }: { product: any; low: boolean; onClick: () => void }) {
+function ProductRow({ product: p, low, onClick }: { product: any; low: boolean; onClick?: () => void }) {
   const out = hasStock(p) && p.stock <= 0;
   return (
-    <button onClick={onClick} className="w-full flex items-center gap-3 px-3 py-2.5 text-left active:bg-slate-50">
+    <button onClick={onClick} disabled={!onClick} className="w-full flex items-center gap-3 px-3 py-2.5 text-left active:bg-slate-50 disabled:active:bg-transparent">
       <ProductThumb src={p.imageUrl} className="w-12 h-12 rounded-xl border border-slate-100 p-0.5 shrink-0" />
       <span className="flex-1 min-w-0">
         <span className="block text-[14px] font-medium text-slate-800 leading-snug line-clamp-2">{p.name}</span>
@@ -182,7 +186,7 @@ function ProductRow({ product: p, low, onClick }: { product: any; low: boolean; 
         )}
       </span>
       <span className="text-[15px] font-bold text-slate-900 tabular-nums shrink-0">{money(p.salePrice)}</span>
-      <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+      {onClick && <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />}
     </button>
   );
 }

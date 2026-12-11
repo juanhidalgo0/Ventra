@@ -6,6 +6,7 @@
 import * as assert from 'assert';
 import { UnauthorizedException } from '@nestjs/common';
 import { LoginThrottle } from '../src/modules/auth/login-throttle';
+import { loginFailureMessage } from '../src/modules/auth/login-hint';
 
 let fallas = 0;
 let ok = 0;
@@ -83,6 +84,23 @@ async function main() {
     const th = new LoginThrottle(() => now);
     for (let i = 0; i < 5; i++) await assert.rejects(() => th.run('pc', async () => { throw new Error('base ocupada'); }));
     assert.strictEqual(await th.run('pc', bien), 'sesión');
+  });
+
+  const deps = (admin: string | null, renamed: string[] = []) => ({ adminWithPassword: async () => admin, renamedLike: async () => renamed });
+  await t('aviso: la clave es del administrador con otro nombre', async () => {
+    const m = await loginFailureMessage('brian', { isActive: true }, deps('ADMIN'));
+    assert.ok(/su usuario en esta caja es ADMIN/.test(m), m);
+    const m2 = await loginFailureMessage('BRIAN', null, deps('BRIAN (1a2b3c)'));
+    assert.ok(/Entrá con BRIAN \(1a2b3c\)/.test(m2), m2);
+  });
+  await t('aviso: usuario que no existe, con y sin uno parecido', async () => {
+    assert.ok(/No hay ningún usuario PEPE en esta caja/.test(await loginFailureMessage('pepe', null, deps(null))));
+    assert.ok(/Hay uno parecido: BRIAN \(1a2b3c\)/.test(await loginFailureMessage('BRIAN', null, deps(null, ['BRIAN (1a2b3c)']))));
+  });
+  await t('aviso: clave incorrecta y usuario dado de baja', async () => {
+    assert.strictEqual(await loginFailureMessage('GABRIEL', { isActive: true }, deps(null)), 'La contraseña de GABRIEL no es correcta.');
+    assert.ok(/entra con Google/.test(await loginFailureMessage('BRIAN', { isActive: true, role: 'ADMIN' }, deps(null))));
+    assert.ok(/dado de baja/.test(await loginFailureMessage('GABRIEL', { isActive: false }, deps('ADMIN'))));
   });
 
   console.log(`\n${ok} bien, ${fallas} con falla`);

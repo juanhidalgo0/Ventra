@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Share, PlusSquare } from 'lucide-react';
-import { usePwaInstall } from '../../utils/pwaInstall';
+import { usePwaInstall, prepareIphoneApp } from '../../utils/pwaInstall';
 import { Sheet } from './ui';
 
 /**
@@ -15,7 +15,12 @@ export default function InstallAppCard({ className = '' }: { className?: string 
   return (
     <>
       <button
-        onClick={() => (mode === 'prompt' ? install() : setIosHelp(true))}
+        onClick={() => {
+          if (mode === 'prompt') { install(); return; }
+          // Empleado en la caja web: el ícono nuevo entra ya con su sesión (si no, pediría la clave otra vez)
+          prepareIphoneApp('/').catch(() => {});
+          setIosHelp(true);
+        }}
         className={`w-full flex items-center gap-3 rounded-2xl bg-white border border-slate-200/80 p-3.5 text-left active:scale-[0.99] transition-transform ${className}`}
       >
         <img src="icon-192.png" alt="" className="w-11 h-11 rounded-xl shrink-0" />
@@ -41,6 +46,10 @@ export default function InstallAppCard({ className = '' }: { className?: string 
           <li className="flex items-start gap-3">
             <span className="w-7 h-7 rounded-full bg-rose-50 text-rose-700 text-[13px] font-bold flex items-center justify-center shrink-0">3</span>
             <span className="text-[14.5px] text-slate-700 pt-0.5">Elegí <PlusSquare className="inline w-4 h-4 -mt-0.5" /> <b>Agregar a pantalla de inicio</b> y después <b>Agregar</b>.</span>
+          </li>
+          <li className="flex items-start gap-3">
+            <span className="w-7 h-7 rounded-full bg-rose-50 text-rose-700 text-[13px] font-bold flex items-center justify-center shrink-0">4</span>
+            <span className="text-[14.5px] text-slate-700 pt-0.5">Abrí Ventra desde el <b>ícono nuevo</b>. Hacelo dentro de la hora.</span>
           </li>
         </ol>
       </Sheet>

@@ -8,6 +8,7 @@ import api from '../../services/api';
 import { forgetStoreSettings } from '../../services/storeSettings';
 import AuthLayout, { authCard, authInput, authLabel, authLead, authPrimaryButton, authTitle } from './AuthLayout';
 import AdminRecovery from './AdminRecovery';
+import FirstLink from './FirstLink';
 import { usePlanStore, PLANS, SOLD_PLANS, type PlanId } from '../../stores/planStore';
 import { startDemo, applyDemoLink } from '../../demo/session';
 import { pendingDemoLink } from '../../demo/link';
@@ -214,6 +215,13 @@ export default function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemo, isInitialized]);
 
+  // Después de traer los datos con Google: la PC ya tiene los usuarios del comercio
+  const recheckInit = () => {
+    api.get('/auth/init-status').then(({ data }) => setIsInitialized(data.initialized)).catch(() => {});
+    setUsername('');
+    setPassword('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -340,6 +348,7 @@ export default function LoginPage() {
                 {registering ? <><Loader2 className="w-4 h-4 animate-spin" /> Creando…</> : 'Crear y continuar'}
               </button>
             </form>
+            {!isDemo && !webWho && <FirstLink onDone={recheckInit} />}
           </>
         ) : (
           <>
@@ -360,6 +369,7 @@ export default function LoginPage() {
                 {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Ingresando…</> : 'Iniciar turno'}
               </button>
             </form>
+            {!isDemo && !webWho && <FirstLink onDone={recheckInit} />}
             {webWho && (
               <p className="mt-5 text-center text-[12.5px] text-slate-500 leading-snug">
                 {webWho.staff ? 'Este celular está habilitado para la caja del comercio.' : <>Caja de <b className="text-slate-700">{webWho.email || 'tu comercio'}</b>.</>}{' '}
@@ -384,7 +394,7 @@ export default function LoginPage() {
         )}
       </div>
       )}
-      {recovering && <AdminRecovery onClose={() => setRecovering(false)} />}
+      {recovering && <AdminRecovery onClose={() => setRecovering(false)} onLinked={recheckInit} />}
     </AuthLayout>
   );
 }

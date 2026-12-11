@@ -80,6 +80,8 @@ html.es-cliente .open-btn, html.es-cliente .mn-open .btn{ background:var(--green
 html.es-cliente .open-btn:hover, html.es-cliente .mn-open .btn:hover{ background:var(--green-dk); border-color:var(--green-dk); color:#fff; }
 html.es-cliente .open-btn svg, html.es-cliente .mn-open .btn svg{ color:#fff; }
 html.es-cliente .topbar .acts [data-start]{ display:none; }
+/* Cliente recordado sin sesión: el botón verde ya dice "Iniciar sesión", no se repite al lado */
+html.es-cliente .topbar .acts .auth-btn{ display:none; }
 .topbar .acts .auth-area:empty{ display:none; }
 .topbar .acts .auth-btn{ display:inline-flex; align-items:center; font-weight:650; font-size:14.5px; white-space:nowrap; }
 /* Compus angostas: el menú se aprieta un poco para que entren los dos botones */
@@ -241,3 +243,19 @@ header.top .auth-btn:hover{ background:var(--green-50); }
 /* Celular: la barra "Empezá con Ventra", Ventri y el botón de WhatsApp flotan abajo y tapaban
    los últimos links del pie (Condiciones, Botón de arrepentimiento, Instagram) */
 @media (max-width:760px){ footer{ padding-bottom:180px; } }
+
+/* "Iniciar sesión" + "Empezar" en celulares angostos: sin el ícono y un poco más apretados,
+   para que entren en una línea sin desbordar la página (probado de 320 a 430 px) */
+@media (max-width:430px){
+  .topbar .tin{ gap:10px; }
+  .topbar .acts{ gap:6px; }
+  .topbar .acts .open-btn svg{ display:none; }
+  .topbar .acts .open-btn, .topbar .acts .btn-sm{ padding:0 10px; font-size:13.5px; }
+}
+@media (min-width:361px) and (max-width:430px){ .topbar .brand{ font-size:20px; } }
+@media (max-width:370px){ .topbar .acts .open-btn, .topbar .acts .btn-sm{ padding:0 8px; font-size:13px; } }
+@media (max-width:340px){
+  .topbar .tin{ gap:6px; }
+  .topbar .acts{ gap:5px; }
+  .topbar .acts .open-btn, .topbar .acts .btn-sm{ padding:0 7px; font-size:12px; }
+}

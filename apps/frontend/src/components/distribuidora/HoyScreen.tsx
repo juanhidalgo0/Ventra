@@ -90,7 +90,8 @@ export default function HoyScreen() {
     { label: 'Armar reparto', icon: Truck, to: '/reparto?nuevo=1' },
     { label: inShell ? 'Mostrador' : 'Venta de mostrador', icon: ShoppingCart, to: '/pos' },
     { label: 'Cargar compra', icon: PackagePlus, to: '/purchases' },
-    { label: 'Clientes', icon: Users, to: '/clients' },
+    // En el celular, el atajo es para cobrar: el vendedor llega al negocio y lo primero es la deuda
+    inShell ? { label: 'Cobrar', icon: Banknote, to: '/clients' } : { label: 'Clientes', icon: Users, to: '/clients' },
     { label: 'Informes', icon: BarChart3, to: '/informes' },
   ];
   const todayRaw = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });

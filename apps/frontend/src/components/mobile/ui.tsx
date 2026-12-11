@@ -58,15 +58,17 @@ export const headerInput = 'w-full h-11 rounded-2xl bg-white text-[15px] text-sl
 
 /** Píldoras de filtro (van sobre el encabezado verde), con desplazamiento horizontal. */
 export function Chips<T extends string>({ options, value, onChange }: { options: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+  // Hasta 4: se reparten parejas en todo el ancho (que no quede ninguna cortada); con más, se deslizan
+  const fit = options.length <= 4;
   return (
-    <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4">
+    <div className={fit ? 'flex gap-1.5' : 'flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4'}>
       {options.map((o) => {
         const on = o.id === value;
         return (
           <button
             key={o.id}
             onClick={() => onChange(o.id)}
-            className={`shrink-0 h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors ${
+            className={`${fit ? 'flex-auto px-2 text-[12px]' : 'shrink-0 px-3.5 text-[12.5px]'} h-8 rounded-full font-semibold whitespace-nowrap transition-colors ${
               on ? 'bg-white text-rose-700' : 'bg-white/10 text-white active:bg-white/20 ring-1 ring-inset ring-white/20'
             }`}
           >

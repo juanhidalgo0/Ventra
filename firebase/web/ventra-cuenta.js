@@ -12,7 +12,7 @@
     messagingSenderId: "23136382753",
     appId: "1:23136382753:web:5d2f4115a77a607435d860"
   };
-  var DEMO_URL = 'https://app.ventra.store';
+  var DEMO_URL = 'https://ventra.store/demo/';
   var CREATE_SUBSCRIPTION_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/createVentraSubscription";
   var authAreas = [document.getElementById('authArea'), document.getElementById('authAreaMobile')];
   var auth = null, loading = null, firstState = null;
@@ -80,6 +80,8 @@
           auth.onAuthStateChanged(function(user){
             renderAuthArea(user);
             applyPlanLinks(user);
+            window.ventraLogueado = !!user;
+            if (window.ventraEtiquetaEntrar) window.ventraEtiquetaEntrar();
             if (!done){ done = true; res(user); }
           });
         });
@@ -101,13 +103,17 @@
     e.preventDefault();
     var target = '_self';
     if (a.target === '_blank') { target = 'ventra_web_' + Date.now(); window.open('about:blank', target); }
-    user.getIdToken().then(function(token){
+    openVentra(user, target).catch(function(){ window.open(a.href, target); });
+  });
+  // Abre web.ventra.store con la sesión de Google de esta página (POST con el token, nunca en la URL)
+  function openVentra(user, target){
+    return user.getIdToken().then(function(token){
       var f = document.createElement('form');
-      f.method = 'POST'; f.action = 'https://web.ventra.store/_ventra/handoff'; f.target = target; f.style.display = 'none';
+      f.method = 'POST'; f.action = 'https://web.ventra.store/_ventra/handoff'; f.target = target || '_self'; f.style.display = 'none';
       var i = document.createElement('input'); i.type = 'hidden'; i.name = 'idToken'; i.value = token;
       f.appendChild(i); document.body.appendChild(f); f.submit(); f.remove();
-    }).catch(function(){ window.open(a.href, target); });
-  });
+    });
+  }
 
   var WEB_APP_URL = 'https://web.ventra.store';
   function applyPlanLinks(user){
@@ -192,7 +198,20 @@
       });
     }).then(function(res){ return res.json().then(function(data){ return { ok: res.ok, data: data }; }); });
   }
+  // Prueba gratis sin tarjeta (startVentraTrial): { action: 'start' | 'open' | 'pay', trialEndsAt, days }
+  var START_TRIAL_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/startVentraTrial";
+  function startTrial(user, plan, rubro, ref){
+    return user.getIdToken().then(function(token){
+      return fetch(START_TRIAL_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ plan: plan, rubro: rubro || currentRubro() || undefined, utm: signupUtm() || undefined, meta: pixelCookies(), ref: ref || referralCode() })
+      });
+    }).then(function(res){ return res.json().then(function(data){ return { ok: res.ok, data: data }; }); });
+  }
   window.ventraCuenta = {
+    startTrial: startTrial,
+    openVentra: openVentra,
     ready: ensureFirebase,
     // Con popup si se puede (no sale de la página); si el navegador lo bloquea, redirect
     signInGoogle: function(){

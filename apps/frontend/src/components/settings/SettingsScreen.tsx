@@ -38,12 +38,12 @@ import { isPosDiscountsOn } from '../../utils/posDiscounts';
 
 const RESTORE_TIMEOUT_MS = 15 * 60 * 1000;
 
-const PAYMENT_METHODS: { id: string; label: string }[] = [
-  { id: 'CLOVER', label: 'Clover' },
-  { id: 'MERCADOPAGO', label: 'Mercado Pago' },
+/** Medios para los recargos: los posnets del comercio (incluidos los que creó él) + cuenta corriente. */
+const surchargeMethods = (posnets: { id: string; name: string }[]) => [
+  ...posnets.map((p) => ({ id: p.id, label: p.name })),
   { id: 'DEBT', label: 'Cuenta corriente' },
 ];
-const methodLabel = (m: string) => PAYMENT_METHODS.find((p) => p.id === m)?.label || m;
+const FALLBACK_LABELS: Record<string, string> = { CLOVER: 'Clover', MERCADOPAGO: 'Mercado Pago', DEBT: 'Cuenta corriente' };
 
 /** El administrador del comercio (hay uno solo): el usuario activo con rol ADMIN, el más antiguo si quedaran varios. */
 function findStoreAdmin(list: any[]): any | null {
@@ -168,7 +168,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   const [surchargeCategories, setSurchargeCategories] = useState<any[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [surchargePercentage, setSurchargePercentage] = useState(10);
-  const [selectedMethods, setSelectedMethods] = useState<string[]>(['CLOVER', 'MERCADOPAGO', 'DEBT']);
+  const [selectedMethods, setSelectedMethods] = useState<string[]>(() => surchargeMethods(posnets).map((m) => m.id));
+  const methodLabel = (m: string) => posnets.find((p) => p.id === m)?.name || FALLBACK_LABELS[m] || m;
   const [isSavingSurcharge, setIsSavingSurcharge] = useState(false);
   const [isLoadingSurcharges, setIsLoadingSurcharges] = useState(false);
 
@@ -934,7 +935,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <div>
                         <p className="text-chico font-semibold text-slate-600 mb-1.5">Se cobra con</p>
                         <div className="flex flex-wrap gap-2">
-                          {PAYMENT_METHODS.map((m) => {
+                          {surchargeMethods(posnets).map((m) => {
                             const on = selectedMethods.includes(m.id);
                             return (
                               <button key={m.id} type="button" onClick={() => toggleMethod(m.id)} aria-pressed={on}

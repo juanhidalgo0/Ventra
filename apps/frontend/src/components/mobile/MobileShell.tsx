@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Home, ShoppingCart, ArrowLeftRight, Package, LayoutGrid, ChevronLeft, Store, ClipboardList, CalendarDays, Users, Banknote, Truck, Printer, Stethoscope, UtensilsCrossed, ChefHat } from 'lucide-react';
+import { Home, ShoppingCart, ArrowLeftRight, Package, LayoutGrid, ChevronLeft, Store, ClipboardList, CalendarDays, Users, Banknote, Truck, Printer, Stethoscope, UtensilsCrossed, ChefHat, Wallet } from 'lucide-react';
 import { useBusinessStore, isConsultorio } from '../../stores/businessStore';
 import { useWorkRole } from '../../services/workRole';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
@@ -11,10 +11,13 @@ import OfflineStartBanner from '../common/OfflineStartBanner';
 import DemoPlanSwitcher from '../subscription/DemoPlanSwitcher';
 import { resumeScanJob } from '../../utils/scanInvoiceJob';
 
-const TABS = [
+/** main: el botón grande del medio (lo que más usa cada uno), como en la mayoría de las apps */
+type Tab = { path: string; label: string; icon: any; main?: boolean };
+
+const TABS: Tab[] = [
   { path: '/inicio', label: 'Inicio', icon: Home },
-  { path: '/pos', label: 'Vender', icon: ShoppingCart },
   { path: '/historial', label: 'Movimientos', icon: ArrowLeftRight },
+  { path: '/pos', label: 'Vender', icon: ShoppingCart, main: true },
   { path: '/products', label: 'Productos', icon: Package },
   { path: '/mas', label: 'Más', icon: LayoutGrid },
 ];
@@ -50,28 +53,28 @@ const SCREEN_TITLES: Record<string, string> = {
 };
 
 /** Distribuidora: el día gira alrededor de los pedidos y el reparto (vender en el mostrador está en Inicio y en Más) */
-const DISTRIB_TABS = [
+const DISTRIB_TABS: Tab[] = [
   { path: '/inicio', label: 'Inicio', icon: Home },
-  { path: '/preventa', label: 'Pedidos', icon: ClipboardList },
   { path: '/reparto', label: 'Reparto', icon: Truck },
+  { path: '/preventa', label: 'Pedidos', icon: ClipboardList, main: true },
   { path: '/products', label: 'Productos', icon: Package },
   { path: '/mas', label: 'Más', icon: LayoutGrid },
 ];
 
 /** Imprenta y trabajos a pedido: los encargos son lo del día */
-const WORKORDER_TABS = [
+const WORKORDER_TABS: Tab[] = [
   { path: '/inicio', label: 'Inicio', icon: Home },
   { path: '/encargos', label: 'Encargos', icon: Printer },
-  { path: '/pos', label: 'Vender', icon: ShoppingCart },
+  { path: '/pos', label: 'Vender', icon: ShoppingCart, main: true },
   { path: '/products', label: 'Productos', icon: Package },
   { path: '/mas', label: 'Más', icon: LayoutGrid },
 ];
 
 /** Restaurante: las mesas son lo del día */
-const SALON_TABS = [
+const SALON_TABS: Tab[] = [
   { path: '/inicio', label: 'Inicio', icon: Home },
-  { path: '/salon', label: 'Salón', icon: UtensilsCrossed },
   { path: '/pos', label: 'Vender', icon: ShoppingCart },
+  { path: '/salon', label: 'Salón', icon: UtensilsCrossed, main: true },
   { path: '/products', label: 'Productos', icon: Package },
   { path: '/mas', label: 'Más', icon: LayoutGrid },
 ];
@@ -100,7 +103,6 @@ const NUTRI_TABS = [
   { path: '/mas', label: 'Más', icon: LayoutGrid },
 ];
 
-type Tab = { path: string; label: string; icon: any };
 
 /**
  * Tareas de foco (tomar un pedido, una parada del reparto): la barra de pestañas se esconde para
@@ -247,8 +249,30 @@ export default function MobileShell({ children, tabs: staffTabs }: { children: R
         aria-label="Secciones"
       >
         <div className="flex h-16">
-          {tabs.map(({ path, label, icon: Icon }) => {
+          {(() => {
+            const at = tabs.findIndex((t) => t.main);
+            if (at < 0) return null;
+            // Lo de antes y lo de después del botón grande ocupan cada uno media barra
+            const half = (list: Tab[]) => <div className="flex-1 flex">{list.map(renderTab)}</div>;
+            return <>{half(tabs.slice(0, at))}<div className="w-[84px] flex">{renderTab(tabs[at])}</div>{half(tabs.slice(at + 1))}</>;
+          })()}
+          {!tabs.some((t) => t.main) && tabs.map(renderTab)}
+        </div>
+      </nav>
+    </div>
+  );
+
+  function renderTab({ path, label, icon: Icon, main }: Tab) {
             const isActive = active === path;
+            if (main) return (
+              <button key={path} onClick={() => navigate(path)} aria-current={isActive ? 'page' : undefined}
+                className="relative flex-1 flex flex-col items-center justify-end pb-1.5 gap-1 active:scale-95 transition-transform">
+                <span className={`absolute -top-5 w-[60px] h-[60px] rounded-full flex items-center justify-center ring-4 ring-white shadow-[0_8px_18px_-6px_rgba(14,110,82,0.65)] ${isActive ? 'bg-rose-700' : 'bg-rose-600'}`}>
+                  <Icon className="w-7 h-7 text-white" strokeWidth={2.3} />
+                </span>
+                <span className="relative text-chico leading-none font-bold text-rose-700 whitespace-nowrap">{label}</span>
+              </button>
+            );
             return (
               <button
                 key={path}
@@ -267,11 +291,7 @@ export default function MobileShell({ children, tabs: staffTabs }: { children: R
                 <span className={`relative text-chico leading-none tracking-[-0.01em] whitespace-nowrap ${isActive ? 'font-semibold text-rose-700' : 'font-medium text-slate-500'}`}>{label}</span>
               </button>
             );
-          })}
-        </div>
-      </nav>
-    </div>
-  );
+  }
 }
 
 /**
@@ -289,15 +309,23 @@ export function StaffMobileShell({ children }: { children: React.ReactNode }) {
   const more = { path: '/mas', label: 'Más', icon: LayoutGrid };
   const jobs = { path: '/encargos', label: 'Encargos', icon: Printer };
   const sell = { path: '/pos', label: 'Vender', icon: ShoppingCart };
+  const sellMain = { ...sell, main: true };
+  const myCash = { path: '/mas', label: 'Mi caja', icon: Wallet };
+  const prices = { path: '/products', label: 'Productos', icon: Package };
   const orders = { path: '/preventa', label: 'Pedidos', icon: ClipboardList };
   const route = { path: '/reparto', label: 'Reparto', icon: Truck };
+  const collect = { path: '/clients', label: 'Cobrar', icon: Banknote };
+  // Cada rol ve solo lo suyo, con lo que más usa grande en el medio:
+  // mozo, cocina, chofer y taller hacen una sola cosa (su pantalla y "Más" para salir);
+  // vendedor: pedidos y cobrar a los costados, vender al medio; cajero: vender al medio y su caja.
   const tabs: Tab[] = role === 'MOZO' ? [tables, more] : role === 'COCINA' ? [kitchen, more] : role === 'CHOFER' ? [route, more]
     : role === 'TALLER' || role === 'DISENO' ? [jobs, more]
-    : role === 'VENDEDOR' ? [orders, more]
-    : role === 'MOSTRADOR' ? [sell, orders, more]
-    : distrib ? [sell, orders, route, more]
-    : workorders ? [jobs, sell, more]
-    : salon ? [tables, sell, more]
-    : [sell, more];
+    // 5 (o 3) con el botón grande justo en el medio: con 4 no queda centrado
+    : role === 'VENDEDOR' ? [orders, collect, sellMain, prices, myCash]
+    : role === 'MOSTRADOR' ? [orders, collect, sellMain, prices, myCash]
+    : distrib ? [orders, route, sellMain, collect, myCash]
+    : workorders ? [jobs, collect, sellMain, prices, myCash]
+    : salon ? [tables, collect, sellMain, prices, myCash]
+    : [collect, sellMain, myCash];
   return <MobileShell tabs={tabs}>{children}</MobileShell>;
 }

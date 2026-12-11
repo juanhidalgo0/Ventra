@@ -107,6 +107,8 @@ export class SystemController {
       tailscaleIp,
       // Puerto donde otro dispositivo encuentra la interfaz (producción: este backend; desarrollo: Vite)
       uiPort: Number(process.env.UI_PORT) || Number(process.env.PORT) || 3001,
+      // Caja web (nube): no hay red local; los celulares entran por la dirección de la caja web
+      cloud: (process.env.VENTRA_NODE_KIND || 'pc') === 'cloud',
       serverTime: new Date(),
       platform: os.platform(),
       arch: os.arch(),

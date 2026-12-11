@@ -757,8 +757,8 @@ export default function App() {
                     <Route path="/" element={<Navigate to="/pos" />} />
                     <Route path="/pos" element={<PhoneOr mobile={<MobileSellScreen />}><POSScreen /></PhoneOr>} />
                     <Route path="/dashboard" element={<DashboardScreen />} />
-                    <Route path="/products" element={<OwnerMobileOr mobile={<MobileProductsScreen />}><ProductsScreen /></OwnerMobileOr>} />
-                    <Route path="/clients" element={<OwnerMobileOr mobile={<MobileClientsScreen />}><CuentasCorrientesScreen /></OwnerMobileOr>} />
+                    <Route path="/products" element={<PhoneOr mobile={<MobileProductsScreen />}><ProductsScreen /></PhoneOr>} />
+                    <Route path="/clients" element={<PhoneOr mobile={<MobileClientsScreen />}><CuentasCorrientesScreen /></PhoneOr>} />
                     <Route path="/cash" element={<CashRegisterScreen />} />
                     <Route path="/preventa" element={<PreventaScreen />} />
                     <Route path="/reparto" element={<RepartoScreen />} />

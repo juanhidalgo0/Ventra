@@ -45,6 +45,9 @@ interface SignedLicense {
   status: string | null;
   paidUntil: string | null;
   graceDays: number;
+  /** Prueba gratis sin tarjeta (desde 2026-12-10): la app pide la tarjeta y no hay gracia */
+  trialNoCard?: boolean;
+  trialEndsAt?: string | null;
   issuedAt: string;
 }
 
@@ -96,6 +99,9 @@ export interface SubscriptionStatus {
   daysLeft?: number;
   lastSyncAt?: string | null;
   pending?: { code: string; url: string; expiresAt: string } | null;
+  /** En la prueba sin tarjeta: hasta cuándo es gratis (la app muestra los días y pide la tarjeta) */
+  trialNoCard?: boolean;
+  trialEndsAt?: string | null;
 }
 
 /** Estado según las fechas. Pura, para poder probarla sola. */
@@ -243,6 +249,7 @@ export class SubscriptionService implements OnModuleInit, OnModuleDestroy {
       daysLeft,
       lastSyncAt: license.issuedAt,
       pending,
+      ...(license.trialNoCard ? { trialNoCard: true, trialEndsAt: license.trialEndsAt ?? license.paidUntil } : {}),
     };
   }
 

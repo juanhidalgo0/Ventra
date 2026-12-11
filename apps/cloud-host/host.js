@@ -379,6 +379,31 @@ function purgeMoved() {
 setTimeout(purgeMoved, 30 * 1000).unref();
 setInterval(purgeMoved, 6 * 3600e3).unref();
 
+/**
+ * Pruebas sin tarjeta que no pagaron en 60 días: la nube ya borró sus datos (trial-purge.js) y acá
+ * se aparta su carpeta (purgeMoved la borra a la semana). Se pregunta por tandas cada 12 horas.
+ */
+async function dropPurged() {
+  let uids = [];
+  try { uids = fs.readdirSync(CFG.dataDir).filter((d) => /^[A-Za-z0-9_-]{6,128}$/.test(d)); } catch { return; }
+  for (let i = 0; i < uids.length; i += 300) {
+    try {
+      const r = await fetch(`${CFG.functionsUrl}/ventraCloudAccess`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cloud-secret': CFG.hostSecret },
+        body: JSON.stringify({ purgedCheck: uids.slice(i, i + 300) }),
+      });
+      if (!r.ok) return;
+      const { purged = [] } = await r.json();
+      for (const uid of purged) {
+        log(`Borrado: ${uid} no pagó en 60 días, se aparta su carpeta`);
+        await retireTenant(uid).catch(() => {});
+      }
+    } catch (err) { log(`Borrado: no se pudo consultar (${err.message})`); return; }
+  }
+}
+setTimeout(() => { dropPurged().catch(() => {}); }, 2 * 60 * 1000).unref();
+setInterval(() => { dropPurged().catch(() => {}); }, 12 * 3600e3).unref();
+
 // Copias viejas de la base que llenan el disco (ver trim-backups.js): al arrancar y cada 6 horas
 const { trimBackups } = require('./trim-backups');
 function trimAllBackups() {
@@ -917,7 +942,9 @@ function newAppPass(session, body) {
   const auth = jwt(body.accessToken) && jwt(body.refreshToken) && body.user && typeof body.user === 'object'
     ? { accessToken: body.accessToken, refreshToken: body.refreshToken, user: JSON.stringify(body.user) } : null;
   const pass = crypto.randomBytes(24).toString('hex');
-  appPasses.set(pass, { session: { uid: session.uid, email: session.email || null, staff: session.staff, exp: session.exp }, auth, at: Date.now() });
+  // Dónde abre la app: el profesional, su agenda; el vendedor o cajero, el inicio (la app lo lleva a lo suyo)
+  const to = typeof body.to === 'string' && /^\/[a-z0-9/-]{0,40}$/.test(body.to) ? body.to : '/agenda';
+  appPasses.set(pass, { session: { uid: session.uid, email: session.email || null, staff: session.staff, exp: session.exp }, auth, to, at: Date.now() });
   return pass;
 }
 /** La ficha de la app (manifest) con el pase en la dirección de inicio */
@@ -934,7 +961,7 @@ function openApp(req, res, pass) {
   setCookie(res, signSession(p.session), Math.max(60, Math.floor((p.session.exp - Date.now()) / 1000)));
   const data = JSON.stringify(p.auth).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, '');
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-  res.end(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ventra</title><body style="margin:0;background:#0E6E52"><script>(function(){var a=${data};try{if(a){localStorage.setItem('accessToken',a.accessToken);localStorage.setItem('refreshToken',a.refreshToken);localStorage.setItem('user',a.user);}sessionStorage.setItem('session_initialized','true');}catch(e){}location.replace('/#/agenda');})();</script></body></html>`);
+  res.end(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ventra</title><body style="margin:0;background:#0E6E52"><script>(function(){var a=${data};try{if(a){localStorage.setItem('accessToken',a.accessToken);localStorage.setItem('refreshToken',a.refreshToken);localStorage.setItem('user',a.user);}sessionStorage.setItem('session_initialized','true');}catch(e){}location.replace(${JSON.stringify('/#' + (p.to || '/agenda'))});})();</script></body></html>`);
 }
 
 // ── Servidor ───────────────────────────────────────────

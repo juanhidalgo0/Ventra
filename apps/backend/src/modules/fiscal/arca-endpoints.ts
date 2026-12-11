@@ -9,6 +9,14 @@
  */
 
 export type ArcaEnvironment = 'HOMOLOGACION' | 'PRODUCCION';
+/**
+ * Dónde se emite. PRACTICA no habla con ARCA: Ventra simula la respuesta (número y CAE inventados)
+ * para que el comercio vea el circuito sin CUIT ni certificado. Nada de eso tiene validez.
+ */
+export type FiscalEnvironment = ArcaEnvironment | 'PRACTICA';
+export const FISCAL_ENVIRONMENTS: FiscalEnvironment[] = ['PRACTICA', 'HOMOLOGACION', 'PRODUCCION'];
+/** CUIT ficticia (dígito verificador correcto) con la que se practica si el comercio no cargó la suya. */
+export const PRACTICE_CUIT = '20000000001';
 
 interface Endpoints {
   wsaa: string;

@@ -18,7 +18,7 @@ const zlib = require("zlib");
 const gzipAsync = require("util").promisify(zlib.gzip);
 // El SDK de Mercado Pago pesa: se carga recién en las funciones de suscripción, no al arrancar todas
 const mpPreApproval = (accessToken) => { const { MercadoPagoConfig, PreApproval } = require("mercadopago"); return new PreApproval(new MercadoPagoConfig({ accessToken })); };
-const { GRACE_DAYS, nextPaidUntil, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, trialEligible, trialEnd, trialKey } = require("./subscription-rules");
+const { GRACE_DAYS, nextPaidUntil, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, trialEligible, trialEnd, trialKey, graceDaysFor, paymentGraceDaysFor, noCardTrialDaysLeft } = require("./subscription-rules");
 const subscriptionPayments = require("./subscription-payments");
 const subscriptionPlans = require("./subscription-plans");
 const referrals = require("./referrals");
@@ -178,7 +178,7 @@ exports.createVentraSubscription = onRequest(
     // Ya pagó con el link anterior y el aviso de Mercado Pago no llegó todavía (o MP le mostró
     // "Algo salió mal" aunque quedó suscripto y lo intenta de nuevo): se anota esa suscripción y
     // no se arma otra, que cobraría dos veces.
-    if (prev.mpPlanId && prev.status === "pending_payment") {
+    if (prev.mpPlanId && (prev.status === "pending_payment" || prev.status === "trial")) {
       const live = await subscriptionPlans.liveSubscriptionOfPlan(accessToken, prev.mpPlanId).catch((err) => {
         logger.warn(`Ventra: no se pudo revisar el plan ${prev.mpPlanId} de ${user.uid}`, err.message);
         return null;
@@ -216,7 +216,12 @@ exports.createVentraSubscription = onRequest(
         logger.warn(`Ventra: no se pudo anotar la invitación de ${user.uid}`, err.message);
       }
     }
-    const trialDays = trial && referral && plan !== "prueba" ? REFERRAL_TRIAL_DAYS : TRIAL_DAYS;
+    let trialDays = trial && referral && plan !== "prueba" ? REFERRAL_TRIAL_DAYS : TRIAL_DAYS;
+    // Está en la prueba sin tarjeta (trial-no-card.js) y deja la tarjeta antes de que termine: Mercado
+    // Pago cobra recién al terminar (le quedan esos días). Si ya terminó, se cobra en el acto.
+    // (si esa cuenta de MP ya usó una prueba en otro comercio, trialDenied: se cobra en el acto)
+    const noCardLeft = plan !== "prueba" && !prev.trialDenied ? noCardTrialDaysLeft(prev, Date.now()) : 0;
+    if (noCardLeft > 0) { trial = true; trialDays = noCardLeft; }
 
     try {
       const offer = subscriptionPlans.offerOf({ plan, amount, trialDays: trial ? trialDays : 0 });
@@ -235,7 +240,7 @@ exports.createVentraSubscription = onRequest(
           uid: user.uid, plan, amount, trialDays: offer.trialDays, createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         // El link anterior que quedó sin pagar se apaga: si lo abre después, no se suscribe dos veces
-        if (prev.mpPlanId && prev.mpPlanId !== planId && (prev.status === "pending_payment" || prev.status === "trial_denied")) {
+        if (prev.mpPlanId && prev.mpPlanId !== planId && (prev.status === "pending_payment" || prev.status === "trial_denied" || prev.status === "trial")) {
           await subscriptionPlans.cancelPlan(accessToken, prev.mpPlanId);
         }
       }
@@ -244,7 +249,8 @@ exports.createVentraSubscription = onRequest(
         email: user.email,
         plan,
         planName: planInfo.name,
-        status: "pending_payment",
+        // En la prueba sin tarjeta sigue en prueba hasta que Mercado Pago confirme la tarjeta
+        status: noCardLeft > 0 ? "trial" : "pending_payment",
         mpPlanId: planId,
         mpPlanInitPoint: initPoint,
         mpPlanOffer: offer,
@@ -481,7 +487,14 @@ async function applyPreapproval(id, accessToken, metaToken) {
     };
     // Tarjeta autorizada con prueba gratis: Ventra anda desde ya hasta el primer cobro
     const offer = acc.trialOffer;
-    if (sub.status === "authorized" && subscriptionPlans.offerMatches(offer, id, sub) && !acc.trialStartedAt) {
+    // Prueba sin tarjeta (trial-no-card.js): con la tarjeta autorizada deja de estarlo (vuelve la gracia
+    // normal). Si la dejó durante la prueba, el primer cobro es al terminar (camino de abajo).
+    const noCard = !!acc.trialNoCard;
+    if (sub.status === "authorized" && noCard) {
+      upd.trialNoCard = admin.firestore.FieldValue.delete();
+      upd.trialCardAddedAt = admin.firestore.FieldValue.serverTimestamp();
+    }
+    if (sub.status === "authorized" && subscriptionPlans.offerMatches(offer, id, sub) && (!acc.trialStartedAt || noCard)) {
       // Esa cuenta de Mercado Pago ya usó la prueba en otro comercio (el plan oculto de prueba no cuenta)
       if (acc.plan !== "prueba" && payerTrial && payerTrial.exists && payerTrial.data().uid !== uid) {
         trialDenied = true;
@@ -497,7 +510,10 @@ async function applyPreapproval(id, accessToken, metaToken) {
       const endTs = admin.firestore.Timestamp.fromDate(end);
       const cur = acc.paidUntil ? acc.paidUntil.toDate() : null;
       if (!cur || cur < end) upd.paidUntil = endTs;
-      Object.assign(upd, { trialStartedAt: admin.firestore.FieldValue.serverTimestamp(), trialEndsAt: endTs, trialUsed: true, trialOffer: admin.firestore.FieldValue.delete() });
+      Object.assign(upd, { trialEndsAt: endTs, trialUsed: true, trialOffer: admin.firestore.FieldValue.delete() });
+      // Sin tarjeta: la prueba ya había empezado (no se pisa); trialCardAt marca que el primer cobro es al terminar
+      if (noCard) { upd.trialCardAt = admin.firestore.FieldValue.serverTimestamp(); upd.paidUntil = endTs; }
+      else upd.trialStartedAt = admin.firestore.FieldValue.serverTimestamp();
       for (const e of new Set([acc.email, acc.mpEmail, sub.payer_email].filter(Boolean))) {
         tx.set(db.collection("ventra_trials").doc(trialKey(e)), { uid, at: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
       }
@@ -635,7 +651,8 @@ async function creditAuthorizedPayment(authorizedPaymentId, accessToken) {
     if (already.exists) return;
     credited = account.exists ? account.data() : {};
     const current = account.exists && account.data().paidUntil ? account.data().paidUntil.toDate() : null;
-    const paidUntil = nextPaidUntil(current, paidAt, 1);
+    // Después de una prueba sin tarjeta que ya había terminado, el mes arranca el día del cobro
+    const paidUntil = nextPaidUntil(current, paidAt, 1, paymentGraceDaysFor(credited));
     tx.set(paymentRef, {
       amount: ap.transaction_amount || null,
       paidAt: admin.firestore.Timestamp.fromDate(paidAt),
@@ -782,7 +799,9 @@ exports.ventraDeviceStatus = onRequest({ cors: true, secrets: [VENTRA_LICENSE_PR
     rubro: acc.signupRubro || null,
     status: acc.status || null,
     paidUntil: acc.paidUntil ? acc.paidUntil.toDate().toISOString() : null,
-    graceDays: GRACE_DAYS,
+    // Prueba sin tarjeta: 0 días de gracia (al terminar queda en solo lectura) y la app pide la tarjeta
+    graceDays: graceDaysFor(acc),
+    ...(acc.trialNoCard ? { trialNoCard: true, trialEndsAt: acc.trialEndsAt ? acc.trialEndsAt.toDate().toISOString() : null } : {}),
     issuedAt: new Date().toISOString(),
   });
   const privateKey = crypto.createPrivateKey(String(VENTRA_LICENSE_PRIVATE_KEY.value() || "").trim());
@@ -1217,6 +1236,14 @@ exports.ventraCloudAccess = onRequest({ secrets: [CLOUD_HOST_SECRET] }, async (r
     return res.status(401).json({ error: "Anfitrión no autorizado" });
   }
 
+  // El anfitrión pregunta cuáles de sus carpetas son de cuentas borradas (trial-purge.js) para borrarlas
+  if (Array.isArray((req.body || {}).purgedCheck)) {
+    const uids = [...new Set(req.body.purgedCheck.map(String).filter((u) => /^[A-Za-z0-9_-]{6,128}$/.test(u)))].slice(0, 300);
+    const refs = uids.map((u) => db.collection("ventra_accounts").doc(u));
+    const snaps = refs.length ? await db.getAll(...refs) : [];
+    return res.status(200).json({ purged: snaps.filter((d) => d.exists && d.get("status") === "purged").map((d) => d.id) });
+  }
+
   const { idToken, supportTicket, needCredentials, botUid, hostUid, machine, staffTicket, staffDevice, staffLabel, staffLogin, groupTicket } = req.body || {};
   let user;
   let supportAdmin = null; let supportReadOnly = false;
@@ -1594,10 +1621,10 @@ exports.ventraGroupMirror = require("firebase-functions/v2/firestore").onDocumen
 
 const DAY = 24 * 60 * 60 * 1000;
 
-function accountState(paidUntil, now) {
+function accountState(paidUntil, now, graceDays = GRACE_DAYS) {
   if (!paidUntil) return { state: "UNPAID", daysLeft: null };
   const until = paidUntil.getTime();
-  const graceEnd = until + GRACE_DAYS * DAY;
+  const graceEnd = until + graceDays * DAY;
   if (now <= until) return { state: "ACTIVE", daysLeft: Math.ceil((until - now) / DAY) };
   if (now <= graceEnd) return { state: "GRACE", daysLeft: Math.ceil((graceEnd - now) / DAY) };
   return { state: "READ_ONLY", daysLeft: -Math.floor((now - graceEnd) / DAY) };
@@ -1846,10 +1873,12 @@ async function buildAdminOverview() {
   let mrr = 0;
   const byPlan = {};
   const byState = { ACTIVE: 0, GRACE: 0, READ_ONLY: 0, UNPAID: 0 };
-  const accounts = accountsSnap.docs.map((doc) => {
+  // Las pruebas sin tarjeta borradas a los 60 días (trial-purge.js) no se listan: solo se cuentan
+  const purgedCount = accountsSnap.docs.filter((d) => d.get("status") === "purged").length;
+  const accounts = accountsSnap.docs.filter((d) => d.get("status") !== "purged").map((doc) => {
     const a = doc.data();
     const paidUntil = a.paidUntil ? a.paidUntil.toDate() : null;
-    const { state, daysLeft } = accountState(paidUntil, now);
+    const { state, daysLeft } = accountState(paidUntil, now, graceDaysFor(a));
     const payments = (paymentsByUid[doc.id] || []).sort((x, y) => String(y.paidAt).localeCompare(String(x.paidAt)));
     const planInfo = VENTRA_PLANS[a.plan];
     const inTrial = !!a.trialEndsAt && !payments.length && state === "ACTIVE";
@@ -1873,6 +1902,9 @@ async function buildAdminOverview() {
       mpStatus: a.status || null,
       paidUntil: paidUntil ? paidUntil.toISOString() : null,
       trial: inTrial,
+      // Terminó la prueba (con o sin tarjeta) y nunca pagó: va aparte de los clientes
+      triedNoPay: !!a.trialEndsAt && !payments.length && state !== "ACTIVE" && state !== "GRACE",
+      noCard: !!a.trialNoCardAt,
       state,
       daysLeft,
       totalPaid: payments.reduce((s, p) => s + p.amount, 0),
@@ -1935,7 +1967,7 @@ async function buildAdminOverview() {
     plans: Object.fromEntries(Object.entries(VENTRA_PLANS).map(([k, v]) => [k, { name: v.name, amount: v.amount, legacy: !!v.legacy }])),
     metrics: {
       mrr, totalRevenue, monthRevenue,
-      accounts: accounts.length,
+      accounts: accounts.length, purged: purgedCount,
       devices: devicesSnap.size,
       byState, byPlan,
       monthly: Object.entries(monthly).sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([month, amount]) => ({ month, amount })),
@@ -1971,7 +2003,7 @@ async function buildAdminStats() {
 
   const accounts = accountsSnap.docs.map((doc) => {
     const a = doc.data();
-    const { state } = accountState(a.paidUntil ? a.paidUntil.toDate() : null, now);
+    const { state } = accountState(a.paidUntil ? a.paidUntil.toDate() : null, now, graceDaysFor(a));
     const size = sizes.cloud[doc.id], times = syncTimes[doc.id];
     return {
       uid: doc.id,
@@ -2047,7 +2079,7 @@ async function adminInsightsView({ now, month, accountsSnap, devicesByUid, store
   accountsSnap.docs.forEach((doc) => {
     const a = doc.data();
     const paidUntil = a.paidUntil ? a.paidUntil.toDate() : null;
-    const { state, daysLeft } = accountState(paidUntil, now);
+    const { state, daysLeft } = accountState(paidUntil, now, graceDaysFor(a));
     const trialEnd = a.trialEndsAt && a.trialEndsAt.toMillis ? a.trialEndsAt.toMillis() : null;
     const acc = {
       uid: doc.id, email: a.email || null, plan: a.plan || null, planName: a.planName || null,
@@ -4136,9 +4168,13 @@ exports.ventraNewAccountAlert = onDocumentCreated({ document: "ventra_accounts/{
   const plan = (VENTRA_PLANS[a.plan] && VENTRA_PLANS[a.plan].name) || a.plan || "sin plan";
   const utm = a.signupUtm || {};
   const from = utm.source || utm.utm_source || "";
-  // Eligió el plan pero todavía no cargó la tarjeta: no pagó nada (la prueba y el pago avisan aparte, abajo)
-  const body = [`${plan}, todavía sin tarjeta ni pago`, a.signupRubro ? `rubro ${String(a.signupRubro).toLowerCase()}` : "", from ? `vino de ${from}` : ""].filter(Boolean).join(" · ");
-  await adminNotify({ title: `Eligió plan (sin pagar): ${a.email || event.params.uid}`, body, tag: `admin-alta-${event.params.uid}`, badge: ["Alta", "info"], url: "https://ventra.store/admin#clientes" })
+  // Eligió el plan pero todavía no cargó la tarjeta: no pagó nada (la prueba y el pago avisan aparte, abajo).
+  // Con la prueba sin tarjeta (trial-no-card.js) la cuenta nace ya usando Ventra: no avisa una por
+  // una (serían muchas), van juntas en el resumen de la noche (ventraTrialDaily).
+  const noCard = !!a.trialNoCard;
+  if (noCard) return;
+  const body = [noCard ? `${plan} · prueba gratis SIN tarjeta hasta el ${fechaAR(a.trialEndsAt)}` : `${plan}, todavía sin tarjeta ni pago`, a.signupRubro ? `rubro ${String(a.signupRubro).toLowerCase()}` : "", from ? `vino de ${from}` : ""].filter(Boolean).join(" · ");
+  await adminNotify({ title: noCard ? `Empezó la prueba sin tarjeta: ${a.email || event.params.uid}` : `Eligió plan (sin pagar): ${a.email || event.params.uid}`, body, tag: `admin-alta-${event.params.uid}`, badge: ["Alta", "info"], url: "https://ventra.store/admin#clientes" })
     .catch((err) => logger.warn("Admin: no se pudo avisar el alta", err.message));
 });
 
@@ -4151,10 +4187,18 @@ exports.ventraTrialStartAlert = onDocumentUpdated({ document: "ventra_accounts/{
   if (a.signupUtm && a.signupUtm.ig && ((!before.trialStartedAt && a.trialStartedAt) || (before.status !== "active" && a.status === "active"))) {
     await require("./instagram").signupDone(db, a.signupUtm.ig).catch((err) => logger.warn("Instagram: alta terminada", err.message));
   }
-  if (before.trialStartedAt || !a.trialStartedAt || ADMIN_EMAILS.includes(String(a.email || "").toLowerCase())) return;
+  if (ADMIN_EMAILS.includes(String(a.email || "").toLowerCase())) return;
   const plan = (VENTRA_PLANS[a.plan] && VENTRA_PLANS[a.plan].name) || a.plan || "sin plan";
-  const body = `${plan} · cargó la tarjeta pero NO pagó todavía · primer cobro el ${fechaAR(a.trialEndsAt)}`;
-  await adminNotify({ title: `Empezó la prueba gratis: ${a.email || event.params.uid}`, body, tag: `admin-prueba-${event.params.uid}`, badge: ["Prueba", "info"], url: "https://ventra.store/admin#clientes" })
+  // Prueba sin tarjeta: avisa cuando la deja (la cuenta puede pasar a pagar sola)
+  const cardAdded = !!before.trialNoCard && !a.trialNoCard && !!a.trialCardAddedAt;
+  const started = !before.trialStartedAt && !!a.trialStartedAt;
+  if (!cardAdded && !started) return;
+  // Pruebas sin tarjeta nuevas: van en el resumen de la noche (ventraTrialDaily), no una por una
+  if (!cardAdded && a.trialNoCard) return;
+  const body = cardAdded ? `${plan} · dejó la tarjeta en la prueba sin tarjeta · primer cobro el ${fechaAR(a.paidUntil)}`
+    : a.trialNoCard ? `${plan} · prueba gratis SIN tarjeta hasta el ${fechaAR(a.trialEndsAt)}`
+    : `${plan} · cargó la tarjeta pero NO pagó todavía · primer cobro el ${fechaAR(a.trialEndsAt)}`;
+  await adminNotify({ title: `${cardAdded ? "Dejó la tarjeta" : a.trialNoCard ? "Empezó la prueba sin tarjeta" : "Empezó la prueba gratis"}: ${a.email || event.params.uid}`, body, tag: `admin-prueba-${event.params.uid}`, badge: ["Prueba", "info"], url: "https://ventra.store/admin#clientes" })
     .catch((err) => logger.warn("Admin: no se pudo avisar la prueba", err.message));
 });
 
@@ -4255,4 +4299,71 @@ exports.ventraClientError = onRequest({ cors: true, maxInstances: 3, memory: "25
     logger.warn("Errores de cajas: no se pudo guardar", err.message);
   }
   res.status(204).end();
+});
+
+// ─── Prueba gratis sin tarjeta (trial-no-card.js) ───
+// /empezar la llama después del toque de Google. Devuelve qué hacer: "start" (empezó la prueba),
+// "open" (ya tiene Ventra andando) o "pay" (ya usó la prueba: tiene que suscribirse).
+exports.startVentraTrial = onRequest({ cors: VENTRA_ORIGINS, maxInstances: 10, secrets: [VENTRA_RESEND_KEY] }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  const user = await verifyUser(req);
+  if (!user || !user.email) return res.status(401).json({ error: "Entrá con tu cuenta de Google para empezar" });
+  const { plan, rubro, utm, meta, ref: refCode } = req.body || {};
+  const planInfo = VENTRA_PLANS[plan];
+  if (!planInfo || !require("./trial-no-card").NO_CARD_PLANS.has(plan)) return res.status(400).json({ error: "Plan inválido" });
+  try {
+    const extra = {
+      ...(SIGNUP_RUBROS.has(rubro) ? { signupRubro: rubro } : {}),
+      ...(cleanUtm(utm) ? { signupUtm: cleanUtm(utm) } : {}),
+      ...(metaCapi.cleanSignupMeta(meta, req) ? { signupMeta: metaCapi.cleanSignupMeta(meta, req) } : {}),
+    };
+    const r = await require("./trial-no-card").startNoCardTrial({
+      db, admin,
+      attachReferral: refCode ? (acc) => referrals.attachReferral(db, { rawCode: refCode, invitedUid: user.uid, invitedAcc: acc, invitedEmails: [user.email], rubro: SIGNUP_RUBROS.has(rubro) ? rubro : null }) : null,
+    }, { uid: user.uid, email: user.email, plan, planName: planInfo.name, extra });
+    if (r.action === "start") {
+      logger.info(`Ventra: ${user.uid} empezó la prueba sin tarjeta (${plan}, ${r.days} días)`);
+      // Mail de bienvenida: el disparador de cambios no corre cuando la cuenta es nueva (sendOnce no repite)
+      await accountEmails.onAccountUpdate(db, mailDeps(), { uid: user.uid, before: r.before || {}, after: r.after }).catch((err) => logger.warn("Prueba sin tarjeta: mail", err.message));
+    }
+    res.status(200).json({ action: r.action, trialEndsAt: r.trialEndsAt ? r.trialEndsAt.toISOString() : null, days: r.days || null, openUrl: "https://web.ventra.store" });
+  } catch (err) {
+    logger.error("Ventra: no se pudo empezar la prueba sin tarjeta", err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : "No pudimos empezar tu prueba. Probá de nuevo o escribinos por WhatsApp." });
+  }
+});
+
+// Pruebas sin tarjeta, una vez por noche: borra los datos de las que terminaron hace 60 días sin
+// pagar (trial-purge.js; una semana antes les llega el aviso por mail) y manda UN resumen al admin
+// con las pruebas del día, en vez de un aviso por cada una.
+exports.ventraTrialDaily = onSchedule({ schedule: "0 21 * * *", timeZone: notify.TZ, secrets: [VENTRA_RESEND_KEY, NEON_DATABASE_URL], timeoutSeconds: 540, memory: "512MiB" }, async () => {
+  const now = Date.now(), since = admin.firestore.Timestamp.fromMillis(now - 24 * 3600e3);
+  const sql = cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim());
+  const purge = await require("./trial-purge").run({ db, admin, bucket: admin.storage().bucket(), sql, logger }, { nowMs: now, adminEmails: ADMIN_EMAILS })
+    .catch((err) => { logger.error("Pruebas: falló el borrado", err); return { purged: [], failed: 1 }; });
+  const notAdmin = (d) => !ADMIN_EMAILS.includes(String(d.get("email") || "").toLowerCase());
+  const [started, carded, open] = await Promise.all([
+    db.collection("ventra_accounts").where("trialNoCardAt", ">=", since).get(),
+    db.collection("ventra_accounts").where("trialCardAddedAt", ">=", since).get(),
+    db.collection("ventra_accounts").where("trialNoCard", "==", true).get(),
+  ]);
+  const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
+  const news = started.docs.filter(notAdmin), cards = carded.docs.filter(notAdmin);
+  const ended = open.docs.filter(notAdmin).filter((d) => { const e = ms(d.get("trialEndsAt")); return e > now - 24 * 3600e3 && e <= now; });
+  const running = open.docs.filter(notAdmin).filter((d) => ms(d.get("trialEndsAt")) > now).length;
+  const summary = { started: news.length, cardAdded: cards.length, ended: ended.length, running, purged: purge.purged.length, failed: purge.failed || 0, at: admin.firestore.Timestamp.now() };
+  await db.collection("ventra_config").doc("trialDaily").set(summary).catch(() => {});
+  if (!news.length && !cards.length && !ended.length && !purge.purged.length && !purge.failed) return;
+  const rubros = {};
+  news.forEach((d) => { const r = String(d.get("signupRubro") || "sin rubro").toLowerCase(); rubros[r] = (rubros[r] || 0) + 1; });
+  const lines = [
+    news.length && `${news.length} prueba(s) nueva(s)${Object.keys(rubros).length ? ` (${Object.entries(rubros).map(([r, n]) => `${r} ${n}`).join(", ")})` : ""}`,
+    cards.length && `${cards.length} dejaron la tarjeta`,
+    ended.length && `${ended.length} terminaron sin tarjeta`,
+    purge.purged.length && `${purge.purged.length} borrada(s) por 60 días sin pagar`,
+    purge.failed && `${purge.failed} no se pudieron borrar (ver registros)`,
+    `${running} en prueba ahora`,
+  ].filter(Boolean);
+  await adminNotify({ title: `Pruebas de hoy: ${news.length} nueva(s), ${cards.length} con tarjeta`, body: lines.join(" · "), tag: "admin-pruebas-dia", badge: ["Pruebas", "info"], url: "https://ventra.store/admin#clientes" })
+    .catch((err) => logger.warn("Admin: no se pudo mandar el resumen de pruebas", err.message));
 });

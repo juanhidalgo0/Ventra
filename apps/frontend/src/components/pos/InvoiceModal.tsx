@@ -154,6 +154,9 @@ export default function InvoiceModal({ saleId, saleNumber, total, cliente, saleA
                 <p className="text-[11.5px] text-slate-500">
                   Vence el {resultado.caeExpiresAt ? new Date(resultado.caeExpiresAt).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : '—'}
                 </p>
+                {resultado.environment === 'PRACTICA' && (
+                  <p className="mt-2 inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Práctica: simulada, sin validez</p>
+                )}
                 {resultado.environment === 'HOMOLOGACION' && (
                   <p className="mt-2 inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Comprobante de prueba</p>
                 )}

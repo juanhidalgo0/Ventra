@@ -2,16 +2,16 @@
 <html lang="es-AR" data-page="empezar">
 <head>
 <meta charset="utf-8">
-<script>document.documentElement.classList.add("js")</script>
+<script>document.documentElement.classList.add("js");if(/[?&]sinplan=1/.test(location.search)){try{localStorage.removeItem('ventra_cliente')}catch(e){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Empezar con Ventra: elegí tu plan en 2 minutos</title>
-<meta name="description" content="Elegí tu plan, entrá con Google y probá Ventra 7 días gratis. En 2 minutos lo estás usando en tu negocio. Sin permanencia: te das de baja cuando quieras.">
+<meta name="description" content="Entrá con Google y probá Ventra 7 días gratis, sin tarjeta. En un minuto lo estás usando en tu negocio. Sin permanencia.">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#08362A">
 <link rel="canonical" href="https://ventra.store/empezar">
 <meta property="og:site_name" content="Ventra">
 <meta property="og:title" content="Empezá con Ventra en 2 minutos">
-<meta property="og:description" content="Elegí tu plan, entrá con Google y probá Ventra 7 días gratis. Sin permanencia.">
+<meta property="og:description" content="Entrá con Google y probá Ventra 7 días gratis, sin tarjeta. Sin permanencia.">
 <meta property="og:image" content="https://ventra.store/og/home.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -41,7 +41,7 @@
 </script>
 <link rel="stylesheet" href="/landing.css?v=5">
 <link rel="stylesheet" href="/comercios.css?v=4">
-<link rel="stylesheet" href="/estilo.css?v=8">
+<link rel="stylesheet" href="/estilo.css?v=9">
 <style>
   /* El pie queda pegado abajo aunque el paso sea corto */
   body{ background:var(--paper); min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; }
@@ -56,7 +56,7 @@
   .wrap{ max-width:620px; margin:0 auto; padding:28px 16px 120px; }
 
   /* Pasos arriba */
-  .prog{ list-style:none; margin:0 0 30px; padding:0; display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; counter-reset:p; }
+  .prog{ list-style:none; margin:0 0 30px; padding:0; display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; counter-reset:p; }
   .prog li{ counter-increment:p; font-size:12.5px; font-weight:600; color:var(--ink-3); }
   .prog li::before{ content:''; display:block; height:5px; border-radius:99px; background:var(--line); margin-bottom:8px; transition:background-color .3s; }
   .prog li.done::before, .prog li.on::before{ background:var(--pine); }
@@ -152,6 +152,20 @@
   .next li b{ color:var(--ink); }
 
   .cta{ margin-top:6px; }
+  /* Paso 3: el plan elegido arriba del botón de Google */
+  .chosen{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:16px; margin-bottom:18px; border-bottom:1px solid var(--line); }
+  .chosen b{ font-size:17px; display:block; }
+  .chosen small{ display:block; color:var(--ink-2); font-size:13.5px; }
+  .chosen .free{ font-weight:800; font-size:20px; letter-spacing:-.03em; white-space:nowrap; text-align:right; }
+  .chosen .free small{ font-weight:600; font-size:12.5px; letter-spacing:0; }
+  .chosen .chg{ font-size:13.5px; color:var(--pine); font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+  .gbtn.go{ background:var(--pine); color:#fff; border-color:var(--pine); font-size:17px; }
+  .gbtn.go svg{ background:#fff; border-radius:50%; padding:5px; width:30px; height:30px; box-sizing:border-box; }
+  .gbtn.go:hover{ border-color:var(--pine); }
+  .opening{ text-align:center; padding:30px 10px; font-weight:650; color:var(--ink-2); }
+  .opening .spin{ width:34px; height:34px; margin:0 auto 14px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--pine); animation:spin 0.8s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  body.paying .prog{ display:none; }
   footer{ padding-bottom:28px; }
 </style>
 <script src="/medicion.js?v=3"></script>
@@ -174,9 +188,8 @@
   <p class="invited" id="invited" hidden></p>
   <ol class="prog" id="prog" aria-label="Pasos">
     <li data-p="1"><span>Negocio</span></li>
-    <li data-p="2"><span>Plan</span></li>
-    <li data-p="3"><span>Cuenta</span></li>
-    <li data-p="4"><span>Pago</span></li>
+    <li data-p="3"><span>Entrar con Google</span></li>
+    <li data-p="5"><span>¡A vender!</span></li>
   </ol>
 
   <!-- Ventri acompaña los pasos (ventri.js); lo que dice cambia en go() -->
@@ -185,7 +198,7 @@
   <!-- 1. Negocio -->
   <section class="pane" data-step="1" aria-labelledby="t1">
     <h1 id="t1">¿Qué negocio tenés?</h1>
-    <p class="sub">Así te mostramos el plan justo para vos. En 2 minutos estás adentro.</p>
+    <p class="sub">Así te armamos el plan justo. En un minuto estás adentro, <b>sin tarjeta</b>.</p>
     <div class="opts">
       <button type="button" class="opt" data-need="local">
         <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg></span>
@@ -203,7 +216,7 @@
         <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </button>
     </div>
-    <p class="alt">¿Querés mirarlo antes? <a href="https://app.ventra.store" target="_blank" rel="noopener">Probá la demo gratis</a>, sin registrarte.</p>
+    <p class="alt">¿Querés mirarlo antes? <a href="https://ventra.store/demo/" target="_blank" rel="noopener">Probá la demo gratis</a>, sin registrarte.</p>
   </section>
 
   <!-- 2. Plan -->
@@ -224,30 +237,38 @@
 
   <!-- 3. Cuenta -->
   <section class="pane" data-step="3" aria-labelledby="t3">
-    <button type="button" class="back" data-go="2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Volver al plan</button>
-    <h1 id="t3">Creá tu cuenta</h1>
-    <p class="sub">Tu cuenta de Ventra es tu cuenta de Google. Un toque y listo.</p>
-    <div class="box" id="authOut">
-      <button type="button" class="gbtn" id="gBtn" data-google-login>
-        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C34.9 5.1 29.7 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.4-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l6-6C34.9 5.1 29.7 3 24 3 16.3 3 9.7 7.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 45c5.6 0 10.7-2.1 14.5-5.6l-6.7-5.6C29.7 35.5 27 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.6 5.1C9.6 40.6 16.2 45 24 45z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.3 5.8l6.7 5.6C41.1 36.5 45 30.8 45 24c0-1.4-.1-2.7-.4-3.5z"/></svg>
-        Continuar con Google
-      </button>
-      <ul class="why">
-        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>No tenés que inventar ni recordar otra contraseña.</li>
-        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Con la misma cuenta entrás desde la PC, el navegador y el celular.</li>
-      </ul>
-      <p class="err" id="gErr"></p>
+    <button type="button" class="back" data-go="1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Cambiar tipo de negocio</button>
+    <h1 id="t3">Empezá gratis</h1>
+    <p class="sub" id="t3sub">Entrás con tu cuenta de Google y ya estás usando tu Ventra. <b>7 días gratis, sin tarjeta.</b></p>
+    <div class="box" id="startBox">
+    <div class="chosen" id="chosen">
+      <span><b id="chName">—</b><small id="chFor"></small><button type="button" class="chg" id="chChange">Cambiar de plan</button></span>
+      <span class="free"><span id="chDays">7 días gratis</span><small id="chThen"></small></span>
     </div>
-    <div class="box" id="authIn" hidden>
+    <div id="authOut">
+      <button type="button" class="gbtn go" id="gBtn" data-google-login>
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C34.9 5.1 29.7 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.4-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l6-6C34.9 5.1 29.7 3 24 3 16.3 3 9.7 7.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 45c5.6 0 10.7-2.1 14.5-5.6l-6.7-5.6C29.7 35.5 27 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.6 5.1C9.6 40.6 16.2 45 24 45z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.3 5.8l6.7 5.6C41.1 36.5 45 30.8 45 24c0-1.4-.1-2.7-.4-3.5z"/></svg>
+        <span id="gLabel">Empezá gratis con Google</span>
+      </button>
+      <ul class="why" id="whyList">
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span><b>Sin tarjeta.</b> No pagás nada para probar.</span></li>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Sin otra contraseña: entrás desde la PC, el navegador y el celular.</span></li>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>¿Te da fiaca cargar los productos? Te los cargamos gratis.</span></li>
+      </ul>
+    </div>
+    <div id="authIn" hidden>
       <div class="who" id="who"></div>
-      <button type="button" class="btn btn-block" id="asMe">Seguir con esta cuenta</button>
+      <button type="button" class="btn btn-block" id="asMe">Entrar a mi Ventra</button>
       <button type="button" class="link" id="otherAcc">Usar otra cuenta de Google</button>
+    </div>
+    <div class="opening" id="opening" hidden><div class="spin" aria-hidden="true"></div><span id="openingText">Preparando tu Ventra…</span></div>
+    <p class="err" id="gErr" role="alert"></p>
     </div>
   </section>
 
   <!-- 4. Pago -->
   <section class="pane" data-step="4" aria-labelledby="t4">
-    <button type="button" class="back" data-go="2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Cambiar de plan</button>
+    <button type="button" class="back" data-go="2" id="payBack"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Cambiar de plan</button>
     <h1 id="t4">Último paso: tu prueba gratis</h1>
     <p class="sub" id="paySub">Cargás la tarjeta en Mercado Pago y usás Ventra 7 días gratis: hoy no se cobra nada. Si te sirve, sigue solo mes a mes; si no, te das de baja desde Mi cuenta y no pagás nada.</p>
     <div class="trust"><span class="faces" aria-hidden="true"><img src="/paulos-logo.jpg" alt="" width="30" height="30"><img src="/magdalena-logo.jpg" alt="" width="30" height="30"><img class="logo-dark" src="/escabiados-logo.webp" alt="" width="30" height="30"><img src="/danys-logo.jpg" alt="" width="30" height="30"><img src="/hamburguesas-lp-logo.jpg" alt="" width="30" height="30"></span><span>Ya lo usan <b>Paulos, Escabiados, Dany's, Hamburguesas La Plata, Distribuidora Magdalena</b> y muchos más</span></div>
@@ -293,7 +314,7 @@
   </div>
 </footer>
 
-<script src="/ventra-cuenta.js?v=12"></script>
+<script src="/ventra-cuenta.js?v=14"></script>
 <script src="/en-la-app.js?v=1"></script>
 <script>
 (function(){
@@ -327,8 +348,13 @@
   var st = {};
   try { st = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch(e){}
   // Lo que viene en el link manda sobre lo guardado
-  if (PLANS[q.get('plan')]) { st.plan = q.get('plan'); st.need = NEED_OF[st.plan]; st.step = Math.max(st.step || 0, 2); }
-  else if (NEEDS[q.get('need')]) { st.need = q.get('need'); st.plan = NEEDS[st.need].plans[0]; st.step = Math.max(st.step || 0, 2); }
+  // Con el plan o el negocio ya elegidos en la página de antes, directo al botón de Google
+  if (PLANS[q.get('plan')]) { st.plan = q.get('plan'); st.need = NEED_OF[st.plan]; st.step = Math.max(st.step || 0, 3); }
+  else if (NEEDS[q.get('need')]) { st.need = q.get('need'); st.plan = NEEDS[st.need].plans[0]; st.step = Math.max(st.step || 0, 3); }
+  // ?tarjeta=1 (desde la app o los mails de la prueba sin tarjeta): dejar la tarjeta, no empezar otra prueba
+  if (q.get('tarjeta')) { st.mode = 'pay'; st.step = Math.max(st.step || 0, 3); }
+  // El pago solo se muestra para dejar la tarjeta o si ya usó la prueba (lo decide begin())
+  if (st.step === 4 && st.mode !== 'pay') st.step = 3;
   if (/^[a-z]{2,20}$/.test(q.get('rubro') || '')) st.rubro = q.get('rubro');
   if (/^[a-z-]{2,30}$/.test(q.get('desde') || '')) st.from = q.get('desde');
   // Invitado por otro comercio: el código se recuerda 30 días (por si vuelve otro día a terminar)
@@ -345,21 +371,24 @@
   function track(e){ try { window.ventraTrack && window.ventraTrack(e); } catch(err){} }
 
   function go(n, opts){
-    if (n >= 2 && !st.need) n = 1;
-    if (n >= 3 && !PLANS[st.plan]) n = 2;
+    var paying = st.mode === 'pay';
+    if (n >= 2 && !st.need && !paying) n = 1;
+    if (n >= 3 && !PLANS[st.plan] && !paying) n = 2;
     if (n === 4 && !user) n = 3;
     st.step = n; save();
+    document.body.classList.toggle('paying', paying || n === 4);
     document.querySelectorAll('.pane').forEach(function(p){ p.classList.toggle('on', +p.getAttribute('data-step') === n); });
-    document.querySelectorAll('#prog li').forEach(function(li){ var p = +li.getAttribute('data-p'); li.classList.toggle('done', p < n); li.classList.toggle('on', p === n); });
+    var at = n === 2 ? 1 : n;
+    document.querySelectorAll('#prog li').forEach(function(li){ var p = +li.getAttribute('data-p'); li.classList.toggle('done', p < at); li.classList.toggle('on', p === at); });
     if (n === 2) renderPlans();
-    if (n === 3) renderAuth();
+    if (n === 3) { renderAuth(); renderChosen(); }
     if (n === 4) renderPay();
     renderNext(n);
     // Ventri acompaña cada paso (ventri.js) y festeja en el último
     var VT = { 1: ['picara', '¡Hola! Soy **Ventri**. Contame qué negocio tenés y te muestro el plan justo.'],
-      2: ['guino', 'Este es el plan que te recomiendo. **Sin permanencia**: lo das de baja cuando quieras.'],
-      3: ['picara', 'Entrá con tu cuenta de Google, **es un toque**.'],
-      4: ['guino', '¡Último paso! **Te espero adentro** para arrancar.'] };
+      2: ['guino', 'Elegí el que va con vos. **Sin tarjeta y sin permanencia.**'],
+      3: ['picara', paying ? 'Entrá con la **misma cuenta** de tu Ventra.' : 'Entrá con Google y **listo**: sin tarjeta, estás adentro.'],
+      4: ['guino', paying ? 'Dejá la tarjeta y **seguís sin cortes**.' : '¡Último paso! **Te espero adentro** para arrancar.'] };
     var vtEl = document.getElementById('vtPaso');
     if (window.ventri && vtEl && VT[n]) { window.ventri.decir(vtEl, VT[n][1], VT[n][0]); if (n === 4) window.ventri.gesto(vtEl, 'festejo'); }
     if (!(opts && opts.silent)) { window.scrollTo({ top:0, behavior:'smooth' }); var h = document.querySelector('.pane.on h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll:true }); } }
@@ -383,19 +412,35 @@
     updatePlanBtn();
   }
   function updatePlanBtn(){ $('planNext').textContent = 'Seguir con ' + PLANS[st.plan].name; }
+  // Paso 3: el plan elegido (gratis 7 días, después el precio) y el botón de Google
+  function renderChosen(){
+    var paying = st.mode === 'pay', p = PLANS[st.plan];
+    $('chosen').hidden = paying || !p; $('whyList').hidden = paying;
+    document.querySelector('[data-step="3"] .back').hidden = paying;
+    $('t3').textContent = paying ? 'Dejá tu tarjeta' : 'Empezá gratis';
+    $('t3sub').innerHTML = paying ? 'Entrá con la misma cuenta de Google con la que usás Ventra.' : 'Entrás con tu cuenta de Google y ya estás usando tu Ventra. <b>' + trialDays + ' días gratis, sin tarjeta.</b>';
+    $('gLabel').textContent = paying ? 'Continuar con Google' : 'Empezá gratis con Google';
+    $('asMe').textContent = paying ? 'Seguir con esta cuenta' : 'Entrar a mi Ventra';
+    if (!p) return;
+    $('chName').textContent = p.name; $('chFor').textContent = p.for;
+    $('chDays').textContent = trialDays + ' días gratis';
+    $('chThen').textContent = 'después ' + money(p.amount) + ' / mes';
+  }
+  $('chChange').addEventListener('click', function(){ go(NEEDS[st.need] && NEEDS[st.need].plans.length > 1 ? 2 : 1); });
   $('plist').addEventListener('change', function(e){ if (e.target.name === 'plan') { st.plan = e.target.value; save(); updatePlanBtn(); } });
   $('planAlt').addEventListener('click', function(e){ var a = e.target.closest('[data-need-link]'); if (!a) return; e.preventDefault(); st.need = a.getAttribute('data-need-link'); st.plan = NEEDS[st.need].plans[0]; go(2); });
-  $('planNext').addEventListener('click', function(){ track('signup_plan'); go(user ? 4 : 3); });
+  $('planNext').addEventListener('click', function(){ track('signup_plan'); go(3); });
 
   document.querySelectorAll('.opt').forEach(function(b){
     b.addEventListener('click', function(){
       st.need = b.getAttribute('data-need'); st.plan = NEEDS[st.need].plans[0];
-      track('signup_negocio'); go(2);
+      track('signup_negocio'); go(3);
     });
   });
   document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click', function(){ go(+b.getAttribute('data-go')); }); });
 
   function renderAuth(){
+    $('opening').hidden = true;
     $('authOut').hidden = !!user; $('authIn').hidden = !user;
     if (!user) return;
     var who = $('who'); who.innerHTML = '';
@@ -412,7 +457,7 @@
     window.ventraCuenta.signInGoogle().then(function(u){
       btn.disabled = false;
       if (!u) return; // se fue por redirect: al volver sigue solo
-      user = u; st.awaitingGoogle = false; track('signup_google'); go(4);
+      user = u; st.awaitingGoogle = false; track('signup_google'); afterLogin();
     }).catch(function(err){
       btn.disabled = false; st.awaitingGoogle = false; save();
       if (err && /popup-closed|cancelled-popup/.test(err.code || '')) return;
@@ -420,7 +465,42 @@
       gErr('No se pudo entrar con Google. Probá de nuevo o escribinos por WhatsApp.');
     });
   });
-  $('asMe').addEventListener('click', function(){ go(4); });
+  $('asMe').addEventListener('click', function(){ afterLogin(); });
+
+  // Ya entró con Google: para dejar la tarjeta, al pago; si no, empieza la prueba sin tarjeta
+  function afterLogin(){
+    if (st.mode === 'pay') return loadAccountPlan().then(function(){ go(4); });
+    begin();
+  }
+  // En el modo tarjeta el plan es el de su cuenta
+  function loadAccountPlan(){
+    if (!user || !window.firebase || !firebase.firestore) return Promise.resolve();
+    return firebase.firestore().collection('ventra_accounts').doc(user.uid).get().then(function(doc){
+      var d = doc.exists ? doc.data() : {};
+      if (PLANS[d.plan] && d.plan !== 'prueba') { st.plan = d.plan; st.need = NEED_OF[d.plan]; save(); }
+      else if (!PLANS[st.plan]) { st.mode = null; save(); }
+    }).catch(function(){});
+  }
+  // Prueba gratis sin tarjeta (startVentraTrial): empieza y abre su Ventra en esta misma pestaña
+  function begin(){
+    if (!user || !PLANS[st.plan]) return go(st.need ? 2 : 1);
+    gErr(''); $('authOut').hidden = true; $('authIn').hidden = true; $('opening').hidden = false;
+    $('openingText').textContent = 'Preparando tu Ventra…';
+    window.ventraCuenta.startTrial(user, st.plan, st.rubro, st.ref).then(function(r){
+      var d = r.data || {};
+      if (!r.ok) throw new Error(d.error || 'Error');
+      // Ya usó la prueba (o venció su plan): suscribirse, sin prueba
+      if (d.action === 'pay') { trialOk = false; st.mode = 'pay'; save(); return loadAccountPlan().then(function(){ go(4); }); }
+      if (d.action === 'start') track('signup_trial');
+      $('openingText').textContent = d.action === 'start' ? '¡Listo! Abriendo tu Ventra…' : 'Ya tenés Ventra: abriéndolo…';
+      try { sessionStorage.removeItem(KEY); } catch(e){}
+      return window.ventraCuenta.openVentra(user);
+    }).catch(function(err){
+      console.error('Ventra: no se pudo empezar la prueba', err);
+      renderAuth();
+      gErr(err && err.message && err.message !== 'Error' && !/fetch|network/i.test(err.message) ? err.message : 'No pudimos abrir tu Ventra. Probá de nuevo o escribinos por WhatsApp.');
+    });
+  }
   $('otherAcc').addEventListener('click', function(){ window.ventraCuenta.signOut().then(function(){ user = null; renderAuth(); $('gBtn').click(); }); });
 
   // Prueba gratis de 7 días para cuentas nuevas (la decide createVentraSubscription; acá solo se
@@ -429,10 +509,17 @@
   var trialDays = 7;
   var paidUntilMs = 0; // vencimiento de quien ya paga, para decirle que no pierde días
   var trialDenied = false; // pagó con una cuenta de MP que ya había usado la prueba
+  var noCardEnd = 0; // prueba sin tarjeta: hasta cuándo es gratis (0 si no está en esa prueba)
   function payTexts(){
     var p = PLANS[st.plan];
-    $('t4').textContent = trialOk ? 'Último paso: tu prueba gratis' : 'Último paso: el pago';
-    $('paySub').textContent = trialOk
+    $('t4').textContent = noCardEnd ? 'Dejá tu tarjeta' : trialOk ? 'Último paso: tu prueba gratis' : 'Último paso: el pago';
+    $('payBack').hidden = st.mode === 'pay';
+    var endTxt = noCardEnd ? new Date(noCardEnd).toLocaleDateString('es-AR', { day:'numeric', month:'long' }) : '';
+    $('paySub').textContent = noCardEnd && noCardEnd > Date.now()
+      ? 'Seguís usando Ventra gratis hasta el ' + endTxt + ': hoy no se cobra nada. Ese día empieza tu primer mes, de ' + money(p.amount) + '. Lo das de baja cuando quieras desde Mi cuenta.'
+      : noCardEnd
+      ? 'Tu prueba gratis terminó el ' + endTxt + '. Te suscribís y el mes empieza hoy: tus productos y ventas siguen ahí. Lo das de baja cuando quieras.'
+      : trialOk
       ? 'Cargás la tarjeta en Mercado Pago y usás Ventra ' + trialDays + ' días gratis: hoy no se cobra nada. Si te sirve, sigue solo mes a mes; si no, te das de baja desde Mi cuenta y no pagás nada.'
       : paidUntilMs > Date.now() - 7 * 864e5
       // Ya pagaba (por ejemplo por transferencia): el cobro de hoy se suma desde su vencimiento
@@ -441,7 +528,7 @@
       : trialDenied
       ? 'La cuenta de Mercado Pago con la que pagaste ya había usado la prueba gratis, así que esa suscripción se canceló sin cobrarte nada. Podés suscribirte acá: se cobra cada mes y lo das de baja cuando quieras.'
       : 'Te suscribís con Mercado Pago. Se cobra solo cada mes y lo das de baja cuando quieras.';
-    $('sumPrice').innerHTML = trialOk ? '$0 hoy <small class="then">después ' + money(p.amount) + ' / mes</small>' : money(p.amount) + ' <small>/ mes</small>';
+    $('sumPrice').innerHTML = trialOk || noCardEnd > Date.now() ? '$0 hoy <small class="then">después ' + money(p.amount) + ' / mes</small>' : money(p.amount) + ' <small>/ mes</small>';
     if (CARD) {
       // Tarjeta acá mismo arriba; Mercado Pago queda como la otra forma
       $('paySub').textContent = $('paySub').textContent.replace('Cargás la tarjeta en Mercado Pago', 'Cargás tu tarjeta').replace('Te suscribís con Mercado Pago', 'Te suscribís con tu tarjeta o con Mercado Pago');
@@ -451,7 +538,7 @@
       renderCard();
       return;
     }
-    $('payBtn').textContent = trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Ir a pagar ' + money(p.amount) + ' con Mercado Pago';
+    $('payBtn').textContent = noCardEnd > Date.now() ? 'Dejar la tarjeta en Mercado Pago' : trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Ir a pagar ' + money(p.amount) + ' con Mercado Pago';
     $('paySafe').textContent = trialOk ? 'La tarjeta se carga en la página de Mercado Pago. Te avisamos por mail antes del primer cobro.' : 'El pago se hace en la página de Mercado Pago. Después volvés acá solo.';
   }
 
@@ -466,7 +553,7 @@
     return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = 'https://sdk.mercadopago.com/js/v2'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
   function cardErr(msg){ var e = $('cardErr'); e.textContent = msg || ''; e.classList.toggle('on', !!msg); }
-  function cardLabel(){ return trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Suscribirme por ' + money(PLANS[st.plan].amount) + ' por mes'; }
+  function cardLabel(){ return noCardEnd > Date.now() ? 'Dejar la tarjeta' : trialOk ? 'Empezar mis ' + trialDays + ' días gratis' : 'Suscribirme por ' + money(PLANS[st.plan].amount) + ' por mes'; }
   function renderCard(){
     if (!CARD || !user || !PLANS[st.plan]) return;
     $('cardBox').hidden = false;
@@ -519,6 +606,7 @@
         b.hidden = false;
         if ($('promiseDays')) $('promiseDays').textContent = trialDays + ' días gratis';
         if (PLANS[st.plan] && !$('payBtn').disabled) payTexts();
+        if (st.step === 3) renderChosen();
         track('signup_ref');
       }).catch(function(){});
   }
@@ -530,7 +618,10 @@
     if (!done) return;
     var trialEnd = d.trialEndsAt && d.trialEndsAt.toDate ? d.trialEndsAt.toDate() : null;
     $('t4').textContent = '¡Listo, ya estás adentro!';
-    $('payDoneText').textContent = trialEnd && d.paidUntil && d.paidUntil.toMillis && d.paidUntil.toMillis() === trialEnd.getTime()
+    if (d.trialCardAt || d.trialNoCardAt) { $('payDoneBtn').href = 'https://web.ventra.store'; $('payDoneBtn').textContent = 'Volver a mi Ventra'; }
+    $('payDoneText').textContent = d.trialCardAt && trialEnd
+      ? 'Tu tarjeta quedó cargada. Seguís gratis hasta el ' + trialEnd.toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + ': ese día empieza tu primer mes.'
+      : trialEnd && d.paidUntil && d.paidUntil.toMillis && d.paidUntil.toMillis() === trialEnd.getTime()
       ? 'Mercado Pago confirmó tu tarjeta y empezó tu prueba gratis: usá Ventra completo hasta el ' + trialEnd.toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + '. Hoy no se cobró nada.'
       : 'Mercado Pago confirmó tu suscripción. Ya podés usar Ventra.';
   }
@@ -540,11 +631,12 @@
       var d = doc.exists ? doc.data() : {};
       if (st.paying) showDone(d);
       if (st.plan === 'prueba') return;
-      var was = trialOk, wasUntil = paidUntilMs, wasDenied = trialDenied;
+      var was = trialOk, wasUntil = paidUntilMs, wasDenied = trialDenied, wasNoCard = noCardEnd;
       trialOk = !(d.paidUntil || d.trialUsed || d.trialStartedAt || d.trialDenied);
+      noCardEnd = d.trialNoCard && d.trialEndsAt && d.trialEndsAt.toMillis && !d.trialDenied ? d.trialEndsAt.toMillis() : 0;
       trialDenied = d.status === 'trial_denied';
       paidUntilMs = d.paidUntil && d.paidUntil.toMillis ? d.paidUntil.toMillis() : 0;
-      if ((was !== trialOk || wasUntil !== paidUntilMs || wasDenied !== trialDenied) && !$('payBtn').disabled) payTexts();
+      if ((was !== trialOk || wasUntil !== paidUntilMs || wasDenied !== trialDenied || wasNoCard !== noCardEnd) && !$('payBtn').disabled) payTexts();
     }).catch(function(){});
   }
   function renderPay(){
@@ -589,8 +681,9 @@
   go(st.step || 1, { silent:true });
   window.ventraCuenta.ready().then(function(u){
     user = u;
-    // Volvió del redirect de Google: sigue directo al pago
-    if (u && st.awaitingGoogle) { st.awaitingGoogle = false; track('signup_google'); return go(4, { silent:true }); }
+    // Volvió del redirect de Google: empieza la prueba (o va a dejar la tarjeta)
+    if (u && st.awaitingGoogle) { st.awaitingGoogle = false; track('signup_google'); return afterLogin(); }
+    if (u && st.mode === 'pay' && (st.step || 1) >= 3) return afterLogin();
     if ((st.step || 1) >= 3) go(st.step, { silent:true });
   }).catch(function(){});
 })();

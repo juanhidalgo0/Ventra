@@ -128,6 +128,7 @@
   .pill.READ_ONLY{ background:var(--red-bg); color:var(--red); border-color:var(--red-line); }
   .pill.UNPAID{ background:var(--gray-bg); color:var(--ink-2); border-color:var(--line); }
   .pill.TRIAL{ background:#EAF1FB; color:#2C5F9E; border-color:#C9DBF2; }
+  .pill.TRIED{ background:#F3F0F7; color:#6B5F80; border-color:#E2DCEB; }
   .unpaid-note{ font-size:11px; color:#2C5F9E; font-weight:600; }
   .pill.NOPLAN{ background:#fff; color:var(--ink-3); border:1px dashed var(--line); }
   .avatar img{ width:100%; height:100%; object-fit:cover; border-radius:inherit; }
@@ -828,10 +829,15 @@
       GRACE: { label:'En gracia', color:'#D08A1E' },
       READ_ONLY: { label:'Solo lectura', color:'#B4412B' },
       UNPAID: { label:'Sin pago', color:'#B9B2A6' },
-      TRIAL: { label:'Prueba gratis', color:'#5B8FD0' }
+      TRIAL: { label:'Prueba gratis', color:'#5B8FD0' },
+      TRIED: { label:'Probó, no pagó', color:'#D9D3E3' }
     };
-    // En prueba gratis se muestra aparte: la cuenta anda (ACTIVE) pero todavía no pagó nada
-    function vstate(a){ return a.trial ? 'TRIAL' : a.state; }
+    // En prueba gratis se muestra aparte: la cuenta anda (ACTIVE) pero todavía no pagó nada.
+    // Terminó la prueba y nunca pagó: aparte también, para que no se mezcle con los clientes
+    // (las sin tarjeta se borran a los 60 días, trial-purge.js)
+    function vstate(a){ return a.trial ? 'TRIAL' : a.triedNoPay ? 'TRIED' : a.state; }
+    // "Clientes": los que pagan o pagaron (también los que quedaron en gracia o solo lectura)
+    function isClient(a){ var v = vstate(a); return v === 'ACTIVE' || v === 'GRACE' || v === 'READ_ONLY'; }
     // data: cuentas y cobros (llega enseguida). stats: servicios, uso, costos y registrados (llega después)
     var data = null, stats = null, filter = 'ALL', query = '', openUid = null, auth = null;
 
@@ -894,6 +900,7 @@
     function setBadge(id, n){ var b = $(id); if (!b) return; b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('hidden', !n); }
 
     function daysText(a){
+      if (a.triedNoPay) return { main:'No pagó', sub:'Terminó la prueba el ' + fdate(a.paidUntil) + (a.noCard ? ' · se borra a los 60 días' : '') };
       if (a.state === 'UNPAID') return { main:'No pagó', sub: a.trialUsed ? 'Terminó la prueba sin pagar' : 'Eligió el plan, no cargó la tarjeta' };
       if (a.state === 'ACTIVE' && a.trial) return { main:'Prueba gratis · ' + a.daysLeft + (a.daysLeft === 1 ? ' día' : ' días'), sub:(a.mpStatus === 'cancelled' ? 'Se dio de baja · gratis hasta el ' : 'Primer cobro el ') + fdate(a.paidUntil) };
       if (a.state === 'ACTIVE') return { main: a.daysLeft === 0 ? 'Vence hoy' : a.daysLeft + (a.daysLeft === 1 ? ' día' : ' días'), sub:'Paga hasta el ' + fdate(a.paidUntil) };
@@ -996,7 +1003,7 @@
       if (!data) return;
       var items = [], add = function(level, icon, title, sub, href){ items.push('<a class="todo-item ' + level + '" href="' + href + '"><span class="ti">' + icon + '</span><span class="tt">' + title + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="go">›</span></a>'); };
       if (todoExtra.support) add('warn', '💬', todoExtra.support + (todoExtra.support === 1 ? ' persona espera' : ' personas esperan') + ' una respuesta por WhatsApp', 'Pidieron hablar con una persona', '#soporte');
-      var grace = data.accounts.filter(function(a){ return a.state === 'GRACE'; }), ro = data.accounts.filter(function(a){ return a.state === 'READ_ONLY' && a.daysLeft > -15; });
+      var grace = data.accounts.filter(function(a){ return a.state === 'GRACE'; }), ro = data.accounts.filter(function(a){ return a.state === 'READ_ONLY' && !a.triedNoPay && a.daysLeft > -15; });
       if (grace.length) add('warn', '⏳', grace.length + (grace.length === 1 ? ' cliente en período de gracia' : ' clientes en período de gracia'), grace.slice(0, 3).map(function(a){ return esc(a.email); }).join(' · ') + (grace.length > 3 ? '…' : ''), '#clientes');
       if (ro.length) add('bad', '🔒', ro.length + (ro.length === 1 ? ' cliente quedó en solo lectura' : ' clientes quedaron en solo lectura'), 'En las últimas dos semanas', '#clientes');
       if (todoExtra.mailErr) add('bad', '✉', todoExtra.mailErr + (todoExtra.mailErr === 1 ? ' mail no salió' : ' mails no salieron') + ' en los últimos 30 días', 'Mirá el error en Mails', '#mails');
@@ -1291,16 +1298,17 @@
     }
 
     function counts(){
-      var c = { ALL: data.accounts.length + registered().length, ACTIVE:0, TRIAL:0, GRACE:0, READ_ONLY:0, UNPAID:0, NOPLAN: registered().length, RISK:0 };
-      data.accounts.forEach(function(a){ c[vstate(a)]++; if (a.ins && a.ins.health.level === 'risk') c.RISK++; }); return c;
+      var c = { ALL:0, ACTIVE:0, TRIAL:0, GRACE:0, READ_ONLY:0, TRIED:0, UNPAID:0, NOPLAN: registered().length, RISK:0 };
+      data.accounts.forEach(function(a){ c[vstate(a)]++; if (isClient(a)) c.ALL++; if (a.ins && a.ins.health.level === 'risk') c.RISK++; }); return c;
     }
 
     function renderChips(){
       var c = counts();
-      var items = [['ALL','Todos'],['ACTIVE','Activas (pagan)'],['TRIAL','En prueba'],['GRACE','En gracia'],['READ_ONLY','Solo lectura'],['UNPAID','Sin pago'],['RISK','En riesgo'],['NOPLAN','Registrados sin plan']];
+      var items = [['ALL','Clientes'],['ACTIVE','Activas (pagan)'],['TRIAL','En prueba'],['GRACE','En gracia'],['READ_ONLY','Solo lectura'],['TRIED','Probó y no pagó'],['UNPAID','Sin pago'],['RISK','En riesgo'],['NOPLAN','Registrados sin plan']];
       if (!stats) items = items.filter(function(it){ return it[0] !== 'RISK'; });
       $('chips').innerHTML = items.map(function(it){
-        return '<button class="chip' + (filter === it[0] ? ' on' : '') + '" data-f="' + it[0] + '">' + it[1] + ' <span class="c">' + c[it[0]] + '</span></button>';
+        var tip = it[0] === 'TRIED' && data.metrics && data.metrics.purged ? ' title="Además, ' + data.metrics.purged + ' ya borradas por 60 días sin pagar"' : '';
+        return '<button class="chip' + (filter === it[0] ? ' on' : '') + '" data-f="' + it[0] + '"' + tip + '>' + it[1] + ' <span class="c">' + c[it[0]] + '</span></button>';
       }).join('');
     }
 
@@ -1313,11 +1321,13 @@
       var q = query.trim().toLowerCase();
       var rows = filter === 'NOPLAN' ? [] : data.accounts.filter(function(a){
         if (filter === 'RISK') { if (!(a.ins && a.ins.health.level === 'risk')) return false; }
-        else if (filter !== 'ALL' && vstate(a) !== filter) return false;
+        // Buscando un correo en "Clientes" se busca en todas (también pruebas y sin pago)
+        else if (filter === 'ALL') { if (!q && !isClient(a)) return false; }
+        else if (vstate(a) !== filter) return false;
         var st = a.store ? (a.store.name || '') + ' ' + (a.store.subdomain || '') : '';
         return !q || String(a.email).toLowerCase().indexOf(q) >= 0 || String(a.planName).toLowerCase().indexOf(q) >= 0 || st.toLowerCase().indexOf(q) >= 0;
       });
-      var regs = (filter === 'ALL' || filter === 'NOPLAN') ? registered().filter(function(u){
+      var regs = (filter === 'NOPLAN' || (filter === 'ALL' && q)) ? registered().filter(function(u){
         return !q || (u.email + ' ' + (u.name || '')).toLowerCase().indexOf(q) >= 0;
       }) : [];
       if (!rows.length && !regs.length){
@@ -2338,7 +2348,8 @@
         mk('maxikiosco.sol@hotmail.com', 'caja', 9, 'ACTIVE', 9, 6, 1),
         mk('tienda.rosario@gmail.com', 'tienda', 27, 'ACTIVE', 27, 2, 1),
         mk('peluqueria.sofi@gmail.com', 'agenda_pro', 18, 'ACTIVE', 18, 3, 0),
-        Object.assign(mk('minimercado.prueba@gmail.com', 'full', 6, 'ACTIVE', 6, 0, 1), { trial:true, trialUsed:true })
+        Object.assign(mk('minimercado.prueba@gmail.com', 'full', 6, 'ACTIVE', 6, 0, 1), { trial:true, trialUsed:true }),
+        Object.assign(mk('verduleria.probo@gmail.com', 'full', -9, 'READ_ONLY', -9, 0, 0), { triedNoPay:true, trialUsed:true, noCard:true })
       ];
       // Costos automáticos de la noche (Neon y Firebase en dólares, con el dólar tarjeta) y fijos recurrentes.
       // ?demo&sincostos: la carga corrió pero falta la exportación a BigQuery, el secreto de Neon y los

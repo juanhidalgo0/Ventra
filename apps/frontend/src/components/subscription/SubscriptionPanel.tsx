@@ -13,9 +13,16 @@ export interface SubscriptionStatus {
   daysLeft?: number;
   lastSyncAt?: string | null;
   pending?: { code: string; url: string; expiresAt: string } | null;
+  /** Prueba gratis sin tarjeta: la app muestra los días que quedan y pide la tarjeta */
+  trialNoCard?: boolean;
+  trialEndsAt?: string | null;
 }
 
 export const SUBSCRIPTION_CHANGED = 'ventra-subscription-changed';
+
+/** Dónde se deja la tarjeta durante (o al terminar) la prueba sin tarjeta */
+export const CARD_URL = 'https://ventra.store/empezar?tarjeta=1&utm_source=app&utm_medium=prueba';
+export const LOAD_HELP_URL = `https://wa.me/5492212048533?text=${encodeURIComponent('Hola, estoy probando Ventra y quiero que me ayuden a cargar mis productos')}`;
 
 export function openExternal(url: string) {
   const tauri = (window as any).__TAURI__;

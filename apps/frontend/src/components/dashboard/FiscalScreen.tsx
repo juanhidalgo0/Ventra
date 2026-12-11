@@ -10,6 +10,7 @@ import {
   Eye,
   FileText,
   Loader2,
+  PlayCircle,
   QrCode,
   RefreshCw,
   RotateCcw,
@@ -47,7 +48,7 @@ interface FiscalConfig {
   ivaCondition: 'MONOTRIBUTO' | 'RESPONSABLE_INSCRIPTO';
   defaultIvaRate: number;
   pointOfSale: number;
-  environment: 'HOMOLOGACION' | 'PRODUCCION';
+  environment: 'PRACTICA' | 'HOMOLOGACION' | 'PRODUCCION';
   certSource: 'DELEGATED' | 'OWN';
   autoInvoice: boolean;
   /** ALL = todas las ventas · NO_CASH = solo transferencia, tarjeta y QR */
@@ -198,6 +199,21 @@ export default function FiscalScreen() {
     return () => clearInterval(t);
   }, [summary.PENDING, cargarLista]);
 
+  /** Modo práctica en un toque: Ventra simula a ARCA, sin CUIT ni certificado */
+  const practicarYa = async () => {
+    setGuardando(true);
+    try {
+      const { data } = await api.patch('/fiscal/config', { environment: 'PRACTICA', enabled: true });
+      setConfig(data);
+      setForm({ ...data, inicioActividades: data.inicioActividades ? String(data.inicioActividades).slice(0, 10) : '' });
+      toast.success('Modo práctica activado: facturá una venta para ver cómo sale');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'No se pudo activar el modo práctica');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   const guardar = async () => {
     setGuardando(true);
     try {
@@ -326,7 +342,10 @@ export default function FiscalScreen() {
   // Qué falta para facturar, en el orden en que se hace
   const datosOk = /^\d{11}$/.test(String(config?.cuit || '')) && !!config?.razonSocial && (config?.environment !== 'PRODUCCION' || (!!config?.domicilio && !!config?.inicioActividades));
   const conexionOk = (modoActual === 'OWN' && !!config?.hasOwnCertificate && config?.certSource === 'OWN') || !!prueba?.ok;
-  const estado = !datosOk
+  const practica = config?.environment === 'PRACTICA';
+  const estado = config?.enabled && practica
+    ? { tone: 'amber', title: 'Facturando en modo práctica', text: 'Ventra simula a ARCA: las facturas salen con un CAE inventado y la marca "PRÁCTICA – sin validez". Nada se manda a ARCA. Cuando quieras facturar de verdad, completá los pasos 1 y 2 y elegí Modo real.' }
+    : !datosOk
     ? { tone: 'slate', title: 'Paso 1 de 3: cargá tus datos fiscales', text: 'Son los que van impresos en cada factura. Los encontrás en tu constancia de inscripción de ARCA.' }
     : !conexionOk && !config?.enabled
       ? { tone: 'slate', title: 'Paso 2 de 3: conectá Ventra con ARCA', text: 'Una sola vez, con tu clave fiscal. Abajo te guiamos paso a paso.' }
@@ -376,7 +395,7 @@ export default function FiscalScreen() {
             {config?.enabled ? 'Activada' : 'Apagada'}
           </span>
           <span className={`text-[12px] font-bold px-3 py-1 rounded-full border ${config?.environment === 'PRODUCCION' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
-            {config?.environment === 'PRODUCCION' ? 'Modo real' : 'Modo prueba'}
+            {config?.environment === 'PRODUCCION' ? 'Modo real' : practica ? 'Modo práctica' : 'Modo prueba'}
           </span>
         </div>
       </div>
@@ -387,6 +406,15 @@ export default function FiscalScreen() {
         <div className="min-w-0">
           <p className="text-[15.5px] font-bold text-slate-900 dark:text-slate-100">{estado.title}</p>
           <p className="text-[13.5px] text-slate-600 dark:text-slate-300 leading-snug">{estado.text}</p>
+          {isAdmin && !config?.enabled && (
+            <button onClick={practicarYa} disabled={guardando}
+              className="mt-2.5 h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-[13.5px] font-bold cursor-pointer inline-flex items-center gap-2">
+              {guardando ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlayCircle className="w-4 h-4" />} Probar ya, sin ARCA
+            </button>
+          )}
+          {isAdmin && !config?.enabled && (
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">Activa el modo práctica: facturás como siempre, sin cargar datos ni certificado. Las facturas no tienen validez.</p>
+          )}
         </div>
       </div>
 
@@ -527,8 +555,12 @@ export default function FiscalScreen() {
       {/* ── Paso 3: activar ── */}
       <section data-tour="fiscal-activar" className={card}>
         {stepHead(3, !!config?.enabled, 'Activá la facturación', 'Elegí el modo, cómo se factura y prendela.')}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {([['HOMOLOGACION', 'Modo prueba', 'Las facturas no tienen validez. Para probar sin riesgo.'], ['PRODUCCION', 'Modo real', 'Las facturas valen ante ARCA.']] as const).map(([k, t, d]) => (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {([
+            ['PRACTICA', 'Modo práctica', 'Sin ARCA ni certificado: Ventra simula la factura. Para ver cómo funciona.'],
+            ['HOMOLOGACION', 'Modo prueba', 'Con tu certificado, en el ARCA de pruebas. Las facturas no tienen validez.'],
+            ['PRODUCCION', 'Modo real', 'Las facturas valen ante ARCA.'],
+          ] as const).map(([k, t, d]) => (
             <button key={k} type="button" onClick={() => setForm({ ...form, environment: k })} className={choice((form.environment || 'HOMOLOGACION') === k)}>
               <span className="block text-[14px] font-bold text-slate-900 dark:text-slate-100">{t}</span>
               <span className="block text-[12.5px] text-slate-500 dark:text-slate-400">{d}</span>
@@ -673,7 +705,7 @@ export default function FiscalScreen() {
                     <td className="px-4 py-2 whitespace-nowrap">
                       <span className={`font-semibold ${d.kind === 'NOTA_CREDITO' ? 'text-red-700 dark:text-red-400' : 'text-slate-800 dark:text-slate-200'}`}>{nombreComprobante(d.type) || (d.kind === 'NOTA_CREDITO' ? 'Nota de crédito' : 'Factura')}</span>
                       {d.number ? <span className="block font-mono text-[11px] text-slate-500">{numeroComprobante(d.pointOfSale, d.number)}</span> : null}
-                      {d.environment !== 'PRODUCCION' && <span className="block text-nota font-bold text-amber-700">Prueba</span>}
+                      {d.environment !== 'PRODUCCION' && <span className="block text-nota font-bold text-amber-700">{d.environment === 'PRACTICA' ? 'Práctica' : 'Prueba'}</span>}
                     </td>
                     <td className="px-4 py-2 font-bold text-slate-700 dark:text-slate-300">#{d.saleNumber ?? '—'}</td>
                     <td className="px-4 py-2 text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={docReceptor(d.receptor)}>{docReceptor(d.receptor)}</td>

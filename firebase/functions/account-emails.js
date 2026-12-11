@@ -25,7 +25,7 @@ const kit = require("./mail-kit");
 const { esc, ms, money, longDate, shortDate, hola } = kit;
 // Clientes que pagan: su WhatsApp va directo a una persona (no al asistente)
 const render = (c) => kit.render({ helpHuman: true, ...c });
-const { GRACE_DAYS } = require("./subscription-rules");
+const { GRACE_DAYS, PURGE_DAYS } = require("./subscription-rules");
 
 const DAY = 24 * 3600 * 1000;
 const COLLECTION = "ventra_signup_emails";
@@ -104,9 +104,13 @@ function paymentEmail(p, a) {
 /** ¿El próximo cobro es el primero, al terminar la prueba gratis? */
 const trialCharge = (a) => !!a.trialEndsAt && ms(a.trialEndsAt) === ms(a.paidUntil);
 
+/** Dónde se deja la tarjeta durante la prueba sin tarjeta (con el plan ya elegido). */
+const TARJETA = (campaign) => `https://ventra.store/empezar?tarjeta=1&${kit.utm("prueba", campaign)}`;
+
 /** Empezó la prueba gratis: primeros pasos y cuándo se cobra. */
 function trialStartEmail(a, amount) {
   const plan = a.planName || "Ventra";
+  if (a.trialNoCard) return trialNoCardStartEmail(a, amount);
   return render({
     subject: `Tu prueba gratis de ${plan} ya empezó`,
     preheader: `Usalo completo hasta el ${longDate(a.trialEndsAt)}. Hoy no te cobramos nada.`,
@@ -120,6 +124,106 @@ function trialStartEmail(a, amount) {
     rows: [["Plan", plan], ["Gratis hasta", shortDate(a.trialEndsAt)], ...(amount ? [["Después", `${money(amount)} por mes`]] : [])],
     cta: isAgenda(a.plan) || a.plan === "tienda" ? ["Entrar a Ventra", APP] : ["Ir a Mi cuenta", CUENTA("prueba")],
     help: "¿Querés que te ayudemos a cargar todo? Escribinos por WhatsApp y lo hacemos juntos.",
+    footer: footerAccount(a),
+  });
+}
+
+/** Prueba sin tarjeta (trial-no-card.js): entró con Google y ya está usando su Ventra. */
+function trialNoCardStartEmail(a, amount) {
+  const plan = a.planName || "Ventra";
+  return render({
+    subject: `Ya estás adentro: ${plan} gratis hasta el ${longDate(a.trialEndsAt)}`,
+    preheader: "Sin tarjeta y sin compromiso. Así arrancás.",
+    badge: ["Prueba gratis", "ok"],
+    title: `${hola(a.name)} Ya podés usar ${plan}`,
+    paras: [
+      `Tenés <b>${esc(plan)}</b> completo, gratis y sin tarjeta, hasta el <b>${esc(longDate(a.trialEndsAt))}</b>. Así arrancás:`,
+      // Full: arranca en el navegador (la PC es opcional, se instala cuando quiera)
+      ...(isAgenda(a.plan) || a.plan === "tienda" ? firstSteps(a.plan) : [
+        `<b>1. Entrá a tu Ventra</b> en <a href="${APP}">web.ventra.store</a> con tu cuenta de Google, desde la compu o el celular. No hay que instalar nada.`,
+        "<b>2. Cargá tus productos.</b> Con el lector de código de barras, desde un Excel, con la foto de la boleta del proveedor, o mandanos la lista por WhatsApp y te los cargamos gratis.",
+        "<b>3. Hacé tu primera venta.</b> Si querés, después instalás la caja en la PC del mostrador para vender aunque se corte internet.",
+      ]),
+      `Si te sirve, unos días antes de que termine te pedimos la tarjeta para seguir${amount ? ` (${esc(money(amount))} por mes)` : ""}. No se cobra nada hasta que termine la prueba, y si no la dejás no pasa nada: Ventra queda en solo lectura con tus datos guardados.`,
+    ],
+    rows: [["Plan", plan], ["Gratis hasta", shortDate(a.trialEndsAt)], ...(amount ? [["Después", `${money(amount)} por mes`]] : [])],
+    cta: ["Entrar a mi Ventra", APP],
+    help: "¿Querés que te carguemos los productos? Mandanos tu Excel o una foto de la lista por WhatsApp y lo hacemos gratis.",
+    footer: footerAccount(a),
+  });
+}
+
+/** Prueba sin tarjeta: faltan pocos días, que deje la tarjeta para seguir. */
+function trialCardAskEmail(a, amount, nowMs = Date.now()) {
+  const plan = a.planName || "Ventra";
+  const days = Math.max(1, Math.ceil((ms(a.trialEndsAt) - nowMs) / DAY));
+  return render({
+    subject: days <= 1 ? `Mañana termina tu prueba de ${plan}` : `Te quedan ${days} días gratis de ${plan}`,
+    preheader: "Dejá la tarjeta y seguís sin cortes. No se cobra hasta que termine la prueba.",
+    badge: ["Prueba gratis", "info"],
+    title: `${hola(a.name)} ¿Seguimos?`,
+    paras: [
+      `Tu prueba gratis de <b>${esc(plan)}</b> termina el <b>${esc(longDate(a.trialEndsAt))}</b>. Para seguir usándolo sin cortes, dejá la tarjeta: <b>no se cobra nada hasta ese día</b>${amount ? ` y después son ${esc(money(amount))} por mes` : ""}.`,
+      "Si no la dejás, Ventra queda en solo lectura: no se pierde nada, tus productos y ventas quedan guardados por si volvés.",
+    ],
+    rows: [["Plan", plan], ["Gratis hasta", shortDate(a.trialEndsAt)], ...(amount ? [["Después", `${money(amount)} por mes`]] : [])],
+    cta: ["Dejar la tarjeta", TARJETA("pedido_tarjeta")],
+    help: "¿Te quedó algo por probar o preferís pagar por transferencia? Escribinos por WhatsApp.",
+    footer: footerAccount(a),
+  });
+}
+
+/** Prueba sin tarjeta terminada: quedó en solo lectura. */
+function trialEndedEmail(a, amount) {
+  const plan = a.planName || "Ventra";
+  return render({
+    subject: `Terminó tu prueba de ${plan}: tus datos siguen ahí`,
+    preheader: "Dejá la tarjeta y seguís donde lo dejaste.",
+    badge: ["Prueba terminada", "info"],
+    title: `${hola(a.name)} Terminó tu prueba gratis`,
+    paras: [
+      `Tu prueba de <b>${esc(plan)}</b> terminó y Ventra quedó en solo lectura. Todo lo que cargaste queda guardado ${PURGE_DAYS} días.`,
+      `Para volver a vender, dejá la tarjeta${amount ? `: son ${esc(money(amount))} por mes` : ""} y el mes empieza hoy. Lo das de baja cuando quieras, desde Mi cuenta.`,
+    ],
+    cta: ["Seguir con Ventra", TARJETA("fin_prueba")],
+    help: "¿Algo no te convenció? Contanos por WhatsApp: lo leemos todo.",
+    footer: footerAccount(a),
+  });
+}
+
+/** Prueba sin tarjeta que terminó hace ~53 días: en una semana se borran sus datos. */
+function purgeWarningEmail(a, amount, purgeMs) {
+  const plan = a.planName || "Ventra";
+  const when = longDate(new Date(purgeMs));
+  return render({
+    subject: `Tus datos de ${plan} se borran el ${when}`,
+    preheader: "Si dejás la tarjeta antes, seguís con todo lo que cargaste.",
+    badge: ["Aviso", "warn"],
+    title: `${hola(a.name)} Tus datos se borran en una semana`,
+    paras: [
+      `Tu prueba de <b>${esc(plan)}</b> terminó hace casi dos meses. Como no seguiste, el <b>${esc(when)}</b> borramos lo que cargaste (productos, ventas y clientes).`,
+      `Si querés conservarlo, dejá la tarjeta antes de ese día${amount ? `: son ${esc(money(amount))} por mes` : ""} y seguís donde lo dejaste.`,
+    ],
+    cta: ["Conservar mis datos", TARJETA("aviso_borrado")],
+    help: "Si no lo vas a usar, no tenés que hacer nada.",
+    footer: footerAccount(a),
+  });
+}
+
+/** Dejó la tarjeta durante la prueba sin tarjeta: cuándo es el primer cobro. */
+function trialCardAddedEmail(a, amount) {
+  const plan = a.planName || "Ventra";
+  return render({
+    subject: `Listo: seguís con ${plan} después de la prueba`,
+    preheader: `El primer cobro es el ${longDate(a.paidUntil)}. Hasta ese día, gratis.`,
+    badge: ["Tarjeta cargada", "ok"],
+    title: `${hola(a.name)} Tu tarjeta quedó cargada`,
+    paras: [
+      `Seguís usando <b>${esc(plan)}</b> gratis hasta el <b>${esc(longDate(a.paidUntil))}</b>. Ese día Mercado Pago cobra ${amount ? `<b>${esc(money(amount))}</b>` : "el plan"} y empieza tu primer mes. Te avisamos antes.`,
+      "Si cambiás de idea, date de baja antes de esa fecha desde Mi cuenta y no se te cobra nada.",
+    ],
+    rows: [["Plan", plan], ["Primer cobro", shortDate(a.paidUntil)], ...(amount ? [["Monto", money(amount)]] : [])],
+    cta: ["Ver mi cuenta", CUENTA("tarjeta_cargada")],
     footer: footerAccount(a),
   });
 }
@@ -383,6 +487,11 @@ async function onAccountUpdate(db, deps, { uid, before, after }) {
     if (!after.email || excluded(deps, after)) return "skip";
     return sendOnce(db, deps, { uid, to: after.email, kind: "cuenta", step: "prueba", key: `prueba_${ms(after.trialEndsAt)}`, build: () => trialStartEmail({ uid, ...after }, amount) });
   }
+  // Prueba sin tarjeta: Mercado Pago confirmó la tarjeta y el primer cobro es al terminar la prueba
+  if (before.trialNoCard && !after.trialNoCard && after.trialCardAt && after.paidUntil) {
+    if (!after.email || excluded(deps, after)) return "skip";
+    return sendOnce(db, deps, { uid, to: after.email, kind: "cuenta", step: "tarjeta_cargada", key: `tarjeta_cargada_${ms(after.paidUntil)}`, build: () => trialCardAddedEmail({ uid, ...after }, amount) });
+  }
   if (before.status !== "cancelled" && after.status === "cancelled" && after.cancelledAt) {
     if (!after.email || excluded(deps, after)) return "skip";
     return sendOnce(db, deps, { uid, to: after.email, kind: "cuenta", step: "baja", key: `baja_${ms(after.cancelledAt) || after.mpPreapprovalId}`, build: () => cancelEmail({ uid, ...after }) });
@@ -409,6 +518,14 @@ function dailySteps(a, state = {}, nowMs = Date.now()) {
   const key = new Date(until - 3 * 3600e3).toISOString().slice(0, 10);
   // Aviso de cobro: suscripción de Mercado Pago andando y el vencimiento entre 2 y 3 días
   const left = until - nowMs;
+  // Prueba sin tarjeta: pedido de tarjeta con 3 días o menos (una vez) y aviso al terminar
+  if (a.trialNoCard) {
+    if (left > 0 && left <= 3 * DAY) out.push({ step: "pedido_tarjeta", key: `pedido_tarjeta_${key}` });
+    if (left <= 0 && left > -3 * DAY) out.push({ step: "fin_prueba", key: `fin_prueba_${key}` });
+    // Una semana antes de borrar los datos (a los PURGE_DAYS de terminar sin pagar)
+    if (left <= -(PURGE_DAYS - 7) * DAY && left > -PURGE_DAYS * DAY) out.push({ step: "aviso_borrado", key: `aviso_borrado_${key}` });
+    return out;
+  }
   if (a.mpPreapprovalId && a.status === "active" && left > 2 * DAY && left <= 3 * DAY) out.push({ step: "aviso_cobro", key: `aviso_${key}` });
   // Volvé: entre 30 y 37 días de solo lectura, sin haber vuelto a pagar
   const ro = nowMs - (until + GRACE_DAYS * DAY);
@@ -441,6 +558,9 @@ async function dailyRun(db, deps) {
       const unsubUrl = s.list ? deps.unsub(a.uid, s.list) : undefined;
       const amount = deps.plans && deps.plans[a.plan] ? deps.plans[a.plan].amount : null;
       const build = s.step === "aviso_cobro" ? () => (amount ? preChargeEmail(a, amount) : null)
+        : s.step === "pedido_tarjeta" ? () => trialCardAskEmail(a, amount, now)
+        : s.step === "fin_prueba" ? () => trialEndedEmail(a, amount)
+        : s.step === "aviso_borrado" ? () => purgeWarningEmail(a, amount, ms(a.paidUntil) + PURGE_DAYS * DAY)
         : s.step === "volve" ? () => winbackEmail(a, { unsubUrl }) : () => nudgeEmail(a, { unsubUrl });
       const r = await sendOnce(db, { ...deps, unsubUrl }, { uid: a.uid, to: a.email, kind: s.step === "aviso_cobro" ? "cobro" : "cuenta", step: s.step, key: s.key, build, list: s.list });
       if (r === "sent") sent++;
@@ -487,6 +607,6 @@ async function monthlyRun(db, deps) {
 }
 
 module.exports = {
-  paymentEmail, preChargeEmail, trialStartEmail, cancelEmail, paymentFailedEmail, winbackEmail, nudgeEmail, deviceEmail, planChangeEmail, summaryEmail, firstSteps,
+  paymentEmail, preChargeEmail, trialStartEmail, trialNoCardStartEmail, trialCardAskEmail, trialEndedEmail, trialCardAddedEmail, purgeWarningEmail, cancelEmail, paymentFailedEmail, winbackEmail, nudgeEmail, deviceEmail, planChangeEmail, summaryEmail, firstSteps,
   sendOnce, onPayment, onPaymentIssue, onDevice, onAccountUpdate, dailySteps, dailyRun, prevMonth, monthlyRun, hasActivity,
 };

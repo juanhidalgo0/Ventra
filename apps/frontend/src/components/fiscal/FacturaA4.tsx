@@ -183,7 +183,10 @@ export function FacturaA4({ doc, client, storeName, storePhone, qr, copy, condic
       <div style={{ marginTop: '14px', borderTop: '1.5px solid #000', paddingTop: '8px', display: 'flex', gap: '12px', alignItems: 'center', breakInside: 'avoid' }}>
         {qr && <img src={qr} alt="QR" style={{ width: '30mm', height: '30mm' }} />}
         <div style={{ flex: 1, fontSize: '9pt', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-          <div style={{ fontWeight: 700 }}>Comprobante autorizado por ARCA</div>
+          <div style={{ fontWeight: 700 }}>{(doc.environment || emisor.environment) === 'PRACTICA' ? 'Comprobante simulado por Ventra (no fue a ARCA)' : 'Comprobante autorizado por ARCA'}</div>
+          {(doc.environment || emisor.environment) === 'PRACTICA' && (
+            <div style={{ fontWeight: 700, border: '1px solid #000', padding: '2px 6px', alignSelf: 'flex-start' }}>PRÁCTICA · SIN VALIDEZ FISCAL</div>
+          )}
           {(doc.environment || emisor.environment) === 'HOMOLOGACION' && (
             <div style={{ fontWeight: 700, border: '1px solid #000', padding: '2px 6px', alignSelf: 'flex-start' }}>COMPROBANTE DE PRUEBA · SIN VALIDEZ FISCAL</div>
           )}

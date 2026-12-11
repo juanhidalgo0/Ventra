@@ -7,6 +7,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { ProductsService } from '../products/products.service';
 import { assertValidPassword } from './password-policy';
 import { LoginThrottle } from './login-throttle';
+import { loginFailureMessage } from './login-hint';
 import { logPasswordChange } from './password-audit';
 import { agendaStaffIdOf } from '../agenda-pros/agenda-pros.store';
 
@@ -26,9 +27,30 @@ export class AuthService {
   async login(username: string, password: string, longSession = false, origin = '') {
     return this.throttle.run(origin || 'local', async () => {
       const normUsername = username.toUpperCase();
-      const user = await this.prisma.user.findUnique({ where: { username: normUsername } });
+      let user = await this.prisma.user.findUnique({ where: { username: normUsername } });
+      // Los que el sync renombró por repetidos ("BRIAN (1a2b3c)") tienen minúsculas en el final
+      if (!user && /\(.+\)$/.test(normUsername)) {
+        const base = normUsername.slice(0, normUsername.lastIndexOf('(')).trimEnd();
+        const like = await this.prisma.user.findMany({ where: { username: { startsWith: `${base} (` } }, take: 20 });
+        user = like.find((u) => u.username.toUpperCase() === normUsername) || null;
+      }
       const passwordValid = !!user && user.isActive && await bcrypt.compare(password, user.passwordHash);
-      if (!user || !passwordValid) throw new UnauthorizedException('Credenciales inválidas');
+      if (!user || !passwordValid) {
+        throw new UnauthorizedException(await loginFailureMessage(normUsername, user, {
+          adminWithPassword: async () => {
+            const admins = await this.prisma.user.findMany({
+              where: { role: 'ADMIN', isActive: true, NOT: { username: normUsername } },
+              select: { username: true, passwordHash: true },
+            });
+            for (const a of admins) if (await bcrypt.compare(String(password || ''), a.passwordHash)) return a.username;
+            return null;
+          },
+          renamedLike: async () => (await this.prisma.user.findMany({
+            where: { username: { startsWith: `${normUsername} (` }, isActive: true },
+            select: { username: true }, take: 3,
+          })).map((u) => u.username),
+        }));
+      }
 
       return this.issueSession(user, longSession && user.role === 'ADMIN', 'LOGIN');
     });

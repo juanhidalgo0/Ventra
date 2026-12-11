@@ -290,7 +290,12 @@ export default function TicketReceipt({ createdSale, storeName, invoice, invoice
           <div style={{ flex: 1, fontSize: pt(9.5), display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <div style={{ fontWeight: 'bold' }}>CAE N°: {fiscal.cae}</div>
             <div>Vto. CAE: {fiscal.caeExpiresAt ? new Date(fiscal.caeExpiresAt).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : '—'}</div>
-            <div style={{ fontSize: pt(8) }}>Comprobante autorizado por ARCA</div>
+            <div style={{ fontSize: pt(8) }}>{(fiscal.environment || emisor?.environment) === 'PRACTICA' ? 'Simulado por Ventra (no fue a ARCA)' : 'Comprobante autorizado por ARCA'}</div>
+            {(fiscal.environment || emisor?.environment) === 'PRACTICA' && (
+              <div style={{ fontWeight: 'bold', border: '1px solid #000', padding: '2px', textAlign: 'center', marginTop: '2px' }}>
+                PRÁCTICA · SIN VALIDEZ FISCAL
+              </div>
+            )}
             {(fiscal.environment || emisor?.environment) === 'HOMOLOGACION' && (
               <div style={{ fontWeight: 'bold', border: '1px solid #000', padding: '2px', textAlign: 'center', marginTop: '2px' }}>
                 COMPROBANTE DE PRUEBA · SIN VALIDEZ FISCAL

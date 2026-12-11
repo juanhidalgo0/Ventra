@@ -4,6 +4,7 @@ import { Smartphone, Laptop, Wifi, ShieldAlert, CheckCircle2, Copy, ExternalLink
 import { copyWithToast } from '../../utils/copyText';
 import QRCode from 'qrcode';
 import api from '../../services/api';
+import StaffDevicesCard from './StaffDevicesCard';
 
 export default function RemoteAccessScreen() {
   const [localIp, setLocalIp] = useState('localhost');
@@ -14,6 +15,7 @@ export default function RemoteAccessScreen() {
   // (sin puerto en la URL), lo dice el servidor.
   const [uiPort, setUiPort] = useState<number>(() => Number(window.location.port) || 3001);
   const [loading, setLoading] = useState(true);
+  const [cloud, setCloud] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -23,6 +25,7 @@ export default function RemoteAccessScreen() {
         const { data } = await api.get('/system/info');
         setLocalIp(data.localIp || 'localhost');
         setTailscaleIp(data.tailscaleIp || null);
+        setCloud(!!data.cloud);
         if (data.uiPort && !window.location.port) setUiPort(Number(data.uiPort));
       } catch (err) {
         console.error('Error fetching system info:', err);
@@ -79,6 +82,29 @@ export default function RemoteAccessScreen() {
   const handleCopyUrl = () => {
     copyWithToast(remoteUrl, '¡Enlace copiado al portapapeles!');
   };
+
+  // Caja web: la IP de la red local es la del servidor en la nube y el QR no abre nada en el celular
+  // (al empleado le quedaba la pantalla en blanco). Ahí se entra con usuario y clave o el QR de un uso.
+  if (cloud) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto space-y-6 w-full h-full overflow-y-auto custom-scrollbar">
+        <div className="flex items-center gap-3">
+          <Smartphone className="w-7 h-7 text-rose-500" />
+          <div>
+            <h2 className="text-xl font-black text-slate-800 uppercase tracking-wider dark:text-slate-100">Celulares de empleados</h2>
+            <p className="text-cuerpo text-slate-600 mt-0.5">Tu caja está en la nube: los empleados entran desde cualquier lugar, con wifi o datos.</p>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-cuerpo text-slate-700 space-y-1">
+          <p className="font-bold text-slate-800">En iPhone, para tenerla como app</p>
+          <p>1. Abrí el link en <b>Safari</b> y entrá con el código del comercio, tu usuario y tu clave.</p>
+          <p>2. Tocá <b>Compartir</b> → <b>Agregar a pantalla de inicio</b>.</p>
+          <p>3. Abrí el ícono nuevo y entrá una vez más con "¿Sos empleado? Entrá con tu usuario y clave" (el iPhone no comparte la sesión de Safari con el ícono).</p>
+        </div>
+        <StaffDevicesCard />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6 w-full h-full overflow-y-auto custom-scrollbar">

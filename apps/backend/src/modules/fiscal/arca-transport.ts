@@ -1,11 +1,11 @@
 import axios from 'axios';
-import { ARCA_ENDPOINTS, ArcaEnvironment } from './arca-endpoints';
+import { ARCA_ENDPOINTS, ArcaEnvironment, FiscalEnvironment } from './arca-endpoints';
 import { arcaHttpsAgent } from './arca-http';
 import { Credentials, WsaaService } from './wsaa.service';
 import { ArcaError, ArcaErrorKind } from './arca-error';
 
 export interface CallOptions {
-  environment: ArcaEnvironment;
+  environment: FiscalEnvironment;
   /** CUIT del comercio que factura (va en Auth.Cuit) */
   cuit: string;
   /** Identifica el comprobante: la pasarela no emite dos veces el mismo */
@@ -13,7 +13,7 @@ export interface CallOptions {
 }
 
 export interface ArcaTransport {
-  readonly kind: 'gateway' | 'direct';
+  readonly kind: 'gateway' | 'direct' | 'practice';
   /**
    * Manda un método de WSFEv1. `body` es el elemento del método con un marcador <Auth/>
    * donde va la autenticación: la completa quien tiene el certificado.
@@ -110,15 +110,17 @@ export class DirectTransport implements ArcaTransport {
 
   async call(method: string, body: string, opts: CallOptions) {
     const emission = method === 'FECAESolicitar';
-    let ticket = await this.wsaa.getAccessTicket(this.titularCuit, opts.environment, this.credentials);
+    if (opts.environment === 'PRACTICA') throw new ArcaError('CONFIG', 'El modo práctica no se manda a ARCA', 'PRACTICE');
+    const environment: ArcaEnvironment = opts.environment;
+    let ticket = await this.wsaa.getAccessTicket(this.titularCuit, environment, this.credentials);
     const send = (t: { token: string; sign: string }) =>
-      this.post(opts.environment, method, body.replace('<Auth/>', `<Auth><Token>${t.token}</Token><Sign>${t.sign}</Sign><Cuit>${opts.cuit}</Cuit></Auth>`), emission);
+      this.post(environment, method, body.replace('<Auth/>', `<Auth><Token>${t.token}</Token><Sign>${t.sign}</Sign><Cuit>${opts.cuit}</Cuit></Auth>`), emission);
 
     let xml = await send(ticket);
     // Comercio que delegó después de pedido el ticket: uno nuevo ya lo incluye
     if (/<Code>\s*600\s*<\/Code>/i.test(xml) && /relaci/i.test(xml)) {
       const renewed = await this.wsaa
-        .getAccessTicket(this.titularCuit, opts.environment, this.credentials, 'wsfe', { renewIfOlderThan: Date.now() - WsaaService.cooldownMs(opts.environment) })
+        .getAccessTicket(this.titularCuit, environment, this.credentials, 'wsfe', { renewIfOlderThan: Date.now() - WsaaService.cooldownMs(environment) })
         .catch(() => ticket);
       if (renewed.token !== ticket.token) {
         ticket = renewed;
@@ -148,6 +150,39 @@ export class DirectTransport implements ArcaTransport {
       if (err instanceof ArcaError) throw err;
       const kind: ArcaErrorKind = emission && !NOT_SENT.has(err?.code) ? 'AMBIGUOUS' : 'TRANSIENT';
       throw new ArcaError(kind, `No se pudo contactar a ARCA: ${err?.message || err}`, err?.code || 'NETWORK');
+    }
+  }
+}
+
+/**
+ * Modo práctica: hace de ARCA sin salir de la caja. Numera seguido por punto de venta y tipo
+ * (según los comprobantes de práctica ya emitidos) y devuelve un CAE inventado. Así el comercio
+ * prueba facturas, notas de crédito y la factura del mes sin CUIT ni certificado.
+ */
+export class PracticeTransport implements ArcaTransport {
+  readonly kind = 'practice' as const;
+
+  constructor(private lastNumber: (pointOfSale: number, cbteTipo: number) => Promise<number>) {}
+
+  async call(method: string, body: string, _opts: CallOptions) {
+    const tag = (t: string) => body.match(new RegExp(`<${t}>([^<]*)</${t}>`))?.[1] ?? '';
+    const ok = (inner: string) => ({ xml: `<${method}Response><${method}Result>${inner}</${method}Result></${method}Response>` });
+    switch (method) {
+      case 'FEDummy':
+        return ok('<AppServer>OK</AppServer><DbServer>OK</DbServer><AuthServer>OK</AuthServer>');
+      case 'FECompUltimoAutorizado':
+        return ok(`<PtoVta>${tag('PtoVta')}</PtoVta><CbteTipo>${tag('CbteTipo')}</CbteTipo><CbteNro>${await this.lastNumber(Number(tag('PtoVta')), Number(tag('CbteTipo')))}</CbteNro>`);
+      case 'FECAESolicitar': {
+        const numero = Number(tag('CbteDesde'));
+        const fecha = tag('CbteFch');
+        // Vence a los 10 días, como los CAE de verdad
+        const vto = new Date(Date.UTC(+fecha.slice(0, 4), +fecha.slice(4, 6) - 1, +fecha.slice(6, 8) + 10)).toISOString().slice(0, 10).replace(/-/g, '');
+        const cae = `99${String(Date.now()).slice(-8)}${String(numero % 10000).padStart(4, '0')}`;
+        return ok(`<FeDetResp><FECAEDetResponse><Resultado>A</Resultado><CAE>${cae}</CAE><CAEFchVto>${vto}</CAEFchVto><CbteDesde>${numero}</CbteDesde><CbteHasta>${numero}</CbteHasta><CbteFch>${fecha}</CbteFch></FECAEDetResponse></FeDetResp>`);
+      }
+      default:
+        // Consultas que en práctica no tienen nada que devolver (mismo código que usa ARCA)
+        return ok('<Errors><Err><Code>602</Code><Msg>Sin resultados (modo práctica)</Msg></Err></Errors>');
     }
   }
 }

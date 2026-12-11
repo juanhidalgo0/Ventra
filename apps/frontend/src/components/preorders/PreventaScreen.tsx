@@ -11,7 +11,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { myWorkRole } from '../../services/workRole';
 import { readRouteDays, saveRouteDays, zonesFor, dayName, WEEK, ROUTE_DAYS_EVENT, type RouteDays } from '../../services/routeDays';
 import { STORE_SETTINGS_EVENT } from '../../services/storeSettings';
-import { useOwnerMobile } from '../../utils/ownerMobile';
+import { useOwnerMobile, useStaffMobile } from '../../utils/ownerMobile';
 import { ScreenHeader, HeaderAction, Chips, ProductThumb } from '../mobile/ui';
 import { useMobileFocus } from '../mobile/MobileShell';
 import { useAutoTour } from '../common/tour/GuidedTour';
@@ -176,7 +176,10 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
     onNew: () => void; onResume: () => void; onDiscard: () => void; onEdit: (o: any) => void; onNewFor: (client: any) => void;
 }) {
   const navigate = useNavigate();
-    const inShell = useOwnerMobile().active;
+    const ownerShell = useOwnerMobile().active;
+    const staffShell = useStaffMobile().active;
+    // El vendedor en el celular ve la misma app que el dueño (encabezado verde, chips), no la pantalla de la PC
+    const inShell = ownerShell || staffShell;
   const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
   setTourScreen({ mobile: inShell });

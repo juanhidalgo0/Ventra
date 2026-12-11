@@ -6,6 +6,7 @@ import api from '../../services/api';
 import { openExternal } from '../../utils/externalLinks';
 import { useAuthStore } from '../../stores/authStore';
 import { wsService } from '../../services/websocket';
+import FirstLink from './FirstLink';
 
 /**
  * "Olvidé la contraseña del administrador" (ver PasswordRecoveryService en el backend):
@@ -23,7 +24,7 @@ function recoveryPageUrl(id: string): string | null {
   return `${abs.origin}${abs.pathname.replace(/\/$/, '')}/auth/recover/page?id=${id}`;
 }
 
-export default function AdminRecovery({ onClose }: { onClose: () => void }) {
+export default function AdminRecovery({ onClose, onLinked }: { onClose: () => void; onLinked?: () => void }) {
   const navigate = useNavigate();
   const [step, setStep] = useState<'start' | 'waiting' | 'choose'>('start');
   const [req, setReq] = useState<{ id: string; hint: string } | null>(null);
@@ -36,6 +37,13 @@ export default function AdminRecovery({ onClose }: { onClose: () => void }) {
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => () => { if (poll.current) clearInterval(poll.current); }, []);
+
+  // PC nueva sin vincular y sin datos: recuperar la clave no sirve (pide la PC vinculada); lo que
+  // sirve es traer los datos del comercio con Google, y con ellos los usuarios de siempre
+  const [canFirstLink, setCanFirstLink] = useState(false);
+  useEffect(() => {
+    api.get('/subscription/first-link', { silent: true } as any).then(({ data }) => setCanFirstLink(!!data.available)).catch(() => {});
+  }, []);
 
   const open = async () => {
     setError('');
@@ -114,7 +122,17 @@ export default function AdminRecovery({ onClose }: { onClose: () => void }) {
           {step === 'choose' ? <KeyRound className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
         </div>
 
-        {step === 'start' && (
+        {step === 'start' && canFirstLink && (
+          <>
+            <h2 className="text-lg font-bold text-slate-900">Esta PC todavía no tiene tus datos</h2>
+            <p className="text-[13.5px] text-slate-600 mt-2 leading-relaxed">
+              Todavía no está vinculada a tu cuenta, por eso no reconoce tu usuario. Traé los datos de tu comercio con la <b>cuenta de Google con la que pagás Ventra</b> y después entrás con tu usuario y contraseña de siempre (los mismos de la web o de tu otra PC).
+            </p>
+            <FirstLink onDone={() => { onLinked?.(); onClose(); }} />
+          </>
+        )}
+
+        {step === 'start' && !canFirstLink && (
           <>
             <h2 className="text-lg font-bold text-slate-900">Recuperar el acceso de administrador</h2>
             <p className="text-[13.5px] text-slate-600 mt-2 leading-relaxed">

@@ -10,6 +10,7 @@ import { getClientId } from '../../utils/clientId';
 import { ScreenHeader, Sheet, PrimaryButton, MoneyInput, money, parseAmount } from './ui';
 import { useCashSession } from './useCashSession';
 import ExpenseSheet from './ExpenseSheet';
+import InstallAppCard from './InstallAppCard';
 
 /**
  * "Más" de un empleado en el celular: solo lo suyo. Su caja (cerrarla al terminar el turno),
@@ -21,7 +22,8 @@ export default function StaffMoreScreen() {
   const { user, logout } = useAuthStore();
   const role = useWorkRole();
   const distrib = useBusinessStore((s) => !!s.features.preorders);
-  const sells = role !== 'CHOFER' && role !== 'VENDEDOR';
+  // El vendedor vende y cobra cuentas con su caja, y la cierra al rendir
+  const sells = role !== 'CHOFER';
   const cash = useCashSession();
   const [expense, setExpense] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -61,6 +63,7 @@ export default function StaffMoreScreen() {
     <div className="flex-1 min-h-0 flex flex-col">
       <ScreenHeader title={user?.fullName || user?.username || 'Mi cuenta'} subtitle={workRoleLabel(role) || 'Empleado'} />
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-10">
+        <InstallAppCard />
         {sells && (
           <section className="rounded-2xl bg-white border border-slate-200 overflow-hidden divide-y divide-slate-100">
             <div className="px-4 py-3 flex items-center gap-3">
@@ -68,7 +71,7 @@ export default function StaffMoreScreen() {
               <span className="flex-1 min-w-0">
                 <span className="block text-[15px] font-semibold text-slate-900">Mi caja</span>
                 <span className="block text-[12.5px] text-slate-500">
-                  {cash.loading ? 'Cargando…' : cash.session ? `Abierta en ${cash.session.terminalName}` : 'Cerrada. Se abre al vender.'}
+                  {cash.loading ? 'Cargando…' : cash.session ? `Abierta en ${cash.session.terminalName}` : (role === 'VENDEDOR' ? 'Cerrada. Se abre al vender o cobrar.' : 'Cerrada. Se abre al vender.')}
                 </span>
               </span>
             </div>
