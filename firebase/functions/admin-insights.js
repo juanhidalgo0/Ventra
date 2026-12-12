@@ -251,7 +251,7 @@ function weekly({ accounts = [], rows = [], authUsers = [], errors = [], mrr = 0
   const since = now - 7 * DAY;
   const inWeek = (iso) => iso && Date.parse(iso) >= since;
   const paid = accounts.reduce((s, a) => s + (a.payments || []).filter((p) => inWeek(p.paidAt)).reduce((t, p) => t + (p.amount || 0), 0), 0);
-  const risk = rows.filter((r) => r.h && r.h.level === "risk" && !r.h.trial && r.a.state !== "READ_ONLY" && r.a.state !== "UNPAID").sort((x, y) => x.h.score - y.h.score);
+  const risk = rows.filter((r) => r.h && r.h.level === "risk" && !r.h.trial && !r.a.free && r.a.state !== "READ_ONLY" && r.a.state !== "UNPAID").sort((x, y) => x.h.score - y.h.score);
   return {
     paid,
     mrr,

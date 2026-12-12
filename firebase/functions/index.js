@@ -28,6 +28,7 @@ const dashboard = require("./dashboard");
 const usage = require("./usage");
 const syncHead = require("./sync-head");
 const storeGroups = require("./store-groups");
+const freeAccess = require("./free-access");
 
 setGlobalOptions({ maxInstances: 20, memory: "512Mi", region: "us-central1" });
 
@@ -1851,6 +1852,8 @@ async function buildAdminOverview() {
   const groups = {};
   try { (await db.collection(storeGroups.GROUPS).get()).forEach((g) => { groups[g.id] = { id: g.id, ...g.data() }; }); } catch (err) { logger.warn("Ventra admin: sin grupos", err.message); }
 
+  // Acceso gratis permanente (free-access.js): sus pagos (si los hay) no suman en lo cobrado
+  const freeUids = new Set(accountsSnap.docs.filter((d) => freeAccess.isFree(d.data())).map((d) => d.id));
   const paymentsByUid = {};
   const monthly = {};
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
@@ -1862,6 +1865,7 @@ async function buildAdminOverview() {
     const amount = Number(data.amount) || 0;
     const paidAt = data.paidAt ? data.paidAt.toDate() : null;
     (paymentsByUid[uid] = paymentsByUid[uid] || []).push({ id: p.id, amount, paidAt: paidAt ? paidAt.toISOString() : null, method: data.manual ? (data.method || "manual") : "mercadopago", months: data.months || 1 });
+    if (freeUids.has(uid)) return;
     totalRevenue += amount;
     if (paidAt) {
       const key = paidAt.toISOString().slice(0, 7);
@@ -1872,7 +1876,7 @@ async function buildAdminOverview() {
 
   let mrr = 0;
   const byPlan = {};
-  const byState = { ACTIVE: 0, GRACE: 0, READ_ONLY: 0, UNPAID: 0 };
+  const byState = { ACTIVE: 0, GRACE: 0, READ_ONLY: 0, UNPAID: 0, FREE: 0 };
   // Las pruebas sin tarjeta borradas a los 60 días (trial-purge.js) no se listan: solo se cuentan
   const purgedCount = accountsSnap.docs.filter((d) => d.get("status") === "purged").length;
   const accounts = accountsSnap.docs.filter((d) => d.get("status") !== "purged").map((doc) => {
@@ -1881,19 +1885,23 @@ async function buildAdminOverview() {
     const { state, daysLeft } = accountState(paidUntil, now, graceDaysFor(a));
     const payments = (paymentsByUid[doc.id] || []).sort((x, y) => String(y.paidAt).localeCompare(String(x.paidAt)));
     const planInfo = VENTRA_PLANS[a.plan];
-    const inTrial = !!a.trialEndsAt && !payments.length && state === "ACTIVE";
-    const renewing = a.status === "active" && !inTrial && (state === "ACTIVE" || state === "GRACE");
+    const free = freeAccess.view(a, tsToIso);
+    const inTrial = !free && !!a.trialEndsAt && !payments.length && state === "ACTIVE";
+    const renewing = !free && a.status === "active" && !inTrial && (state === "ACTIVE" || state === "GRACE");
     const group = a.groupId && groups[a.groupId] && (groups[a.groupId].members || []).includes(doc.id) ? groups[a.groupId] : null;
     const amount = group && group.payerUid !== doc.id ? 0 : storeGroups.subscriptionAmount(planInfo ? planInfo.amount : null, group, doc.id);
     if (renewing && amount) mrr += amount;
-    byState[state] = (byState[state] || 0) + 1;
+    // Las gratis se cuentan aparte: ni activas que pagan ni morosas
+    const stateKey = free ? "FREE" : state;
+    byState[stateKey] = (byState[stateKey] || 0) + 1;
     if (a.plan) byPlan[a.plan] = (byPlan[a.plan] || 0) + 1;
     return {
       uid: doc.id,
       email: a.email || null,
       plan: a.plan || null,
       planName: a.planName || (planInfo && planInfo.name) || a.plan || null,
-      planAmount: amount,
+      planAmount: free ? 0 : amount,
+      free,
       group: group ? {
         id: group.id, name: group.name || "Mis comercios", payerUid: group.payerUid, price: group.price || null, switchFrom: group.switchFrom || "payer",
         role: group.payerUid === doc.id ? "payer" : "member",
@@ -1903,12 +1911,12 @@ async function buildAdminOverview() {
       paidUntil: paidUntil ? paidUntil.toISOString() : null,
       trial: inTrial,
       // Terminó la prueba (con o sin tarjeta) y nunca pagó: va aparte de los clientes
-      triedNoPay: !!a.trialEndsAt && !payments.length && state !== "ACTIVE" && state !== "GRACE",
+      triedNoPay: !free && !!a.trialEndsAt && !payments.length && state !== "ACTIVE" && state !== "GRACE",
       noCard: !!a.trialNoCardAt,
       state,
       daysLeft,
-      totalPaid: payments.reduce((s, p) => s + p.amount, 0),
-      monthPaid: payments.filter((p) => p.paidAt && p.paidAt.slice(0, 7) === month).reduce((s, p) => s + p.amount, 0),
+      totalPaid: free ? 0 : payments.reduce((s, p) => s + p.amount, 0),
+      monthPaid: free ? 0 : payments.filter((p) => p.paidAt && p.paidAt.slice(0, 7) === month).reduce((s, p) => s + p.amount, 0),
       payments: payments.slice(0, 24),
       devices: devicesByUid[doc.id] || [],
       store: storeByUid[doc.id] || null,
@@ -1954,7 +1962,7 @@ async function buildAdminOverview() {
   }
 
   // Cobrado, altas pagas y bajas de cada mes (admin-insights.js)
-  const revenueMonths = insights.revenueMonths({ accounts, graceDays: GRACE_DAYS, months: 12, now });
+  const revenueMonths = insights.revenueMonths({ accounts: accounts.filter((a) => !a.free), graceDays: GRACE_DAYS, months: 12, now });
   const latest = await db.collection("ventra_desktop").doc("latest_version").get().catch(() => null);
   const broadcast = await BROADCAST().get().catch(() => null);
 
@@ -2084,7 +2092,7 @@ async function adminInsightsView({ now, month, accountsSnap, devicesByUid, store
     const acc = {
       uid: doc.id, email: a.email || null, plan: a.plan || null, planName: a.planName || null,
       planAmount: VENTRA_PLANS[a.plan] ? VENTRA_PLANS[a.plan].amount : null, state, daysLeft,
-      trial: !!trialEnd && trialEnd > now && state === "ACTIVE", mpStatus: a.status || null,
+      trial: !!trialEnd && trialEnd > now && state === "ACTIVE", mpStatus: a.status || null, free: freeAccess.isFree(a),
       paidUntil: paidUntil ? paidUntil.toISOString() : null, createdAt: tsToIso(a.createdAt) || tsToIso(a.updatedAt),
       devices: devicesByUid[doc.id] || [],
     };
@@ -2096,7 +2104,7 @@ async function adminInsightsView({ now, month, accountsSnap, devicesByUid, store
   });
   const site = {};
   siteSnaps.forEach((d, i) => { if (d && d.exists) site[months[i]] = d.data(); });
-  const funnelAccounts = accountsSnap.docs.map((d) => ({ createdAt: tsToIso(d.data().createdAt), trialUsed: !!d.data().trialUsed, payments: 0, uid: d.id }));
+  const funnelAccounts = accountsSnap.docs.filter((d) => !freeAccess.isFree(d.data())).map((d) => ({ createdAt: tsToIso(d.data().createdAt), trialUsed: !!d.data().trialUsed, payments: 0, uid: d.id }));
   // Pagos por cuenta (cuántos): primer y segundo pago del embudo
   const paySnap = await db.collectionGroup("payments").get().catch(() => ({ docs: [] }));
   const payCount = {};
@@ -2464,6 +2472,16 @@ exports.ventraAdmin = onRequest(
         if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({ error: "Fecha inválida" });
         await ref.set({ adminFollowUp: d ? { date: d, text: String((req.body && req.body.text) || "").slice(0, 300), by: user.email } : admin.firestore.FieldValue.delete() }, { merge: true });
         await log({ uid, date: d || null });
+        return res.status(200).json({ ok: true });
+      } else if (action === "freeAccess") {
+        // Acceso gratis permanente (free-access.js): on=true la marca, on=false la desmarca
+        const on = !!(req.body && req.body.on);
+        const cur = snap.data();
+        const fields = on
+          ? freeAccess.markFields({ current: cur.paidUntil || null, by: user.email, note: req.body.note, T: admin.firestore.Timestamp, prev: freeAccess.isFree(cur) ? cur.freeAccess.prevPaidUntil || null : undefined })
+          : freeAccess.unmarkFields(cur, admin.firestore.FieldValue.delete());
+        await ref.set({ ...fields, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        await log({ uid, freeAccess: on, from: current ? current.toISOString() : null });
         return res.status(200).json({ ok: true });
       } else if (action === "notes") {
         await ref.set({ adminNotes: String(notes || "").slice(0, 2000) }, { merge: true });
