@@ -57,6 +57,9 @@ const SHARED: Record<string, string> = {
   purchase_doc_kinds: 'purchase_doc_kinds',
   /** Boletas escaneadas desde el celular: JSON { enabled, keepMargin, round } (ver PurchasesService.scanSettings) */
   purchase_auto: 'purchase_auto',
+  /** Los cobros de los empleados esperan que el dueño los acepte para bajar la deuda ('1' / '0') */
+  payment_approval: 'payment_approval',
+  seller_own_clients: 'seller_own_clients',
   earnings_division_partners: 'earnings_division_partners',
   /** Los empleados pueden registrar su consumo (sin cargo, solo descuenta stock): '1' / '0' */
   employee_consumption: 'employee_consumption',

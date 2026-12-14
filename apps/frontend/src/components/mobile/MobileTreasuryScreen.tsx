@@ -6,6 +6,7 @@ import api from '../../services/api';
 import { ScreenHeader, Sheet, PrimaryButton, MoneyInput, ListSkeleton, money, parseAmount, METHOD_LABELS } from './ui';
 import { useFeature } from '../../stores/businessStore';
 import { MONTH_FUND_ID } from '../pos/MonthFundPanel';
+import PayAccountsPanel from '../pos/PayAccountsPanel';
 
 /**
  * Tesorería: dónde está la plata del negocio hoy. Efectivo en las cajas, lo cobrado
@@ -72,6 +73,8 @@ export default function MobileTreasuryScreen() {
 
             {/* La caja del mes arriba: es lo que mira el tesorero */}
             {usesFund && fund && <MonthFundCard fund={fund} onChanged={load} />}
+
+            <PayAccountsPanel mobile month={new Date(new Date().getFullYear(), new Date().getMonth(), 1)} />
 
             <div className="bg-white rounded-2xl border border-slate-200/80 p-4">
               <p className="text-[13px] font-semibold text-slate-800">Cobrado este mes</p>

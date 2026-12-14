@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { X, Loader2, FileText, Check, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
+import { X, Loader2, FileText, Check, ChevronLeft, ChevronRight, AlertTriangle, Search, UserRound } from 'lucide-react';
 import api from '../../services/api';
 import FiscalDocModal from '../fiscal/FiscalDocModal';
 import { describeClientAddress } from './clientAddresses';
@@ -8,6 +8,14 @@ import { describeClientAddress } from './clientAddresses';
 const money = (n: number) => `$ ${(Math.round((n || 0) * 100) / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const day = (d: string) => new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' });
+
+/** A nombre de quién sale la factura cuando no es el cliente que compró (Laura compra, se factura al Ministerio o a la cooperadora). */
+type Receptor = { id: string; name: string; cuit?: string | null; dni?: string | null; ivaCondition?: string | null; address?: string | null; locality?: string | null };
+const recentKey = (clientId: string) => `ventra_factura_a_${clientId}`;
+const loadRecent = (clientId: string): Receptor[] => { try { return JSON.parse(localStorage.getItem(recentKey(clientId)) || '[]'); } catch { return []; } };
+const saveRecent = (clientId: string, r: Receptor) => {
+  try { localStorage.setItem(recentKey(clientId), JSON.stringify([r, ...loadRecent(clientId).filter((x) => x.id !== r.id)].slice(0, 4))); } catch { /* sin espacio */ }
+};
 
 /**
  * Factura del mes: todas las compras de un cliente (escuela, organismo) que quedaron sin factura
@@ -22,6 +30,27 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
   const [doc, setDoc] = useState<string | null>(null);
   // Cliente con varias escuelas (sucursales): una factura por cada una. 'ALL' = todas juntas, '' = la de la ficha
   const [dir, setDir] = useState<string>('ALL');
+  // A nombre de quién: null = el mismo cliente
+  const [otro, setOtro] = useState<Receptor | null>(null);
+  const [recent, setRecent] = useState<Receptor[]>(() => loadRecent(client.id));
+  const [buscando, setBuscando] = useState(false);
+  const [todos, setTodos] = useState<any[] | null>(null);
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    if (!buscando || todos) return;
+    api.get('/clients').then((r) => setTodos(r.data || [])).catch(() => setTodos([]));
+  }, [buscando]);
+  const encontrados = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (todos || [])
+      .filter((c: any) => c.id !== client.id && (c.cuit || c.dni))
+      .filter((c: any) => !t || `${c.name} ${c.cuit || ''} ${c.dni || ''}`.toLowerCase().includes(t))
+      .slice(0, 8);
+  }, [todos, q, client.id]);
+  const elegirOtro = (c: any) => {
+    const r: Receptor = { id: c.id, name: c.name, cuit: c.cuit, dni: c.dni, ivaCondition: c.ivaCondition, address: c.address, locality: c.locality };
+    setOtro(r); setBuscando(false); setQ('');
+  };
 
   useEffect(() => {
     setData(null);
@@ -48,8 +77,14 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
     setBusy(true);
     try {
       // Domicilio impreso: el de la escuela elegida (o el de la ficha)
-      const receptor = dir === 'ALL' ? undefined : { address: dir ? describeClientAddress(addresses.find((a) => a.id === dir)) : null };
+      const domicilio = dir === 'ALL' ? undefined : { address: dir ? describeClientAddress(addresses.find((a) => a.id === dir)) : null };
+      // Otro receptor: su CUIT, nombre y condición de IVA; el domicilio, el de la escuela elegida o el suyo
+      const receptor = otro
+        ? { cuit: otro.cuit || null, dni: otro.dni || null, name: otro.name, ivaCondition: otro.ivaCondition || null,
+            address: domicilio ? domicilio.address : [otro.address, otro.locality].filter(Boolean).join(', ') || null }
+        : domicilio;
       const { data: d } = await api.post(`/fiscal/clients/${client.id}/monthly`, { saleIds: elegidas, ...(receptor ? { receptor } : {}) });
+      if (otro) { saveRecent(client.id, otro); setRecent(loadRecent(client.id)); }
       if (d.status === 'AUTHORIZED') toast.success('Factura del mes emitida');
       else if (d.status === 'REJECTED') toast.error(d.error || 'ARCA rechazó la factura');
       else toast('La factura quedó en cola: sale sola apenas ARCA responda', { icon: '⏳' });
@@ -92,7 +127,49 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> La facturación electrónica no está activada. Activala en Facturación para emitir.
                 </div>
               )}
-              {!data.client.cuit && !data.client.dni && (
+              {data.sales.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[13px] font-bold text-slate-700">¿A nombre de quién sale la factura?</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[{ id: '', name: `${client.name} (el que compró)` } as Receptor, ...recent].map((r) => {
+                      const on = r.id ? otro?.id === r.id : !otro;
+                      return (
+                        <button key={r.id || 'mismo'} onClick={() => setOtro(r.id ? r : null)}
+                          className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer ${on ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-rose-400'}`}>
+                          {r.name}
+                        </button>
+                      );
+                    })}
+                    {otro && !recent.some((r) => r.id === otro.id) && (
+                      <span className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border bg-rose-600 border-rose-600 text-white">{otro.name}</span>
+                    )}
+                    <button onClick={() => setBuscando((b) => !b)} className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border border-dashed border-slate-400 text-slate-600 hover:border-rose-400 cursor-pointer inline-flex items-center gap-1">
+                      <Search className="w-3.5 h-3.5" /> Otro cliente
+                    </button>
+                  </div>
+                  {buscando && (
+                    <div className="rounded-xl border border-slate-200 p-2 space-y-1">
+                      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar: Ministerio, cooperadora, CUIT…"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-300 text-[13px] outline-none focus:border-rose-500" />
+                      {todos === null ? <p className="text-[12px] text-slate-400 px-1 py-1">Buscando…</p>
+                        : encontrados.length === 0 ? <p className="text-[12px] text-slate-500 px-1 py-1">No hay clientes con CUIT con ese nombre. Cargalo en Clientes (con su CUIT) y volvé.</p>
+                        : encontrados.map((c: any) => (
+                          <button key={c.id} onClick={() => elegirOtro(c)} className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                            <UserRound className="w-4 h-4 text-slate-400 shrink-0" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[13px] font-semibold text-slate-800 truncate">{c.name}</span>
+                              <span className="block text-[11.5px] text-slate-500">{c.cuit ? `CUIT ${c.cuit}` : `DNI ${c.dni}`}</span>
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                  {otro && (
+                    <p className="text-[12px] text-slate-500">La factura sale a nombre de <b>{otro.name}</b>{otro.cuit ? ` (CUIT ${otro.cuit})` : ''}. Las compras siguen siendo de {client.name}, y en su historial queda "Facturado a {otro.name}".</p>
+                  )}
+                </div>
+              )}
+              {!otro && !data.client.cuit && !data.client.dni && (
                 <div className="flex gap-2 px-3.5 py-3 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-900">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> El cliente no tiene CUIT: la factura sale a consumidor final. Cargásela en el cliente si la necesita a su nombre.
                 </div>

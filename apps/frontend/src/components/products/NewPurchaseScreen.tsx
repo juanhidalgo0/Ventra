@@ -42,7 +42,9 @@ import FirstInvoicePanel from './FirstInvoicePanel';
 import PurchaseFiscalPanel from './PurchaseFiscalPanel';
 import { DOC_KINDS, EMPTY_EXTRAS, docKindInfo, fiscalRecord, fiscalTotals, ivaMulFor, rateOf, type DocKind, type FiscalExtras } from '../../utils/purchaseFiscal';
 import DuplicatesModal from './DuplicatesModal';
+import { useConfirm } from '../common/ConfirmDialog';
 import { checkPhotos, warningText, PHOTO_TIP, type PhotoWarning } from '../../utils/photoQuality';
+import MoneyField from '../ui/MoneyField';
 
 function buildCategoryTree(cats: any[]) {
   const parents = cats.filter(c => !c.parentCategory && !c.parentCategoryId);
@@ -304,6 +306,9 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
   const [showScanModal, setShowScanModal] = useState(false);
   // Primera boleta de un proveedor (tanda 3): asociar de corrido; y la pantalla de productos repetidos
   const [firstSupplier, setFirstSupplier] = useState(false);
+  // Boleta que ya se cargó antes: al confirmar se pide un sí explícito (si no, el stock se suma dos veces)
+  const [duplicateOf, setDuplicateOf] = useState<{ createdAt: string; status?: string } | null>(null);
+  const [askConfirm, confirmDialog] = useConfirm();
   // Avisos de la boleta escaneada (regalos, boleta vieja, correcciones a mano, aumentos…) y los ya resueltos
   const [scanNotes, setScanNotes] = useState<ScanNote[]>([]);
   const [notesDone, setNotesDone] = useState<Set<number>>(new Set());
@@ -1055,6 +1060,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     const data = finalPrices && Array.isArray(read.items)
       ? { ...read, items: read.items.map((it: any) => ({ ...it, cost: back(it.cost), total: back(it.total), finalPrice: true })) }
       : read;
+    setDuplicateOf(data.duplicate || null);
     if (data.duplicate) {
       toast.error(`Ojo: esta boleta ya se cargó el ${new Date(data.duplicate.createdAt).toLocaleDateString('es-AR')}${data.duplicate.status === 'PENDING' ? ' (está en "Por revisar")' : ''}. Si la confirmás de nuevo, se suma dos veces el stock.`, { duration: 15000 });
     }
@@ -1464,6 +1470,13 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
 
   const handleSubmit = async () => {
     if (!selectedSupplier) return toast.error('Selecciona un proveedor');
+    if (duplicateOf && !isFixedAmount && !(await askConfirm({
+      title: 'Esta boleta ya se cargó',
+      message: `Se cargó el ${new Date(duplicateOf.createdAt).toLocaleDateString('es-AR')}${duplicateOf.status === 'PENDING' ? ' y está en "Por revisar"' : ''}. Si la confirmás de nuevo, el stock de estos productos se suma dos veces.`,
+      confirmLabel: 'Cargarla igual',
+      cancelLabel: 'Volver',
+      danger: true,
+    }))) return;
     
     if (isFixedAmount) {
       const parsedTotal = parseFloat(fixedAmountTotal);
@@ -2426,12 +2439,11 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                     </p>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-600">$</span>
-                      <input 
-                        type="number" 
-                        step="any"
-                        placeholder="Ej: 304947.88" 
-                        value={manualTotalInput} 
-                        onChange={(e) => setManualTotalInput(e.target.value)} 
+                      <MoneyField
+                        bare
+                        placeholder="Ej: 304.947,88"
+                        value={manualTotalInput}
+                        onChange={(n) => setManualTotalInput(n === '' ? '' : String(n))}
                         className="w-full bg-slate-50 border border-slate-400 rounded-xl pl-8 pr-4 py-3 text-sm font-bold text-slate-700 outline-none focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all shadow-inner" 
                         autoFocus
                         onKeyDown={(e) => {
@@ -2658,12 +2670,11 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
               </div>
               <div className="w-full relative max-w-sm">
                 <span className="absolute left-5 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-450">$</span>
-                <input 
-                  type="number" 
-                  step="any"
+                <MoneyField
+                  bare
                   value={fixedAmountTotal}
-                  onChange={e => setFixedAmountTotal(e.target.value)}
-                  placeholder="0.00" 
+                  onChange={(n) => setFixedAmountTotal(n === '' ? '' : String(n))}
+                  placeholder="0,00"
                   className="w-full bg-slate-50/50 border-2 border-slate-150 rounded-2xl pl-10 pr-6 py-4 text-2xl font-extrabold text-slate-800 focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 outline-none transition-all text-center shadow-inner"
                   autoFocus
                 />
@@ -2744,6 +2755,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
             </div>
          </div>
       </div>
+      {confirmDialog}
     </motion.div>
   );
 }

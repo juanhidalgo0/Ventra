@@ -25,6 +25,7 @@ import SaleAddressPicker from '../clients/SaleAddressPicker';
 import { useAuthStore } from '../../stores/authStore';
 import { COMING_SOON } from '../../utils/comingSoon';
 import { applyManualSurcharge, applyTotalAdjustment, manualSurchargeNote, parseSurchargeValue, roundedTotal, roundingNote, roundingOptions, serviceItems, servicesTotal, type ManualSurcharge, type Rounding, type ServiceCharge } from '../mobile/checkout';
+import { linkPendingPayment, PENDING_TOAST } from '../../services/pendingPayments';
 
 // Native Web Audio API chime for sale completion (Zero external audio file dependencies)
 function playSaleSuccessSound() {
@@ -902,7 +903,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
         const finalDesc = `Pago a Cuenta Corriente (Método: ${paymentType})`;
 
         // 1. Register movement in customer current account (reduces debt)
-        await api.post(`/clients/${debtClient.id}/movement`, {
+        const { data: debtMov } = await api.post(`/clients/${debtClient.id}/movement`, {
           type: 'PAYMENT',
           amount: finalTotal,
           description: finalDesc
@@ -927,6 +928,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
         });
         
         saleData = response.data;
+        if (await linkPendingPayment(debtMov, saleData)) toast(PENDING_TOAST, { icon: '⏳', duration: 6000 });
         setCreatedSale(saleData);
       } else {
         const { appliedPromosInfo } = getCartItemsWithDiscounts();

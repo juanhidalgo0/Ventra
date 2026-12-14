@@ -34,6 +34,17 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.145',
+    fecha: '2026-12-14',
+    items: [
+      { tipo: 'nuevo', titulo: 'Aceptá los cobros de tus vendedores', detalle: 'Prendelo en Configuración → "Aceptar los cobros de los empleados". Lo que cobra un vendedor entra a su caja, pero la deuda del cliente baja recién cuando vos lo aceptás en Clientes → "Cobros por aceptar", donde ves quién cobró, cómo y en qué caja. Si la plata no llegó, lo rechazás.', plan: 'caja', pedido: true },
+      { tipo: 'nuevo', titulo: 'Cuánta plata tenés en transferencias, Mercado Pago y tarjetas', detalle: 'En Tesorería ves cuánto hay en cada medio: lo que entró por ventas y cobros y lo que salió en pagos y gastos. Con "Poner saldo real" lo igualás al banco. Y al pagarle a un proveedor por transferencia te muestra cuánto te queda.', plan: 'caja', pedido: true },
+      { tipo: 'nuevo', titulo: 'Cada vendedor ve solo sus clientes', detalle: 'Asignale sus clientes a cada vendedor y prendé en Configuración "Cada vendedor ve solo sus clientes". Los que carga un vendedor quedan como suyos.', plan: 'caja', pedido: true },
+      { tipo: 'nuevo', titulo: 'Factura del mes a nombre de otro', detalle: 'Si un cliente compra para otros (una escuela, una cooperadora), al hacer la factura del mes elegís a nombre de quién sale y qué compras van. En el historial queda "Facturado a…".', plan: 'caja', pedido: true },
+      { tipo: 'arreglo', titulo: 'Montos con puntos de miles', detalle: 'Los montos se ven como 1.250.000 mientras escribís, y si ponés 741.86 lo toma como $741,86: ya no se borra el punto al pagarle a un proveedor.', plan: 'caja', pedido: true },
+    ],
+  },
+  {
     version: '1.0.144',
     fecha: '2026-12-11',
     items: [

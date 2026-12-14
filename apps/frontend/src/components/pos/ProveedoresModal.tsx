@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import { X, Search, DollarSign, Receipt, AlertCircle, Plus, ArrowLeft, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import MoneyField from '../ui/MoneyField';
+import { PayAccountHint } from './PayAccountsPanel';
 
 export default function ProveedoresModal({ sessionId, onClose }: { sessionId?: string; onClose: () => void }) {
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -239,12 +241,12 @@ export default function ProveedoresModal({ sessionId, onClose }: { sessionId?: s
                   <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest ml-1">Monto a pagar *</label>
                   <div className="relative">
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-400 text-lg font-black">$</span>
-                    <input 
-                      type="number" 
-                      required 
-                      value={paymentAmount} 
-                      onChange={e => setPaymentAmount(e.target.value ? Number(e.target.value) : '')} 
-                      placeholder="0,00" 
+                    <MoneyField
+                      bare
+                      required
+                      value={paymentAmount}
+                      onChange={(n) => setPaymentAmount(n)}
+                      placeholder="0,00"
                       className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-400 dark:border-slate-600 rounded-xl pl-9 pr-4 py-3 text-lg font-black text-slate-800 dark:text-slate-100 outline-none focus:bg-white dark:focus:bg-slate-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
                       autoFocus
                     />
@@ -264,7 +266,7 @@ export default function ProveedoresModal({ sessionId, onClose }: { sessionId?: s
                       <option>Mercado Pago</option>
                       <option>Efectivo Caja</option>
                     </select>
-                    {isCashMethod(paymentMethod) && <div className="pt-2"><CashSourcePicker value={cashSource} onChange={setCashSource} /></div>}
+                    {isCashMethod(paymentMethod) ? <div className="pt-2"><CashSourcePicker value={cashSource} onChange={setCashSource} /></div> : <div className="pt-2"><PayAccountHint method={paymentMethod} amount={Number(paymentAmount) || 0} /></div>}
                   </div>
                   <div className="space-y-1">
                     <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest ml-1">Referencia / Operación</label>

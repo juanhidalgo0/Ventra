@@ -39,6 +39,8 @@ import { SkeletonList } from '../ui/Skeleton';
 import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
 import { Button, IconButton, buttonClasses } from '../ui/Button';
+import MoneyField from '../ui/MoneyField';
+import { PayAccountHint } from '../pos/PayAccountsPanel';
 
 /** Vencimiento de lo que se le debe (según el plazo de pago del proveedor) */
 function DueNote({ s }: { s: any }) {
@@ -562,10 +564,7 @@ export default function SuppliersScreen() {
       >
         <div className="space-y-4">
           <UiField label="Monto a pagar">
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-grande font-bold text-slate-400">$</span>
-              <Input type="number" autoFocus value={paymentData.amount} onChange={e => setPaymentData({...paymentData, amount: parseFloat(e.target.value)})} className="!pl-8 !text-grande font-bold" placeholder="0" />
-            </div>
+            <MoneyField autoFocus value={paymentData.amount} onChange={(n) => setPaymentData({ ...paymentData, amount: n === '' ? 0 : n })} className="!text-grande font-bold" placeholder="0" />
           </UiField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <UiField label="Medio de pago">
@@ -580,7 +579,7 @@ export default function SuppliersScreen() {
               <Input value={paymentData.reference} onChange={e => setPaymentData({...paymentData, reference: e.target.value})} placeholder="Ej: 00012345" />
             </UiField>
           </div>
-          {isCashMethod(paymentData.method) && <CashSourcePicker value={cashSource} onChange={setCashSource} />}
+          {isCashMethod(paymentData.method) ? <CashSourcePicker value={cashSource} onChange={setCashSource} /> : <PayAccountHint method={paymentData.method} amount={Number(paymentData.amount) || 0} />}
           <UiField label="Notas" optional>
             <TextArea value={paymentData.notes} onChange={e => setPaymentData({...paymentData, notes: e.target.value})} placeholder="Descripción opcional" rows={3} />
           </UiField>

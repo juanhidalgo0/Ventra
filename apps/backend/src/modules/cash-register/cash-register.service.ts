@@ -8,6 +8,7 @@ import * as path from 'path';
 import { PRODUCT_WITHOUT_IMAGE } from '../../database/product-select';
 import { closeMonthFund, depositToMonthFund, ensureMonthFund, readMonthFund } from './month-fund';
 import { heldBlockForSession, heldBlockForZ, reportHeldTickets, type HeldReport } from './held-tickets';
+import { PAY_ACCOUNTS_ID } from './pay-accounts';
 
 @Injectable()
 export class CashRegisterService {
@@ -562,8 +563,12 @@ export class CashRegisterService {
     throw new BadRequestException('Elegí de dónde sale la plata');
   }
 
+  /** Para las cuentas de transferencias y tarjetas (pay-accounts.ts) */
+  get db() { return this.prisma; }
+
   async getMovements(params?: { type?: string; from?: string; to?: string }) {
-    const where: any = {};
+    // Los ajustes de saldo de transferencias y tarjetas no son movimientos de caja
+    const where: any = { sessionId: { not: PAY_ACCOUNTS_ID } };
     if (params?.type) {
       where.type = params.type;
     }

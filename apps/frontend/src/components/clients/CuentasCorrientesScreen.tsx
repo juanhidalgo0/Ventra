@@ -51,6 +51,9 @@ import { SkeletonTable } from '../ui/Skeleton';
 import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
 import { Input, Select, fieldClasses } from '../ui/Field';
+import MoneyField from '../ui/MoneyField';
+import { moneyTextOf } from '../../utils/moneyText';
+import PendingPaymentsPanel from './PendingPaymentsPanel';
 
 const IVA_OPTIONS: [string, string][] = [
   ['CONSUMIDOR_FINAL', 'Consumidor final'],
@@ -171,15 +174,15 @@ function ClientFormBody({ value, onChange, isNew, fiscal, delivery, invoicing, l
               <div className="relative">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-slate-600 text-sm">$</span>
                 {isNew
-                  ? <input type="number" value={value.balance} onChange={(e) => onChange({ balance: Number(e.target.value) })} placeholder="0" title="Si el cliente ya te debía de antes" className={`${FIELD} pl-7`} />
-                  : <input type="number" disabled value={value.balance} title="El saldo se mueve solo con cobros y ventas a cuenta" className="w-full bg-slate-100 border border-slate-200 rounded-xl pl-7 pr-3 py-2 outline-none font-bold text-slate-500 cursor-not-allowed" />}
+                  ? <MoneyField bare allowNegative value={value.balance} onChange={(n) => onChange({ balance: n === '' ? 0 : n })} placeholder="0" title="Si el cliente ya te debía de antes" className={`${FIELD} pl-7`} />
+                  : <input disabled value={moneyTextOf(value.balance) || '0'} title="El saldo se mueve solo con cobros y ventas a cuenta" className="w-full bg-slate-100 border border-slate-200 rounded-xl pl-7 pr-3 py-2 outline-none font-bold text-slate-500 cursor-not-allowed" />}
               </div>
             </div>
             <div className="space-y-1">
               <label className={LABEL}>Límite de crédito</label>
               <div className="relative">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-slate-600 text-sm">$</span>
-                <input type="number" value={value.creditLimit || ''} onChange={(e) => onChange({ creditLimit: e.target.value })} placeholder="Sin límite" title="La caja avisa si el cliente pasa este monto de deuda" className={`${FIELD} pl-7`} />
+                <MoneyField bare value={value.creditLimit || ''} onChange={(n) => onChange({ creditLimit: n === '' ? '' : String(n) })} placeholder="Sin límite" title="La caja avisa si el cliente pasa este monto de deuda" className={`${FIELD} pl-7`} />
               </div>
             </div>
           </div>
@@ -513,6 +516,8 @@ export default function CuentasCorrientesScreen() {
     <div className="flex-1 min-h-0 w-full flex flex-col gap-4 md:gap-6 p-4 md:p-6 overflow-y-auto custom-scrollbar">
       <PageHeader title="Cuentas corrientes" description="Lo que te deben tus clientes y lo que te van pagando" actions={<ExportButtons build={buildReport} disabled={isLoading} />} />
 
+      <PendingPaymentsPanel onChange={loadClients} />
+
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard label="Deuda total" value={<Money value={totalDebt} />} valueTone={totalDebt > 0 ? 'danger' : 'neutral'} hint={`${withDebtCount} ${withDebtCount === 1 ? 'cliente debe' : 'clientes deben'}`} icon={TrendingDown} tone="danger" />
         <StatCard label="Activos" value={activeCount.toLocaleString('es-AR')} hint="Cuentas habilitadas" icon={UserCheck} tone="brand" />
@@ -627,6 +632,7 @@ export default function CuentasCorrientesScreen() {
                     <p className="text-chico text-slate-500">{client.phone || 'Sin teléfono'}</p>
                   </Td>
                   <Td>
+                    {client.pendingPayment > 0 && <Chip tono="dorado" title="Cobros de los empleados que todavía no aceptaste: la deuda baja cuando los aceptes">Por aceptar <Money value={client.pendingPayment} /></Chip>}
                     {overLimit(client)
                       ? <Chip tono="rojo">Pasó el límite</Chip>
                       : bal > 0 ? <Chip tono="dorado">Debe</Chip>
@@ -767,7 +773,10 @@ export default function CuentasCorrientesScreen() {
                       .map((mov) => {
                         // Una devolución del reparto es un DEBT negativo: baja la deuda como un pago
                         const isReturn = mov.type === 'DEBT' && Number(mov.amount) < 0;
-                        const isPayment = mov.type === 'PAYMENT' || isReturn;
+                        // Cobro de un empleado que el dueño todavía no aceptó (o que rechazó): no movió el saldo
+                        const isPending = mov.type === 'PENDING_PAYMENT';
+                        const isRejected = mov.type === 'REJECTED_PAYMENT';
+                        const isPayment = mov.type === 'PAYMENT' || isReturn || isPending || isRejected;
                         const formattedDate = new Date(mov.createdAt).toLocaleString('es-AR', {
                           day: '2-digit',
                           month: '2-digit',
@@ -783,7 +792,7 @@ export default function CuentasCorrientesScreen() {
                           >
                             <div className="space-y-1 text-left flex-1">
                               <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-md ${isPayment ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-                                {isReturn ? 'Devolución' : isPayment ? 'Abono / Pago' : 'Crédito / Compra'}
+                                {isPending ? 'Cobro por aceptar' : isRejected ? 'Cobro rechazado' : isReturn ? 'Devolución' : isPayment ? 'Abono / Pago' : 'Crédito / Compra'}
                               </span>
                               <p className="text-xs font-bold text-slate-800 pt-1">
                                 {mov.description || (isPayment ? 'Pago Registrado' : 'Venta Registrada')}
@@ -791,6 +800,20 @@ export default function CuentasCorrientesScreen() {
                               <p className="text-nota text-slate-400 font-semibold flex items-center gap-1">
                                 <Clock className="w-3.5 h-3.5" /> {formattedDate}
                               </p>
+                              {!isPayment && (() => {
+                                // A nombre de quién salió la factura: la compra es del cliente, la factura puede ser de otro (Ministerio, cooperadora)
+                                const docs: any[] = mov.sale?.fiscalDocuments || [];
+                                const f = docs.find((d) => d.status === 'AUTHORIZED') || docs.find((d) => d.status === 'GROUPED') || docs[0];
+                                if (!f) return null;
+                                const otro = f.receptorName && f.receptorName.trim().toUpperCase() !== String(selectedClientForHistory?.name || '').trim().toUpperCase();
+                                return (
+                                  <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-800">
+                                    <Receipt className="w-3 h-3" />
+                                    {f.status === 'PENDING' ? 'Factura en cola' : 'Facturado'}
+                                    {otro ? ` a ${f.receptorName}` : ''}
+                                  </span>
+                                );
+                              })()}
                               
                               {/* Product Items Details for Purchases (DEBT) */}
                               {!isPayment && mov.sale?.items && mov.sale.items.length > 0 && (
@@ -808,11 +831,11 @@ export default function CuentasCorrientesScreen() {
                               )}
                             </div>
                             <div className="text-right space-y-1 flex flex-row md:flex-col justify-between md:justify-start items-center md:items-end border-t md:border-t-0 border-slate-100 pt-2 md:pt-0 shrink-0">
-                              <p className={`text-sm font-black ${isPayment ? 'text-emerald-600' : 'text-rose-650'}`}>
+                              <p className={`text-sm font-black ${isPending ? 'text-amber-600' : isRejected ? 'text-slate-400 line-through' : isPayment ? 'text-emerald-600' : 'text-rose-650'}`}>
                                 {isPayment ? '-' : '+'} {fmt(Math.abs(mov.amount))}
                               </p>
                               <p className="text-nota text-slate-450 font-bold">
-                                Saldo: {fmt(mov.balanceAfter)}
+                                {isPending ? 'Baja cuando lo aceptes' : isRejected ? 'No movió el saldo' : <>Saldo: {fmt(mov.balanceAfter)}</>}
                               </p>
                             </div>
                           </div>
@@ -979,7 +1002,7 @@ export default function CuentasCorrientesScreen() {
         }}
       >
         <UiField label="Monto a abonar">
-          <Input type="number" inputMode="decimal" value={abonoAmount || ''} onChange={(e) => setAbonoAmount(Number(e.target.value))} autoFocus className="!text-grande font-bold" placeholder="0" />
+          <MoneyField value={abonoAmount || ''} onChange={(n) => setAbonoAmount(n === '' ? 0 : n)} autoFocus className="!text-grande font-bold" placeholder="0" />
         </UiField>
       </Modal>
 

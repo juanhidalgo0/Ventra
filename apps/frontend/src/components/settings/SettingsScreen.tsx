@@ -102,6 +102,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   });
   // Consumo de empleados: sin cargo, solo descuenta stock (ver sales.service createEmployeeConsumption)
   const [employeeConsumption, setEmployeeConsumption] = useState(() => localStorage.getItem('employee_consumption') === '1');
+  const [paymentApproval, setPaymentApproval] = useState(() => localStorage.getItem('payment_approval') === '1');
+  const [sellerOwnClients, setSellerOwnClients] = useState(() => localStorage.getItem('seller_own_clients') === '1');
   const [posDiscounts, setPosDiscounts] = useState(() => isPosDiscountsOn());
   // Cierre a ciegas: los empleados cuentan sin ver lo esperado ni la diferencia (ver utils/blindClose)
   const [blindClose, setBlindClose] = useState(() => localStorage.getItem('cash_blind_close') === '1');
@@ -856,6 +858,18 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       description={<>Lo que vos o tus empleados consumen del negocio: descuenta el stock y no toca la caja. Al cobrar aparece el botón &quot;Consumo propio&quot;. <a href="#/employee-consumption" className="text-rose-700 font-semibold hover:underline">Ver consumos</a></>}
                       checked={employeeConsumption}
                       onChange={saveToggle(setEmployeeConsumption, 'employee_consumption', '01')}
+                    />
+                    <ToggleRow
+                      title="Aceptar los cobros de los empleados"
+                      description={<>Lo que cobra un vendedor o el mostrador entra a su caja enseguida, pero la deuda del cliente baja recién cuando vos lo aceptás en <a href="#/clients" className="text-rose-700 font-semibold hover:underline">Clientes</a> (Cobros por aceptar). Los cobros que hacés vos bajan la deuda en el momento.</>}
+                      checked={paymentApproval}
+                      onChange={saveToggle(setPaymentApproval, 'payment_approval', '01')}
+                    />
+                    <ToggleRow
+                      title="Cada vendedor ve solo sus clientes"
+                      description={<>Los usuarios con tarea &quot;Vendedor&quot; ven, cobran y le venden solo a los clientes que tienen asignados (en la ficha del cliente, &quot;Vendedor&quot;). Los clientes que da de alta un vendedor quedan como suyos. Vos y el resto de los empleados ven todos.</>}
+                      checked={sellerOwnClients}
+                      onChange={saveToggle(setSellerOwnClients, 'seller_own_clients', '01')}
                     />
                     <ToggleRow
                       title="Descuentos en la caja"

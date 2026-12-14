@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, Package, Wallet, Receipt, Users, Truck, Search, Calendar, CalendarDays, Star, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState as EmptyStatePC, type Dibujo } from '../ui/EmptyState';
+import { displayMoneyText, editMoneyText } from '../../utils/moneyText';
 
 /** Piezas compartidas de la app móvil del dueño: mismo look en todas las pestañas. */
 
@@ -169,17 +170,29 @@ export function PrimaryButton({ children, onClick, disabled, loading, tone = 'br
   );
 }
 
-/** Campo de monto grande con teclado numérico del celular. */
+/** Campo de monto grande con teclado numérico del celular. Pone los puntos de miles mientras se escribe. */
 export function MoneyInput({ value, onChange, autoFocus, placeholder = '0' }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+  const shown = displayMoneyText(value);
+  useLayoutEffect(() => {
+    if (caret.current !== null && ref.current && document.activeElement === ref.current) ref.current.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [shown]);
   return (
     <div className="flex items-center gap-1 h-16 px-4 rounded-2xl bg-slate-50 border border-slate-200 focus-within:border-rose-500 focus-within:bg-white transition-colors">
       <span className="text-[26px] font-semibold text-slate-400">$</span>
       <input
+        ref={ref}
         inputMode="decimal"
         autoFocus={autoFocus}
-        value={value}
+        value={shown}
         placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))}
+        onChange={(e) => {
+          const r = editMoneyText(e.target.value, e.target.selectionStart ?? e.target.value.length, shown);
+          caret.current = r.caret;
+          onChange(r.text);
+        }}
         className="flex-1 min-w-0 bg-transparent outline-none text-[28px] font-bold tracking-tight text-slate-900 tabular-nums placeholder:text-slate-300"
       />
     </div>

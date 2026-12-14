@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import { linkPendingPayment, PENDING_TOAST } from '../../services/pendingPayments';
 
 interface Client {
   id: string;
@@ -185,7 +186,7 @@ export default function CobroCtaCteModal({ sessionId, onClose, onSuccess }: Cobr
         : `Pago a Cuenta Corriente (Método: ${paymentType})`;
 
       // 1. Register movement in customer current account (reduces debt)
-      await api.post(`/clients/${selectedClient.id}/movement`, {
+      const { data: mov } = await api.post(`/clients/${selectedClient.id}/movement`, {
         type: 'PAYMENT',
         amount: payAmount,
         description: finalDesc
@@ -199,7 +200,7 @@ export default function CobroCtaCteModal({ sessionId, onClose, onSuccess }: Cobr
           ].filter(p => p.amount > 0)
         : [{ method: paymentType, amount: payAmount }];
 
-      await api.post('/sales', {
+      const { data: sale } = await api.post('/sales', {
         sessionId,
         clientId: selectedClient.id,
         payments,
@@ -215,7 +216,8 @@ export default function CobroCtaCteModal({ sessionId, onClose, onSuccess }: Cobr
         notes: finalDesc
       });
 
-      toast.success(`✅ Cobro de ${formatCurrency(payAmount)} registrado con éxito`);
+      if (await linkPendingPayment(mov, sale)) toast.success(PENDING_TOAST, { duration: 6000 });
+      else toast.success(`✅ Cobro de ${formatCurrency(payAmount)} registrado con éxito`);
       onSuccess();
       onClose();
     } catch (err: any) {

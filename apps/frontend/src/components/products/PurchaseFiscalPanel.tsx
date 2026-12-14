@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import { PROVINCES, docKindInfo, type DocKind, type FiscalExtras, type FiscalTotals } from '../../utils/purchaseFiscal';
+import MoneyField from '../ui/MoneyField';
 
 /**
  * Totales de una compra con comprobante (como los cargaba Limpissimo en Fidel): subtotal, descuento
@@ -28,8 +29,8 @@ export default function PurchaseFiscalPanel({ kind, totals, extras, setExtras }:
   const val = 'font-semibold text-slate-800 tabular-nums';
   const inp = 'h-8 w-28 rounded-lg border border-slate-300 bg-white px-2 text-right text-[13px] font-semibold text-slate-800 outline-none focus:border-emerald-500 tabular-nums';
   const field = (value: number, onChange: (n: number) => void, title?: string) => (
-    <input type="number" step="any" value={value || ''} placeholder="0" title={title}
-      onChange={(e) => onChange(num(e.target.value))} onFocus={(e) => e.target.select()} className={inp} />
+    <MoneyField bare value={value || ''} placeholder="0" title={title}
+      onChange={(n) => onChange(n === '' ? 0 : n)} onFocus={(e) => e.target.select()} className={inp} />
   );
 
   return (

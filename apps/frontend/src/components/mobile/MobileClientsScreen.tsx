@@ -18,6 +18,8 @@ import type { Report } from '../../utils/report';
 import ClientAddressesEditor from '../clients/ClientAddressesEditor';
 import { parseClientAddresses } from '../clients/clientAddresses';
 import { useStaffMobile } from '../../utils/ownerMobile';
+import { linkPendingPayment, PENDING_TOAST } from '../../services/pendingPayments';
+import PendingPaymentsPanel from '../clients/PendingPaymentsPanel';
 
 type Filter = 'DEBT' | 'ALL';
 
@@ -153,7 +155,8 @@ export default function MobileClientsScreen() {
             text={filter === 'DEBT' && !search ? 'Cuando vendas a cuenta corriente, los vas a ver acá.' : undefined}
           />
         ) : (
-          <div className="px-4 py-3">
+          <div className="px-4 py-3 space-y-3">
+            <PendingPaymentsPanel compact onChange={load} />
             <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
               {list.slice(0, 300).map((c) => (
                 <button key={c.id} onClick={() => setSelectedId(c.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
@@ -161,6 +164,7 @@ export default function MobileClientsScreen() {
                   <span className="flex-1 min-w-0">
                     <span className="block text-[14.5px] font-medium text-slate-800 truncate">{c.name}{c.businessName ? <span className="font-normal text-slate-500"> · {c.businessName}</span> : null}</span>
                     <span className="block text-[12px] text-slate-500 truncate">{c.phone || c.dni || 'Sin teléfono'}</span>
+                    {c.pendingPayment > 0 && <span className="block text-[11.5px] font-semibold text-amber-700">Cobro por aceptar {money(c.pendingPayment)}</span>}
                   </span>
                   <span className={`text-[15px] font-bold tabular-nums shrink-0 ${c.balance > 0.5 ? 'text-red-600' : c.balance < -0.5 ? 'text-emerald-700' : 'text-slate-400'}`}>
                     {c.balance > 0.5 ? money(c.balance) : c.balance < -0.5 ? `+${money(-c.balance)}` : 'Al día'}
@@ -260,8 +264,8 @@ function ClientSheet({ clientId, onClose, onChanged }: { clientId: string | null
                         {isDebt ? <ArrowUpRight className="w-4 h-4 text-red-600" /> : <ArrowDownRight className="w-4 h-4 text-emerald-700" />}
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-[13.5px] text-slate-800 truncate">{isDebt ? (items || m.description || 'Compra a cuenta') : isReturn ? `Devolución${items ? `: ${items}` : ''}` : 'Pago'}</span>
-                        <span className="block text-chico text-slate-500">{new Date(m.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} · saldo {money(m.balanceAfter)}</span>
+                        <span className="block text-[13.5px] text-slate-800 truncate">{isDebt ? (items || m.description || 'Compra a cuenta') : isReturn ? `Devolución${items ? `: ${items}` : ''}` : m.type === 'PENDING_PAYMENT' ? 'Cobro por aceptar' : m.type === 'REJECTED_PAYMENT' ? 'Cobro rechazado' : 'Pago'}</span>
+                        <span className="block text-chico text-slate-500">{new Date(m.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} · {m.type === 'PENDING_PAYMENT' ? 'la deuda baja cuando el dueño lo acepte' : m.type === 'REJECTED_PAYMENT' ? 'no movió el saldo' : `saldo ${money(m.balanceAfter)}`}</span>
                       </span>
                       <span className={`text-[14px] font-semibold tabular-nums ${isDebt ? 'text-red-600' : 'text-emerald-700'}`}>{isDebt ? '+' : '−'}{money(Math.abs(m.amount))}</span>
                     </div>
@@ -296,15 +300,16 @@ function PaymentForm({ client, onCancel, onDone }: { client: any; onCancel: () =
     }
     const desc = `Pago a Cuenta Corriente (Método: ${method})`;
     try {
-      await api.post(`/clients/${client.id}/movement`, { type: 'PAYMENT', amount: value, description: desc });
-      await api.post('/sales', {
+      const { data: mov } = await api.post(`/clients/${client.id}/movement`, { type: 'PAYMENT', amount: value, description: desc });
+      const { data: sale } = await api.post('/sales', {
         sessionId: session.id,
         clientId: client.id,
         payments: [{ method, amount: value }],
         items: [{ productId: 'PAGO_CTA_CTE', productName: `PAGO CUENTA CORRIENTE - ${client.name}`, quantity: 1, price: value, total: value }],
         notes: desc,
       });
-      toast.success(`Cobro de ${money(value)} registrado`);
+      if (await linkPendingPayment(mov, sale)) toast.success(PENDING_TOAST, { duration: 6000 });
+      else toast.success(`Cobro de ${money(value)} registrado`);
       onDone();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'No se pudo registrar el cobro');

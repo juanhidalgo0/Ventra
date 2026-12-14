@@ -2,6 +2,7 @@ import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Requ
 import { CashRegisterService } from './cash-register.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
+import { readPayAccounts, payAccountBalance, setPayAccountBalance } from './pay-accounts';
 
 @Controller('cash')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -104,6 +105,27 @@ export class CashRegisterController {
   @Post('fund/close-month')
   closeMonthFund(@Request() req, @Body() dto: { month?: string; counted: number; notes?: string }) {
     return this.cashService.closeMonthFund(req.user.sub, req.user.role, dto);
+  }
+
+  // Transferencias, Mercado Pago, tarjetas: la plata que no está en el cajón (solo el dueño)
+  @Get('accounts')
+  @Roles('ADMIN')
+  getPayAccounts(@Query('month') month?: string) {
+    return readPayAccounts(this.cashService.db, month);
+  }
+
+  /** Cuánto hay hoy en la cuenta de un medio (al pagar a un proveedor por transferencia) */
+  @Get('accounts/balance')
+  @Roles('ADMIN')
+  getPayAccountBalance(@Query('method') method: string) {
+    return payAccountBalance(this.cashService.db, method);
+  }
+
+  /** El dueño pone el saldo real (el del homebanking): la primera vez es el saldo inicial */
+  @Post('accounts/balance')
+  @Roles('ADMIN')
+  setPayAccountBalance(@Request() req, @Body() dto: { method: string; real: number; notes?: string }) {
+    return setPayAccountBalance(this.cashService.db, req.user.sub, dto?.method, dto?.real, dto?.notes);
   }
 
   @Get('movements')

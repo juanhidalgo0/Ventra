@@ -1717,6 +1717,113 @@ async function main() {
     assert.strictEqual(s.status, 'COMPLETED');
   });
 
+  await t('cobros por aceptar: el del empleado no baja la deuda hasta que el dueño lo acepta; rechazado sale de la caja', async () => {
+    const { ClientsService } = require('../src/modules/clients/clients.service');
+    const clients = new ClientsService(prisma);
+    const cli = await prisma.client.create({ data: { name: 'Escuela Aceptar', balance: 10000 } });
+    const cobrar = async (userId: string, role: string, amount: number, method = 'CASH') => {
+      const mov: any = await clients.addMovement(cli.id, { type: 'PAYMENT', amount, description: `Pago a Cuenta Corriente (Método: ${method})`, userId }, role);
+      const sale: any = await crear({ sessionId: session.id, clientId: cli.id, payments: [{ method, amount }], items: [{ productId: 'PAGO_CTA_CTE', productName: 'PAGO CUENTA CORRIENTE', quantity: 1, price: amount }] }, userId);
+      if (mov.pending) await clients.linkMovementSale(mov.id, sale.id, userId);
+      return { mov, sale };
+    };
+    const saldo = async () => (await prisma.client.findUnique({ where: { id: cli.id } }))!.balance;
+
+    // Apagado: como siempre, baja enseguida
+    const a = await cobrar(cajero.id, 'CASHIER', 1000);
+    assert.ok(!a.mov.pending);
+    assert.strictEqual(await saldo(), 9000);
+
+    await prisma.$executeRawUnsafe(`INSERT INTO store_settings (id, value, updated_at) VALUES ('payment_approval', '"1"', CURRENT_TIMESTAMP)`);
+    const b = await cobrar(cajero.id, 'CASHIER', 2000);
+    assert.ok(b.mov.pending, 'el del empleado queda por aceptar');
+    assert.strictEqual(await saldo(), 9000, 'la deuda no baja todavía');
+    const lista = (await clients.findAll()).find((c: any) => c.id === cli.id);
+    assert.strictEqual(lista.pendingPayment, 2000);
+    const pend = await clients.pendingPayments();
+    assert.ok(pend.some((p: any) => p.id === b.mov.id && p.saleId === b.sale.id && p.cashRegister?.name === 'Caja 1'));
+
+    // El dueño cobra: baja enseguida aunque esté prendido
+    const c = await cobrar(admin.id, 'ADMIN', 500);
+    assert.ok(!c.mov.pending);
+    assert.strictEqual(await saldo(), 8500);
+
+    // Aceptar: baja la deuda una sola vez
+    await clients.acceptPayment(b.mov.id, admin.id);
+    assert.strictEqual(await saldo(), 6500);
+    await assert.rejects(() => clients.acceptPayment(b.mov.id, admin.id), /ya estaba aceptado/);
+    const acept = await prisma.accountMovement.findUnique({ where: { id: b.mov.id } });
+    assert.strictEqual(acept!.type, 'PAYMENT');
+    assert.strictEqual(acept!.balanceAfter, 6500);
+
+    // Rechazar: la deuda queda igual y la venta del cobro se anula (caja abierta)
+    const d = await cobrar(cajero.id, 'CASHIER', 3000, 'TRANSFER');
+    const r: any = await clients.rejectPayment(d.mov.id, admin.id, 'no llegó');
+    assert.strictEqual(r.cashLeft, false);
+    assert.strictEqual(await saldo(), 6500);
+    assert.strictEqual((await prisma.sale.findUnique({ where: { id: d.sale.id } }))!.status, 'CANCELLED');
+    assert.strictEqual((await clients.pendingPayments()).length, 0);
+
+    // El resumen de cuenta no muestra los por aceptar ni los rechazados
+    const st = await clients.statement(cli.id, {});
+    assert.ok(st.rows.every((x: any) => x.credit !== 3000), 'el rechazado no figura como pago');
+    await prisma.$executeRawUnsafe(`DELETE FROM store_settings WHERE id = 'payment_approval'`);
+  });
+
+  await t('cada vendedor ve solo sus clientes (con el ajuste prendido); el dueño ve todos', async () => {
+    const { ClientsService } = require('../src/modules/clients/clients.service');
+    const clients = new ClientsService(prisma);
+    const v1 = await prisma.user.create({ data: { username: 'VEND_A', passwordHash: 'x', fullName: 'Vendedor A', role: 'CASHIER', workRole: 'VENDEDOR' } as any });
+    const v2 = await prisma.user.create({ data: { username: 'VEND_B', passwordHash: 'x', fullName: 'Vendedor B', role: 'CASHIER', workRole: 'VENDEDOR' } as any });
+    const c1 = await prisma.client.create({ data: { name: 'Cliente de A', sellerId: v1.id } as any });
+    const c2 = await prisma.client.create({ data: { name: 'Cliente de B', sellerId: v2.id } as any });
+    const A = { sub: v1.id, role: 'CASHIER', workRole: 'VENDEDOR' };
+    const ids = async (u: any) => (await clients.findAll(u)).map((c: any) => c.id);
+
+    // Apagado: todos ven todo
+    assert.ok((await ids(A)).includes(c2.id));
+    await prisma.$executeRawUnsafe(`INSERT INTO store_settings (id, value, updated_at) VALUES ('seller_own_clients', '"1"', CURRENT_TIMESTAMP)`);
+    const deA = await ids(A);
+    assert.ok(deA.includes(c1.id) && !deA.includes(c2.id), 'A ve solo los suyos');
+    assert.ok((await ids({ sub: admin.id, role: 'ADMIN' })).includes(c2.id), 'el dueño ve todos');
+    assert.ok((await ids({ sub: cajero.id, role: 'CASHIER', workRole: 'MOSTRADOR' })).includes(c2.id), 'el mostrador ve todos');
+    await assert.rejects(() => clients.assertCanSee(c2.id, A), /otro vendedor/);
+    await clients.assertCanSee(c1.id, A);
+    const nuevoCli = await clients.create({ name: 'Alta de A' }, false, A);
+    assert.strictEqual((nuevoCli as any).sellerId, v1.id, 'el que da de alta un vendedor queda suyo');
+    await prisma.$executeRawUnsafe(`DELETE FROM store_settings WHERE id = 'seller_own_clients'`);
+  });
+
+  await t('transferencias y tarjetas: entra lo cobrado, sale lo pagado y el saldo real deja el ajuste', async () => {
+    const acc = require('../src/modules/cash-register/pay-accounts');
+    assert.strictEqual(acc.accountOf('Transferencia'), 'TRANSFER');
+    assert.strictEqual(acc.accountOf('TRANSFERENCIA'), 'TRANSFER');
+    assert.strictEqual(acc.accountOf('Mercado Pago'), 'MERCADOPAGO');
+    assert.strictEqual(acc.accountOf('Efectivo Caja'), null);
+    assert.strictEqual(acc.accountOf('DEBT'), null);
+    assert.strictEqual(acc.accountOf('TARJETA_DE_CREDITO'), 'TARJETA_DE_CREDITO');
+
+    const base = async (code: string) => ((await acc.readPayAccounts(prisma)).accounts.find((a: any) => a.code === code)?.balance) || 0;
+    const t0 = await base('TRANSFER');
+    const p = await nuevo('LAVANDINA CUENTA', 50);
+    await crear({ sessionId: session.id, items: [{ productId: p.id, quantity: 5 }], payments: [{ method: 'TRANSFER', amount: 5000 }] }, cajero.id);
+    await crear({ sessionId: session.id, items: [{ productId: p.id, quantity: 1 }], payments: [{ method: 'CASH', amount: 1000 }] }, cajero.id);
+    assert.strictEqual(await base('TRANSFER'), t0 + 5000, 'el efectivo no entra');
+    await prisma.supplierPayment.create({ data: { supplierId: supplier.id, userId: admin.id, amount: 2000, method: 'Transferencia' } });
+    await prisma.cashMovement.create({ data: { sessionId: session.id, userId: admin.id, type: 'EXPENSE', amount: 500, description: '[Servicios] LUZ | METODO: TRANSFER' } });
+    assert.strictEqual(await base('TRANSFER'), t0 + 2500);
+
+    const hint = await acc.payAccountBalance(prisma, 'Transferencia');
+    assert.strictEqual(hint.balance, t0 + 2500);
+
+    const r = await acc.setPayAccountBalance(prisma, admin.id, 'TRANSFER', t0 + 2400, 'comisión');
+    assert.strictEqual(r.diff, -100);
+    assert.strictEqual(await base('TRANSFER'), t0 + 2400);
+    const movs = await cash.getMovements({});
+    assert.ok(movs.every((m: any) => m.sessionId !== acc.PAY_ACCOUNTS_ID), 'el ajuste no aparece como movimiento de caja');
+    await assert.rejects(() => acc.setPayAccountBalance(prisma, admin.id, 'Efectivo', 10), /no es una cuenta/);
+  });
+
   await prisma.$disconnect();
   fs.rmSync(DIR, { recursive: true, force: true });
   console.log(`\n${ok} bien, ${fallas} con falla`);

@@ -14,6 +14,9 @@ import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
 import MonthFundPanel, { MONTH_FUND_ID, fundText, isFundTransfer } from './MonthFundPanel';
 import { undoable } from '../../utils/undo';
+import MoneyField from '../ui/MoneyField';
+import { parseMoneyText } from '../../utils/moneyText';
+import PayAccountsPanel from './PayAccountsPanel';
 
 const money = (n: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n || 0);
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -126,7 +129,7 @@ export default function TreasuryScreen() {
       <div className="ancho-pagina mx-auto px-6 py-6 space-y-5">
         <PageHeader
           title="Tesorería"
-          description={usesFund ? 'La caja del mes, el efectivo de las cajas abiertas y los ingresos y egresos que se cargan a mano.' : 'El efectivo de las cajas y los ingresos y egresos que se cargan a mano.'}
+          description={usesFund ? 'La caja del mes, el efectivo de las cajas abiertas, las transferencias y tarjetas, y los ingresos y egresos que se cargan a mano.' : 'El efectivo de las cajas, las transferencias y tarjetas, y los ingresos y egresos que se cargan a mano.'}
           actions={(
             <>
               <ExportButtons build={buildReport} disabled={!movements} />
@@ -143,6 +146,8 @@ export default function TreasuryScreen() {
         </div>
 
         {usesFund && <MonthFundPanel month={month} refreshKey={fundTick} onChanged={loadMovements} />}
+
+        <PayAccountsPanel month={month} refreshKey={fundTick} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
           <Panel title="Cajas abiertas" icon={Wallet}>
@@ -230,7 +235,7 @@ function MoveModal({ direction, sessions, onClose, onDone }: { direction: 'INCOM
   const [sessionId, setSessionId] = useState(sessions[0]?.id || '');
   const [busy, setBusy] = useState(false);
 
-  const value = Number(amount.replace(/\./g, '').replace(',', '.'));
+  const value = parseMoneyText(amount);
   const save = async () => {
     if (!(value > 0)) { toast.error('Ingresá un monto válido'); return; }
     if (!reason.trim()) { toast.error('Escribí el motivo'); return; }
@@ -277,7 +282,7 @@ function MoveModal({ direction, sessions, onClose, onDone }: { direction: 'INCOM
             )}
             <div>
               <label className={label}>Monto en efectivo</label>
-              <input className={field} inputMode="decimal" autoFocus placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <MoneyField bare className={field} autoFocus placeholder="0" value={amount} onChange={(n) => setAmount(n === '' ? '' : String(n))} />
             </div>
             {kind === 'EXPENSE' && (
               <div>

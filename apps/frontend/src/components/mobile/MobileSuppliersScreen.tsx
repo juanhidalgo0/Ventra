@@ -6,6 +6,7 @@ import api from '../../services/api';
 import { ScreenHeader, headerInput, Chips, Sheet, PrimaryButton, MoneyInput, EmptyState, ListSkeleton, money, parseAmount } from './ui';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
+import { PayAccountHint } from '../pos/PayAccountsPanel';
 
 type Filter = 'ALL' | 'DEBT';
 
@@ -192,7 +193,7 @@ function SupplierSheet({ supplier: s, purchases, debt, onClose, onChanged }: { s
               <button key={m} onClick={() => setMethod(m)} className={`h-9 px-3.5 rounded-full border text-[13px] font-medium ${method === m ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>{m}</button>
             ))}
           </div>
-          {isCashMethod(method) && <CashSourcePicker value={cashSource} onChange={setCashSource} />}
+          {isCashMethod(method) ? <CashSourcePicker value={cashSource} onChange={setCashSource} /> : <PayAccountHint method={method} amount={parseAmount(amount)} />}
           <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Referencia (n.º de factura, comprobante…)" className="w-full h-11 px-3.5 rounded-2xl bg-slate-100 text-[14px] outline-none focus:bg-white focus:ring-2 focus:ring-rose-200" />
         </div>
       ) : (

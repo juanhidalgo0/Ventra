@@ -1,17 +1,143 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { normalizeAddresses } from './client-addresses';
 import { normalizeDiscounts } from './client-discounts';
+
+/**
+ * Cobros por aceptar (pedido de Limpissimo, como en Fidel): con el ajuste `payment_approval`
+ * prendido, lo que cobra un empleado (el vendedor en la calle, el mostrador) entra a SU caja
+ * enseguida, pero la deuda del cliente baja recién cuando el dueño lo acepta. Mientras tanto
+ * el movimiento queda como PENDING_PAYMENT (no mueve el saldo); si el dueño lo rechaza queda
+ * REJECTED_PAYMENT y la venta "PAGO CUENTA CORRIENTE" de la caja se anula.
+ */
+export const PENDING_PAYMENT = 'PENDING_PAYMENT';
+export const REJECTED_PAYMENT = 'REJECTED_PAYMENT';
 
 @Injectable()
 export class ClientsService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll() {
-    return this.prisma.client.findMany({
-      where: { isActive: true },
+  /** Quién pide: para que cada vendedor vea solo sus clientes (ajuste seller_own_clients) */
+  async setting(key: string): Promise<boolean> {
+    const rows: { value: string }[] = await this.prisma
+      .$queryRawUnsafe<{ value: string }[]>(`SELECT value FROM store_settings WHERE id = '${key.replace(/[^a-z_]/g, '')}'`)
+      .catch(() => []);
+    try { return String(JSON.parse(rows[0]?.value ?? 'null')) === '1'; } catch { return rows[0]?.value === '1'; }
+  }
+
+  /**
+   * Con "cada vendedor ve solo sus clientes" prendido, el id del vendedor que pide (si es un
+   * vendedor); si no, null = ve todos. El dueño y el resto de los empleados ven todos.
+   */
+  async ownSellerOf(user?: { sub?: string; role?: string; workRole?: string | null }): Promise<string | null> {
+    if (!user?.sub || user.role === 'ADMIN' || user.workRole !== 'VENDEDOR') return null;
+    return (await this.setting('seller_own_clients')) ? user.sub : null;
+  }
+
+  /** Un vendedor con el ajuste prendido no puede ver ni cobrar a un cliente de otro. */
+  async assertCanSee(clientId: string, user?: any) {
+    const own = await this.ownSellerOf(user);
+    if (!own) return;
+    const c = await this.prisma.client.findUnique({ where: { id: clientId }, select: { sellerId: true } as any });
+    if (c && (c as any).sellerId !== own) throw new ForbiddenException('Ese cliente es de otro vendedor');
+  }
+
+  async findAll(user?: any) {
+    const own = await this.ownSellerOf(user);
+    const clients = await this.prisma.client.findMany({
+      where: { isActive: true, ...(own ? { sellerId: own } : {}) } as any,
       orderBy: { name: 'asc' },
     });
+    // Cobros por aceptar de cada cliente: la deuda todavía no los descuenta
+    const pending = await this.prisma.accountMovement.groupBy({ by: ['clientId'], where: { type: PENDING_PAYMENT }, _sum: { amount: true } }).catch(() => [] as any[]);
+    if (!pending.length) return clients;
+    const byClient = new Map<string, number>(pending.map((p: any) => [String(p.clientId), Math.round((p._sum.amount || 0) * 100) / 100] as [string, number]));
+    return clients.map((c) => (byClient.has(c.id) ? { ...c, pendingPayment: byClient.get(c.id) } : c));
+  }
+
+  /** ¿El dueño pidió aceptar los cobros de los empleados antes de que bajen la deuda? */
+  async paymentApprovalEnabled(): Promise<boolean> {
+    const rows: { value: string }[] = await this.prisma
+      .$queryRawUnsafe<{ value: string }[]>(`SELECT value FROM store_settings WHERE id = 'payment_approval'`)
+      .catch(() => []);
+    try { return String(JSON.parse(rows[0]?.value ?? 'null')) === '1'; } catch { return rows[0]?.value === '1'; }
+  }
+
+  /** Cobros que esperan que el dueño los acepte, los más viejos primero. */
+  async pendingPayments() {
+    const moves = await this.prisma.accountMovement.findMany({
+      where: { type: PENDING_PAYMENT },
+      orderBy: { createdAt: 'asc' },
+      take: 500,
+      include: {
+        client: { select: { id: true, name: true, balance: true } },
+        user: { select: { id: true, fullName: true, username: true } },
+        sale: { select: { id: true, saleNumber: true, status: true, payments: { select: { method: true, amount: true } }, session: { select: { terminalName: true, status: true } } } },
+      },
+    });
+    return moves.map((m: any) => ({
+      id: m.id, amount: m.amount, createdAt: m.createdAt, description: m.description,
+      client: m.client, user: m.user ? { id: m.user.id, name: m.user.fullName || m.user.username } : null,
+      saleId: m.saleId, saleNumber: m.sale?.saleNumber ?? null,
+      methods: (m.sale?.payments || []).map((p: any) => ({ method: p.method, amount: p.amount })),
+      cashRegister: m.sale?.session ? { name: m.sale.session.terminalName, open: m.sale.session.status === 'OPEN' } : null,
+    }));
+  }
+
+  /** El dueño acepta un cobro: recién ahí baja la deuda del cliente. */
+  async acceptPayment(id: string, adminUserId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const m = await tx.accountMovement.findUnique({ where: { id }, include: { user: { select: { fullName: true, username: true } } } });
+      if (!m) throw new NotFoundException('El cobro ya no existe');
+      if (m.type !== PENDING_PAYMENT) throw new BadRequestException(m.type === 'PAYMENT' ? 'Ese cobro ya estaba aceptado' : 'Ese cobro fue rechazado');
+      const client = await tx.client.findUnique({ where: { id: m.clientId } });
+      if (!client) throw new NotFoundException('Cliente no encontrado');
+      const when = m.createdAt.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
+      const who = (m as any).user?.fullName || (m as any).user?.username || '';
+      const balanceAfter = Math.round((client.balance - m.amount) * 100) / 100;
+      // Se anota con la fecha en que se aceptó, así el saldo de la cuenta queda en orden
+      const updated = await tx.accountMovement.update({
+        where: { id },
+        data: { type: 'PAYMENT', balanceBefore: client.balance, balanceAfter, createdAt: new Date(), description: `${m.description || 'Pago'} · cobrado el ${when}${who ? ` por ${who}` : ''}, aceptado` },
+      });
+      await tx.client.update({ where: { id: client.id }, data: { balance: balanceAfter } });
+      await tx.auditLog.create({ data: { userId: adminUserId, entityType: 'CLIENT_PAYMENT', entityId: id, action: 'ACCEPT', newValues: JSON.stringify({ amount: m.amount, clientId: client.id }) } }).catch(() => null);
+      return updated;
+    });
+  }
+
+  /** El dueño rechaza un cobro (la plata no llegó): la deuda queda igual y se anula la entrada en la caja. */
+  async rejectPayment(id: string, adminUserId: string, reason?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const m = await tx.accountMovement.findUnique({ where: { id } });
+      if (!m) throw new NotFoundException('El cobro ya no existe');
+      if (m.type !== PENDING_PAYMENT) throw new BadRequestException(m.type === 'PAYMENT' ? 'Ese cobro ya estaba aceptado' : 'Ese cobro ya fue rechazado');
+      const why = reason ? String(reason).slice(0, 200) : '';
+      const updated = await tx.accountMovement.update({ where: { id }, data: { type: REJECTED_PAYMENT, description: `${m.description || 'Pago'} · rechazado${why ? `: ${why}` : ''}` } });
+      // La venta "PAGO CUENTA CORRIENTE" solo tiene ese renglón: anularla saca la plata de la caja y nada más.
+      // Solo con la caja todavía abierta: cerrada (o con Z) el arqueo ya se hizo y no se toca.
+      let cashLeft = false;
+      if (m.saleId) {
+        const sale = await tx.sale.findUnique({ where: { id: m.saleId }, include: { items: { select: { productId: true } }, session: { select: { status: true } } } });
+        if (sale && sale.status === 'COMPLETED' && sale.items.every((i) => i.productId === 'PAGO_CTA_CTE')) {
+          if ((sale as any).session?.status === 'OPEN') {
+            await tx.sale.update({ where: { id: sale.id }, data: { status: 'CANCELLED' } });
+            await tx.auditLog.create({ data: { userId: adminUserId, entityType: 'SALE', entityId: sale.id, action: 'CANCEL', oldValues: JSON.stringify({ status: sale.status }), newValues: JSON.stringify({ status: 'CANCELLED', reason: 'Cobro rechazado' }) } }).catch(() => null);
+          } else cashLeft = true;
+        }
+      }
+      return { ...updated, cashLeft };
+    });
+  }
+
+  /** Engancha el cobro con su venta de la caja (para poder anularla si el dueño lo rechaza). */
+  async linkMovementSale(id: string, saleId: string, userId: string) {
+    const m = await this.prisma.accountMovement.findUnique({ where: { id } });
+    if (!m || m.userId !== userId || m.saleId) return { ok: false };
+    const sale = await this.prisma.sale.findUnique({ where: { id: String(saleId) }, select: { id: true, clientId: true } });
+    if (!sale || sale.clientId !== m.clientId) return { ok: false };
+    await this.prisma.accountMovement.update({ where: { id }, data: { saleId: sale.id } });
+    return { ok: true };
   }
 
   /** Usuarios activos que pueden tener clientes: primero los vendedores, después el resto */
@@ -34,7 +160,9 @@ export class ClientsService {
           include: {
             sale: {
               include: {
-                items: true
+                items: true,
+                // A nombre de quién salió la factura (la compra es de Laura, la factura del Ministerio)
+                fiscalDocuments: { where: { kind: 'FACTURA', status: { in: ['AUTHORIZED', 'GROUPED', 'PENDING'] } }, select: { id: true, status: true, receptorName: true, receptorDocNro: true, assocDocumentId: true, number: true, pointOfSale: true, invoiceType: true } },
               }
             }
           },
@@ -59,13 +187,14 @@ export class ClientsService {
     const from = q.from && !isNaN(Date.parse(q.from)) ? new Date(q.from) : new Date(now.getFullYear(), now.getMonth(), 1);
     const to = q.to && !isNaN(Date.parse(q.to)) ? new Date(q.to) : now;
     const moves = await this.prisma.accountMovement.findMany({
-      where: { clientId: id, createdAt: { gte: from, lte: to } },
+      where: { clientId: id, createdAt: { gte: from, lte: to }, type: { in: ['DEBT', 'PAYMENT'] } },
       orderBy: { createdAt: 'asc' },
       take: 2000,
       include: { sale: { select: { saleNumber: true, items: { select: { productName: true, quantity: true } }, fiscalDocuments: { select: { kind: true, status: true, invoiceType: true, pointOfSale: true, number: true, assocDocumentId: true } } } } },
     });
-    const before = await this.prisma.accountMovement.findFirst({ where: { clientId: id, createdAt: { lt: from } }, orderBy: { createdAt: 'desc' } });
-    const after = moves.length ? null : await this.prisma.accountMovement.findFirst({ where: { clientId: id, createdAt: { gt: to } }, orderBy: { createdAt: 'asc' } });
+    const real = { in: ['DEBT', 'PAYMENT'] };
+    const before = await this.prisma.accountMovement.findFirst({ where: { clientId: id, createdAt: { lt: from }, type: real }, orderBy: { createdAt: 'desc' } });
+    const after = moves.length ? null : await this.prisma.accountMovement.findFirst({ where: { clientId: id, createdAt: { gt: to }, type: real }, orderBy: { createdAt: 'asc' } });
     const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
     const opening = round2(moves[0]?.balanceBefore ?? before?.balanceAfter ?? after?.balanceBefore ?? (before || after ? 0 : client.balance));
     // Número de la factura (suelta o la del mes) de cada venta
@@ -122,23 +251,35 @@ export class ClientsService {
     return canSetBalance && balance !== undefined ? { ...rest, balance } : rest;
   }
 
-  async create(data: any, canSetBalance = false) {
-    return this.prisma.client.create({ data: this.clean(data, canSetBalance) });
+  async create(data: any, canSetBalance = false, user?: any) {
+    const clean = this.clean(data, canSetBalance);
+    // El vendedor que da de alta un cliente lo tiene como suyo (si no, con el ajuste prendido no lo vería)
+    const own = await this.ownSellerOf(user);
+    if (own) (clean as any).sellerId = own;
+    return this.prisma.client.create({ data: clean });
   }
 
   async update(id: string, data: any, canSetBalance = false) {
     return this.prisma.client.update({ where: { id }, data: this.clean(data, canSetBalance) });
   }
 
-  async addMovement(clientId: string, data: { type: 'DEBT' | 'PAYMENT', amount: number, description?: string, saleId?: string, userId: string }) {
+  async addMovement(clientId: string, data: { type: 'DEBT' | 'PAYMENT', amount: number, description?: string, saleId?: string, userId: string }, role?: string) {
     // Antes todo lo que no era DEBT restaba, y un monto negativo o no numérico movía la deuda al revés
     if (data.type !== 'DEBT' && data.type !== 'PAYMENT') throw new BadRequestException('Tipo de movimiento inválido');
     const amount = Number(data.amount);
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) throw new BadRequestException('El monto tiene que ser mayor a cero');
     data = { ...data, amount: Math.round(amount * 100) / 100, description: data.description == null ? undefined : String(data.description).slice(0, 500) };
+    // Cobro de un empleado con "aceptar cobros" prendido: queda por aceptar y no toca la deuda
+    const pending = data.type === 'PAYMENT' && role !== 'ADMIN' && (await this.paymentApprovalEnabled());
     return this.prisma.$transaction(async (tx) => {
       const client = await tx.client.findUnique({ where: { id: clientId } });
       if (!client) throw new NotFoundException('Cliente no encontrado');
+      if (pending) {
+        const movement = await tx.accountMovement.create({
+          data: { clientId, saleId: data.saleId, userId: data.userId, type: PENDING_PAYMENT, amount: data.amount, balanceBefore: client.balance, balanceAfter: client.balance, description: data.description },
+        });
+        return { ...movement, pending: true };
+      }
 
       const balanceBefore = client.balance;
       const balanceAfter = data.type === 'DEBT' ? balanceBefore + data.amount : balanceBefore - data.amount;

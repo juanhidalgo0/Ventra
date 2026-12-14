@@ -3,6 +3,8 @@ import toast from 'react-hot-toast';
 import { CheckCircle2, Landmark, Loader2, Scale, Store, Truck, X } from 'lucide-react';
 import api from '../../services/api';
 import { Panel, ui } from '../ui/Page';
+import MoneyField from '../ui/MoneyField';
+import { parseMoneyText } from '../../utils/moneyText';
 
 export const MONTH_FUND_ID = 'caja-del-mes';
 
@@ -106,7 +108,7 @@ function BalanceModal({ monthLabel, monthKey: key, expected, onClose, onDone }: 
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
-  const value = Number(amount.replace(/\./g, '').replace(',', '.'));
+  const value = parseMoneyText(amount);
   const has = amount.trim() !== '' && Number.isFinite(value) && value >= 0;
   const diff = has ? Math.round((value - expected) * 100) / 100 : 0;
 
@@ -137,7 +139,7 @@ function BalanceModal({ monthLabel, monthKey: key, expected, onClose, onDone }: 
         </div>
         <div>
           <label className="block text-[12.5px] font-semibold text-slate-600 mb-1">¿Cuánto contaste?</label>
-          <input className={`${ui.field} w-full h-10`} inputMode="decimal" autoFocus placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <MoneyField bare className={`${ui.field} w-full h-10`} autoFocus placeholder="0" value={amount} onChange={(n) => setAmount(n === '' ? '' : String(n))} />
           {has && (
             <p className={`text-[13px] font-semibold mt-1.5 ${Math.abs(diff) < 0.01 ? 'text-emerald-700' : diff < 0 ? 'text-red-600' : 'text-amber-700'}`}>
               {Math.abs(diff) < 0.01 ? 'Da justo' : diff < 0 ? `Faltan ${money(-diff)}` : `Sobran ${money(diff)}`}
