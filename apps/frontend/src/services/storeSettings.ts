@@ -63,6 +63,10 @@ const SHARED: Record<string, string> = {
   earnings_division_partners: 'earnings_division_partners',
   /** Los empleados pueden registrar su consumo (sin cargo, solo descuenta stock): '1' / '0' */
   employee_consumption: 'employee_consumption',
+  /** Control de anulaciones: '0' = este comercio no lo tiene (lo apaga Ventra; se va a cobrar como extra). Sin valor, prendido */
+  void_control: 'void_control',
+  /** Por qué está prendido o no y hasta cuándo (JSON { why, until, price }): lo escribe la nube, ver utils/voidControl */
+  void_control_info: 'void_control_info',
   /** Descuentos a mano en la caja (por producto y en la Venta rápida): '1' / '0', prendido de entrada (ver utils/posDiscounts) */
   pos_line_discounts: 'pos_line_discounts',
   /** Fondo inicial de la caja en pesos: queda siempre en el cajón (lo carga el dueño) */

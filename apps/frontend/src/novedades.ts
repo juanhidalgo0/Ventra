@@ -34,6 +34,13 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.146',
+    fecha: '2026-12-15',
+    items: [
+      { tipo: 'nuevo', titulo: 'Funciones premium: el Control de anulaciones', detalle: 'El control que te avisa cuando un empleado saca productos del ticket o borra productos pasa a ser una función premium, que se suma aparte por $9.900 por mes. Tenés 7 días gratis para seguir usándolo y decidir: se suma desde Mi cuenta en ventra.store, se paga con Mercado Pago y lo das de baja cuando quieras. En el menú lo vas a ver con la etiqueta Premium.', plan: 'caja' },
+    ],
+  },
+  {
     version: '1.0.145',
     fecha: '2026-12-14',
     items: [

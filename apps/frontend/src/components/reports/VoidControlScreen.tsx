@@ -1,10 +1,47 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ShieldAlert, Loader2, ChevronDown, Settings2, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { ShieldAlert, Loader2, ChevronDown, Settings2, AlertTriangle, CheckCircle2, Clock, Crown, Bell, Trophy, MessageCircle } from 'lucide-react';
 import api from '../../services/api';
 import { money } from '../mobile/ui';
 import ExportButtons from '../common/ExportButtons';
 import { periodLabel, type Report as ExportReport } from '../../utils/report';
+import { useVoidControl, PREMIUM_URL } from '../../utils/voidControl';
+import { openExternal } from '../../utils/externalLinks';
+
+const fday = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : '');
+
+/** Sin la función premium: qué hace y el botón para sumarla (se paga en Mi cuenta, en la web) */
+function PremiumLocked({ price, ended }: { price: number; ended: boolean }) {
+  const points = [
+    { icon: Bell, t: 'Aviso al celular', d: 'Cuando un empleado saca productos del ticket después de cobrar o borra productos del catálogo.' },
+    { icon: Trophy, t: 'Puntaje por cajero', d: 'Quién anula más de lo normal cada 100 ventas, con los motivos de cada sospecha.' },
+    { icon: MessageCircle, t: 'En el resumen del día', d: 'Las anulaciones para revisar llegan en el resumen por WhatsApp.' },
+    { icon: ShieldAlert, t: 'Los cajeros no se enteran', d: 'En la caja no aparece nada: solo lo ves vos.' },
+  ];
+  return (
+    <div className="p-4 sm:p-6 max-w-2xl w-full mx-auto pb-24">
+      <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-6 sm:p-8">
+        <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-gradient-to-br from-[#F6D77A] to-[#E0A93B] text-[#4A3305] text-[12px] font-extrabold uppercase tracking-wide"><Crown className="w-3.5 h-3.5" /> Premium</span>
+        <h1 className="mt-3 text-titulo font-bold text-slate-900 tracking-tight">Control de anulaciones</h1>
+        <p className="mt-1 text-[14px] text-slate-600">
+          {ended ? 'Terminó tu prueba gratis. ' : ''}La forma más común de perder plata en el mostrador es cobrar, sacar el producto del ticket y quedarse la diferencia. Esto te lo muestra.
+        </p>
+        <div className="mt-5 grid sm:grid-cols-2 gap-3">
+          {points.map((p) => (
+            <div key={p.t} className="flex gap-3 rounded-2xl bg-white border border-slate-200 p-3.5">
+              <p.icon className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div><p className="text-[13.5px] font-bold text-slate-900">{p.t}</p><p className="text-[12.5px] text-slate-500">{p.d}</p></div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <button onClick={() => openExternal(PREMIUM_URL)} className="h-12 px-6 rounded-2xl bg-slate-900 text-white text-[15px] font-bold hover:bg-slate-800">Sumarla por {money(price)} / mes</button>
+          <p className="text-[12.5px] text-slate-500">Se paga aparte con Mercado Pago, en Mi cuenta. La das de baja cuando quieras.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Control de anulaciones: lo que los cajeros sacan del ticket (y lo que se borra del catálogo),
@@ -78,6 +115,12 @@ function Timeline({ e }: { e: VoidEvent }) {
 }
 
 export default function VoidControlScreen() {
+  const premium = useVoidControl();
+  if (!premium.on) return <PremiumLocked price={premium.info.price} ended={premium.info.why === 'expired'} />;
+  return <VoidControlReport trialUntil={premium.info.why === 'trial' ? premium.info.until : null} price={premium.info.price} />;
+}
+
+function VoidControlReport({ trialUntil, price }: { trialUntil: string | null; price: number }) {
   const [range, setRange] = useState('7');
   const [level, setLevel] = useState('alertas');
   const [userId, setUserId] = useState('');
@@ -168,6 +211,14 @@ export default function VoidControlScreen() {
           <button onClick={() => setShowSettings((v) => !v)} className="w-10 h-10 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 flex items-center justify-center" title="Ajustes" aria-label="Ajustes"><Settings2 className="w-4 h-4 text-slate-600" /></button>
         </div>
       </div>
+
+      {trialUntil && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <Crown className="w-5 h-5 text-amber-600 shrink-0" />
+          <p className="flex-1 min-w-[220px] text-[13.5px] text-amber-900"><b>Función premium.</b> La tenés gratis hasta el {fday(trialUntil)}. Para seguir usándola, sumala por {money(price)} por mes.</p>
+          <button onClick={() => openExternal(PREMIUM_URL)} className="h-9 px-4 rounded-xl bg-slate-900 text-white text-[13px] font-semibold">Sumarla</button>
+        </div>
+      )}
 
       {showSettings && (
         <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-end gap-3">

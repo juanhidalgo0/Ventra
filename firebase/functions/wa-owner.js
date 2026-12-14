@@ -723,7 +723,7 @@ async function summaryText(sql, uid, now, owner = false) {
   const closedToday = cash.closed.filter((c) => c.closed_at && c.closed_at.slice(0, 10) >= lastWeek && new Date(c.closed_at).toLocaleDateString("en-CA", { timeZone: TZ }) === today);
   for (const c of closedToday.slice(0, 2)) if (c.difference !== null && Math.abs(c.difference) >= 1) lines.push(`- Cierre de ${c.cashier || "una caja"} con diferencia de ${money(c.difference)}`);
   if (low.length) lines.push(`- ${low.length} ${low.length === 1 ? "producto quedó" : "productos quedaron"} en el mínimo de stock`);
-  if (owner) {
+  if (owner && (await dashboard.voidControlOn(sql, uid))) {
     const v = await dashboard.voids(sql, uid, today).catch(() => null);
     if (v && (v.suspicious || v.review)) {
       const who = Object.entries(v.byUser).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, c]) => `${n} (${c})`).join(", ");

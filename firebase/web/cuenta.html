@@ -64,6 +64,9 @@
   .pill.ACTIVE{ background:var(--mint-50); color:var(--pine); border-color:var(--mint-100); }
   .pill.GRACE{ background:var(--amber-bg); color:var(--amber); border-color:var(--amber-line); }
   .pill.READ_ONLY{ background:var(--red-bg); color:var(--red); border-color:var(--red-line); }
+  .prem-tag{ display:inline-flex; align-items:center; height:22px; padding:0 9px; margin-right:6px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; vertical-align:middle;
+    background:linear-gradient(135deg,#f6d77a,#e0a93b); color:#4a3305; }
+  .prem-state{ display:block; margin-top:4px; font-weight:650; color:var(--pine); }
   .pill.UNPAID{ background:var(--sand); color:var(--ink-2); border-color:var(--line); }
   .facts{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:18px; }
   .fact{ background:#fff; border:1px solid var(--line); border-radius:16px; padding:13px 15px; }
@@ -257,6 +260,14 @@
       <div class="dl-meta">Se pagan con Mercado Pago y se suman solos apenas se acredita el pago. Los de paquetes no vencen.</div>
     </section>
 
+    <!-- Funciones premium (firebase/functions/extras.js) -->
+    <section class="card hidden" id="premiumCard">
+      <h2><span class="prem-tag">Premium</span> Funciones premium</h2>
+      <p class="lead">Se suman a tu plan, cada una con su propio cobro mensual en Mercado Pago. Las das de baja cuando quieras.</p>
+      <div id="premiumList"><div class="dl-meta">Cargando…</div></div>
+      <div class="msg" id="premiumMsg"></div>
+    </section>
+
     <!-- Cambiar de plan -->
     <section class="card hidden" id="changeCard">
       <h2>Cambiar de plan</h2>
@@ -339,7 +350,7 @@
     var CANCEL_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/cancelVentraSubscription";
 
     var $ = function(id){ return document.getElementById(id); };
-    var show = function(ids){ ['gateCard','loadingCard','noPlanCard','startCard','planCard','autoCard','groupCard','remindersCard','changeCard','cancelCard','downloadCard','linkCard'].forEach(function(id){ $(id).classList.toggle('hidden', ids.indexOf(id) < 0); }); };
+    var show = function(ids){ ['gateCard','loadingCard','noPlanCard','startCard','planCard','autoCard','groupCard','remindersCard','premiumCard','changeCard','cancelCard','downloadCard','linkCard'].forEach(function(id){ $(id).classList.toggle('hidden', ids.indexOf(id) < 0); }); };
     var fdate = function(d){ return d.toLocaleDateString('es-AR', { day:'2-digit', month:'long', year:'numeric' }); };
     var money = function(n){ return '$ ' + Number(n).toLocaleString('es-AR'); };
     var params = new URLSearchParams(location.search);
@@ -430,6 +441,7 @@
       } else if (renderAuto(data, s.state, paidUntil, cancelled)) extra.push('autoCard');
       if (data.groupId) { renderGroup(data, s.state, paidUntil); extra.push('groupCard'); }
       if (REMINDER_PLANS[data.plan]) { renderReminders(data.plan); extra.push('remindersCard'); }
+      if (PREMIUM_PLANS[data.plan] || data.freeAccess) { renderPremium(); extra.push('premiumCard'); }
       if (renderPlanChange(data)) extra.push('changeCard');
       // Baja: con una suscripción de Mercado Pago que todavía cobra
       if (data.mpPreapprovalId && (data.status === 'active' || data.status === 'paused')) {
@@ -629,6 +641,53 @@
         .then(function(res){ if (!res.ok || !res.d.initPoint) throw new Error(res.d.error || 'Error'); location.href = res.d.initPoint; })
         .catch(function(err){ alert(err.message || 'No se pudo iniciar el pago.'); btn.disabled = false; btn.textContent = PACK_LABEL; });
     };
+
+    // ── Funciones premium: ventraExtras (firebase/functions/extras.js) ──
+    var PREMIUM_PLANS = { full:1, caja:1, prueba:1 };
+    function premiumCall(action, key){
+      var user = firebase.auth().currentUser;
+      return user.getIdToken().then(function(token){
+        return fetch(FN + 'ventraExtras', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token }, body:JSON.stringify({ action:action, key:key }) });
+      }).then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'Error'); return d; }); });
+    }
+    function renderPremium(){
+      var list = $('premiumList'), msg = $('premiumMsg');
+      premiumCall('status').then(function(d){
+        list.innerHTML = '';
+        (d.extras || []).forEach(function(x){
+          var row = document.createElement('div'); row.className = 'plan-opt';
+          row.innerHTML = '<div><b></b><span></span><span class="prem-state"></span></div>';
+          row.querySelector('b').textContent = x.name + ' · ' + money(x.price) + ' / mes';
+          row.querySelector('span').textContent = x.pitch;
+          var until = x.until ? fdate(new Date(x.until)) : '';
+          var st = x.why === 'gift' ? 'Incluida en tu cuenta'
+            : x.why === 'paid' ? (x.renews ? 'Activa · se renueva sola' : 'Activa hasta el ' + until)
+            : x.why === 'trial' ? (x.renews ? 'Sumada · el primer cobro es el ' + until : 'Prueba gratis hasta el ' + until)
+            : x.why === 'off' ? 'No disponible en este comercio' : 'No la tenés activa';
+          row.querySelector('.prem-state').textContent = st;
+          if (x.renews && x.why !== 'gift') {
+            var c = document.createElement('button'); c.className = 'btn ghost'; c.textContent = 'Dar de baja';
+            c.onclick = function(){
+              if (!confirm('¿Dar de baja ' + x.name + '? No se te cobra más y sigue andando hasta el final de lo que ya pagaste.')) return;
+              c.disabled = true;
+              premiumCall('cancel', x.key).then(renderPremium).catch(function(e){ alert(e.message); c.disabled = false; });
+            };
+            row.appendChild(c);
+          } else if (x.canBuy && x.why !== 'gift' && x.why !== 'off') {
+            var b = document.createElement('button'); b.className = 'btn'; b.textContent = x.pendingUrl ? 'Terminar el pago' : 'Sumar por ' + money(x.price) + ' / mes';
+            b.onclick = function(){
+              if (x.pendingUrl) { location.href = x.pendingUrl; return; }
+              b.disabled = true; b.textContent = 'Abriendo Mercado Pago…';
+              premiumCall('buy', x.key).then(function(r){ location.href = r.initPoint; })
+                .catch(function(e){ alert(e.message || 'No se pudo iniciar el pago.'); b.disabled = false; b.textContent = 'Sumar por ' + money(x.price) + ' / mes'; });
+            };
+            row.appendChild(b);
+          }
+          list.appendChild(row);
+        });
+        if (/premium=ok/.test(location.search)) { msg.textContent = '¡Listo! Apenas Mercado Pago confirme, se prende sola en tu caja (puede tardar unos minutos).'; msg.className = 'msg ok'; }
+      }).catch(function(){ list.innerHTML = '<div class="dl-meta">No se pudieron cargar las funciones premium. Probá de nuevo en un rato.</div>'; });
+    }
 
     // ── Cambiar de plan: misma suscripción de Mercado Pago (ver changeVentraPlan) ──
     var PLAN_PITCH = {

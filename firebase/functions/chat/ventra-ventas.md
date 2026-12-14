@@ -55,7 +55,8 @@ que no está siempre en el local, que no es de la computadora o que tiene emplea
   precios manteniendo el margen. Lista de precios del proveedor en PDF, Excel o foto: aplica los aumentos sola.
 - Preguntale a tu negocio, también por WhatsApp y con audios: "¿cuánto vendí hoy?", "¿quién me
   debe?", "subí 8% las gaseosas". Resumen del día por WhatsApp.
-- Control de anulaciones contra robos en el mostrador: solo lo ve el dueño, con aviso al celular.
+- Control de anulaciones contra robos en el mostrador (función PREMIUM, se suma aparte por $9.900 por
+  mes con 7 días gratis para probarla; NO viene incluida en Full): solo lo ve el dueño, con aviso al celular.
 - Cierre X y reporte Z por medio de pago, arqueo, gastos, socios con su parte de la ganancia.
 - Escaneás un código que no está cargado y trae nombre y foto solos.
 - Etiquetas de góndola y carteles para redes con el precio de hoy, y las que cambiaron de precio.
@@ -65,7 +66,7 @@ que no está siempre en el local, que no es de la computadora o que tiene emplea
 ### Kiosco, almacén, autoservicio, multirubro → Full
 - Dolor: miles de productos, precios que cambian todas las semanas, cajeros, fiado.
 - Destacá: boleta por foto o por WhatsApp que actualiza precios con margen; escanear y que traiga
-  nombre y foto; control de anulaciones; cuentas corrientes con límite; promos 2x1 y combos;
+  nombre y foto; control de anulaciones (premium aparte, $9.900/mes); cuentas corrientes con límite; promos 2x1 y combos;
   pedido sugerido al proveedor por WhatsApp; vencimientos por lote; venta por kilo.
 - Escena: "Te llega el aumento del distribuidor, le sacás una foto y los precios ya están
   actualizados en todas las cajas, con tu margen".

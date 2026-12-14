@@ -224,4 +224,17 @@ async function saleDetail(sql, tenantId, saleId) {
   return { items, payments };
 }
 
-module.exports = { overview, cash, lowStock, voids, saleDetail, parseRange, TZ };
+/**
+ * ¿El comercio tiene el control de anulaciones? Ventra lo apaga con el ajuste del comercio
+ * `void_control` = '0' (store_settings, viaja por el sync): se va a cobrar como un extra.
+ * Sin la fila (o sin poder leerla) queda prendido, como siempre.
+ */
+async function voidControlOn(sql, tenantId) {
+  const rows = await run(sql, `SELECT data->>'value' AS value FROM sync_rows WHERE tenant_id = $1 AND tbl = 'store_settings' AND id = 'void_control' AND NOT deleted`, [tenantId]).catch(() => []);
+  if (!rows[0] || rows[0].value == null) return true;
+  let v = rows[0].value;
+  try { v = JSON.parse(v); } catch { /* ya venía como texto */ }
+  return String(v) !== "0";
+}
+
+module.exports = { overview, cash, lowStock, voids, voidControlOn, saleDetail, parseRange, TZ };

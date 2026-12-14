@@ -52,6 +52,7 @@ import SidebarPlanCard from './SidebarPlanCard';
 import { Sparkles } from 'lucide-react';
 import { openYearReview } from '../yearReview/YearReview';
 import { isReviewVisible, reviewYear, yearReviewSeen } from '../yearReview/yearReviewData';
+import { voidControlOn, voidControlInfo } from '../../utils/voidControl';
 
 /** El logo real de GO (redondo, negro) en el tamaño de los íconos del menú */
 const GoIcon = ({ className = '' }: { className?: string }) => (
@@ -224,8 +225,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         { label: 'Historial de Ventas', icon: History, path: '/historial' },
         // Solo si el comercio permite que los empleados consuman (Configuración)
         ...(user?.role === 'ADMIN' && localStorage.getItem('employee_consumption') === '1' ? [{ label: 'Consumo propio', icon: Coffee, path: '/employee-consumption' }] : []),
-        // Control de anulaciones: solo el dueño, también con el candado (los cajeros no saben que existe)
-        ...(isOwner ? [{ label: 'Control de anulaciones', icon: ShieldAlert, path: '/anulaciones' }] : []),
+        // Función premium: siempre a la vista del dueño; sin el extra la pantalla invita a sumarla
+        ...(isOwner ? [{ label: 'Control de anulaciones', icon: ShieldAlert, path: '/anulaciones', ...(voidControlOn() && voidControlInfo().why !== 'trial' ? {} : { badgeText: 'Premium' }) }] : []),
       ]
     },
     {
@@ -395,7 +396,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
                       <div className="flex-1 flex items-center justify-between overflow-hidden">
                         <span className={`text-[13px] truncate ${itemActive ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
                         {(item as any).soon && <ComingSoonBadge className="ml-auto" />}
-                        {(item as any).badgeText && <span className="ml-auto px-1.5 h-[18px] rounded-full bg-white/15 text-white text-[10px] font-bold flex items-center">{(item as any).badgeText}</span>}
+                        {(item as any).badgeText && <span className={`ml-auto px-1.5 h-[18px] rounded-full text-[10px] font-bold flex items-center ${(item as any).badgeText === 'Premium' ? 'bg-gradient-to-br from-[#F6D77A] to-[#E0A93B] text-[#4A3305]' : 'bg-white/15 text-white'}`}>{(item as any).badgeText}</span>}
                         {(item as any).isNew && <span className="ml-auto px-1.5 h-[18px] rounded-full bg-[#67C7A0]/25 text-[#CDEEE0] text-[10px] font-bold flex items-center">Nuevo</span>}
                         {!!(item as any).badge && <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-[#F6D34E] text-[#5A4212] text-[10.5px] font-bold flex items-center justify-center">{(item as any).badge}</span>}
                         {item.collapsible && (

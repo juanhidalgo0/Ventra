@@ -21,6 +21,7 @@ const mpPreApproval = (accessToken) => { const { MercadoPagoConfig, PreApproval 
 const { GRACE_DAYS, nextPaidUntil, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, trialEligible, trialEnd, trialKey, graceDaysFor, paymentGraceDaysFor, noCardTrialDaysLeft } = require("./subscription-rules");
 const subscriptionPayments = require("./subscription-payments");
 const subscriptionPlans = require("./subscription-plans");
+const extras = require("./extras");
 const referrals = require("./referrals");
 const cloudSync = require("./sync");
 const syncArchive = require("./archive");
@@ -440,6 +441,9 @@ exports.ventraMercadopagoWebhook = onRequest({ secrets: [VENTRA_MP_ACCESS_TOKEN,
 async function applyPreapproval(id, accessToken, metaToken) {
   const preapproval = mpPreApproval(accessToken);
   const sub = await preapproval.get({ id });
+  // Funciones premium (extras.js): su suscripción es aparte de la de la cuenta
+  const extraSub = await extras.applySub(db, sub, { cancel: (sid) => preapproval.update({ id: sid, body: { status: "cancelled" } }) });
+  if (extraSub) { logger.info(`Premium ${extraSub.key}: suscripción ${id} (${sub.status}) de ${extraSub.uid}`); return null; }
   const uid = await subscriptionPlans.uidOfSubscription(db, sub);
   if (!uid) {
     logger.info(`Ventra: suscripción ${id} (${sub.status}) sin cuenta de Ventra`);
@@ -637,6 +641,8 @@ async function creditAuthorizedPayment(authorizedPaymentId, accessToken) {
 
   const preapproval = mpPreApproval(accessToken);
   const sub = await preapproval.get({ id: ap.preapproval_id });
+  const extraPaid = await extras.creditPayment(db, ap, sub);
+  if (extraPaid) { logger.info(`Premium ${extraPaid.key}: cobro ${authorizedPaymentId} de ${extraPaid.uid} ${extraPaid.credited ? "acreditado" : "ya estaba"}`); return; }
   // Suscripciones viejas: external_reference; las del plan de cada cuenta: ventra_mp_plans
   const uid = await subscriptionPlans.uidOfSubscription(db, sub);
   if (!uid) return;
@@ -2580,11 +2586,16 @@ exports.ventraOrderPush = onDocumentCreated("ventra_stores/{storeId}/orders/{ord
  * Responde { ok, sent, reason }. En horario de silencio la nube lo guarda (reason 'deferred') y lo
  * manda al terminar; las PCs viejas reintentaban solo con 'quiet', que ya no se devuelve.
  */
-exports.ventraNotify = onRequest({ cors: true }, async (req, res) => {
+exports.ventraNotify = onRequest({ cors: true, secrets: [NEON_DATABASE_URL] }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
   const { deviceId, deviceSecret, event } = req.body || {};
   const uid = await deviceTenant(deviceId, deviceSecret);
   if (!uid) return res.status(401).json({ error: "Equipo no vinculado" });
+  // Control de anulaciones apagado para este comercio (PCs con versiones de antes del ajuste igual lo mandan)
+  if (event && event.type === "suspiciousVoid") {
+    const on = await dashboard.voidControlOn(cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()), uid).catch(() => true);
+    if (!on) return res.status(200).json({ ok: true, sent: 0, reason: "void_control_off" });
+  }
   if (event && event.type === "lowStock" && event.data && Array.isArray(event.data.items)) {
     // Con varias cajas, cada una detecta lo suyo: el mismo producto no avisa dos veces en 24 h
     const ref = db.collection("ventra_push").doc(uid);
@@ -3054,6 +3065,56 @@ if (process.env.VENTRA_RESEND_HOOK === "1") {
 // Mercado Pago avisa el pago: nadie de Ventra tiene que cargar nada a mano.
 const reminderQuota = require("./reminder-quota");
 const PACK_HOOK_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/ventraReminderPackHook";
+
+/**
+ * Funciones premium (extras.js) desde Mi cuenta o la app. POST { action: 'status' | 'buy' | 'cancel', key? }
+ * Vale la sesión de Google (Mi cuenta) y la de la app (sesión de la tienda con el uid de la cuenta).
+ * 'status' también deja al día el ajuste del comercio en la nube (al volver de pagar se ve enseguida).
+ */
+exports.ventraExtras = onRequest({ cors: VENTRA_ORIGINS, secrets: [VENTRA_MP_ACCESS_TOKEN, NEON_DATABASE_URL] }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  const match = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
+  let user = null;
+  try { user = match ? await admin.auth().verifyIdToken(match[1]) : null; } catch { user = null; }
+  if (!user || (user.firebase && user.firebase.sign_in_provider === "anonymous")) return res.status(401).json({ error: "Iniciá sesión" });
+  const { action = "status", key = "voidControl" } = req.body || {};
+  const ref = db.collection("ventra_accounts").doc(user.uid);
+  try {
+    let acc = (await ref.get()).data();
+    if (!acc) return res.status(404).json({ error: "No encontramos tu cuenta de Ventra" });
+    const mpToken = String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim();
+    if (action === "buy") {
+      const r = await extras.checkout(db, { planBody: subscriptionPlans.planBody, createPlan: (body) => subscriptionPlans.createPlan(mpToken, body) },
+        { uid: user.uid, key, acc, businessName: acc.businessName || acc.storeName || "" });
+      return res.status(200).json(r);
+    }
+    if (action === "cancel") {
+      const b = (((acc.extras || {})[key]) || {}).billing || {};
+      if (!b.preapprovalId || b.subStatus !== "authorized") return res.status(409).json({ error: "No tenés un cobro activo de esta función" });
+      await mpPreApproval(mpToken).update({ id: b.preapprovalId, body: { status: "cancelled" } });
+      await ref.set({ extras: { [key]: { billing: { ...b, subStatus: "cancelled", cancelledAt: Date.now(), cancelReason: "owner" } } } }, { merge: true });
+      acc = (await ref.get()).data() || {};
+    }
+    await extras.syncAccount(cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()), user.uid, acc).catch((e) => logger.warn(`Premium: no se pudo actualizar la nube de ${user.uid}`, e.message));
+    return res.status(200).json({ extras: Object.keys(extras.EXTRAS).map((k) => extras.view(acc, k)) });
+  } catch (e) {
+    if (e && e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: e.message });
+    logger.error("Premium: error", e);
+    return res.status(500).json({ error: "No se pudo completar. Probá de nuevo en un momento." });
+  }
+});
+
+/** Cada hora: funciones premium al día en cada comercio (prueba, vencimientos, cobros que MP no avisó). */
+exports.ventraExtrasHourly = onSchedule({ schedule: "20 * * * *", timeZone: notify.TZ, secrets: [VENTRA_MP_ACCESS_TOKEN, NEON_DATABASE_URL], timeoutSeconds: 540, memory: "512MiB" }, async () => {
+  const mpToken = String(VENTRA_MP_ACCESS_TOKEN.value() || "").trim();
+  const out = await extras.hourly(db, {
+    sql: cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
+    creditApproved: (preId) => subscriptionPayments.creditApprovedForPreapproval(preId, mpToken, (apId) => creditAuthorizedPayment(apId, mpToken)),
+    cancelSub: (preId) => mpPreApproval(mpToken).update({ id: preId, body: { status: "cancelled" } }),
+    logger,
+  });
+  logger.info("Funciones premium: pasada", out);
+});
 
 exports.buyReminderPack = onRequest({ cors: VENTRA_ORIGINS, secrets: [VENTRA_MP_ACCESS_TOKEN] }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).send("Method Not Allowed");

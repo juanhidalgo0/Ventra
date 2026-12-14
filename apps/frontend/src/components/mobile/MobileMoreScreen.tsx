@@ -26,7 +26,7 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
     title: 'Plata',
     items: [
       { path: '/cash-control', label: 'Cajas', hint: 'Abiertas y cierres', icon: Wallet, tint: 'bg-rose-50 text-rose-700' },
-      { path: '/anulaciones', label: 'Anulaciones', hint: 'Lo que se saca del ticket', icon: ShieldAlert, tint: 'bg-red-50 text-red-700' },
+      { path: '/anulaciones', label: 'Anulaciones', hint: 'Premium · lo que se saca del ticket', icon: ShieldAlert, tint: 'bg-red-50 text-red-700' },
       { path: '/gastos', label: 'Gastos', hint: 'Del mes', icon: Receipt, tint: 'bg-red-50 text-red-600' },
       { path: '/clients', label: 'Fiado', hint: 'Quién te debe', icon: Users, tint: 'bg-amber-50 text-amber-700' },
       { path: '/treasury', label: 'Tesorería', hint: 'Bancos y billeteras', icon: Landmark, tint: 'bg-sky-50 text-sky-700' },

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
@@ -9,6 +9,12 @@ import { DEFAULT_BIG_AMOUNT, FOLLOW_UP_MS, FollowUp, VoidAction, VoidFacts, flag
 /** Todo lo de este control va al historial de movimientos con este tipo (viaja por el sync) */
 export const ENTITY = 'POS_VOID';
 const SETTING_KEY = 'void_watch';
+/**
+ * Ajuste del comercio (store_settings, viaja por el sync) que apaga todo el control: '0' = apagado.
+ * Sin la fila queda prendido, como siempre. Lo pone Ventra (no hay botón en la app): el control se
+ * va a cobrar como un extra, y a quien no lo tenga se le apaga desde la nube.
+ */
+export const ENABLED_KEY = 'void_control';
 const CART_ACTIONS = new Set<VoidAction>(['ITEM_REMOVED', 'QTY_REDUCED', 'CART_CLEARED', 'HELD_CART_DELETED']);
 /** Juntar varios sospechosos en un solo aviso al celular */
 const NOTIFY_WINDOW_MS = 5 * 60 * 1000;
@@ -58,6 +64,15 @@ export class PosTrailService implements OnModuleInit, OnModuleDestroy {
     if (this.notifyTimer) clearTimeout(this.notifyTimer);
   }
 
+  /** ¿Este comercio tiene el control de anulaciones? (ver ENABLED_KEY) */
+  async enabled(): Promise<boolean> {
+    type Row = { value: string };
+    const rows: Row[] = await this.prisma
+      .$queryRawUnsafe<Row[]>(`SELECT value FROM store_settings WHERE id = '${ENABLED_KEY}'`)
+      .catch(() => [] as Row[]);
+    try { return String(JSON.parse(rows[0]?.value ?? 'null')) !== '0'; } catch { return true; }
+  }
+
   private save() {
     try { fs.writeFileSync(this.file, JSON.stringify({ pending: [...this.pending].slice(-500), toNotify: this.toNotify })); } catch { /* sin disco */ }
   }
@@ -84,6 +99,8 @@ export class PosTrailService implements OnModuleInit, OnModuleDestroy {
     if (!Array.isArray(events)) throw new BadRequestException('Faltan los movimientos');
     const list = events.slice(0, 200).filter((e) => e && typeof e.id === 'string' && e.id.length <= 64 && CART_ACTIONS.has(e.action as VoidAction));
     if (!list.length) return { ok: true, saved: 0 };
+    // Sin el control: no se guarda nada (la caja igual manda, sin enterarse)
+    if (!(await this.enabled())) return { ok: true, saved: 0 };
     const existing = await this.prisma.auditLog.findMany({ where: { entityType: ENTITY, entityId: { in: list.map((e) => e.id!) } }, select: { entityId: true } });
     const seen = new Set(existing.map((e) => e.entityId));
     const userIds = [...new Set(list.map((e) => e.userId).filter(Boolean) as string[])];
@@ -127,6 +144,7 @@ export class PosTrailService implements OnModuleInit, OnModuleDestroy {
   /** Borrar del catálogo (uno o varios): queda registrado con quién fue. */
   async recordProductDeletion(userId: string | undefined, products: { id: string; name: string; stock: number; salePrice: number }[], bulk = false) {
     if (!products.length) return;
+    if (!(await this.enabled())) return;
     try {
       const user = userId ? await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, fullName: true } }) : null;
       const stock = products.reduce((s, p) => s + Math.max(0, num(p.stock)), 0);
@@ -177,11 +195,11 @@ export class PosTrailService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private flushNotify() {
+  private async flushNotify() {
     if (this.notifyTimer) { clearTimeout(this.notifyTimer); this.notifyTimer = null; }
     const items = this.toNotify.splice(0);
     this.save();
-    if (items.length) this.notify.enqueue('suspiciousVoid', { items });
+    if (items.length && (await this.enabled())) this.notify.enqueue('suspiciousVoid', { items });
   }
 
   /**
@@ -219,6 +237,7 @@ export class PosTrailService implements OnModuleInit, OnModuleDestroy {
 
   /** Listado para la pantalla del dueño, con puntaje, motivos, seguimiento y ranking de cajeros. */
   async list(q: { from?: string; to?: string; userId?: string; level?: string }) {
+    if (!(await this.enabled())) throw new ForbiddenException({ code: 'VOID_CONTROL_OFF', message: 'El control de anulaciones no está activo en este comercio.' });
     const day = /^\d{4}-\d{2}-\d{2}$/;
     const today = new Date();
     const fromD = day.test(String(q.from)) ? new Date(`${q.from}T00:00:00`) : new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
