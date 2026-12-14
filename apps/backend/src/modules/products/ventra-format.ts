@@ -6,9 +6,11 @@ const XLSX = lazyModule<typeof import('xlsx')>(() => require('xlsx'));
 /**
  * Formato propio de Ventra para importar/exportar productos (.xlsx).
  *
- * Es el único formato que entiende el importador "oficial": exportar y volver a
- * importar el mismo archivo deja la base igual. Cualquier sistema anterior
- * (modpresup, DBF, etc.) se convierte primero a este formato.
+ * Es el formato del importador "oficial": exportar y volver a importar el mismo
+ * archivo deja la base igual. También lee planillas de otros sistemas: los
+ * títulos conocidos ("Código de barras", "Descripción", "Precio Venta"...) se
+ * traducen solos (COLUMN_ALIASES) y los que no se usan se ignoran y se avisan.
+ * modpresup (.mdb) se convierte aparte.
  */
 export const VENTRA_FORMAT_NAME = 'VENTRA_PRODUCTOS';
 export const VENTRA_FORMAT_VERSION = 3;
@@ -57,6 +59,48 @@ export const VENTRA_COLUMNS: VentraColumn[] = [
 ];
 
 const COLUMN_KEYS = VENTRA_COLUMNS.map(c => c.key);
+
+/** Encabezado comparable: minúsculas, sin tildes, sin signos ("% IVA" -> "iva", "Código de barras" -> "codigo de barras"). */
+export const normalizeHeader = (h: any) =>
+  String(h ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Nombres con los que otros sistemas (Excel propios, otros programas de kiosco,
+ * listas de proveedores) llaman a nuestras columnas. Se comparan normalizados.
+ * "costo" de otro sistema suele ser SIN IVA: ver COST_WITHOUT_IVA_ALIASES.
+ */
+const COLUMN_ALIASES: Record<string, string[]> = {
+  codigo: ['cod', 'codigo interno', 'cod interno', 'codigo articulo', 'cod articulo', 'codigo producto', 'cod producto', 'sku', 'plu', 'nro articulo', 'numero articulo'],
+  codigo_barras: ['codigo de barras', 'codigo barras', 'codigo de barra', 'codigo barra', 'cod barras', 'cod de barras', 'cod barra', 'codbarras', 'codbarra', 'barras', 'barra', 'ean', 'ean13', 'ean 13', 'barcode', 'upc', 'gtin'],
+  nombre: ['nombre producto', 'nombre del producto', 'nombre articulo', 'producto', 'articulo', 'detalle', 'descripcion producto', 'descripcion articulo', 'descripcion del producto'],
+  rubro: ['categoria', 'familia', 'seccion', 'departamento', 'grupo', 'linea', 'rubros', 'categorias'],
+  marca: ['fabricante', 'laboratorio', 'marcas'],
+  proveedor: ['proveedores', 'prov', 'distribuidor', 'proveedor habitual'],
+  unidad: ['unidad de medida', 'um', 'u m', 'medida'],
+  precio_lista: ['precio lista', 'precio de lista', 'lista', 'p lista', 'costo sin iva', 'precio costo sin iva', 'costo neto'],
+  iva: ['alicuota', 'alicuota iva', 'iva alicuota', 'tasa iva', 'porcentaje iva', 'iva porcentaje'],
+  costo: ['precio costo', 'precio de costo', 'costo unitario', 'p costo', 'pcosto', 'costo final', 'costo con iva', 'precio compra', 'precio de compra'],
+  margen: ['utilidad', 'ganancia', 'markup', 'margen ganancia', 'margen de ganancia', 'recargo'],
+  precio_venta: ['precio venta', 'precio de venta', 'precio', 'pvp', 'precio final', 'precio publico', 'precio al publico', 'venta', 'p venta', 'pventa', 'precio unitario', 'precio minorista', 'minorista', 'precio contado', 'precio venta final'],
+  precio_mayorista: ['mayorista', 'precio mayor', 'p mayorista', 'precio por mayor'],
+  stock: ['existencia', 'existencias', 'stock actual', 'cantidad', 'cant', 'stock disponible'],
+  stock_minimo: ['stock min', 'minimo', 'stock minimo alerta', 'punto de pedido', 'punto pedido'],
+  ubicacion: ['gondola', 'estante', 'deposito'],
+  activo: ['habilitado', 'vigente', 'activa'],
+};
+
+/** De estos alias, cuáles son "costo" de otro sistema: si el archivo trae columna de IVA se toman como costo SIN IVA (precio_lista). */
+const COST_WITHOUT_IVA_ALIASES = ['precio costo', 'precio de costo', 'costo unitario', 'p costo', 'pcosto', 'precio compra', 'precio de compra'];
+
+const ALIAS_TO_KEY = new Map<string, string>();
+for (const key of COLUMN_KEYS) ALIAS_TO_KEY.set(normalizeHeader(key), key);
+for (const [key, aliases] of Object.entries(COLUMN_ALIASES)) {
+  for (const a of aliases) if (!ALIAS_TO_KEY.has(a)) ALIAS_TO_KEY.set(a, key);
+}
+
+/** Rubros que otros sistemas usan para "no tiene": se cargan sin rubro. */
+const EMPTY_CATEGORY = ['sin clasificar', 'sin categoria', 'sin rubro', 'sin asignar', 'ninguno', 'ninguna'];
+
 const VALID_UNITS = ['UNIT', 'MT', 'KG', 'L', 'PACK'];
 const VALID_IVA = [0, 10.5, 21, 27];
 
@@ -226,6 +270,10 @@ export interface ParseResult {
   /** Columnas presentes en el archivo: las ausentes no se modifican al actualizar. */
   presentColumns: string[];
   rows: ParsedRow[];
+  /** Títulos de otro sistema que se tradujeron a columnas de Ventra. */
+  mappedColumns?: { from: string; to: string }[];
+  /** Títulos que no se usan (no se importan). */
+  ignoredColumns?: string[];
 }
 
 export class VentraFormatError extends Error {}
@@ -254,10 +302,53 @@ const textCell = (val: any): string | null => {
   return s === '' ? null : s;
 };
 
+/**
+ * Traduce la fila de títulos a nuestras columnas. Devuelve, por posición, la
+ * columna de Ventra ('' = se ignora), qué se reconoció y qué se dejó afuera.
+ */
+export function mapHeader(cells: any[]) {
+  const norm = cells.map(normalizeHeader);
+  const exact = norm.map(n => (COLUMN_KEYS.includes(n.replace(/ /g, '_')) ? n.replace(/ /g, '_') : null));
+  const header: string[] = norm.map((n, i) => exact[i] || (n ? ALIAS_TO_KEY.get(n) || '' : ''));
+
+  // "Descripción" es el nombre del producto en casi todos los demás sistemas
+  const di = header.indexOf('descripcion');
+  if (di >= 0 && !header.includes('nombre') && !header.includes('modelo')) header[di] = 'nombre';
+
+  // El "precio de costo" de otros sistemas viene sin IVA cuando el archivo tiene columna de IVA
+  if (header.includes('iva') && !header.includes('precio_lista')) {
+    const ci = norm.findIndex((n, i) => header[i] === 'costo' && COST_WITHOUT_IVA_ALIASES.includes(n));
+    if (ci >= 0) header[ci] = 'precio_lista';
+  }
+
+  // Si dos columnas dicen lo mismo, vale la primera
+  const ignored: string[] = [];
+  header.forEach((k, i) => {
+    if (k && header.indexOf(k) !== i) { header[i] = ''; ignored.push(`${textCell(cells[i])} (repetida)`); }
+    else if (!k && norm[i]) ignored.push(textCell(cells[i]) as string);
+  });
+  const mapped = header
+    .map((k, i) => (k && norm[i].replace(/ /g, '_') !== k ? { from: textCell(cells[i]) as string, to: k } : null))
+    .filter(Boolean) as { from: string; to: string }[];
+  return { header, mapped, ignored };
+}
+
+/** La fila de títulos es la que más columnas reconoce entre las 10 primeras. */
+function findHeaderRow(sheet: any[][]): number {
+  let best = 0, bestCount = -1;
+  for (let r = 0; r < Math.min(10, sheet.length); r++) {
+    const count = mapHeader(sheet[r] || []).header.filter(Boolean).length;
+    if (count > bestCount) { best = r; bestCount = count; }
+  }
+  return best;
+}
+
 export function parseVentraWorkbook(buffer: Buffer): ParseResult {
   let wb: import('xlsx').WorkBook;
   try {
-    wb = XLSX.read(buffer, { type: 'buffer', raw: false, cellText: false });
+    // Un CSV se lee como texto: así "1.500,50" y los códigos con cero adelante ("06") llegan enteros
+    const isZip = buffer[0] === 0x50 && buffer[1] === 0x4b, isOldExcel = buffer[0] === 0xd0 && buffer[1] === 0xcf;
+    wb = XLSX.read(buffer, { type: 'buffer', raw: !isZip && !isOldExcel, cellText: false });
   } catch {
     throw new VentraFormatError('El archivo no es un Excel válido.');
   }
@@ -277,24 +368,25 @@ export function parseVentraWorkbook(buffer: Buffer): ParseResult {
   const sheet: any[][] = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null, raw: true });
   if (sheet.length === 0) throw new VentraFormatError('La hoja de productos está vacía.');
 
-  const header = (sheet[0] || []).map(h => String(h ?? '').trim().toLowerCase());
-  const unknown = header.filter(h => h && !COLUMN_KEYS.includes(h));
-  if (unknown.length > 0) {
-    throw new VentraFormatError(`Columnas desconocidas: ${unknown.join(', ')}. El archivo no está en formato Ventra (descargá la plantilla para ver las columnas válidas).`);
-  }
-  const dupHeader = header.filter((h, i) => h && header.indexOf(h) !== i);
-  if (dupHeader.length > 0) throw new VentraFormatError(`Columnas repetidas: ${dupHeader.join(', ')}.`);
-  if ((!header.includes('nombre') && !header.includes('modelo')) || !header.includes('precio_venta')) {
-    throw new VentraFormatError('Faltan columnas obligatorias: se requieren "nombre" (o "modelo" si son talles y colores) y "precio_venta".');
-  }
-  if (!header.includes('codigo') && !header.includes('codigo_barras')) {
-    throw new VentraFormatError('Se requiere al menos una de las columnas "codigo" o "codigo_barras" para identificar los productos.');
+  // El encabezado puede no estar en la primera fila (algunos sistemas ponen un título arriba)
+  const headerRow = findHeaderRow(sheet);
+  const { header, mapped, ignored } = mapHeader(sheet[headerRow] || []);
+  const missing: string[] = [];
+  if (!header.includes('nombre') && !header.includes('modelo')) missing.push('el nombre del producto ("nombre" o "descripción")');
+  if (!header.includes('precio_venta')) missing.push('el precio de venta ("precio_venta" o "precio")');
+  if (!header.includes('codigo') && !header.includes('codigo_barras')) missing.push('un código para reconocer cada producto ("codigo_barras" o "codigo")');
+  if (missing.length > 0) {
+    const seen = (sheet[headerRow] || []).map(h => textCell(h)).filter(Boolean);
+    throw new VentraFormatError(
+      `No encontré ${missing.join(', ')}. Columnas del archivo: ${seen.join(', ') || '(ninguna)'}. ` +
+      'Cambiá el título de esa columna o descargá la plantilla para ver los nombres que entiende Ventra.',
+    );
   }
 
   const idx = (k: string) => header.indexOf(k);
   const rows: ParsedRow[] = [];
 
-  for (let r = 1; r < sheet.length; r++) {
+  for (let r = headerRow + 1; r < sheet.length; r++) {
     const raw = sheet[r] || [];
     if (raw.every(v => v === null || String(v).trim() === '')) continue;
 
@@ -315,7 +407,8 @@ export function parseVentraWorkbook(buffer: Buffer): ParseResult {
     const code = (k: string) => {
       const v = cell(k);
       if (typeof v === 'number') return String(v);
-      return textCell(v);
+      const t = textCell(v);
+      return t ? t.replace(/^="(.*)"$/, '$1') : t; // ="0123" es como Excel guarda un código para no perder el cero
     };
 
     const codigo = code('codigo');
@@ -372,8 +465,13 @@ export function parseVentraWorkbook(buffer: Buffer): ParseResult {
       }
     }
     precio_venta = precio_venta ?? 0;
-    if (precio_venta === 0 && errors.length === 0) warnings.push('Precio de venta en 0');
-    if (costo !== null && costo > 0 && precio_venta > 0 && precio_venta < costo) warnings.push('El precio de venta es menor al costo');
+    // Un código de barras pegado en la columna del precio (pasa en planillas cargadas a mano)
+    if (precio_venta >= 10_000_000 && Number.isInteger(precio_venta) && String(precio_venta).length >= 8) {
+      warnings.push(`El precio ${precio_venta} parece un código de barras: se carga en 0 para que lo completes`);
+      precio_venta = 0;
+    } else if (precio_venta === 0 && errors.length === 0) warnings.push('Precio de venta en 0');
+    // Un centavo de diferencia es redondeo del IVA (2066,12 × 1,21 = 2500,01), no una pérdida
+    if (costo !== null && costo > 0 && precio_venta > 0 && costo - precio_venta > Math.max(0.05, costo * 0.001)) warnings.push('El precio de venta es menor al costo');
 
     const bultoRaw = num('unidades_bulto', 'Unidades por bulto', { min: 1 });
     const unidadesBulto = bultoRaw === null ? null : Math.max(1, Math.round(bultoRaw));
@@ -404,7 +502,7 @@ export function parseVentraWorkbook(buffer: Buffer): ParseResult {
         modelo: modelo ? modelo.toUpperCase() : null,
         talle: talle ? talle.toUpperCase() : null,
         color: color ? color.toUpperCase() : null,
-        rubro: textCell(cell('rubro')),
+        rubro: (() => { const v = textCell(cell('rubro')); return v && EMPTY_CATEGORY.includes(normalizeHeader(v)) ? null : v; })(),
         marca: textCell(cell('marca')),
         proveedor: textCell(cell('proveedor')),
         unidad,
@@ -448,5 +546,5 @@ export function parseVentraWorkbook(buffer: Buffer): ParseResult {
     }
   }
 
-  return { presentColumns: header.filter(Boolean), rows };
+  return { presentColumns: header.filter(Boolean), rows, mappedColumns: mapped, ignoredColumns: ignored };
 }

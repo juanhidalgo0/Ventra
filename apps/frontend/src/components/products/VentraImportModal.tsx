@@ -17,6 +17,13 @@ interface Issue {
   warnings: string[];
 }
 
+const COLUMN_LABEL: Record<string, string> = {
+  codigo: 'código', codigo_barras: 'código de barras', nombre: 'nombre', descripcion: 'descripción', rubro: 'rubro',
+  marca: 'marca', proveedor: 'proveedor', unidad: 'unidad', precio_lista: 'costo sin IVA', iva: 'IVA', costo: 'costo con IVA',
+  margen: 'margen', precio_venta: 'precio de venta', precio_mayorista: 'precio mayorista', stock: 'stock',
+  stock_minimo: 'stock mínimo', ubicacion: 'ubicación', activo: 'activo',
+};
+
 interface Preview {
   source: 'VENTRA' | 'MODPRESUP';
   total: number;
@@ -27,6 +34,8 @@ interface Preview {
   issuesTruncated: boolean;
   issues: Issue[];
   presentColumns: string[];
+  mappedColumns?: { from: string; to: string }[];
+  ignoredColumns?: string[];
   notInFile: number;
   newNames: { categories: string[]; brands: string[]; suppliers: string[] };
 }
@@ -103,7 +112,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
       open
       onClose={onClose}
       title="Importar productos"
-      description="Formato Ventra (.xlsx) o base de modpresup (.mdb) · se revisa todo antes de guardar"
+      description="Excel de Ventra o de otro sistema, o base de modpresup (.mdb) · se revisa todo antes de guardar"
       icon={FileSpreadsheet}
       size="grande"
       closeOnBackdrop={false}
@@ -113,7 +122,7 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
         <input
           ref={inputRef}
           type="file"
-          accept=".xlsx,.mdb"
+          accept=".xlsx,.xls,.csv,.mdb"
           className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) analyze(f); }}
         />
@@ -137,7 +146,8 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
                 ) : (
                   <>
                     <Upload className="w-8 h-8 text-slate-400" />
-                    <span className="text-sm font-semibold text-slate-700">Elegí o arrastrá el archivo .xlsx o .mdb</span>
+                    <span className="text-sm font-semibold text-slate-700">Elegí o arrastrá el Excel (.xlsx, .xls, .csv) o la base .mdb</span>
+                    <span className="text-xs text-slate-500">Sirve el Excel de otro sistema: Ventra reconoce columnas como “Código de barras”, “Descripción” o “Precio Venta”</span>
                     <span className="text-xs text-slate-500">Todavía no se guarda nada: primero vas a ver qué cambia</span>
                     <span className="text-nota text-slate-400">De modpresup usá el archivo <b>provlocal.mdb</b> de su carpeta Data (con el programa cerrado)</span>
                   </>
@@ -185,6 +195,23 @@ export default function VentraImportModal({ onClose, onConfirm, onLegacyImport }
                 <SummaryCard icon={<AlertTriangle className="w-4 h-4" />} label="Con advertencias" value={preview.withWarnings} tone="amber" />
                 <SummaryCard icon={<XCircle className="w-4 h-4" />} label="Con errores (se omiten)" value={preview.skipped} tone="red" />
               </div>
+
+              {((preview.mappedColumns?.length || 0) + (preview.ignoredColumns?.length || 0) > 0) && (
+                <div className="text-xs text-slate-600 bg-sky-50 border border-sky-200 rounded-lg p-3 space-y-1">
+                  {!!preview.mappedColumns?.length && (
+                    <p>
+                      <span className="font-semibold text-slate-700">Columnas reconocidas: </span>
+                      {preview.mappedColumns.map(m => `${m.from} → ${COLUMN_LABEL[m.to] || m.to}`).join(' · ')}
+                    </p>
+                  )}
+                  {!!preview.ignoredColumns?.length && (
+                    <p>
+                      <span className="font-semibold text-slate-700">No se usan: </span>
+                      {preview.ignoredColumns.join(' · ')}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {newNames && (newNames.categories.length + newNames.brands.length + newNames.suppliers.length > 0) && (
                 <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">

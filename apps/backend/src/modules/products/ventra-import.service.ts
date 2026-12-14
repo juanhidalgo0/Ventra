@@ -189,7 +189,7 @@ export class VentraImportService {
   }
 
   async preview(buffer: Buffer) {
-    const { presentColumns, rows, source } = this.parse(buffer);
+    const { presentColumns, rows, source, mappedColumns, ignoredColumns } = this.parse(buffer);
     if (rows.length === 0) throw new BadRequestException('El archivo no tiene productos.');
 
     const { planned, existingCount, matchedCount } = await this.plan(rows);
@@ -221,6 +221,8 @@ export class VentraImportService {
       issuesTruncated: planned.filter(r => r.errors.length > 0 || r.warnings.length > 0).length > MAX_ISSUES_RETURNED,
       issues,
       presentColumns,
+      mappedColumns: mappedColumns || [],
+      ignoredColumns: ignoredColumns || [],
       notInFile: existingCount - matchedCount,
       newNames: await this.newNames(planned),
     };
