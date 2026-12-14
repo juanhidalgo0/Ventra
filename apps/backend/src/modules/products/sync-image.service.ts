@@ -99,7 +99,8 @@ export class SyncImageService {
     return null;
   }
 
-  async lookupBarcode(barcode: string): Promise<BarcodeLookup> {
+  /** onlySure: para las búsquedas automáticas, que solo usan fotos confiables: no espera las de Bing (dudosas) */
+  async lookupBarcode(barcode: string, opts: { onlySure?: boolean } = {}): Promise<BarcodeLookup> {
     const empty: BarcodeLookup = { name: null, imageUrl: null, source: null, candidates: [] };
     if (!barcode || !this.isValidNumericBarcode(barcode)) return empty;
     const [shared, ...exactRaw] = await Promise.all([
@@ -139,7 +140,7 @@ export class SyncImageService {
     if (fromShared) add(fromShared);
     hits.forEach((h) => add(h));
     // Sin ninguna foto confiable: las de Bing van como opción, nunca solas
-    if (!candidates.length) {
+    if (!candidates.length && !opts.onlySure) {
       for (const f of [() => this.fetchImageFromPedidosYaViaBing(barcode), () => this.fetchImageFromRappiViaBing(barcode)]) {
         const url = await f().catch(() => null);
         if (url) add({ source: 'bing', name: null, imageUrl: url, exact: false }, true);
@@ -797,7 +798,19 @@ export class SyncImageService {
    * all: también los que ya tienen foto. A esos solo se les cambia por una foto confiable por
    * código de barras (de otros comercios o de un supermercado), nunca por búsqueda por nombre.
    */
-  async assignImagesToProducts(userId: string, opts: { all?: boolean } = {}): Promise<{ successCount: number; totalProcessed: number }> {
+  private assigning: Promise<{ successCount: number; totalProcessed: number }> | null = null;
+
+  /** Una sola búsqueda a la vez: si ya hay una andando (doble toque, otra pestaña), se suma a esa en vez de arrancar otra igual */
+  assignImagesToProducts(userId: string, opts: { all?: boolean } = {}): Promise<{ successCount: number; totalProcessed: number }> {
+    if (this.assigning) {
+      console.log('[SyncImageService] Ya hay una búsqueda de fotos andando: no arranco otra.');
+      return this.assigning;
+    }
+    this.assigning = this.runAssignImages(userId, opts).finally(() => { this.assigning = null; });
+    return this.assigning;
+  }
+
+  private async runAssignImages(userId: string, opts: { all?: boolean } = {}): Promise<{ successCount: number; totalProcessed: number }> {
     console.log('[SyncImageService] Starting high precision Argentine image assignment...');
     this.isCancelled = false;
 
@@ -860,12 +873,15 @@ export class SyncImageService {
         // TIER 1: Barcode EAN Search across 11 Barcode/Supermarket/Delivery databases (100% Precision)
         if (product.barcode && this.isValidNumericBarcode(product.barcode)) {
           // Solo fotos confiables: confirmadas por otros comercios o de un supermercado por código exacto
-          const r = await this.lookupBarcode(product.barcode);
+          const r = await this.lookupBarcode(product.barcode, { onlySure: true });
           foundImageUrl = r.candidates.find((c) => c.imageUrl === r.imageUrl && !c.doubtful)?.imageUrl || null;
         }
 
         const hadImage = !withoutImage.has(product.id);
         // TIER 2: Strict Name Search on official channels (65%+ Match required). No para los que ya tenían foto
+        if (!foundImageUrl && product.name && !hadImage) {
+          foundImageUrl = await this.shared.photoByName(product.name).catch(() => null);
+        }
         if (!foundImageUrl && product.name && !hadImage) {
           foundImageUrl = await this.runSearchersInParallel([
             () => this.fetchImageFromCarrefourByName(product.name),
@@ -928,12 +944,15 @@ export class SyncImageService {
    */
   async findPhoto(barcode: string | null | undefined, name: string | null | undefined): Promise<string | null> {
     if (barcode && isBarcode(barcode)) {
-      const r = await this.lookupBarcode(barcode).catch(() => null);
+      const r = await this.lookupBarcode(barcode, { onlySure: true }).catch(() => null);
       const sure = r?.candidates.find((c) => c.imageUrl === r.imageUrl && !c.doubtful)?.imageUrl;
       if (sure) return sure;
     }
     const n = String(name || '').trim();
     if (!n) return null;
+    // Primero la foto que ya puso otro comercio en un producto con el mismo nombre (fotos reales, también cigarrillos)
+    const fromStores = await this.shared.photoByName(n).catch(() => null);
+    if (fromStores) return fromStores;
     return this.runSearchersInParallel([
       () => this.fetchImageFromCarrefourByName(n),
       () => this.fetchImageFromDiaByName(n),
@@ -1001,22 +1020,15 @@ export class SyncImageService {
 
     // TIER 1: Barcode EAN Search
     if (barcode && this.isValidNumericBarcode(barcode)) {
-      const r = await this.lookupBarcode(barcode);
+      const r = await this.lookupBarcode(barcode, { onlySure: true });
       foundImageUrl = r.candidates.find((c) => c.imageUrl === r.imageUrl && !c.doubtful)?.imageUrl || null;
     }
 
     // TIER 2: Strict Name Search on official channels if barcode yields no results
     if (!foundImageUrl) {
       const product = await this.prisma.product.findUnique({ where: { id: productId } });
-      if (product && product.name) {
-        foundImageUrl = await this.runSearchersInParallel([
-          () => this.fetchImageFromCarrefourByName(product.name),
-          () => this.fetchImageFromDiaByName(product.name),
-          () => this.fetchImageFromChangoMasByName(product.name),
-          () => this.fetchImageFromJumboByName(product.name),
-          () => this.fetchImageFromFarmacityByName(product.name)
-        ]);
-      }
+      // Por nombre: lo que puso otro comercio y, si no, los supermercados
+      if (product && product.name) foundImageUrl = await this.findPhoto(null, product.name);
     }
 
     if (foundImageUrl) {

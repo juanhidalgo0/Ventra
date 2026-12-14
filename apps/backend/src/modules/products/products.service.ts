@@ -889,6 +889,9 @@ export class ProductsService {
       this.syncImageService.assignImageToSingleProduct(product.id, product.barcode).catch(err => {
         console.error('Error auto-assigning image to new product:', err);
       });
+    } else if (!product.barcode && !product.imageUrl) {
+      // Sin código: la foto por el nombre (la de otro comercio con el mismo producto, o un supermercado)
+      this.syncImageService.autoPhotos([product.id]).catch(() => 0);
     }
 
     return (await withKitStock(this.prisma, [product]))[0];

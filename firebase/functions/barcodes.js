@@ -97,7 +97,7 @@ async function share(db, bucket, uid, rawItems) {
 const STOP = new Set(["de", "la", "el", "con", "sin", "por", "para", "los", "las", "del", "x", "un", "una"]);
 /** Palabras del nombre para el índice: sin acentos, de 3 letras o más, y los números (tamaños). Pura. */
 function nameWords(name) {
-  const w = norm(name).replace(/(\d),(\d)/g, "$1.$2").replace(/(\d)([a-z])/g, "$1 $2").replace(/[^a-z0-9. ]/g, " ").split(/\s+/)
+  const w = norm(name).replace(/(\d),(\d)/g, "$1.$2").replace(/\bx(\d)/g, "x $1").replace(/(\d)([a-z])/g, "$1 $2").replace(/[^a-z0-9. ]/g, " ").split(/\s+/)
     .map((x) => x.replace(/^\.+|\.+$/g, "")).filter((x) => x && !STOP.has(x) && (x.length >= 3 || /^\d/.test(x)));
   return [...new Set(w)].slice(0, 20);
 }
@@ -117,7 +117,7 @@ function similarity(a, b) {
   const base = hit / Math.max(ta.length, tb.length, 1);
   return nums(wa) === nums(wb) ? base + 0.15 : nums(wa) && nums(wb) ? base - 0.5 : base;
 }
-/** names: los nombres de la boleta → por cada uno, hasta 3 { barcode, name, votes, score } */
+/** names: los nombres de la boleta (o de un producto nuevo, para su foto) → por cada uno, hasta 3 { barcode, name, imageUrl, votes, score } */
 async function search(db, names) {
   const list = (Array.isArray(names) ? names : []).map((n) => String(n || "").slice(0, 120)).slice(0, 40);
   const results = [];
@@ -129,7 +129,7 @@ async function search(db, names) {
       const snap = await db.collection("ventra_barcodes").where("words", "array-contains", k).limit(40).get().catch(() => ({ docs: [] }));
       for (const d of snap.docs) found.set(d.id, d.data());
     }
-    results.push([...found.entries()].map(([barcode, d]) => ({ barcode, name: d.name || "", votes: d.votes || 0, score: Math.round(similarity(name, d.name) * 100) / 100 }))
+    results.push([...found.entries()].map(([barcode, d]) => ({ barcode, name: d.name || "", imageUrl: d.imageUrl || null, votes: d.votes || 0, score: Math.round(similarity(name, d.name) * 100) / 100 }))
       .filter((x) => x.score >= 0.6).sort((a, b) => b.score - a.score || b.votes - a.votes).slice(0, 3));
   }
   return { results };

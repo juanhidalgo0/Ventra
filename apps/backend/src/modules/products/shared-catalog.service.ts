@@ -83,6 +83,24 @@ export class SharedCatalogService {
     }
   }
 
+  /**
+   * La foto de un producto cargado sin código (o con un código que nadie tiene), por su nombre en el
+   * catálogo compartido: la de otro comercio con un nombre casi igual y el mismo tamaño ("camel legend
+   * box x20" encuentra "CAMEL LEGEND BOX 20", no el de 10). Si no hay una bien parecida, null.
+   */
+  async photoByName(name: string): Promise<string | null> {
+    const n = String(name || '').trim();
+    if (n.length < 4) return null;
+    const [hits] = await this.searchNames([n]);
+    for (const h of (hits || []) as { barcode: string; score: number; imageUrl?: string | null }[]) {
+      if (h.score < 0.8) continue;
+      // La nube vieja no manda la foto en la búsqueda: se pide por el código
+      const url = h.imageUrl !== undefined ? h.imageUrl : (await this.get(h.barcode))?.imageUrl;
+      if (url) return url;
+    }
+    return null;
+  }
+
   /** Lo que asoció el dueño al confirmar una compra: su voto en el mapa compartido. Nunca precios ni cantidades. */
   async confirmSupplierCodes(cuit: string, items: { code?: string; barcode?: string | null; name?: string; unitsPerPack?: number }[]): Promise<void> {
     const c = String(cuit || '').replace(/\D/g, '');
@@ -101,7 +119,7 @@ export class SharedCatalogService {
    * llegan al próximo comercio que cargue el mismo código. Solo códigos de barras de verdad, de a 10
    * por llamada. Devuelve cuántas quedaron compartidas.
    */
-  async share(items: { barcode: string; name?: string | null; dataUrl: string }[]): Promise<number> {
+  async share(items: { barcode: string; name?: string | null; dataUrl: string }[], strict = false): Promise<number> {
     const creds = this.subscription.getDeviceCredentials();
     if (!creds || !items.length) return 0;
     let shared = 0;
@@ -111,13 +129,16 @@ export class SharedCatalogService {
         const { data } = await axios.post(`${FUNCTIONS_URL}/ventraBarcodes`, { ...creds, action: 'share', items: part }, { timeout: 30000 });
         shared += Number(data?.saved) || 0;
         for (const x of part) this.cache.delete(x.barcode);
-      } catch { /* sin conexión o la nube sin esta versión: esas fotos no se comparten, no es crítico */ }
+      } catch (e) {
+        if (strict) throw e; // strict: quien llama reintenta después (ver PhotoShareService)
+        /* sin conexión o la nube sin esta versión: esas fotos no se comparten, no es crítico */
+      }
     }
     return shared;
   }
 
   /** Lo confirmó el dueño: suma su voto. La foto solo si es un enlace (no las guardadas en la base). */
-  async confirm(items: { barcode?: string | null; name?: string | null; imageUrl?: string | null }[]): Promise<void> {
+  async confirm(items: { barcode?: string | null; name?: string | null; imageUrl?: string | null }[], strict = false): Promise<void> {
     const clean = items
       .map((i) => ({ barcode: String(i.barcode || '').trim(), name: String(i.name || '').trim().slice(0, 120), imageUrl: /^https:\/\//.test(String(i.imageUrl || '')) ? String(i.imageUrl).slice(0, 500) : null }))
       .filter((i) => /^\d{8,14}$/.test(i.barcode) && (i.name || i.imageUrl));
@@ -127,6 +148,14 @@ export class SharedCatalogService {
     try {
       await axios.post(`${FUNCTIONS_URL}/ventraBarcodes`, { ...creds, action: 'confirm', items: clean.slice(0, 50) }, { timeout: 8000 });
       for (const i of clean) this.cache.delete(i.barcode);
-    } catch { /* se pierde ese voto: no es crítico */ }
+    } catch (e) {
+      if (strict) throw e;
+      /* se pierde ese voto: no es crítico */
+    }
+  }
+
+  /** ¿La caja está vinculada a una cuenta? Sin eso no se puede hablar con el catálogo compartido */
+  linked(): boolean {
+    return !!this.subscription.getDeviceCredentials();
   }
 }
