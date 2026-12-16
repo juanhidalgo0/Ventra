@@ -18,7 +18,8 @@ import { isPosDiscountsOn } from '../../utils/posDiscounts';
 import { useAuthStore } from '../../stores/authStore';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import api from '../../services/api';
+import api, { resolveServerUrl } from '../../services/api';
+import { catalogSync, noteFullCatalog } from '../../utils/catalogSeq';
 import { getClientId } from '../../utils/clientId';
 import { holdLogout } from '../../utils/logoutHold';
 import { arqueoWantsZ, clearArqueoDraft, saveArqueoDraft } from '../../utils/arqueoDraft';
@@ -129,6 +130,26 @@ const playErrorBeep = () => {
     osc2.stop(ctx.currentTime + 0.25);
   } catch {}
 };
+
+/** Texto en el que busca la caja: nombre y código, con y sin acentos */
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/g, 'n');
+function withSearchToken(p: any) {
+  const barcodeList = [p.barcode, ...(p.additionalBarcodes?.map((b: any) => b.barcode) || [])].filter(Boolean);
+  const nameLower = (p.name || '').toLowerCase();
+  const skuLower = (p.sku || '').toLowerCase();
+  return { ...p, _searchToken: `${nameLower} ${sinAcentos(nameLower)} ${skuLower} ${sinAcentos(skuLower)} ${barcodeList.join(' ')}`.trim() };
+}
+/** Un solo comparador de nombres: localeCompare suelto arma uno nuevo en cada comparación (lento con miles) */
+const NAME_ORDER = new Intl.Collator('es');
+/** Más vendidos primero; entre los que nunca se vendieron, por nombre */
+function sortCatalog(list: any[]) {
+  return list.sort((a: any, b: any) => {
+    const aSales = a.salesCount ?? a._count?.saleItems ?? 0;
+    const bSales = b.salesCount ?? b._count?.saleItems ?? 0;
+    if (bSales !== aSales) return bSales - aSales;
+    return NAME_ORDER.compare(a.name || '', b.name || '');
+  });
+}
 
 export default function POSScreen() {
   const ordersVisible = useOrdersVisible();
@@ -1208,54 +1229,61 @@ export default function POSScreen() {
       // 1. Fetch ultra-lightweight POS catalog (all active products with fast fields)
       const res = await api.get('/products/pos-catalog');
       const rawList = res.data?.products || (Array.isArray(res.data) ? res.data : []);
-      const processedProducts = rawList.map((p: any) => {
-        const barcodeList = [p.barcode, ...(p.additionalBarcodes?.map((b: any) => b.barcode) || [])].filter(Boolean);
-        const nameLower = (p.name || '').toLowerCase();
-        const nameNorm = nameLower.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/g, 'n');
-        const skuLower = (p.sku || '').toLowerCase();
-        const skuNorm = skuLower.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/g, 'n');
-        return {
-          ...p,
-          _searchToken: `${nameLower} ${nameNorm} ${skuLower} ${skuNorm} ${barcodeList.join(' ')}`.trim()
-        };
-      });
-      processedProducts.sort((a: any, b: any) => {
-        const aSales = a.salesCount ?? a._count?.saleItems ?? 0;
-        const bSales = b.salesCount ?? b._count?.saleItems ?? 0;
-        if (bSales !== aSales) return bSales - aSales;
-        return (a.name || '').localeCompare(b.name || '');
-      });
+      const processedProducts = sortCatalog(rawList.map(withSearchToken));
       if (inPractice()) return;
+      // Una sola vez: cada carga recalcula los códigos, las categorías y la grilla de la caja
       setCachedProducts(processedProducts);
-      usePOSStore.getState().setProducts(processedProducts);
+      noteFullCatalog(res.data);
     } catch {
       // Fallback to standard products endpoint
       try {
         const { data } = await api.get('/products', { params: { take: 20000 } });
-        const processed = data.map((p: any) => {
-          const barcodeList = [p.barcode, ...(p.additionalBarcodes?.map((b: any) => b.barcode) || [])].filter(Boolean);
-          const nameLower = (p.name || '').toLowerCase();
-          const nameNorm = nameLower.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/g, 'n');
-          const skuLower = (p.sku || '').toLowerCase();
-          const skuNorm = skuLower.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/g, 'n');
-          return {
-            ...p,
-            _searchToken: `${nameLower} ${nameNorm} ${skuLower} ${skuNorm} ${barcodeList.join(' ')}`.trim()
-          };
-        });
-        processed.sort((a: any, b: any) => {
-          const aSales = a.salesCount ?? a._count?.saleItems ?? 0;
-          const bSales = b.salesCount ?? b._count?.saleItems ?? 0;
-          if (bSales !== aSales) return bSales - aSales;
-          return (a.name || '').localeCompare(b.name || '');
-        });
+        const processed = sortCatalog(data.map(withSearchToken));
         if (inPractice()) return;
         setCachedProducts(processed);
-        usePOSStore.getState().setProducts(processed);
+        noteFullCatalog(null);
       } catch {}
     } finally { 
       setIsLoading(false); 
     }
+  };
+
+  /**
+   * Después de cobrar: solo los productos tocados desde la última vez (lo vendido acá o en otra caja,
+   * un precio cambiado, una baja), según el registro del servidor (pos_catalog_changes). Antes se
+   * bajaba el catálogo entero: el servidor recorría todas las fotos y 60 días de ventas, y la caja
+   * recalculaba miles de productos justo cuando entraba el cliente siguiente. El catálogo entero
+   * queda para al abrir la caja y, con la caja quieta, cada 3 horas (el orden de lo más vendido).
+   */
+  const refreshChangedProducts = async () => {
+    if (inPractice()) return;
+    const seq = catalogSync.seq;
+    if (seq == null || Date.now() - catalogSync.fullAt > 3 * 60 * 60 * 1000) { await loadProducts(true); return; }
+    try {
+      const { data } = await api.get('/products/pos-catalog', { params: { changesAfter: seq }, silent: true } as any);
+      if (inPractice()) return;
+      // La base cambió (restaurada, carga total) o hubo una carga masiva: el catálogo entero
+      if (data?.reset || !Number.isFinite(Number(data?.changeSeq))) { await loadProducts(true); return; }
+      catalogSync.seq = Number(data.changeSeq);
+      const fresh: any[] = data?.products || [];
+      const removed = new Set<string>((data?.removed || []).map(String));
+      const current = usePOSStore.getState().products;
+      const byId = new Map(current.map((p: any) => [p.id, p]));
+      // Solo si algo de verdad cambió (lo vendido acá ya se bajó en memoria al cobrar)
+      const SKIP = new Set(['updatedAt', 'imageUrl', '_searchToken']);
+      const changed = fresh.filter((p: any) => {
+        const old: any = byId.get(p.id);
+        if (!old) return true;
+        return Object.keys(p).some((k) => !SKIP.has(k) && JSON.stringify(p[k]) !== JSON.stringify(old[k]))
+          || (resolveServerUrl(p.imageUrl) ?? null) !== (old.imageUrl ?? null);
+      });
+      const gone = [...removed].some((id) => byId.has(id));
+      if (!changed.length && !gone) return;
+      const merged = new Map(changed.map((p: any) => [p.id, withSearchToken({ ...byId.get(p.id), ...p })]));
+      const list = current.filter((p: any) => !removed.has(p.id)).map((p: any) => merged.get(p.id) || p);
+      for (const p of changed) if (!byId.has(p.id)) list.push(merged.get(p.id));
+      setCachedProducts(list);
+    } catch { /* sin conexión: la próxima vuelta lo trae */ }
   };
 
   /**
@@ -1298,12 +1326,23 @@ export default function POSScreen() {
   const scheduleCatalogRefresh = () => {
     clearTimeout(catalogRefreshTimer.current);
     catalogRefreshTimer.current = window.setTimeout(() => {
-      const run = () => loadProducts(true);
+      const run = () => { refreshChangedProducts(); };
       const idle = (window as any).requestIdleCallback;
       if (idle) idle(run, { timeout: 10000 }); else run();
     }, 20000);
   };
   useEffect(() => () => clearTimeout(catalogRefreshTimer.current), []);
+  // Cada minuto, con la caja quieta: los cambios de otras cajas o del admin (es una consulta chiquita)
+  const refreshChangedRef = useRef(refreshChangedProducts);
+  refreshChangedRef.current = refreshChangedProducts;
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.hidden || catalogSync.seq == null) return;
+      const idle = (window as any).requestIdleCallback;
+      if (idle) idle(() => refreshChangedRef.current(), { timeout: 5000 }); else refreshChangedRef.current();
+    }, 60000);
+    return () => clearInterval(id);
+  }, []);
 
   const handleOpenCaja = async () => {
     setIsOpeningCaja(true);
@@ -1413,7 +1452,11 @@ export default function POSScreen() {
     chargedSaleRef.current = null;
     ventriVentaHecha(); // festejos de Ventri (primera venta, la 100…), ver VentriCaja
     cashInFx(formatPrice(getFinalTotal() + activePaymentSurcharge + activeServices)); // "la plata entra a la caja" (copias, no frena)
-    applySoldStock(usePOSStore.getState().cart);
+    // El stock en memoria baja apenas la caja queda libre: recalcular el catálogo entero en el
+    // mismo momento demoraba el cierre del cobro y el primer escaneo del cliente siguiente
+    const soldCart = usePOSStore.getState().cart;
+    const idle = (window as any).requestIdleCallback;
+    if (idle) idle(() => applySoldStock(soldCart), { timeout: 1500 }); else setTimeout(() => applySoldStock(soldCart), 300);
     const mesa = usePOSStore.getState().activeDining;
     clearCart();
     setShowPayment(false);

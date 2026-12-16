@@ -211,7 +211,7 @@ export default function PointChargeOverlay({
 
   return (
     // Los clics no llegan al fondo de la ventana de cobro (que se cierra al tocarlo)
-    <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
       <div className="card w-full max-w-md p-7 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl">
         <div className="flex justify-center mb-4">
           <div className={`w-16 h-16 rounded-full flex items-center justify-center ${

@@ -45,6 +45,7 @@ import ComingSoonScreen from './components/common/ComingSoon';
 import { COMING_SOON } from './utils/comingSoon';
 import { Calculator } from 'lucide-react';
 import { VentriImprimiendo, useVentri } from './components/common/Ventri';
+import { noteFullCatalog } from './utils/catalogSeq';
 
 // Code-split / Lazy-loaded screens
 const ProductsScreen = lazy(() => import('./components/products/ProductsScreen'));
@@ -137,6 +138,7 @@ async function refreshCatalog() {
     api.get('/promotions', { silent: true } as any).catch(() => ({ data: usePOSStore.getState().rawPromotions })),
   ]);
   const raw = catalogRes.data?.products || (Array.isArray(catalogRes.data) ? catalogRes.data : []);
+  noteFullCatalog(catalogRes.data);
   const products = raw.map((p: any) => {
     const barcodeList = [p.barcode, ...(p.additionalBarcodes?.map((b: any) => b.barcode) || [])].filter(Boolean);
     return { ...p, imageUrl: resolveServerUrl(p.imageUrl), _searchToken: `${p.name.toLowerCase()} ${p.sku?.toLowerCase() || ''} ${barcodeList.join(' ')}`.trim() };
@@ -503,6 +505,7 @@ export default function App() {
         try {
           const catalogRes = await api.get('/products/pos-catalog');
           rawProducts = catalogRes.data?.products || (Array.isArray(catalogRes.data) ? catalogRes.data : []);
+          noteFullCatalog(catalogRes.data);
         } catch {
           const productsRes = await api.get('/products?take=20000');
           rawProducts = productsRes.data || [];
@@ -569,6 +572,7 @@ export default function App() {
         try {
           const catalogRes = await api.get('/products/pos-catalog');
           rawProducts = catalogRes.data?.products || (Array.isArray(catalogRes.data) ? catalogRes.data : []);
+          noteFullCatalog(catalogRes.data);
         } catch {
           const productsRes = await api.get('/products?take=20000');
           rawProducts = productsRes.data || [];

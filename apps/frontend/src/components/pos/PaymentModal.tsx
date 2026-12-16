@@ -136,9 +136,43 @@ function SaleClientPicker({ onPick }: { onPick: (client: any | null) => void }) 
   );
 }
 
+/**
+ * Recargos por medio de pago (Configuración). Quedan guardados entre un cobro y otro: antes se
+ * pedían al abrir y, si el cajero elegía tarjeta y confirmaba antes de que llegaran (PC lenta), la
+ * venta salía sin el recargo. Si todavía no llegaron nunca, confirmar los espera (ver handleConfirm).
+ */
+let surchargesCache: any[] | null = null;
+let surchargesLoading: Promise<any[] | null> | null = null;
+function loadSurcharges(): Promise<any[] | null> {
+  if (!surchargesLoading) {
+    surchargesLoading = api.get('/surcharges')
+      .then((res) => { surchargesCache = Array.isArray(res.data) ? res.data : []; return surchargesCache; })
+      // Sin respuesta (servidor caído): sin recargos, como antes, así se puede cobrar igual
+      .catch(() => { surchargesCache = surchargesCache ?? []; return surchargesCache; })
+      .finally(() => { surchargesLoading = null; });
+  }
+  return surchargesLoading;
+}
+
+// Formateadores de plata armados una sola vez (crearlos en cada precio que se dibuja es lento)
+const ARS_WHOLE = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const ARS_CENTS = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
 export default function PaymentModal({ total, sessionId, onClose, onSuccess, onSaleRegistered, isDebtPayment, debtClient, onSurchargeChange, onServicesChange, practice, splitParts = 0 }: { /** Mesa dividida en partes iguales: entre cuántos */ splitParts?: number; total: number; sessionId: string; onClose: () => void; onSuccess: () => void; /** La venta ya quedó registrada (antes de la pantalla de "Venta registrada"): la caja no debe dejar ese ticket armado */ onSaleRegistered?: (sale: any) => void; isDebtPayment?: boolean; debtClient?: any; onSurchargeChange?: (surcharge: number) => void; /** Total de los cargos por servicio, para mostrarlo en la caja */ onServicesChange?: (amount: number) => void; /** Modo práctica del recorrido: muestra un cobro en efectivo y nunca registra la venta */ practice?: boolean }) {
   const storeName = (localStorage.getItem('gd_store_name') || 'Ventra POS').toUpperCase();
-  const { cart, getCartItemsWithDiscounts, getCheckoutPayload, products, setLastSale } = usePOSStore();
+  const { cart, getCartItemsWithDiscounts, getCheckoutPayload, products: allProducts, setLastSale } = usePOSStore();
+  /**
+   * Solo los productos del ticket. Los cálculos del cobro (recargos, redondeo, nombres) buscan
+   * cada renglón en esta lista: antes recorrían el catálogo entero (miles de productos) varias
+   * veces por renglón en cada tecla, y en una PC lenta el cobro se sentía pesado.
+   */
+  const products = useMemo(() => {
+    const ids = new Set<string>(cart.map((i: any) => i.productId));
+    for (const i of cart as any[]) (i.productsMetadata || []).forEach((m: any) => ids.add(m.productId));
+    try { getCheckoutPayload().forEach((i) => ids.add(i.productId)); } catch { /* el carrito manda */ }
+    return (allProducts || []).filter((p: any) => ids.has(p.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allProducts, cart]);
   useAutoTour('payment', !isDebtPayment && !practice);
 
   // Mientras se cobra, ningún atajo F del sistema responde (ni los del navegador,
@@ -154,7 +188,9 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
       window.removeEventListener('keydown', swallowFKeys, true);
     };
   }, []);
-  const posnets = (() => {
+  // Se lee una vez al abrir el cobro: leída en cada dibujo era una lista nueva cada vez y los
+  // atajos de teclado se volvían a enganchar con cada tecla
+  const [posnets] = useState(() => {
     const stored = localStorage.getItem('posnet_configs');
     if (stored) {
       try {
@@ -165,7 +201,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
       { id: 'CLOVER', name: 'Clover' },
       { id: 'MERCADOPAGO', name: 'MercadoPago' }
     ];
-  })();
+  });
 
   /**
    * Atajos de teclado de los medios de pago: un número distinto para cada uno, en el orden en que
@@ -223,9 +259,12 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
   const [showA5, setShowA5] = useState(false);
    const [createdSale, setCreatedSale] = useState<any>(null);
 
-  const [surcharges, setSurcharges] = useState<any[]>([]);
+  // Los del cobro anterior están al instante; se actualizan apenas abre (ver loadSurcharges)
+  const [surcharges, setSurcharges] = useState<any[]>(() => surchargesCache || []);
   useEffect(() => {
-    api.get('/surcharges').then(res => setSurcharges(res.data)).catch(() => {});
+    let vivo = true;
+    loadSurcharges().then((list) => { if (vivo && list) setSurcharges(list); });
+    return () => { vivo = false; };
   }, []);
 
   /** Recargo puesto a mano al cobrar: monto fijo o porcentaje sobre el ticket, con motivo opcional */
@@ -471,12 +510,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
 
   const formatPrice = (p: number) => {
     const rounded = Math.round((Number(p) || 0) * 100) / 100;
-    return new Intl.NumberFormat('es-AR', { 
-      style: 'currency', 
-      currency: 'ARS', 
-      minimumFractionDigits: 0,
-      maximumFractionDigits: rounded % 1 === 0 ? 0 : 2
-    }).format(rounded);
+    return (rounded % 1 === 0 ? ARS_WHOLE : ARS_CENTS).format(rounded);
   };
 
   // Smart Cash Bill suggestions & quick increments (ARS bills: $1.000, $2.000, $5.000, $10.000, $20.000)
@@ -866,6 +900,13 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
 
   const handleConfirm = () => {
     if (processingRef.current || pointCharge) return;
+    // Recargos todavía sin llegar (primer cobro, PC lenta): con un medio que puede tenerlos se
+    // espera la respuesta; el total se recalcula y el cajero confirma de nuevo viendo el monto real
+    if (surchargesCache === null && paymentType && paymentType !== 'CASH' && paymentType !== 'DEBT') {
+      loadSurcharges().then((list) => { if (list) setSurcharges(list); });
+      toast('Cargando los recargos… confirmá de nuevo', { icon: '⏳', duration: 2000 });
+      return;
+    }
     if (practice) { toast('Modo práctica: la venta no se registra', { icon: '🎓' }); return; }
     if (needsDebtClient && !selectedClientId) {
       toast.error('Seleccioná un cliente para la cuenta corriente');
@@ -1062,7 +1103,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
       <>
         <MotionDiv 
           {...(perfMode ? {} : { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })}
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
         >
           <MotionDiv 
             {...(perfMode ? {} : { initial: { scale: 0.95, opacity: 0 }, animate: { scale: 1, opacity: 1 }, exit: { scale: 0.95, opacity: 0 } })} 
@@ -1214,7 +1255,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
         </MotionDiv>
 
         {bigPreview && createdSale && (
-          <div className="fixed inset-0 z-[300] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-6" onClick={() => setBigPreview(false)}>
+          <div className="fixed inset-0 z-[300] bg-slate-900/70 flex items-center justify-center p-6" onClick={() => setBigPreview(false)}>
             <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-[520px] max-h-[92vh] overflow-y-auto custom-scrollbar p-8" onClick={(e) => e.stopPropagation()}>
               <button onClick={() => setBigPreview(false)} className="absolute top-3 right-3 w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Cerrar">
                 <X className="w-5 h-5 text-slate-500" />
@@ -1283,7 +1324,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
   return (
     <MotionDiv 
       {...(perfMode ? {} : { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } })}
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
       onClick={requestClose}
     >
       <MotionDiv
@@ -1849,7 +1890,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
         </div>
 
         {askConsumption && (
-          <div className="absolute inset-0 z-30 rounded-2xl bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setAskConsumption(false)}>
+          <div className="absolute inset-0 z-30 rounded-2xl bg-slate-900/40 flex items-center justify-center p-4" onClick={() => setAskConsumption(false)}>
             <div role="alertdialog" aria-modal="true" aria-labelledby="consumo-title" onClick={(e) => e.stopPropagation()}
               className="w-full max-w-[400px] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.35)] p-6">
               <div className="w-11 h-11 rounded-full flex items-center justify-center bg-amber-50 dark:bg-amber-950/40 text-[22px]">☕</div>
