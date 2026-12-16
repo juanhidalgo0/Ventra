@@ -432,13 +432,18 @@ export default function App() {
 
     const handleProductUpdated = (updatedProd: any) => {
       console.log('📡 Real-time product update received via WS:', updatedProd);
-      const barcodeList = [updatedProd.barcode, ...(updatedProd.additionalBarcodes?.map((b: any) => b.barcode) || [])].filter(Boolean);
-      const processed = {
-        ...updatedProd,
-        _searchToken: `${updatedProd.name?.toLowerCase() || ''} ${updatedProd.sku?.toLowerCase() || ''} ${barcodeList.join(' ')}`.trim()
-      };
-
-      setProducts(usePOSStore.getState().products.map(p => p.id === updatedProd.id ? processed : p));
+      const current = usePOSStore.getState().products;
+      if (!updatedProd?.id || !current.some(p => p.id === updatedProd.id)) return;
+      // El aviso puede traer solo algunos campos (una foto nueva manda { id, imageUrl }): se completa
+      // con lo que ya tiene la caja, para no perder el nombre ni el precio.
+      setProducts(current.map(p => {
+        if (p.id !== updatedProd.id) return p;
+        const merged: any = { ...p, ...updatedProd };
+        if (updatedProd.imageUrl) merged.imageUrl = resolveServerUrl(updatedProd.imageUrl);
+        const barcodeList = [merged.barcode, ...(merged.additionalBarcodes?.map((b: any) => b.barcode) || [])].filter(Boolean);
+        merged._searchToken = `${merged.name?.toLowerCase() || ''} ${merged.sku?.toLowerCase() || ''} ${barcodeList.join(' ')}`.trim();
+        return merged;
+      }));
     };
 
     // Aumentar precios / Deshacer: llegan solo los precios nuevos de cada producto
