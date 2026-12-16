@@ -14,11 +14,20 @@ export const PRODUCT_WITHOUT_IMAGE = Object.fromEntries(
 
 /** Enlace liviano a una foto guardada en la base; lo sirve ProductImagesController. */
 export const productImageLink = (id: string, updatedAt: Date | string | number) =>
-  `/api/product-images/${encodeURIComponent(id)}?v=${new Date(updatedAt).getTime() || 0}`;
+  `/api/product-images/${linkId(id)}?v=${new Date(updatedAt).getTime() || 0}`;
+
+/**
+ * El id dentro del enlace. Se escapan solo los caracteres que lo romperían: es el mismo escape que
+ * arman en SQL los triggers de product_images (ver database/product-images.ts), y así el enlace guardado
+ * en products.image_url se reconoce como "la foto de este producto" en los dos lados.
+ */
+const linkId = (id: string) =>
+  id.replace(/%/g, '%25').replace(/\//g, '%2F').replace(/\?/g, '%3F').replace(/#/g, '%23').replace(/ /g, '%20').replace(/&/g, '%26');
 
 /** Id del producto si `url` es uno de esos enlaces (relativo o absoluto), si no null. */
 export const productIdFromImageLink = (url: unknown): string | null => {
   if (typeof url !== 'string') return null;
   const m = /\/api\/product-images\/([^/?#]+)/.exec(url);
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 };

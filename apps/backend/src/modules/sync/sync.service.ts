@@ -4,6 +4,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import axios from 'axios';
 import { PrismaService } from '../../database/prisma.service';
+import { imageHashes, isDataUrl, storeProductImage } from '../../database/product-images';
+import { productIdFromImageLink, productImageLink } from '../../database/product-select';
 import { SubscriptionService } from '../subscription/subscription.service';
 
 /**
@@ -22,7 +24,8 @@ import { SubscriptionService } from '../subscription/subscription.service';
  * - Arranque: la primera caja del comercio sube todo (y el saldo inicial de los
  *   contadores); una caja nueva baja todo de la nube; si la base cambió por fuera
  *   (backup restaurado) se completa lo que falte y se realinea con la nube.
- * - Fotos embebidas (data:...) viajan aparte a Storage.
+ * - Fotos embebidas (data:...) viajan aparte a Storage. En la caja viven en product_images y
+ *   products.image_url tiene el enlace a la propia foto; en la nube la fila lleva `ventra-img:<sha1>`.
  * - Solo funciona en cajas vinculadas a una cuenta de Ventra.
  */
 
@@ -61,7 +64,7 @@ const IMAGE_CONCURRENCY = 5;
 const IMG_PREFIX = 'ventra-img:';
 const TRIGGER_PREFIX = 'ventra_sync2_';
 /** Tablas que no son datos del comercio. */
-const EXCLUDED = new Set(['app_licenses', 'image_suggestions', 'sync_outbox', 'sync_state', 'sync_images', 'sync_deltas', 'sync_stash', 'sync_img_fetch', 'sync_parked', '_prisma_migrations', 'go_published', 'pos_catalog_changes']);
+const EXCLUDED = new Set(['app_licenses', 'image_suggestions', 'sync_outbox', 'sync_state', 'sync_images', 'sync_deltas', 'sync_stash', 'sync_img_fetch', 'sync_parked', '_prisma_migrations', 'go_published', 'pos_catalog_changes', 'product_images']);
 /** Lo que sobrevive a un reinicio de fábrica (igual que en la nube). */
 const KEEP_ON_RESET = new Set(['fiscal_config', 'fiscal_tokens', 'surcharges']);
 /** Tablas de las que la nube guarda solo los últimos días: al subir todo, lo viejo no se manda. */
@@ -209,6 +212,8 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         await this.setState('applying', '1', tx);
         for (const t of order) await tx.$executeRawUnsafe(`DELETE FROM "${t}"`);
         for (const t of ['sync_outbox', 'sync_deltas', 'sync_images', 'sync_img_fetch', 'sync_stash', 'sync_parked']) await tx.$executeRawUnsafe(`DELETE FROM ${t}`);
+        // Las fotos de los productos borrados (product_images no se sincroniza ni tiene clave foránea)
+        if (tables.includes('products')) await tx.$executeRawUnsafe(`DELETE FROM product_images WHERE product_id NOT IN (SELECT id FROM products)`).catch(() => 0);
         await tx.$executeRawUnsafe(`DELETE FROM sync_state WHERE key IN ('bootstrap', 'pull_after', 'watermark', 'watermark_prev', 'sale_number_floor', ${HISTORY_KEYS}, ${ARCHIVE_KEYS})`);
         await this.setState('cloud_gen', String(gen), tx);
         await tx.$executeRawUnsafe(`DELETE FROM sync_state WHERE key = 'applying'`);
@@ -415,18 +420,67 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const isProducts = table === 'products' && (await this.columns(table)).includes('image_url');
     const rows: any[] = await this.prisma.$queryRawUnsafe(
       `SELECT id, ${await this.jsonExpr(table)} AS j${isProducts ? ', image_url AS img' : ''} FROM "${table}" ${where}`, ...params);
+    // Fotos guardadas en la caja (product_images): la fila sube con su sha1, la foto va aparte
+    const own = isProducts ? rows.filter((r) => r.img && productIdFromImageLink(r.img) === String(r.id)).map((r) => String(r.id)) : [];
+    const hashes = await imageHashes(this.prisma, own);
     return rows.map((r) => {
       const data = JSON.parse(r.j);
       let image: string | null | undefined;
       if (isProducts) {
         const img: string | null = r.img ?? null;
-        if (img && img.startsWith('data:')) {
+        const id = String(r.id);
+        if (img && productIdFromImageLink(img) === id) {
+          // Enlace a su propia foto: sin la foto en la tabla (no debería pasar) sube sin foto
+          const h = hashes.get(id);
+          data.image_url = h ? IMG_PREFIX + h : null;
+          image = h ? 'stored' : undefined;
+        } else if (isDataUrl(img)) {
+          // Una foto que no pasó a product_images (no debería quedar ninguna): como antes
           data.image_url = IMG_PREFIX + crypto.createHash('sha1').update(img).digest('hex');
           image = img;
         } else data.image_url = img;
       }
       return { id: String(r.id), data, image };
     });
+  }
+
+  /**
+   * Cómo queda la foto local de los productos que llegan de la nube con `ventra-img:<sha1>`:
+   * si esta caja ya tiene esa foto (en product_images, aunque la fila del producto se haya borrado y
+   * vuelva, como en una carga total), el enlace a ella; si no, se conserva la foto que hay (si hay)
+   * y se anota para bajar la nueva.
+   */
+  private async resolveIncomingImages(tx: Tx, datas: any[]) {
+    const refs = datas.filter((d) => typeof d.image_url === 'string' && d.image_url.startsWith(IMG_PREFIX));
+    // Una foto anotada para bajar que ya no hace falta (después le sacaron la foto o le pusieron
+    // una URL): que no vuelva a aparecer cuando termine de bajar
+    const noFetch = datas.filter((d) => 'image_url' in d && !refs.includes(d)).map((d) => String(d.id));
+    if (noFetch.length) await tx.$executeRawUnsafe(`DELETE FROM sync_img_fetch WHERE product_id IN (SELECT value FROM json_each(?))`, JSON.stringify(noFetch));
+    if (!refs.length) return;
+    const ids = refs.map((d) => String(d.id));
+    const stored = await imageHashes(tx, ids);
+    const storedAt = new Map<string, number>();
+    if (stored.size) {
+      const rows: any[] = await tx.$queryRawUnsafe(`SELECT product_id AS id, updated_at AS at FROM product_images WHERE product_id IN (SELECT value FROM json_each(?))`, JSON.stringify([...stored.keys()]));
+      for (const r of rows) storedAt.set(String(r.id), Number(r.at));
+    }
+    // Foto vieja que no pasó a la tabla (no debería quedar ninguna)
+    const legacy: any[] = await tx.$queryRawUnsafe(`SELECT id, image_url FROM products WHERE id IN (SELECT value FROM json_each(?)) AND substr(image_url, 1, 5) = 'data:'`, JSON.stringify(ids));
+    const legacyImg = new Map(legacy.map((l) => [String(l.id), String(l.image_url)]));
+    for (const d of refs) {
+      const id = String(d.id);
+      const hash = d.image_url.slice(IMG_PREFIX.length);
+      const have = stored.get(id);
+      const old = legacyImg.get(id);
+      if (have === hash || (old && crypto.createHash('sha1').update(old).digest('hex') === hash)) {
+        d.image_url = have === hash ? productImageLink(id, storedAt.get(id) || 0) : old;
+        await tx.$executeRawUnsafe(`DELETE FROM sync_img_fetch WHERE product_id = ?`, id);
+      } else {
+        // Mientras baja la nueva queda la que había (o ninguna)
+        d.image_url = have ? productImageLink(id, storedAt.get(id) || 0) : old ?? null;
+        await tx.$executeRawUnsafe(`INSERT OR REPLACE INTO sync_img_fetch (product_id, hash) VALUES (?, ?)`, id, hash);
+      }
+    }
   }
 
   private async trackImages(rows: { id: string; data: any; image?: string | null }[]) {
@@ -1338,21 +1392,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       // Fotos: la fila trae una referencia; se conserva la foto local si es la misma, si no se descarga
       const datas = fresh.map((r) => ({ ...r.d }));
       if (t === 'users') await this.keepNewerPassword(tx, datas);
-      if (t === 'products') {
-        const refs = datas.filter((d) => typeof d.image_url === 'string' && d.image_url.startsWith(IMG_PREFIX));
-        const local: any[] = refs.length
-          ? await tx.$queryRawUnsafe(`SELECT id, image_url FROM products WHERE id IN (SELECT value FROM json_each(?)) AND image_url LIKE 'data:%'`, JSON.stringify(refs.map((d) => String(d.id))))
-          : [];
-        const localImg = new Map(local.map((l) => [String(l.id), String(l.image_url)]));
-        for (const d of refs) {
-          const hash = d.image_url.slice(IMG_PREFIX.length);
-          const img = localImg.get(String(d.id)) ?? null;
-          d.image_url = img;
-          if (!img || crypto.createHash('sha1').update(img).digest('hex') !== hash) {
-            await tx.$executeRawUnsafe(`INSERT OR REPLACE INTO sync_img_fetch (product_id, hash) VALUES (?, ?)`, String(d.id), hash);
-          }
-        }
-      }
+      if (t === 'products') await this.resolveIncomingImages(tx, datas);
 
       await this.settleUniqueClashes(tx, t, datas);
 
@@ -1403,17 +1443,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const data = { ...r.d };
     if (r.t === 'users') await this.keepNewerPassword(tx, [data]);
     // Fotos: la fila trae una referencia; se conserva la foto local si es la misma, si no se descarga
-    if (r.t === 'products' && typeof data.image_url === 'string' && data.image_url.startsWith(IMG_PREFIX)) {
-      const hash = data.image_url.slice(IMG_PREFIX.length);
-      const local: any[] = await tx.$queryRawUnsafe(`SELECT image_url FROM products WHERE id = ?`, r.id);
-      const localImg: string | null = local[0]?.image_url ?? null;
-      if (localImg && localImg.startsWith('data:') && crypto.createHash('sha1').update(localImg).digest('hex') === hash) {
-        data.image_url = localImg;
-      } else {
-        data.image_url = localImg && localImg.startsWith('data:') ? localImg : null;
-        await tx.$executeRawUnsafe(`INSERT OR REPLACE INTO sync_img_fetch (product_id, hash) VALUES (?, ?)`, r.id, hash);
-      }
-    }
+    if (r.t === 'products') await this.resolveIncomingImages(tx, [data]);
 
     await this.settleUniqueClashes(tx, r.t, [data]);
     const present = cols.filter((c) => Object.prototype.hasOwnProperty.call(data, c));
@@ -1471,7 +1501,10 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   // ── Fotos ─────────────────────────────────────────────────────────
   private async uploadImages() {
     const pending: any[] = await this.prisma.$queryRawUnsafe(
-      `SELECT si.product_id, si.hash, p.image_url FROM sync_images si JOIN products p ON p.id = si.product_id WHERE si.uploaded = 0 LIMIT ${IMAGES_PER_CYCLE}`);
+      `SELECT si.product_id, si.hash,
+              COALESCE(pi.data, CASE WHEN substr(p.image_url, 1, 5) = 'data:' THEN p.image_url END) AS image_url
+       FROM sync_images si LEFT JOIN product_images pi ON pi.product_id = si.product_id LEFT JOIN products p ON p.id = si.product_id
+       WHERE si.uploaded = 0 LIMIT ${IMAGES_PER_CYCLE}`);
     const one = async (row: any) => {
       const img: string | null = row.image_url;
       if (!img || !img.startsWith('data:')) {
@@ -1496,11 +1529,13 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const one = async (row: any) => {
       try {
         const { dataUrl } = await this.call('getImage', { productId: row.product_id });
-        await this.prisma.$transaction(async (tx) => {
+        if (isDataUrl(dataUrl)) await this.prisma.$transaction(async (tx) => {
+          // El producto se borró mientras tanto: no queda una foto suelta
+          if (!(await tx.$queryRawUnsafe<any[]>(`SELECT 1 FROM products WHERE id = ?`, row.product_id)).length) return;
           await this.setState('applying', '1', tx);
-          await tx.$executeRawUnsafe(`UPDATE products SET image_url = ? WHERE id = ?`, dataUrl, row.product_id);
-          await tx.$executeRawUnsafe(`INSERT OR REPLACE INTO sync_images (product_id, hash, uploaded) VALUES (?, ?, 1)`, row.product_id,
-            crypto.createHash('sha1').update(dataUrl).digest('hex'));
+          const hash = crypto.createHash('sha1').update(dataUrl).digest('hex');
+          await storeProductImage(tx, row.product_id, dataUrl, hash);
+          await tx.$executeRawUnsafe(`INSERT OR REPLACE INTO sync_images (product_id, hash, uploaded) VALUES (?, ?, 1)`, row.product_id, hash);
           await tx.$executeRawUnsafe(`DELETE FROM sync_state WHERE key = 'applying'`);
         });
       } catch (err: any) {

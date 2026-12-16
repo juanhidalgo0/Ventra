@@ -8,6 +8,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 import { isAllowedOrigin } from '../common/allowed-origin';
+import { productImageLink } from '../database/product-select';
 import { isDemoMode, demoContext, demoVisitors, readDemoCookie } from '../modules/system/demo-visitors';
 
 /**
@@ -94,8 +95,17 @@ export class EventsGateway implements OnGatewayInit, OnGatewayConnection, OnGate
     this.to()?.emit('auth:force-logout', data);
   }
 
+  /**
+   * Cambió un producto (puede traer solo algunos campos, como { id, imageUrl }: la caja completa el
+   * resto con lo que tiene). La foto recién guardada va como enlace: mandarla entera (60-100 KB) a
+   * cada pantalla era pesado, y con "buscar fotos" salía una por producto.
+   */
   emitProductUpdated(product: any) {
-    this.to()?.emit('product:updated', product);
+    const img = product?.imageUrl;
+    const light = typeof img === 'string' && img.startsWith('data:')
+      ? { ...product, imageUrl: productImageLink(String(product.id), Date.now()) }
+      : product;
+    this.to()?.emit('product:updated', light);
   }
 
   /**
