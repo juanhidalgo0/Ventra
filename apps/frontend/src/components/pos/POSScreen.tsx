@@ -28,7 +28,7 @@ import CategoryPickerModal from './CategoryPickerModal';
 import UpdateBadge from '../updater/UpdateBadge';
 import NotificationBell from '../notifications/NotificationBell';
 import toast from 'react-hot-toast';
-import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes, MapPin, ChevronDown, MoreHorizontal } from 'lucide-react';
+import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes, MapPin, MoreHorizontal } from 'lucide-react';
 import BarMenu from './BarMenu';
 import { GoDeliveryLogo } from '../auth/ConnectionScreen';
 import QRCode from 'qrcode';
@@ -2525,38 +2525,42 @@ export default function POSScreen() {
               mismos md/lg/xl) y con el mismo espacio a la izquierda, así ambos bloques
               arrancan en la misma línea vertical. Los botones de acción se adaptan al resto. */}
           <div className="hidden md:flex items-center justify-between gap-0.5 h-10 p-1 rounded-xl bg-white dark:bg-slate-850 border border-slate-250 dark:border-slate-750 shadow-2xs shrink-0 md:w-[350px] lg:w-[400px] xl:w-[480px]">
-            {/* Quién cobra: el nombre entero siempre que entre. Tocándolo: su cuenta (F10) y cerrar sesión */}
-            <BarMenu
-              tour="pos-usuario"
-              title={`Cobrando: ${user?.fullName || user?.username || 'Usuario'}`}
-              className="flex items-center gap-2 h-8 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer min-w-0 pl-1 pr-1.5"
-              heading={<>
-                <p className="text-[13.5px] font-bold text-slate-900 dark:text-slate-100">{user?.fullName || user?.username}</p>
-                <p className="text-[11.5px] text-slate-500 dark:text-slate-400">Las ventas quedan a su nombre</p>
-              </>}
-              items={[
-                { icon: User, label: 'Cambiar mi contraseña', keys: 'F10', onClick: openProfile },
-                { icon: LogOut, label: 'Cerrar sesión', danger: true, onClick: () => logout() },
-              ]}
-            >
-              <span className="w-6 h-6 rounded-md bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                {(user?.fullName || user?.username || 'U')[0].toUpperCase()}
-              </span>
-              <span className="min-w-0 truncate text-[13px] font-semibold">{user?.fullName || user?.username || 'Usuario'}</span>
-              <ChevronDown className="hidden xl:block w-3.5 h-3.5 text-slate-400 shrink-0" />
-            </BarMenu>
+            {/* Quién cobra (F10: su contraseña), con el nombre entero siempre que entre, y al lado cerrar sesión:
+                tiene que estar a un clic, se usa en cada cambio de turno */}
+            <div className="flex items-center min-w-0">
+              <button
+                data-tour="pos-usuario"
+                onClick={openProfile}
+                className="flex items-center gap-2 h-8 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer min-w-0 pl-1 pr-1.5"
+                title={`Cobrando: ${user?.fullName || user?.username || 'Usuario'} [F10]`}
+              >
+                <span className="w-6 h-6 rounded-md bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {(user?.fullName || user?.username || 'U')[0].toUpperCase()}
+                </span>
+                <span className="min-w-0 truncate text-[13px] font-semibold">{user?.fullName || user?.username || 'Usuario'}</span>
+              </button>
+              <button
+                data-tour="pos-logout"
+                onClick={() => logout()}
+                className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 dark:text-slate-300 transition-colors active:scale-95 cursor-pointer shrink-0 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                title="Cerrar sesión"
+                aria-label="Cerrar sesión"
+              >
+                <LogOut strokeWidth={2.5} className="w-4 h-4" />
+              </button>
+            </div>
 
             <div className="flex items-center gap-0.5 shrink-0">
             <span className="hidden xl:block w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
 
             {/* Reloj en tiempo real de la PC */}
-            {/* En pantallas medianas sin el ícono: así entra el aviso de versión nueva sin correr el logo */}
-            <div className="hidden lg:flex items-center gap-1.5 px-1 xl:px-2 text-slate-700 dark:text-slate-200 select-none whitespace-nowrap" title="Hora local del sistema">
+            {/* En ventanas angostas no va: el lugar es para el nombre de quien cobra */}
+            <div className="hidden xl:flex items-center gap-1.5 px-1 xl:px-2 text-slate-700 dark:text-slate-200 select-none whitespace-nowrap" title="Hora local del sistema">
               <Clock strokeWidth={2.5} className="hidden 2xl:block w-4 h-4 text-slate-400" />
               <span className="text-[13px] font-bold tabular-nums">{currentTime}</span>
             </div>
 
-            <span className="hidden lg:block w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
+            <span className="hidden xl:block w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
 
             {/* Versión nueva descargada: aviso discreto, no interrumpe */}
             <NotificationBell atTill />

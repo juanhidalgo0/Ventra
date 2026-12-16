@@ -112,7 +112,8 @@ export const TOURS = {
     { target: 'pos-calculadora', title: 'Calculadora', body: 'Una **calculadora rápida** para vueltos o cuentas, sin salir del POS.' },
     { target: 'pos-vista', title: 'Vista del catálogo', body: 'Alterná entre **cuadrícula y lista**. La lista muestra más productos a la vez.' },
     { target: 'pos-mas', title: 'Más opciones', body: 'Acá está lo de cada tanto: **buscar** cualquier acción, **conectar el celular** con un QR, el **modo oscuro** y la **pantalla completa**.' },
-    { target: 'pos-usuario', title: 'Tu usuario', body: 'Muestra **quién está cobrando**. Tocalo para cambiar tu contraseña o **cerrar sesión** al terminar el turno.' },
+    { target: 'pos-usuario', title: 'Tu usuario', body: 'Muestra **quién está cobrando**. Desde acá cambiás tu contraseña.' },
+    { target: 'pos-logout', title: 'Cerrar sesión', body: 'Salí al terminar tu turno para que **otro cajero** entre con su propio usuario.' },
   ],
   posFerreteria: [
     { title: 'Funciones de ferretería', body: 'Herramientas pensadas para **ventas a gremios y obras**.' },
