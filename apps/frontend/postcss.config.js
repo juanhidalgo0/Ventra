@@ -13,6 +13,9 @@ const pxToRem = () => ({
       if (!rule.selector.includes('\[')) return;
       rule.walkDecls(PROPS, (d) => {
         d.value = d.value.replace(/(-?\d*\.?\d+)px/g, (m, n) => (Math.abs(+n) <= 2 ? m : `${+(+n / 16).toFixed(5)}rem`));
+        // En notebooks chicas la base baja a 14 px (index.css): la letra que ya era mínima no se achica más
+        const px = d.prop === 'font-size' && /^([\d.]+)rem$/.exec(d.value);
+        if (px && px[1] * 16 < 12) d.value = `max(${d.value}, ${Math.min(px[1] * 16, 10.5).toFixed(2)}px)`;
       });
     });
   },

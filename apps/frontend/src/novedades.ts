@@ -37,7 +37,7 @@ export const NOVEDADES: VersionNovedades[] = [
     version: '1.0.140',
     fecha: '2026-12-09',
     items: [
-      { tipo: 'nuevo', titulo: 'Modo oscuro', detalle: 'Arriba a la derecha elegís claro, oscuro o como tenga la compu. Descansa la vista de noche y al imprimir sale siempre en blanco.' },
+      { tipo: 'nuevo', titulo: 'Modo oscuro', detalle: 'Arriba a la derecha elegís claro u oscuro. Descansa la vista de noche y al imprimir sale siempre en blanco.' },
       { tipo: 'nuevo', titulo: 'Talles y colores en tu tienda online', detalle: 'El cliente elige el color viendo su foto y el talle en orden (S, M, L…). Lo que no tiene stock aparece tachado. Volvé a publicar la tienda para que se vea.', plan: 'tienda' },
       { tipo: 'mejora', titulo: 'Preventa con el precio y la foto de cada cliente', detalle: 'Al tomar el pedido ves el precio de su lista (mayorista y sus descuentos) y la foto del producto en grande. Ahora también podés anotar el nombre del comercio de cada cliente y buscarlo por ese nombre.', plan: 'caja', rubros: ['DISTRIBUIDORA'] },
       { tipo: 'mejora', titulo: 'Stock en negativo a la vista', detalle: 'En Productos, lo que vendiste sin tener cargado se marca en rojo con el número, para que lo corrijas. En la caja sigue sin mostrarse.', plan: 'caja' },

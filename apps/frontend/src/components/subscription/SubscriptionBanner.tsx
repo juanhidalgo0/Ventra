@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Clock, Gift, Lock } from 'lucide-react';
 import api from '../../services/api';
 import { usePlanStore } from '../../stores/planStore';
-import { CARD_URL, LOAD_HELP_URL, openExternal, SUBSCRIPTION_CHANGED, type SubscriptionStatus } from './SubscriptionPanel';
+import { CARD_URL, GUIA_VINCULAR_URL, LOAD_HELP_URL, openExternal, SUBSCRIPTION_CHANGED, type SubscriptionStatus } from './SubscriptionPanel';
 
 /** Franja superior cuando la suscripción está en gracia o en solo lectura. */
-export default function SubscriptionBanner() {
+export default function SubscriptionBanner({ menuShowsTrial = false }: { /** El menú lateral ya muestra los días de prueba: en una notebook chica la franja no se repite */ menuShowsTrial?: boolean }) {
   const [status, setStatus] = useState<SubscriptionStatus | null>(null);
   const navigate = useNavigate();
 
@@ -43,15 +43,15 @@ export default function SubscriptionBanner() {
     const tone = ended ? 'bg-red-50 border-red-200 text-red-800' : ask ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900';
     const btn = ended ? 'bg-red-600 hover:bg-red-700' : ask ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-700 hover:bg-emerald-800';
     return (
-      <div role={ask ? 'alert' : 'status'} className={`keep-style mx-2 md:mx-0 mb-3 px-4 py-2.5 rounded-xl border flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] font-semibold ${tone}`}>
+      <div role={ask ? 'alert' : 'status'} className={`keep-style mx-2 md:mx-0 mb-3 px-4 py-2.5 bajo:mb-2 bajo:py-1 rounded-xl border flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] font-semibold ${menuShowsTrial && !ask ? 'bajo:hidden' : ''} ${tone}`}>
         {ended ? <Lock className="w-4 h-4 shrink-0" /> : <Gift className="w-4 h-4 shrink-0" />}
         <span className="flex-1 min-w-[200px]">{text}</span>
         {!ask && (
-          <button onClick={() => openExternal(LOAD_HELP_URL)} className={`h-8 px-3 rounded-lg text-white text-[12px] font-bold ${btn}`}>
+          <button onClick={() => openExternal(LOAD_HELP_URL)} className={`h-8 bajo:h-7 px-3 rounded-lg text-white text-[12px] font-bold ${btn}`}>
             Que me ayuden
           </button>
         )}
-        <button onClick={() => openExternal(CARD_URL)} className={ask ? `h-8 px-3 rounded-lg text-white text-[12px] font-bold ${btn}` : 'h-8 px-3 rounded-lg border border-current/30 text-[12px] font-bold hover:bg-white/60'}>
+        <button onClick={() => openExternal(CARD_URL)} className={ask ? `h-8 bajo:h-7 px-3 rounded-lg text-white text-[12px] font-bold ${btn}` : 'h-8 bajo:h-7 px-3 rounded-lg border border-current/30 text-[12px] font-bold hover:bg-white/60'}>
           Dejar la tarjeta
         </button>
       </div>
@@ -62,10 +62,13 @@ export default function SubscriptionBanner() {
 
   if (status.state === 'NEEDS_LINK') {
     return (
-      <div role="alert" className="keep-style mx-2 md:mx-0 mb-3 px-4 py-2.5 rounded-xl border bg-red-50 border-red-200 text-red-800 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] font-semibold">
+      <div role="alert" className="keep-style mx-2 md:mx-0 mb-3 px-4 py-2.5 bajo:mb-2 bajo:py-1 rounded-xl border bg-red-50 border-red-200 text-red-800 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] font-semibold">
         <Lock className="w-4 h-4 shrink-0" />
         <span className="flex-1 min-w-[200px]">Esta PC no está vinculada a una suscripción: no se puede vender hasta vincularla con tu cuenta de Ventra.</span>
-        <button onClick={() => navigate('/settings?tab=suscripcion')} className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[12px] font-bold">
+        <button onClick={() => openExternal(GUIA_VINCULAR_URL)} className="h-8 bajo:h-7 px-2 text-[12px] font-bold underline underline-offset-2 hover:text-red-900">
+          ¿Cómo se hace?
+        </button>
+        <button onClick={() => navigate('/settings?tab=suscripcion')} className="h-8 bajo:h-7 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[12px] font-bold">
           Vincular esta PC
         </button>
       </div>
@@ -83,16 +86,16 @@ export default function SubscriptionBanner() {
   return (
     <div
       role="alert"
-      className={`keep-style mx-2 md:mx-0 mb-3 px-4 py-2.5 rounded-xl border flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] font-semibold ${
+      className={`keep-style mx-2 md:mx-0 mb-3 px-4 py-2.5 bajo:mb-2 bajo:py-1 rounded-xl border flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] font-semibold ${
         readOnly ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-900'
       }`}
     >
       {readOnly ? <Lock className="w-4 h-4 shrink-0" /> : <Clock className="w-4 h-4 shrink-0" />}
       <span className="flex-1 min-w-[200px]">{text}</span>
-      <button onClick={() => openExternal('https://ventra.store/#planes')} className={`h-8 px-3 rounded-lg text-white text-[12px] font-bold ${readOnly ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'}`}>
+      <button onClick={() => openExternal('https://ventra.store/#planes')} className={`h-8 bajo:h-7 px-3 rounded-lg text-white text-[12px] font-bold ${readOnly ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'}`}>
         Renovar
       </button>
-      <button onClick={() => navigate('/settings?tab=suscripcion')} className="h-8 px-3 rounded-lg border border-current/30 text-[12px] font-bold hover:bg-white/60">
+      <button onClick={() => navigate('/settings?tab=suscripcion')} className="h-8 bajo:h-7 px-3 rounded-lg border border-current/30 text-[12px] font-bold hover:bg-white/60">
         Ver suscripción
       </button>
     </div>

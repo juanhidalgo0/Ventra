@@ -57,7 +57,7 @@ import FillGaps from './FillGaps';
 import StoryShare from './StoryShare';
 import Vacations, { TurnsToMove, turnsToMove } from './Vacations';
 import { RaisePrices, SortServices } from './ServiceTools';
-import { NoShowRule, RulePresets } from './BookingRules';
+import { LoyaltyRule, NoShowRule, RulePresets } from './BookingRules';
 import NoticePreview from './NoticePreview';
 import WhatsAppBot from './WhatsAppBot';
 import { BookingNotices, NoticesSheet, NoticesStatus, noticeSummary } from './Notices';
@@ -774,6 +774,7 @@ function BookingDetail({ storeId, agenda, slug, booking: b, businessName, onClos
             ? <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">{!creditOf(b) && paidInFull(b) ? 'Pagado online' : 'Seña pagada'} {money(depositPaid(b))} · Mercado Pago</span>
             : b.status === 'AWAITING_PAYMENT' ? <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700">Pago online de {money(b.deposit.amount)} sin pagar todavía</span> : null)}
           {b.credit && <span className={`text-chico font-semibold px-2.5 py-1 rounded-full ${b.credit.status === 'used' ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-500'}`}>{b.credit.label}{b.credit.amount ? ` ${money(b.credit.amount)}` : ''}{b.credit.status === 'returned' ? ' · devuelto' : ''}</span>}
+          {b.loyalty && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">Premio de la tarjeta de sellos: {b.loyalty.percent >= 100 ? 'gratis' : `${b.loyalty.percent}% off`} (de {money(b.loyalty.full)})</span>}
           {b.payAt === 'local' && !b.payment && due > 0 && <span className="text-chico font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">Paga en el local</span>}
           {b.deposit?.refundNeeded && b.status === 'CANCELLED' && <span className="text-chico font-semibold text-red-600">{b.cancelledBy === 'client' ? `Pagó ${money(depositPaid(b))} por Mercado Pago y canceló: devolvéselo desde tu cuenta de Mercado Pago` : b.cancelledBy === 'owner' || !b.cancelledBy ? `Pagó ${money(depositPaid(b))} por Mercado Pago y lo cancelaste: devolvéselo o dale otro turno` : 'Pagó tarde y el horario ya estaba ocupado: reprogramalo o devolvele el pago'}</span>}
           {!b.deposit?.refundNeeded && b.status === 'CANCELLED' && b.cancelledBy === 'client' && depositPaid(b) > 0 && <span className="text-chico font-semibold text-emerald-700">Canceló: la seña de {money(depositPaid(b))} queda para vos</span>}
@@ -989,7 +990,7 @@ function WeekGrid({ onMove, days, today, nowMin, loading, agenda, staffById, boo
                   const h = Math.max(14, (b.endMin - b.startMin) * PX - 2);
                   const faded = b.status === 'NO_SHOW' || b.status === 'AWAITING_PAYMENT';
                   return (
-                    <button key={b.id} onPointerDown={(e) => startDrag(e, b, b.startMin, b.endMin - b.startMin, days.indexOf(k))} onClick={() => { if (!justDragged.current) onOpen(b); }} style={{ '--i': i, top: top(b.startMin) + 1, height: h, left: `calc(${(l / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)`, background: `linear-gradient(${color}2e, ${color}2e), #fff`, borderLeft: `4px solid ${color}`, color: `color-mix(in srgb, ${color} 55%, #0f172a)` } as React.CSSProperties}
+                    <button key={b.id} onPointerDown={(e) => startDrag(e, b, b.startMin, b.endMin - b.startMin, days.indexOf(k))} onClick={() => { if (!justDragged.current) onOpen(b); }} style={{ '--i': i, top: top(b.startMin) + 1, height: h, left: `calc(${(l / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)`, background: `linear-gradient(${color}2e, ${color}2e), var(--ag-base, #fff)`, borderLeft: `4px solid ${color}`, color: `color-mix(in srgb, ${color} 55%, var(--ag-ink, #0f172a))` } as React.CSSProperties}
                       className={`ag-item absolute rounded-lg select-none ${whyNoMove(b) ? '' : 'cursor-grab'} ${drag?.b.id === b.id ? 'opacity-40' : ''} px-1.5 ${h < 20 ? 'py-0 flex items-center' : 'py-0.5'} text-left overflow-hidden hover:brightness-95 transition ${faded ? 'opacity-60' : ''}`}
                       title={`${hhmm(b.startMin)} ${b.customerName} · ${b.serviceName}`}>
                       <span className="block text-nota font-bold truncate leading-tight">{hhmm(b.startMin)} {b.customerName}</span>
@@ -1848,7 +1849,15 @@ function ConfigView({ businessName, slug, whatsapp, section, words, storeId, age
   // Arranque rápido: servicios típicos del rubro y, si no hay nadie, el dueño como profesional
   const applyTemplate = (t: AgendaTemplate) => {
     if (isPlaceKind(t.id)) return setStarting(t.id as 'deportes' | 'lavadero');
-    const me = (() => { try { const u = JSON.parse(localStorage.getItem('user') || 'null'); return (u?.fullName || '').split(' ')[0]; } catch { return ''; } })();
+    const me = (() => {
+      try {
+        const u = JSON.parse(localStorage.getItem('user') || 'null');
+        const n = String(u?.fullName || '').trim().split(' ')[0];
+        // El usuario de la caja (ADMIN, Administrador) no es un nombre de persona: mejor "Yo" y que lo cambie
+        if (!n || /^admin/i.test(n) || n.toLowerCase() === String(u?.username || '').toLowerCase()) return '';
+        return n === n.toUpperCase() ? capital(n.toLowerCase()) : n;
+      } catch { return ''; }
+    })();
     setA({
       ...a,
       kind: t.id,
@@ -1931,7 +1940,7 @@ function ConfigView({ businessName, slug, whatsapp, section, words, storeId, age
           <button key={id} onClick={() => navigate(`/agenda/${id}`)} aria-current={section === id ? 'page' : undefined}
             className={`ag-press transition-colors shrink-0 min-w-0 rounded-xl border font-semibold flex items-center gap-2.5 ${mobile ? 'h-10 px-3.5 text-cuerpo' : 'h-14 px-4 text-medio'} ${section === id ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-rose-300'}`}>
             {isNew && i < 2 ? <span className={`w-5 h-5 rounded-full text-chico font-bold flex items-center justify-center shrink-0 ${section === id ? 'bg-white text-rose-700' : 'bg-rose-100 text-rose-700'}`}>{i + 1}</span> : <Icon className="w-5 h-5 shrink-0" />}
-            <span className="truncate">{id === 'equipo' ? capital(words.staff) : text}</span>
+            <span className={mobile ? 'truncate' : 'text-left leading-tight line-clamp-2'}>{id === 'equipo' ? capital(words.staff) : text}</span>
           </button>
         ))}
       </nav>
@@ -2156,6 +2165,7 @@ function ConfigView({ businessName, slug, whatsapp, section, words, storeId, age
           <Toggle on={a.autoConfirm} onChange={(v) => setA({ ...a, autoConfirm: v })} />
         </div>
         <NoShowRule a={a} setA={setA} toggle={(on, change) => <Toggle on={on} onChange={change} />} />
+        <LoyaltyRule a={a} setA={setA} toggle={(on, change) => <Toggle on={on} onChange={change} />} />
       </Card>
 
       <Card icon={Wallet} title="Cobro online con Mercado Pago" hint="Una seña o el turno completo al reservar: menos clientes que no vienen.">
@@ -2207,7 +2217,7 @@ function ConfigView({ businessName, slug, whatsapp, section, words, storeId, age
       {vacation && <Vacations storeId={storeId} agenda={agenda} staff={vacation} businessName={businessName} slug={slug} onClose={() => setVacation(null)} renderMove={(b, close, done) => <RescheduleSheet storeId={storeId} agenda={agenda} booking={b} onClose={close} onDone={done} />} />}
       {adding && <AddStaff uno={words.staffUno} withAccess={!place && !IS_DEMO_BUILD} hours={baseHours()} busy={saving} onClose={() => setAdding(false)} onAdd={addStaff} />}
 
-      <div className={`fixed ${mobile ? 'left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4' : 'left-auto right-6 bottom-20'} z-30 transition-all duration-300 ease-out ${dirty ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>
+      <div className={`fixed ${mobile ? 'left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4' : 'left-1/2 -translate-x-1/2 bottom-6'} z-30 transition-all duration-300 ease-out ${dirty ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}>
         <button onClick={() => save()} disabled={saving} className={`${mobile ? 'w-full' : 'px-8'} h-12 rounded-2xl bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/30 disabled:opacity-60`}>{saving ? 'Guardando…' : 'Guardar cambios'}</button>
       </div>
       {starting && <PlaceStart kind={starting} agenda={a} onClose={() => setStarting(null)} onDone={(n) => { setA(n); setStarting(null); toast.success('Listo: revisá y tocá “Guardar cambios”'); }} />}

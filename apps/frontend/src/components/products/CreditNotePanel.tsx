@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ReceiptText, Trash2 } from 'lucide-react';
 import api from '../../services/api';
@@ -17,6 +17,21 @@ export default function CreditNotePanel({ purchase, onDone, onDiscard }: { purch
   const [returnStock, setReturnStock] = useState(false);
   const [busy, setBusy] = useState(false);
   const supplierId = purchase.supplierId || d.matchedSupplier?.id;
+  // Mercadería que este proveedor cobró y no trajo: la nota de crédito puede cerrar esos reclamos
+  const [claims, setClaims] = useState<any[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => {
+    if (!supplierId) return;
+    let alive = true;
+    api.get('/purchases/claims', { params: { supplierId }, silent: true } as any).then(({ data }) => {
+      if (!alive || !Array.isArray(data)) return;
+      setClaims(data);
+      // Ya tildados los que nombra la nota (mismo producto); los demás los elige quien la carga
+      const ids = new Set(items.map((it) => it.product?.id).filter(Boolean));
+      setPicked(data.filter((c: any) => c.productId && ids.has(c.productId)).map((c: any) => c.id));
+    }).catch(() => { /* sin reclamos: la nota se carga igual */ });
+    return () => { alive = false; };
+  }, [supplierId, purchase.id]);
   const linked = items.filter((it) => it.product?.id);
 
   const confirm = async () => {
@@ -26,7 +41,7 @@ export default function CreditNotePanel({ purchase, onDone, onDiscard }: { purch
     setBusy(true);
     try {
       await api.post(`/purchases/${purchase.id}/credit-note`, {
-        supplierId, invoiceNumber: d.invoiceNumber || purchase.invoiceNumber || null, total: t, returnStock,
+        supplierId, invoiceNumber: d.invoiceNumber || purchase.invoiceNumber || null, total: t, returnStock, claimIds: picked,
         items: linked.map((it) => ({ productId: it.product.id, quantity: Number(it.quantity) || 0 })),
       });
       toast.success(`Nota de crédito cargada: le debés ${pesos(t)} menos a ${d.matchedSupplier?.name || 'este proveedor'}.${returnStock && linked.length ? ' Se restó el stock devuelto.' : ''}`, { duration: 7000 });
@@ -62,9 +77,23 @@ export default function CreditNotePanel({ purchase, onDone, onDiscard }: { purch
             ))}
           </div>
         )}
+        {claims.length > 0 && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3">
+            <p className="text-[13px] font-semibold text-red-900">¿Es por mercadería que no llegó? Tildá lo que cubre y se cierra el reclamo.</p>
+            <div className="mt-2 space-y-1.5">
+              {claims.map((c) => (
+                <label key={c.id} className="flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer">
+                  <input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} className="w-4 h-4 accent-violet-600 shrink-0" />
+                  <span className="flex-1 min-w-0 truncate">{String(c.quantity).replace('.', ',')} × {c.productName}{c.invoiceNumber ? ` · boleta ${c.invoiceNumber}` : ''}</span>
+                  <span className="tabular-nums">{pesos(c.amount)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         <label className="mt-4 flex items-start gap-3 cursor-pointer">
           <input type="checkbox" checked={returnStock} onChange={(e) => setReturnStock(e.target.checked)} className="w-5 h-5 mt-0.5 accent-violet-600 shrink-0" />
-          <span className="text-[13px] text-slate-700"><b className="block text-slate-900">Devolví esta mercadería al proveedor</b>Se resta del stock{linked.length < items.length ? ` (solo los ${linked.length} renglones asociados a un producto)` : ''}. Si es un descuento o una diferencia de precio, dejalo sin tildar.</span>
+          <span className="text-[13px] text-slate-700"><b className="block text-slate-900">Devolví esta mercadería al proveedor</b>Se resta del stock{linked.length < items.length ? ` (solo los ${linked.length} renglones asociados a un producto)` : ''}. Si es un descuento, una diferencia de precio o algo que nunca llegó, dejalo sin tildar.</span>
         </label>
         <div className="mt-5 flex gap-2 justify-end">
           <button onClick={onDiscard} disabled={busy} className="h-10 px-4 rounded-xl border border-slate-300 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-4 h-4" /> Descartar</button>

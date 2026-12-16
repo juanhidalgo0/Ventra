@@ -28,7 +28,8 @@ import CategoryPickerModal from './CategoryPickerModal';
 import UpdateBadge from '../updater/UpdateBadge';
 import NotificationBell from '../notifications/NotificationBell';
 import toast from 'react-hot-toast';
-import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes, MapPin } from 'lucide-react';
+import { Search, X, Minus, Plus, ShoppingCart, CreditCard, Banknote, Smartphone, Shuffle, Check, CheckCircle2, Package, RefreshCw, CornerDownLeft, CornerUpLeft, Repeat, Receipt, Truck, Monitor, History, LayoutDashboard, Tag, LogOut, Wallet, Lock, Unlock, Settings, Key, DollarSign, Server, User, Eye, EyeOff, Moon, Sun, Grid, List, Menu, Sparkles, Star, Calculator, Trash2, PauseCircle, AlertTriangle, Clock, Printer, FileText, Maximize2, LayoutGrid, Zap , Vault, HandCoins, ReceiptText, TrendingDown, ClipboardList, Boxes, MapPin, ChevronDown, MoreHorizontal } from 'lucide-react';
+import BarMenu from './BarMenu';
 import { GoDeliveryLogo } from '../auth/ConnectionScreen';
 import QRCode from 'qrcode';
 import { wsService } from '../../services/websocket';
@@ -693,6 +694,13 @@ export default function POSScreen() {
   const [cellularQrCodeUrl, setCellularQrCodeUrl] = useState('');
   const [serverIpValue, setServerIpValue] = useState('');
   const [serverTunnelUrl, setServerTunnelUrl] = useState('');
+
+  const openProfile = () => {
+    setProfileOldPassword('');
+    setProfileNewPassword('');
+    setShowPasswords(false);
+    setShowProfile(true);
+  };
 
   const handleOpenCellularModal = async () => {
     try {
@@ -2517,41 +2525,34 @@ export default function POSScreen() {
               mismos md/lg/xl) y con el mismo espacio a la izquierda, así ambos bloques
               arrancan en la misma línea vertical. Los botones de acción se adaptan al resto. */}
           <div className="hidden md:flex items-center justify-between gap-0.5 h-10 p-1 rounded-xl bg-white dark:bg-slate-850 border border-slate-250 dark:border-slate-750 shadow-2xs shrink-0 md:w-[350px] lg:w-[400px] xl:w-[480px]">
-            {/* Usuario (F10) */}
-            <button
-              data-tour="pos-usuario"
-              onClick={() => {
-                setProfileOldPassword('');
-                setProfileNewPassword('');
-                setShowPasswords(false);
-                setShowProfile(true);
-              }}
-              // Es lo único de la barra que se achica: si falta lugar se recorta el nombre, nunca el logo de Ventra
-              className="group relative flex items-center justify-start gap-1.5 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer min-w-8 shrink overflow-hidden pl-1 pr-2.5"
-              title={`Usuario: ${user?.username || 'Usuario'} [F10]`}
+            {/* Quién cobra: el nombre entero siempre que entre. Tocándolo: su cuenta (F10) y cerrar sesión */}
+            <BarMenu
+              tour="pos-usuario"
+              title={`Cobrando: ${user?.fullName || user?.username || 'Usuario'}`}
+              className="flex items-center gap-2 h-8 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer min-w-0 pl-1 pr-1.5"
+              heading={<>
+                <p className="text-[13.5px] font-bold text-slate-900 dark:text-slate-100">{user?.fullName || user?.username}</p>
+                <p className="text-[11.5px] text-slate-500 dark:text-slate-400">Las ventas quedan a su nombre</p>
+              </>}
+              items={[
+                { icon: User, label: 'Cambiar mi contraseña', keys: 'F10', onClick: openProfile },
+                { icon: LogOut, label: 'Cerrar sesión', danger: true, onClick: () => logout() },
+              ]}
             >
               <span className="w-6 h-6 rounded-md bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                {(user?.username || 'U')[0].toUpperCase()}
+                {(user?.fullName || user?.username || 'U')[0].toUpperCase()}
               </span>
-              <span className="hidden xl:inline min-w-0 truncate max-w-[90px] text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">{user?.username || 'Usuario'}</span>
-            </button>
+              <span className="min-w-0 truncate text-[13px] font-semibold">{user?.fullName || user?.username || 'Usuario'}</span>
+              <ChevronDown className="hidden xl:block w-3.5 h-3.5 text-slate-400 shrink-0" />
+            </BarMenu>
 
-            {/* Cerrar sesión (sin atajo: es una acción sensible) */}
-            <button
-              data-tour="pos-logout"
-              onClick={() => logout()}
-              className="group relative flex items-center justify-center gap-1.5 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer shrink-0 w-8 hover:!bg-rose-50 hover:!text-rose-600 dark:hover:!bg-rose-950/40"
-              title="Cerrar sesión"
-            >
-              <LogOut strokeWidth={2.5} className="w-4 h-4" />
-            </button>
-
-            <span className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+            <span className="hidden xl:block w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
 
             {/* Reloj en tiempo real de la PC */}
             {/* En pantallas medianas sin el ícono: así entra el aviso de versión nueva sin correr el logo */}
             <div className="hidden lg:flex items-center gap-1.5 px-1 xl:px-2 text-slate-700 dark:text-slate-200 select-none whitespace-nowrap" title="Hora local del sistema">
-              <Clock strokeWidth={2.5} className="hidden xl:block w-4 h-4 text-slate-400" />
+              <Clock strokeWidth={2.5} className="hidden 2xl:block w-4 h-4 text-slate-400" />
               <span className="text-[13px] font-bold tabular-nums">{currentTime}</span>
             </div>
 
@@ -2564,24 +2565,20 @@ export default function POSScreen() {
             {/* Ayuda en la barra: flotante se escondía cuando tenía un producto debajo */}
             <HelpMenu pathname="/pos" placement="header" iconOnly />
 
-            {/* Buscar acciones (Ctrl+K) */}
-            <button
-              onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))}
+            {/* Lo que se usa cada tanto, junto en un solo botón */}
+            <BarMenu
+              tour="pos-mas"
+              title="Más opciones"
               className="group relative flex items-center justify-center gap-1.5 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer shrink-0 w-8"
-              title="Buscar acciones [Ctrl+K]"
+              items={[
+                { icon: Search, label: 'Buscar acciones', keys: 'Ctrl K', onClick: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })) },
+                { icon: Smartphone, label: 'Conectar celular', onClick: handleOpenCellularModal },
+                { icon: theme === 'light' ? Moon : Sun, label: theme === 'light' ? 'Modo oscuro' : 'Modo claro', onClick: () => setTheme(theme === 'light' ? 'dark' : 'light') },
+                { icon: Maximize2, label: 'Pantalla completa', keys: 'F11', onClick: () => toggleFullscreen() },
+              ]}
             >
-              <Search strokeWidth={2.5} className="w-4 h-4" />
-            </button>
-
-            {/* Conectar celular (F8) */}
-            <button data-tour="pos-celular" onClick={handleOpenCellularModal} className="group relative flex items-center justify-center gap-1.5 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer shrink-0 w-8" title="Conectar celular">
-              <Smartphone strokeWidth={2.5} className="w-4 h-4" />
-            </button>
-
-            {/* Pantalla completa (F11) */}
-            <button data-tour="pos-fullscreen" onClick={() => toggleFullscreen()} className="group relative flex items-center justify-center gap-1.5 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer shrink-0 w-8" title="Pantalla completa [F11]">
-              <Maximize2 strokeWidth={2.5} className="w-4 h-4" />
-            </button>
+              <MoreHorizontal strokeWidth={2.5} className="w-[18px] h-[18px]" />
+            </BarMenu>
 
             {/* Panel de administración (F12) */}
             <button
@@ -2600,8 +2597,9 @@ export default function POSScreen() {
             </button>
 
             {/* Marca Ventra */}
-            <div className="keep-style flex items-center pl-2.5 ml-1 border-l border-slate-200 dark:border-slate-800 shrink-0 select-none">
+            <div className="keep-style flex items-center pl-1.5 xl:pl-2.5 ml-1 border-l border-slate-200 dark:border-slate-800 shrink-0 select-none">
               <MangoLogo className="w-8 h-8" />
+            </div>
             </div>
           </div>
         </div>
@@ -2951,8 +2949,8 @@ export default function POSScreen() {
                                 : 'bg-white dark:bg-slate-800/95 border border-slate-200/60 dark:border-slate-700/60 hover:border-slate-300 dark:hover:border-slate-500 hover:-translate-y-0.5 shadow-xs'
                             }`}
                           >
-                            {/* Foto de borde a borde, entera (sin recortar): los productos tienen formas muy distintas */}
-                            <div className={`-mx-3 -mt-3 mb-1.5 h-[78px] flex-shrink-0 flex items-center justify-center relative overflow-hidden border-b ${gastro && !product.imageUrl ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900/40' : product.imageUrl ? 'bg-white border-slate-100 dark:border-slate-700/60' : 'bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-700/60'}`}>
+                            {/* Foto de borde a borde, entera (sin recortar). En oscuro va como una ficha: sin la banda blanca, que encandila */}
+                            <div className={`-mx-3 -mt-3 mb-1.5 h-[78px] flex-shrink-0 flex items-center justify-center relative overflow-hidden border-b ${gastro && !product.imageUrl ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900/40' : product.imageUrl ? 'bg-white dark:bg-[#101318] border-slate-100 dark:border-slate-700/60' : 'bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-700/60'}`}>
                               {gastro && !product.imageUrl ? (
                                 <span className="text-[38px] leading-none select-none transition-transform group-hover:scale-110" aria-hidden>{foodEmoji(product.category?.name || product.name)}</span>
                               ) : product.imageUrl ? (
@@ -2961,12 +2959,12 @@ export default function POSScreen() {
                                   alt={product.name}
                                   loading="lazy"
                                   decoding="async"
-                                  className="w-full h-full object-contain p-1.5 transition-transform duration-fast group-hover:scale-[1.03]"
+                                  className="w-full h-full object-contain p-1.5 dark:w-auto dark:max-w-[92%] dark:h-[66px] dark:p-0 dark:rounded-md dark:brightness-[.92] transition-transform duration-fast group-hover:scale-[1.03]"
                                   onError={(e) => {
                                     // Foto rota: queda el recuadro de "sin foto"
                                     const el = e.target as HTMLImageElement;
                                     el.style.display = 'none';
-                                    el.parentElement?.classList.replace('bg-white', 'bg-slate-50');
+                                    el.parentElement?.classList.replace('bg-white', 'bg-slate-50'); 
                                     el.nextElementSibling?.classList.remove('hidden');
                                   }}
                                 />

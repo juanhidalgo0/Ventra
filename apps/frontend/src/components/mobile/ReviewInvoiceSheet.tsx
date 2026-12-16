@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, ChevronRight, Search, Trash2, Plus, Packag
 import api from '../../services/api';
 import { Sheet, PrimaryButton, money, qty, parseAmount } from './ui';
 import ScanNotesPanel, { applyRaiseGroup, type ScanNote } from '../products/ScanNotesPanel';
+import { missingOf, splitMissing } from '../products/MissingGoods';
 import { useStoredPhotos } from '../products/InvoiceBoletaView';
 import InvoiceCards from './InvoiceCards';
 
@@ -134,9 +135,8 @@ export default function ReviewInvoiceSheet({ purchase, open, onClose, onDone, ca
         paymentStatus: payment,
         cashSource: payment === 'PAID' ? cashSource : null,
         items: lines.filter((l) => l.quantity > 0).map((it) => ({
-          productId: it.product?.id || undefined, quantity: it.quantity, cost: it.cost, buyFormat: 'UNIT',
-          // Regalo: el producto queda con el costo sin regalo; boleta vieja: solo suma stock
-          freeUnits: Number(it.freeUnits) > 0 && it.quantity > Number(it.freeUnits) ? Number(it.freeUnits) : undefined,
+          productId: it.product?.id || undefined, ...splitMissing(it.quantity, it.missing, it.freeUnits), cost: it.cost, buyFormat: 'UNIT',
+          // Boleta vieja: solo suma stock
           stockOnly: it.product && it.stockOnly ? true : undefined,
           salePrice: it.product && (it.stockOnly || it.gift) ? undefined : it.suggestedSalePrice || undefined, source: { code: it.sku || undefined, name: it.name },
           newProductData: it.product ? undefined : { name: String(it.shared?.confidence === 'alta' && it.shared?.name ? it.shared.name : it.name).toUpperCase(), barcode: it.barcode || undefined, sku: it.sku || undefined, salePrice: it.suggestedSalePrice, taxRate: 21 },
@@ -229,6 +229,7 @@ export default function ReviewInvoiceSheet({ purchase, open, onClose, onDone, ca
               <InvoiceCards lines={lines} photos={storedPhotos} photoImages={Array.isArray(d.images) ? d.images.map(Number) : null} turns={Array.isArray(d.photoTurns) ? d.photoTurns.map(Number) : []}
                 onOk={(i) => change((ls) => ls.map((l, j) => (j === i ? { ...l, edited: true } : l)))}
                 onHand={(i) => change((ls) => ls.map((l, j) => (j === i && l.handQuantity !== null && l.handQuantity !== undefined ? { ...l, quantity: Number(l.handQuantity), handQuantity: null, edited: true } : l)))}
+                onMissing={(i, n) => change((ls) => ls.map((l, j) => (j === i ? { ...l, missing: n, handQuantity: null } : l)))}
                 onEdit={(i) => setEditing(i)} />
             )}
             <div className={view === 'tarjetas' ? 'hidden' : ''}>
@@ -247,6 +248,7 @@ export default function ReviewInvoiceSheet({ purchase, open, onClose, onDone, ca
                         <span className="text-[13.5px] font-medium text-slate-900 tabular-nums shrink-0">{money(l.quantity * l.cost)}</span>
                       </div>
                       <p className="text-[12px] text-slate-500 tabular-nums">{qty(l.quantity)} × {money(l.cost)} sin IVA{l.suggestedSalePrice ? ` · venta ${money(l.suggestedSalePrice)}` : ''}</p>
+                      {missingOf(l) > 0 && <p className="text-chico font-semibold text-red-700">Faltan {qty(missingOf(l))}: queda para reclamar</p>}
                       {look && <p className="text-chico font-semibold text-amber-800">Mirar: {(l.reasons || []).join(', ') || 'puede que ya lo tengas cargado'}</p>}
                       {Array.isArray(l.info) && l.info.length > 0 && <p className="text-chico text-emerald-700">{(l.stockOnly ? l.info : l.info.filter((t: string) => !t.startsWith('boleta del'))).join(' · ')}</p>}
                     </button>

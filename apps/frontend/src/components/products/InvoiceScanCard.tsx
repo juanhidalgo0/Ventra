@@ -28,7 +28,7 @@ const prettyPhone = (n?: string) => {
  * dudoso con botones, o la deja en Compras para revisarla en la PC (avisa al toque). La otra, desde
  * la PC: foto, PDF o Excel. La primera vez se ve entero; con "Entendido" queda una barra finita.
  */
-export default function InvoiceScanCard({ onUploadPc, className = '', startClosed = false }: { onUploadPc: () => void; className?: string; startClosed?: boolean }) {
+export default function InvoiceScanCard({ onUploadPc, className = '', startClosed = false, inline = false }: { /** Notebook chica: cerrada, solo los botones al lado del título */ inline?: boolean; onUploadPc: () => void; className?: string; startClosed?: boolean }) {
   const isOwner = useOwnerAccess();
   const photosOn = !comingSoon('aiInvoiceScan');
   // startClosed (Inventario): arranca como barra finita; "¿Cómo funciona?" la abre solo por esa vez
@@ -48,9 +48,9 @@ export default function InvoiceScanCard({ onUploadPc, className = '', startClose
 
   if (!open) {
     return (
-      <div className={`flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 ${className}`}>
-        <FileText className="w-4 h-4 text-rose-500 shrink-0" />
-        <span className="text-[13px] font-semibold text-slate-700 flex-1 min-w-[180px]">
+      <div className={`flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 ${inline ? 'bajo:border-0 bajo:bg-transparent bajo:p-0' : ''} ${className}`}>
+        <FileText className={`w-4 h-4 text-rose-500 shrink-0 ${inline ? 'bajo:hidden' : ''}`} />
+        <span className={`text-[13px] font-semibold text-slate-700 flex-1 min-w-[180px] ${inline ? 'bajo:hidden' : ''}`}>
           ¿Llegó mercadería? Cargala con la boleta del proveedor{showWa ? ', también mandándole la foto al WhatsApp de Ventra' : ''}.
         </span>
         <button onClick={() => setOpen(true)} className="h-8 px-3 rounded-lg text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer inline-flex items-center gap-1">

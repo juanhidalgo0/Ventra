@@ -170,6 +170,8 @@ interface POSState {
   selectedClient: any | null;
   setSelectedClient: (client: any | null) => void;
   isWarmed: boolean;
+  /** Se abrió con el catálogo guardado y llegó el nuevo: pasa al ticket los precios que cambiaron. Devuelve cuántos. */
+  refreshCartPrices: (before: any[]) => number;
   setProducts: (products: any[]) => void;
   setCategories: (categories: any[]) => void;
   setClients: (clients: any[]) => void;
@@ -513,6 +515,37 @@ export const usePOSStore = create<POSState>()(
         });
       },
       setIsWarmed: (isWarmed) => set({ isWarmed }),
+      refreshCartPrices: (before) => {
+        const { cart, products, selectedClient } = get();
+        if (!cart.length) return 0;
+        const old = new Map(before.map((p: any) => [p.id, p]));
+        const now = new Map(products.map((p: any) => [p.id, p]));
+        const num = (v: any) => Number(v) || 0;
+        let changed = 0;
+        const next = cart.map((item) => {
+          // Solo lo que se agregó con el precio de la ficha: lo puesto a mano, las promos, las mesas
+          // y los renglones con su propia cuenta (extras, mitades, bultos) quedan como están
+          if (item.isCustomPrice || item.isPromo || item.isReturn || item.comboOf || item.dining || item.extras?.length || item.half || item.packSize) return item;
+          const a = old.get(item.productId);
+          const b = now.get(item.productId);
+          if (!a || !b || num(item.originalSalePrice ?? item.regularPrice ?? item.price) !== num(a.salePrice)) return item;
+          if (['salePrice', 'tradePrice', 'wholesalePrice', 'wholesaleMinQty'].every((k) => num(a[k]) === num(b[k]))) return item;
+          changed++;
+          const wholesale = num(b.wholesalePrice) > 0 && num(b.wholesalePrice) < num(b.salePrice);
+          return {
+            ...item,
+            originalSalePrice: num(b.salePrice),
+            tradePrice: num(b.tradePrice) || undefined,
+            wholesalePrice: wholesale ? num(b.wholesalePrice) : undefined,
+            wholesaleMinQty: wholesale ? num(b.wholesaleMinQty) : undefined,
+          };
+        });
+        if (changed) {
+          set({ cart: next });
+          get().setSelectedClient(selectedClient); // recalcula cada renglón con la lista del cliente
+        }
+        return changed;
+      },
 
   addToCart: (product, customPrice?, quantity = 1, isReturn = false, exactPrice = false) => {
     set((state) => {

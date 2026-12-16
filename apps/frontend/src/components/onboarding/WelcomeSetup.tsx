@@ -4,7 +4,10 @@ import toast from 'react-hot-toast';
 import { Store, Globe, CalendarDays, Lock, Check, ArrowLeft } from 'lucide-react';
 import RubroIcon from './RubroIcons';
 import LogoPicker from './LogoPicker';
+import { openStartOnPanel } from '../../utils/gettingStarted';
 import { readStoreLogo } from '../common/StoreLogoField';
+import { ColorPicker, EntryPreview } from '../common/EntryLook';
+import { storeBrand } from '../../utils/storeBrand';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
@@ -72,6 +75,7 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
   const [name, setName] = useState('');
   /** Logo elegido en la bienvenida: se guarda recién al terminar */
   const [logo, setLogo] = useState(readStoreLogo);
+  const [color, setColor] = useState(() => storeBrand().color);
   /** Solo falta el rubro (comercio que ya usaba Ventra o salteó la bienvenida) */
   const [rubroOnly, setRubroOnly] = useState(false);
   const setToursPaused = useTourStore((s) => s.setPaused);
@@ -162,11 +166,14 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
     if ((sells || (profile && isConsultorio(profile))) && profile) setProfiles(profiles);
     if (name.trim().length >= 2) setStoreSetting('store_name', name.trim().slice(0, 60));
     if (withLogo && logo && logo !== readStoreLogo()) setStoreSetting('store_logo', logo);
+    if (withLogo && color !== storeBrand().color) setStoreSetting('store_color', color);
     setStoreSetting('onboarding_done', '1');
     close();
     toast.success('¡Listo! Te dejamos los primeros pasos para arrancar', { duration: 5000 });
     if (profile && isConsultorio(profile)) return navigate('/pacientes');
-    navigate(intents.includes('mostrador') ? (mobile ? '/inicio' : '/pos') : intents.includes('online') ? '/tienda' : '/agenda');
+    // En PC va al panel con la lista abierta: en la caja los primeros pasos no se ven
+    if (!mobile) openStartOnPanel();
+    navigate(intents.includes('mostrador') ? (mobile ? '/inicio' : '/dashboard') : intents.includes('online') ? '/tienda' : '/agenda');
   };
 
   const consultorio = !!profile && isConsultorio(profile);
@@ -177,12 +184,12 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
     if (isConsultorio(p) || (cur[0] && isConsultorio(cur[0]))) return [p];
     return normalizeProfiles([...cur, p]);
   });
-  const canNext = step === 'intent' ? chosen.length > 0 : step === 'rubro' ? !!profile : step === 'logo' ? !!logo : name.trim().length >= 2;
+  const canNext = step === 'intent' ? chosen.length > 0 : step === 'rubro' ? !!profile : step === 'logo' ? true : name.trim().length >= 2;
 
   return (
     <div className="fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center">
       <div role="dialog" aria-modal="true" aria-labelledby="welcome-title"
-        className={`w-full ${step === 'rubro' ? 'sm:max-w-2xl' : 'sm:max-w-xl'} bg-white flex flex-col shadow-2xl ${mobile ? 'h-[100dvh]' : 'max-h-[92dvh] rounded-3xl'}`}>
+        className={`w-full ${step === 'rubro' || step === 'logo' ? 'sm:max-w-2xl' : 'sm:max-w-xl'} bg-white flex flex-col shadow-2xl ${mobile ? 'h-[100dvh]' : 'max-h-[92dvh] rounded-3xl'}`}>
         <div className="px-6 pt-[calc(env(safe-area-inset-top)+20px)] sm:pt-6 flex items-center gap-3">
           {idx > 0 ? (
             <button onClick={back} className="w-9 h-9 -ml-2 rounded-full hover:bg-slate-100 flex items-center justify-center" aria-label="Volver"><ArrowLeft className="w-5 h-5 text-slate-600" /></button>
@@ -269,9 +276,16 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
 
           {step === 'logo' && (
             <>
-              <h2 id="welcome-title" className="text-[24px] font-bold text-slate-900 tracking-tight leading-tight">{consultorio ? '¿Tenés logo?' : '¿Tu comercio tiene logo?'}</h2>
-              <p className="mt-1.5 text-[14px] text-slate-500 leading-snug">Sale arriba de las notas de venta, los remitos y las facturas. Si no tenés uno a mano, lo subís después en Configuración.</p>
-              <div className="mt-6"><LogoPicker name={name} logo={logo} onChange={setLogo} /></div>
+              <h2 id="welcome-title" className="text-[24px] font-bold text-slate-900 tracking-tight leading-tight">{consultorio ? '¿Tenés logo?' : 'Dale la imagen de tu comercio'}</h2>
+              <p className="mt-1.5 text-[14px] text-slate-500 leading-snug">El logo sale en tus comprobantes, y con el color así vas a ver Ventra cada vez que lo abras. Lo cambiás cuando quieras en Configuración.</p>
+              {/* En PC van lado a lado: en pantallas bajas el logo quedaba escondido abajo */}
+              <div className="mt-5 grid gap-6 sm:grid-cols-2 items-start">
+                <div>
+                  <EntryPreview brand={{ ...storeBrand(), name: name.trim(), logo, color }} className="mx-auto" />
+                  <div className="mt-4"><ColorPicker value={color} onChange={setColor} /></div>
+                </div>
+                <LogoPicker name={name} logo={logo} onChange={setLogo} />
+              </div>
             </>
           )}
         </div>
@@ -279,7 +293,7 @@ export default function WelcomeSetup({ mobile }: { mobile: boolean }) {
         <div className="px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)] sm:pb-6 border-t border-slate-100">
           <button disabled={!canNext} onClick={idx === flow.length - 1 ? () => finish() : next}
             className="w-full h-13 py-3.5 rounded-2xl bg-rose-600 text-white text-[16px] font-bold disabled:opacity-40 active:scale-[0.99] transition-transform">
-            {rubroOnly ? 'Listo' : step === 'logo' ? 'Guardar logo y empezar' : step === 'rubro' && profile ? (profiles.length > 1 ? `Seguir con ${profiles.length} rubros` : `Seguir con ${RUBRO_CARD[profile].title}`) : 'Seguir'}
+            {rubroOnly ? 'Listo' : step === 'logo' ? 'Guardar y empezar' : step === 'rubro' && profile ? (profiles.length > 1 ? `Seguir con ${profiles.length} rubros` : `Seguir con ${RUBRO_CARD[profile].title}`) : 'Seguir'}
           </button>
           {step === 'logo' && (
             <button onClick={() => finish(false)} className="mt-2 w-full py-2.5 rounded-2xl text-[14px] font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-50">

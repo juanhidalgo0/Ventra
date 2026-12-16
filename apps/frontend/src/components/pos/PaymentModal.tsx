@@ -1361,7 +1361,7 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
 
         {/* Scrollable Modal Body */}
         <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar space-y-3 pb-1">
-          <div data-tour="pay-total" className="text-center py-3.5 px-4 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 text-white dark:from-slate-950 dark:to-black border border-slate-800 shadow-inner shrink-0">
+          <div data-tour="pay-total" className="text-center py-3.5 px-4 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 text-white dark:from-[#101318] dark:to-[#0B0E12] border border-slate-800 dark:border-[#232931] shadow-inner shrink-0">
             <p className="text-[10px] font-semibold text-slate-400 mb-1 uppercase tracking-[0.2em]">Total a Cobrar</p>
             <p className="text-3xl sm:text-4xl font-black text-white tracking-tight font-mono">{formatPrice(finalTotal)}</p>
           </div>

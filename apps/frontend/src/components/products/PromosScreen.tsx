@@ -137,7 +137,7 @@ export default function PromosScreen() {
         <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
           {promos.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center py-20">
-               <div className="w-20 h-20 rounded-2xl bg-[#fff7ed] flex items-center justify-center mb-6">
+               <div className="w-20 h-20 rounded-2xl bg-orange-50 flex items-center justify-center mb-6">
                   <Tag className="w-10 h-10 text-orange-200" />
                </div>
                <h4 className="text-nota font-bold text-slate-700 mb-2">No hay promociones creadas</h4>

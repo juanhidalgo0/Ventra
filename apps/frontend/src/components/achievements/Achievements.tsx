@@ -118,7 +118,7 @@ export default function Achievements() {
           <p className="mt-4 text-[12.5px] font-extrabold uppercase tracking-[0.16em] text-white/75">{t.kicker}</p>
           <h2 id="logro-title" className="mt-1 text-[44px] leading-none font-black text-yellow-300 tabular-nums">{t.big}</h2>
           <p className="mt-3 text-[15px] font-semibold text-white/90 leading-snug">{t.line}</p>
-          <button onClick={close} className="mt-6 w-full h-11 rounded-full bg-yellow-300 hover:bg-yellow-200 text-emerald-950 text-[15px] font-extrabold">¡Genial!</button>
+          <button onClick={close} className="mt-6 w-full h-11 rounded-full bg-yellow-300 hover:bg-yellow-200 text-[#022c22] text-[15px] font-extrabold">¡Genial!</button>
           <button onClick={() => { close(); openInviteStore(); }}
             className="mt-3 text-[12.5px] font-semibold text-white/75 hover:text-white underline underline-offset-2">
             ¿Conocés otro comercio? Invitalo y ganá un mes gratis

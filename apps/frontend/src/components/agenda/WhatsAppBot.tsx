@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { IS_DEMO_BUILD } from '../../demo/flag';
-import { waBotConnect, waBotStatus, waBotToggle, type WaBot } from '../../services/agenda';
+import { waBotBuy, waBotCancel, waBotConnect, waBotStatus, waBotToggle, type WaBot } from '../../services/agenda';
 import { openExternal } from '../../utils/externalLinks';
+
+const money = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
+const day = (t: number) => new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
 
 /**
  * Configurar → Avisos: el bot que toma turnos en el WhatsApp del comercio.
- * Solo se ve en los comercios que Ventra habilitó (prueba): para el resto no aparece nada.
+ * Es un extra mensual aparte del plan (firebase/functions/bot-billing.js): sin contratar se ofrece con su precio;
+ * contratado (o habilitado a mano por Ventra) se conecta y se prende. Solo lo ve el dueño.
  */
 export default function WhatsAppBot({ storeId }: { storeId: string }) {
   const [bot, setBot] = useState<WaBot | null>(null);
@@ -17,23 +21,60 @@ export default function WhatsAppBot({ storeId }: { storeId: string }) {
     let alive = true;
     const load = () => { waBotStatus(storeId).then((b) => { if (alive) setBot(b); }).catch(() => {}); };
     load();
-    // Vuelve de conectar su WhatsApp en la otra ventana
+    // Vuelve de pagar o de conectar su WhatsApp en la otra ventana
     window.addEventListener('focus', load);
     return () => { alive = false; window.removeEventListener('focus', load); };
   }, [storeId]);
-  if (!bot?.allowed) return null;
+  if (!bot || (!bot.allowed && !bot.billing)) return null; // sin precio de la nube todavía no se vende
+  const bill = bot.billing;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     try { await fn(); } catch (err: any) { toast.error(err.message || 'No se pudo completar'); } finally { setBusy(false); }
   };
+  const buy = () => run(async () => openExternal(bill?.pendingUrl || await waBotBuy(storeId)));
   const connect = () => run(async () => openExternal(await waBotConnect(storeId)));
   const toggle = () => run(async () => setBot(await waBotToggle(storeId, !bot.enabled)));
+  const cancel = () => {
+    if (!bill?.paidUntil || !window.confirm(`¿Dar de baja el bot? No se te cobra más y sigue contestando hasta el ${day(bill.paidUntil)}.`)) return;
+    run(async () => { setBot(await waBotCancel(storeId)); toast.success('Listo, no se te cobra más'); });
+  };
+
+  const icon = <span className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center shrink-0"><MessageCircle className="w-[18px] h-[18px] text-rose-600" /></span>;
+
+  // Sin contratar: se ofrece
+  if (!bot.allowed) {
+    return (
+      <section className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          {icon}
+          <div className="flex-1 min-w-0">
+            <p className="text-medio font-bold text-slate-900">Bot de turnos en tu WhatsApp</p>
+            <p className="text-chico text-slate-500">Contesta a toda hora desde tu mismo número y da turnos solo en los horarios libres. Vos seguís usando WhatsApp en tu celular.</p>
+          </div>
+        </div>
+        <ul className="mt-3 space-y-1 text-chico text-slate-600">
+          <li>• Hasta 900 respuestas por mes, también audios.</li>
+          <li>• Si contestás vos en un chat, el bot se calla ahí.</li>
+          <li>• Lo das de baja cuando quieras desde acá.</li>
+        </ul>
+        {bot.released && <p className="mt-3 text-chico font-semibold text-amber-700">El bot se desconectó porque no se pagó el mes. Sumalo de nuevo para volver a conectarlo.</p>}
+        {bill && (
+          <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <button type="button" onClick={buy} disabled={busy} className="h-10 w-full sm:w-auto px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold disabled:opacity-60">
+              {busy ? 'Abriendo…' : bill.pendingUrl ? 'Terminar el pago' : `Sumarlo por ${money(bill.price)} por mes`}
+            </button>
+            <p className="text-chico text-slate-500">Se cobra aparte de tu plan, por Mercado Pago. El primer mes se paga al sumarlo.</p>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <span className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center shrink-0"><MessageCircle className="w-[18px] h-[18px] text-rose-600" /></span>
+        {icon}
         <div className="flex-1 min-w-0">
           <p className="text-medio font-bold text-slate-900">Bot de turnos en tu WhatsApp</p>
           <p className="text-chico text-slate-500">
@@ -58,6 +99,18 @@ export default function WhatsAppBot({ storeId }: { storeId: string }) {
           <button type="button" onClick={connect} disabled={busy} className="h-10 w-full sm:w-auto px-4 rounded-xl bg-rose-600 text-white text-cuerpo font-semibold disabled:opacity-60">
             {busy ? 'Abriendo…' : 'Conectar mi WhatsApp'}
           </button>
+        </div>
+      )}
+      {bill && !bill.gift && bill.paidUntil && (
+        <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-chico text-slate-500">
+          <span>
+            {bill.renews
+              ? `${money(bill.amount || bill.price)} por mes · se renueva el ${day(bill.paidUntil)}`
+              : `Dado de baja · contesta hasta el ${day(bill.paidUntil)}`}
+          </span>
+          {bill.renews
+            ? <button type="button" onClick={cancel} disabled={busy} className="font-semibold text-slate-500 underline disabled:opacity-60">Dar de baja</button>
+            : <button type="button" onClick={buy} disabled={busy} className="font-semibold text-rose-600 underline disabled:opacity-60">Volver a sumarlo</button>}
         </div>
       )}
     </section>

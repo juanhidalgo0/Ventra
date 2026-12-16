@@ -31,6 +31,8 @@ const SHARED: Record<string, string> = {
   store_iibb: 'gd_store_iibb',
   /** Logo para las impresiones (imagen chica en data URL, opcional: ver StoreLogoField) */
   store_logo: 'gd_store_logo',
+  /** Color del comercio en el ingreso y la carga (ver utils/storeBrand) */
+  store_color: 'gd_store_color',
   /** Ticket: logo arriba ('1' / '0'), QR al pie ('none' | 'store' | 'whatsapp' + su link) y mensaje propio (ver utils/ticketLook) */
   ticket_logo: 'ventra_ticket_logo',
   ticket_qr: 'ventra_ticket_qr',

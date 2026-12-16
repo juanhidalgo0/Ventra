@@ -424,6 +424,8 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
                   <IconBtn title="Copiar enlace" onClick={() => { if (demoShareInstead(storeId, 'tienda')) return; copyWithToast(savedUrl, 'Enlace copiado: compartilo por WhatsApp o Instagram'); }}><Copy className="w-3.5 h-3.5" /></IconBtn>
                   <IconBtn title="Abrir la tienda" onClick={() => openPublicPage(savedUrl, storeId, 'tienda')}><ExternalLink className="w-3.5 h-3.5" /></IconBtn>
                 </div>
+              ) : publicUrl && subdomainStatus !== 'taken' ? (
+                <p className="text-cuerpo text-slate-500 mt-0.5 truncate" title="Se activa cuando guardes">{publicUrl} <span className="text-amber-700 font-semibold">· falta guardar</span></p>
               ) : (
                 <button onClick={() => goTo('negocio')} className="text-cuerpo font-semibold text-amber-700 hover:underline mt-0.5">Elegí la dirección web de tu tienda →</button>
               )}

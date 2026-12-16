@@ -7,11 +7,12 @@
 import { useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, PenLine, Pencil, Gift, AlertTriangle, ImageIcon } from 'lucide-react';
 import { PhotoCrop, rowPhoto } from '../products/InvoiceBoletaView';
+import { MissingField } from '../products/MissingGoods';
 import { money, qty } from './ui';
 
 export type CardLine = {
   name: string; quantity: number; cost: number; product?: { id: string; name: string } | null; candidates?: any[];
-  doubtful?: boolean; reasons?: string[]; info?: string[]; freeUnits?: number; gift?: boolean; handQuantity?: number | null;
+  doubtful?: boolean; reasons?: string[]; info?: string[]; freeUnits?: number; gift?: boolean; handQuantity?: number | null; missing?: number;
   explain?: string; photo?: any; suggestedSalePrice?: number; edited?: boolean; [k: string]: any;
 };
 
@@ -20,7 +21,7 @@ const kindOf = (l: CardLine) => (lineLooks(l) ? 'look' : l.gift || Number(l.free
 const COLORS = { ok: 'bg-emerald-500', look: 'bg-amber-500', gift: 'bg-teal-500' } as const;
 const CHIP = { ok: ['Bien', 'bg-emerald-50 text-emerald-800'], look: ['Para mirar', 'bg-amber-100 text-amber-900'], gift: ['Con regalo', 'bg-teal-50 text-teal-800'] } as const;
 
-export default function InvoiceCards({ lines, photos, photoImages, turns, onOk, onHand, onEdit }: {
+export default function InvoiceCards({ lines, photos, photoImages, turns, onOk, onHand, onMissing, onEdit }: {
   lines: CardLine[];
   photos: string[];
   photoImages: number[] | null;
@@ -29,6 +30,8 @@ export default function InvoiceCards({ lines, photos, photoImages, turns, onOk, 
   onOk: (i: number) => void;
   /** Usar la cantidad anotada a mano */
   onHand: (i: number) => void;
+  /** Cuántas faltaron (cobradas y no entregadas) */
+  onMissing: (i: number, n: number | undefined) => void;
   /** Abre el editor de siempre (producto, cantidad, costo, precio) */
   onEdit: (i: number) => void;
 }) {
@@ -113,6 +116,9 @@ export default function InvoiceCards({ lines, photos, photoImages, turns, onOk, 
               <PenLine className="w-5 h-5" /> {Number(cur.handQuantity) === 0 ? 'Sacarlo: no vino (anotado a mano)' : `Usar ${qty(Number(cur.handQuantity))} (anotado a mano)`}
             </button>
           )}
+          {cur.handQuantity !== null && cur.handQuantity !== undefined && Number(cur.handQuantity) < cur.quantity
+            ? <button type="button" onClick={() => onMissing(at, cur.quantity - Number(cur.handQuantity))} className="h-12 rounded-xl border border-red-200 bg-red-50 text-red-800 font-semibold text-[14.5px]">Me lo cobraron igual: reclamar</button>
+            : <MissingField key={at} big quantity={cur.quantity} missing={cur.missing} onChange={(n) => onMissing(at, n)} />}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => onEdit(at)} className="h-12 rounded-xl border border-slate-300 text-slate-700 font-semibold text-[14.5px] flex items-center justify-center gap-2"><Pencil className="w-4 h-4" /> Corregir</button>
             <button type="button" onClick={ok} className="h-12 rounded-xl bg-slate-900 text-white font-semibold text-[14.5px] flex items-center justify-center gap-2"><Check className="w-5 h-5" /> Está bien</button>

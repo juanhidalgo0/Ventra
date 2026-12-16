@@ -1,5 +1,5 @@
 use std::sync::{Arc, Mutex};
-use tauri::{Listener, Manager};
+use tauri::Manager;
 
 struct BackendPort(u16);
 struct BackendChild(Arc<Mutex<Option<std::process::Child>>>);
@@ -66,9 +66,9 @@ fn webview2_installed() -> bool {
 /// si la app se cerró de golpe). Solo se toca el proceso cuyo PID se anotó al lanzarlo y
 /// solo si sigue siendo un node.exe, así nunca se cierra un programa ajeno.
 #[cfg(target_os = "windows")]
-fn kill_orphan_backend(pid_file: &std::path::Path) {
+fn kill_orphan_backend(pid_file: &std::path::Path) -> bool {
     use std::os::windows::process::CommandExt;
-    let Some(pid) = std::fs::read_to_string(pid_file).ok().and_then(|s| s.trim().parse::<u32>().ok()) else { return };
+    let Some(pid) = std::fs::read_to_string(pid_file).ok().and_then(|s| s.trim().parse::<u32>().ok()) else { return false };
     std::fs::remove_file(pid_file).ok();
     let is_node = std::process::Command::new("tasklist")
         .args(&["/FI", &format!("PID eq {}", pid), "/FO", "CSV", "/NH"])
@@ -84,6 +84,7 @@ fn kill_orphan_backend(pid_file: &std::path::Path) {
             .output()
             .ok();
     }
+    is_node
 }
 
 // El backend escucha en 0.0.0.0: probar solo 127.0.0.1 puede dar "libre" en Windows
@@ -116,6 +117,14 @@ fn save_performance_mode(enabled: bool) {
     }
 }
 
+/// Fondo con el que abre la ventana la próxima vez, según el tema del panel (claro u oscuro).
+#[tauri::command]
+fn save_window_theme(app_handle: tauri::AppHandle, dark: bool) {
+    if let Ok(dir) = app_handle.path().app_data_dir() {
+        std::fs::write(dir.join("window_theme.txt"), if dark { "dark" } else { "light" }).ok();
+    }
+}
+
 /// "Tamaño de letra" de Configuración: zoom de la ventana (1.0 normal, 1.15 grande).
 /// Es el zoom propio del WebView: la pantalla se reacomoda sola (no como el zoom de CSS,
 /// que agranda también los altos de pantalla completa). La impresión lo deja en 1
@@ -124,6 +133,52 @@ fn save_performance_mode(enabled: bool) {
 fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), String> {
     let f = if factor.is_finite() { factor.clamp(0.8, 1.5) } else { 1.0 };
     window.set_zoom(f).map_err(|e| e.to_string())
+}
+
+/// "Abrir Ventra al prender la PC" (Configuración → Esta PC): la entrada de inicio del usuario
+/// de Windows, la misma lista que muestra el Administrador de tareas.
+#[cfg(target_os = "windows")]
+const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        return std::process::Command::new("reg")
+            .args(["query", RUN_KEY, "/v", "Ventra"])
+            .creation_flags(0x08000000)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+    }
+    #[cfg(not(target_os = "windows"))]
+    false
+}
+
+#[tauri::command]
+fn set_autostart(enabled: bool) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = std::process::Command::new("reg");
+        if enabled {
+            let exe = clean_unc_path(std::env::current_exe().map_err(|e| e.to_string())?);
+            cmd.args(["add", RUN_KEY, "/v", "Ventra", "/t", "REG_SZ", "/d"]).arg(format!("\"{}\"", exe)).arg("/f");
+        } else {
+            if !get_autostart() {
+                return Ok(());
+            }
+            cmd.args(["delete", RUN_KEY, "/v", "Ventra", "/f"]);
+        }
+        let out = cmd.creation_flags(0x08000000).output().map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = enabled;
+    Ok(())
 }
 
 #[tauri::command]
@@ -512,6 +567,10 @@ pub fn run() {
     let child_process: Arc<Mutex<Option<std::process::Child>>> = Arc::new(Mutex::new(None));
     let child_process_clone = Arc::clone(&child_process);
     let child_process_exit = Arc::clone(&child_process);
+    // Al cerrar bien se borra el PID anotado: el próximo arranque no tiene nada que buscar
+    let forget_pid = |app: &tauri::AppHandle| {
+        if let Ok(dir) = app.path().app_data_dir() { std::fs::remove_file(dir.join("backend.pid")).ok(); }
+    };
     let child_process_state = Arc::clone(&child_process);
 
     let builder = tauri::Builder::default()
@@ -527,6 +586,22 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(BackendChild(child_process_state))
         .setup(move |app| {
+            // La ventana se muestra ya, con el fondo de Ventra (backgroundColor en tauri.conf.json) y
+            // la carga que trae index.html. No hay cartel aparte: se puede mover y minimizar desde
+            // el primer momento. (Antes un cartel esperaba "tauri://load", un evento que no existe
+            // en Tauri 2, y la ventana recién aparecía por el seguro de 15 segundos.)
+            if let Some(main_window) = app.get_webview_window("main") {
+                let dark = app.path().app_data_dir().ok()
+                    .and_then(|d| std::fs::read_to_string(d.join("window_theme.txt")).ok())
+                    .map_or(false, |t| t.trim() == "dark");
+                if dark {
+                    main_window.set_background_color(Some(tauri::window::Color(0x0b, 0x0e, 0x12, 0xff))).ok();
+                }
+                main_window.maximize().ok();
+                main_window.show().ok();
+                main_window.set_focus().ok();
+            }
+
             let app_data_dir = app.path().app_data_dir().expect("failed to get app data dir");
             std::fs::create_dir_all(&app_data_dir).ok();
             // Versión instalada: el backend la informa a la nube (panel de versiones del admin)
@@ -584,11 +659,14 @@ pub fn run() {
             // ocupa otro programa, no se lo toca: más abajo se elige otro puerto libre.
             let pid_file = app_data_dir.join("backend.pid");
             #[cfg(target_os = "windows")]
-            kill_orphan_backend(&pid_file);
+            let killed = kill_orphan_backend(&pid_file);
+            #[cfg(not(target_os = "windows"))]
+            let killed = false;
 
             // Esperar (hasta ~2 s) a que Windows libere el puerto del backend anterior,
-            // en vez de una pausa fija que a veces no alcanzaba.
-            for _ in 0..20 {
+            // en vez de una pausa fija que a veces no alcanzaba. Si no hubo nada que cerrar, el
+            // puerto lo usa otro programa y no se va a liberar: se espera apenas.
+            for _ in 0..(if killed { 20 } else { 3 }) {
                 if port_is_free(3001) { break; }
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
@@ -605,42 +683,6 @@ pub fn run() {
             // In development, it points directly to devUrl (localhost:5180).
             // The frontend dynamically requests the backend_port using tauri::command `get_backend_port`.
             if let Some(main_window) = app.get_webview_window("main") {
-                // Maximized (fills the screen, keeps window borders/titlebar so
-                // the close button works) instead of true borderless fullscreen.
-                main_window.maximize().ok();
-
-                // The main window starts hidden (see tauri.conf.json) so the user
-                // never sees a blank white frame while the webview boots. The
-                // splashscreen window covers that gap instead. Once this window's
-                // content actually finishes loading (either the dev navigate below,
-                // or the bundled frontendDist in production), swap them: close the
-                // splash and reveal the real window.
-                let reveal_handle = app.handle().clone();
-                main_window.once("tauri://load", move |_event| {
-                    if let Some(splash) = reveal_handle.get_webview_window("splashscreen") {
-                        splash.close().ok();
-                    }
-                    if let Some(main) = reveal_handle.get_webview_window("main") {
-                        main.show().ok();
-                        main.set_focus().ok();
-                    }
-                });
-
-                // Safety net: if "tauri://load" never fires (navigation error, a
-                // frontend that never resolves, etc.) don't leave the user staring
-                // at the splash forever — reveal the main window anyway. Calling
-                // show()/close() again once the normal path already ran is harmless.
-                let fallback_handle = app.handle().clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(15));
-                    if let Some(splash) = fallback_handle.get_webview_window("splashscreen") {
-                        splash.close().ok();
-                    }
-                    if let Some(main) = fallback_handle.get_webview_window("main") {
-                        main.show().ok();
-                    }
-                });
-
                 if tauri::is_dev() {
                     let dev_url = "http://localhost:5180/";
                     let target_url = match main_window.url() {
@@ -824,10 +866,7 @@ Detalle: {}", e));
          })
          .on_window_event(move |window, event| {
              // Only the "main" window closing means the app is actually exiting.
-             // The splashscreen window is also destroyed (via .close()) a few
-             // seconds after startup as part of the normal boot handoff — without
-             // this guard, that close was being treated as "app closed" and killed
-             // the freshly-started backend before it ever got used.
+             // Other windows (auth popup) also close while Ventra keeps running.
              if window.label() != "main" {
                  return;
              }
@@ -842,22 +881,24 @@ Detalle: {}", e));
                      // updater installer, can start writing files) before Windows has
                      // released the native .node addons the backend had loaded.
                      child.wait().ok();
+                     forget_pid(window.app_handle());
                  }
              }
          })
-         .invoke_handler(tauri::generate_handler![save_performance_mode, set_zoom, get_backend_port, toggle_fullscreen, open_auth_window, open_browser, restart_app, stop_backend_for_update, list_printers, default_printer, silent_print, print_raw]);
+         .invoke_handler(tauri::generate_handler![save_performance_mode, save_window_theme, get_autostart, set_autostart, set_zoom, get_backend_port, toggle_fullscreen, open_auth_window, open_browser, restart_app, stop_backend_for_update, list_printers, default_printer, silent_print, print_raw]);
 
     let app = builder
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(move |_app_handle, event| {
+    app.run(move |app_handle, event| {
         if let tauri::RunEvent::Exit = event {
             let mut lock = child_process_exit.lock().unwrap();
             if let Some(mut child) = lock.take() {
                 println!("[Tauri] Exit event: Killing Node backend process...");
                 child.kill().ok();
                 child.wait().ok();
+                forget_pid(app_handle);
             }
         }
     });

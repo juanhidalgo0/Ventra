@@ -809,22 +809,25 @@ export default function ProductsScreen() {
   }, [products]);
 
   /** $ 1.350 o $ 1.350,50: decimales solo si los hay */
-  const money = (v: number) => `$ ${Number(v || 0).toLocaleString('es-AR', { minimumFractionDigits: Number(v || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  const money = (v: number) => { const n = Math.round(Number(v || 0) * 100) / 100; return `$ ${n.toLocaleString('es-AR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`; };
 
   return (
     <div className="h-full flex flex-col gap-4 p-2 overflow-hidden">
+      {/* En una notebook chica, el título y "Cargar boleta" comparten renglón */}
+      <div className="contents bajo:flex bajo:flex-wrap bajo:items-center bajo:justify-between bajo:gap-3 bajo:shrink-0 bajo:-order-2">
       {/* Mismo encabezado que el resto del panel (2026-12-02) */}
       <PageHeader
-        className="shrink-0 px-1"
+        className="shrink-0 px-1 -order-2"
         title="Productos"
         description={`${totalCount.toLocaleString('es-AR')} ${totalCount === 1 ? 'producto' : 'productos'}${selectedCategory ? ` en ${categories.find((c) => c.id === selectedCategory)?.name || 'la categoría'}` : ''}`}
       />
-      {/* Los que cargaron los empleados en la caja: a la vista hasta revisarlos */}
-      <ProductReviewsBanner className="shrink-0" />
       {/* Cargar la mercadería con la boleta del proveedor (foto por WhatsApp o desde la PC) */}
-      <InvoiceScanCard className="shrink-0" startClosed onUploadPc={() => { requestInvoiceScan(); navigate('/purchases'); }} />
+      <InvoiceScanCard inline className="shrink-0" startClosed onUploadPc={() => { requestInvoiceScan(); navigate('/purchases'); }} />
+      </div>
+      {/* Los que cargaron los empleados en la caja: a la vista hasta revisarlos */}
+      <ProductReviewsBanner className="shrink-0 -order-1" />
       {/* Search and Global Filters */}
-      <div className="card p-5 space-y-4">
+      <div className="card p-5 space-y-4 bajo:px-4 bajo:py-3.5 bajo:space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <div className="flex-1 relative">
             {isLoading || searchQuery !== debouncedSearchQuery ? (
@@ -917,7 +920,7 @@ export default function ProductsScreen() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-t border-slate-100 pt-4 gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-t border-slate-100 pt-4 bajo:border-t-0 bajo:pt-0 gap-3">
            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg shrink-0 w-fit">
               <button 
                 onClick={() => setViewMode('grid')}

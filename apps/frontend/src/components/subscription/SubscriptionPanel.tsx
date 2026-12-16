@@ -22,6 +22,8 @@ export const SUBSCRIPTION_CHANGED = 'ventra-subscription-changed';
 
 /** Dónde se deja la tarjeta durante (o al terminar) la prueba sin tarjeta */
 export const CARD_URL = 'https://ventra.store/empezar?tarjeta=1&utm_source=app&utm_medium=prueba';
+/** Guía con capturas para vincular la PC (wiki de ventra.store) */
+export const GUIA_VINCULAR_URL = 'https://ventra.store/guia/vincular-pc/';
 export const LOAD_HELP_URL = `https://wa.me/5492212048533?text=${encodeURIComponent('Hola, estoy probando Ventra y quiero que me ayuden a cargar mis productos')}`;
 
 export function openExternal(url: string) {
@@ -34,7 +36,7 @@ export function openExternal(url: string) {
 const fmtDate = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—';
 
-/** Configuración → Suscripción: estado de la cuenta y vinculación de esta PC con un código. */
+/** Configuración → Plan y nube: estado de la cuenta y vinculación de esta PC con un código. */
 export default function SubscriptionPanel() {
   const [status, setStatus] = useState<SubscriptionStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -172,6 +174,11 @@ export default function SubscriptionPanel() {
             <button onClick={startLink} disabled={busy} className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-bold inline-flex items-center gap-2 disabled:opacity-60">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
               {status.enforced ? 'Vincular a otra cuenta' : 'Vincular esta PC'}
+            </button>
+          )}
+          {!status.enforced && status.state !== 'EXEMPT' && (
+            <button onClick={() => openExternal(GUIA_VINCULAR_URL)} className="h-10 px-3 text-[13px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 hover:underline underline-offset-2">
+              ¿Cómo se hace? Ver la guía <ExternalLink className="w-3.5 h-3.5" />
             </button>
           )}
           {status.enforced && (

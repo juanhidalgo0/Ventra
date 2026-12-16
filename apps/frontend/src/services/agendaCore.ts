@@ -538,6 +538,8 @@ export interface AgendaConfig {
 export interface Booking {
   /** Pagado (entero o en parte) con una gift card o un abono. returned: se canceló y volvió el saldo */
   credit?: { code: string; kind: 'gift' | 'member'; label: string; amount: number; status: 'used' | 'returned' };
+  /** Premio de la tarjeta de sellos: el precio ya va con el descuento; full es el de lista */
+  loyalty?: { percent: number; full: number };
 }
 
 // ─── Agenda Pro (docs/plan-agenda-pro.md) ───
@@ -546,6 +548,8 @@ export interface Booking {
 export interface AgendaConfig {
   /** A los que faltan se les pide seña al reservar (agendaBook): desde cuántas faltas y qué % */
   noShowRule?: { enabled: boolean; after: number; percent: number };
+  /** Tarjeta de sellos (agendaBook): cada `every` turnos atendidos, el siguiente con `percent`% de descuento. Sin el campo, apagada */
+  loyalty?: { enabled: boolean; every: number; percent: number };
   /** Lista de espera en la página (sin el campo = prendida) */
   waitlist?: { enabled: boolean };
   /** "Te toca": aviso a los clientes a los que les toca volver. auto = lo manda Ventra (con la plantilla aprobada) */

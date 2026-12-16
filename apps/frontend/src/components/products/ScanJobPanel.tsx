@@ -213,7 +213,7 @@ export default function ScanJobPanel() {
           {(job.status !== 'done' || job.photos.some((p) => p.state === 'failed')) && job.photos
             .filter((p) => job.status !== 'done' || p.state === 'failed')
             .map((p) => (
-            <div key={p.index} className={`flex items-center gap-3 rounded-xl px-2 py-2 ${p.state === 'failed' ? 'bg-[#fef2f2]' : ''}`}>
+            <div key={p.index} className={`flex items-center gap-3 rounded-xl px-2 py-2 ${p.state === 'failed' ? 'bg-red-50' : ''}`}>
               <div className="w-11 h-11 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
                 {urls[p.index] ? <img src={urls[p.index]} alt="" className="w-full h-full object-cover" /> : <FileText className="w-5 h-5 text-slate-400" />}
               </div>

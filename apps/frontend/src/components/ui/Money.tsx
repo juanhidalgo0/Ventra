@@ -1,3 +1,4 @@
+import { HIDDEN_MONEY, useMoneyHidden } from '../../utils/hideMoney';
 import { moneyParts, formatPrice, type Centavos } from '../../utils/money';
 
 // La plata, siempre igual en toda la app:
@@ -27,6 +28,8 @@ export function Money({
   conSigno?: boolean;
   className?: string;
 }) {
+  const hidden = useMoneyHidden();
+  if (hidden) return <span className={`whitespace-nowrap ${className}`} aria-label="Importe tapado">{HIDDEN_MONEY}</span>;
   const p = moneyParts(value, centavos);
   const signo = p.negativo ? '-' : conSigno && p.entero !== '0' ? '+' : '';
   const color = p.negativo && negativoRojo ? 'text-red-600 dark:text-red-400' : '';

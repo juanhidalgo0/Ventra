@@ -20,7 +20,9 @@ import {
   Clock,
   ArrowRight,
   FileText,
-  Calculator
+  Calculator,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import LowStockAlertsModal from './LowStockAlertsModal';
@@ -33,6 +35,8 @@ import { Money } from '../ui/Money';
 import { SkeletonCards, Skeleton } from '../ui/Skeleton';
 import ExportButtons from '../common/ExportButtons';
 import DashboardChart from './DashboardChart';
+import DayTicket from './DayTicket';
+import { HIDDEN_MONEY, HideMoney, useHideMoney } from '../../utils/hideMoney';
 import type { Report } from '../../utils/report';
 
 export default function DashboardScreen() {
@@ -45,6 +49,7 @@ export default function DashboardScreen() {
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showLowStock, setShowLowStock] = useState(false);
+  const [hidden, toggleHidden] = useHideMoney();
 
   // Filters State
   const [filterMode, setFilterMode] = useState<'month' | 'day' | 'range'>('month');
@@ -173,7 +178,7 @@ export default function DashboardScreen() {
     }
   };
 
-  const fmt = (p: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(p || 0);
+  const fmt = (p: number) => hidden ? HIDDEN_MONEY : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(p || 0);
   /** "2026-11-02" → "2 nov" en el eje; con día de la semana en el cartelito */
   const fmtDay = (d: any, long = false) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))
     ? new Date(`${d}T12:00:00`).toLocaleDateString('es-AR', long ? { weekday: 'long', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' }).replace('.', '')
@@ -297,6 +302,15 @@ export default function DashboardScreen() {
   const nowD = new Date();
   const viewingOtherMonth = filterMode === 'month' && (selectedMonth !== nowD.getMonth() || selectedYear !== nowD.getFullYear());
 
+  // Una frase antes de los números: cómo venís contra el período anterior y si hay que reponer
+  const diff = revenue - prevRevenue;
+  const pctDiff = prevRevenue > 0 ? Math.abs(Math.round((diff / prevRevenue) * 100)) : 0;
+  const against = prevLabel.replace(/^vs\. /, '').replace(/^1–(\d+) (\S+)$/, 'los mismos días del mes pasado');
+  const headline = revenue <= 0 ? 'Todavía no hay ventas en este período.'
+    : !(prevRevenue > 0) ? `${summary?.totalSales === 1 ? 'Una venta' : `${(summary?.totalSales || 0).toLocaleString('es-AR')} ventas`} en este período.`
+    : pctDiff < 1 ? `Vendiste casi lo mismo que ${against}.`
+    : `Vendiste ${hidden ? `${pctDiff}%` : fmt(Math.abs(Math.round(diff)))} ${diff > 0 ? 'más' : 'menos'} que ${/^(el |los )/.test(against) ? '' : 'en '}${against}.`;
+
   const activityDot: Record<string, string> = {
     SALE: 'bg-rose-500',
     CASH_REGISTER: 'bg-slate-400',
@@ -305,6 +319,7 @@ export default function DashboardScreen() {
   };
 
   return (
+    <HideMoney.Provider value={hidden}>
     <div className="h-full overflow-y-auto custom-scrollbar">
       <div className="max-w-[1480px] mx-auto p-2 sm:p-3 space-y-5 anim-fade">
         <PageHeader
@@ -350,10 +365,17 @@ export default function DashboardScreen() {
                 </>
               )}
               <span className="hidden sm:block w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1" />
+              <Button variant="secundario" onClick={toggleHidden} aria-pressed={hidden} title={hidden ? 'Mostrar los importes' : 'Tapar los importes'} aria-label={hidden ? 'Mostrar los importes' : 'Tapar los importes'}>
+                {hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </Button>
               <ExportButtons build={buildReport} />
             </>
           }
         />
+        <p className="text-[19px] sm:text-[21px] leading-snug font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
+          {headline}
+          {lowStock > 0 && <>{' '}<button type="button" onClick={() => setShowLowStock(true)} className="text-left text-amber-700 dark:text-amber-400 underline underline-offset-4 decoration-1 hover:decoration-2 cursor-pointer">{lowStock === 1 ? 'Falta reponer 1 producto' : `Faltan reponer ${lowStock.toLocaleString('es-AR')} productos`}</button>.</>}
+        </p>
         {/* Tu año en Ventra: en enero y febrero, hasta que el dueño lo abre */}
         <YearReviewBanner onlyUnseen />
 
@@ -373,11 +395,10 @@ export default function DashboardScreen() {
             icon={ShoppingCart}
           />
           <StatCard
-            label="Ganancia neta"
-            value={fmt(netProfit)}
-            valueTone={netProfit < 0 ? 'danger' : 'neutral'}
-            hint={<><Delta cur={netProfit} prev={prevNet} />{`Rendimiento ${netYield}%`}</>}
-            icon={DollarSign}
+            label="Efectivo en cajas"
+            value={<Money value={summary?.activeSessionsCash || 0} />}
+            hint="Ahora, en las cajas abiertas"
+            icon={Wallet}
             tone="success"
           />
           <StatCard
@@ -405,23 +426,12 @@ export default function DashboardScreen() {
             prevSameSpan={prevSummary ? { sales: prevSummary.totalRevenue || 0, count: prevSummary.totalSales || 0 } : null}
           />
 
-          <Panel title="Resumen financiero">
-            <dl className="divide-y divide-slate-100 dark:divide-slate-800">
-              {[
-                { label: 'Ventas', val: <Money value={summary?.totalRevenue || 0} />, cls: 'text-slate-900 dark:text-white', icon: ArrowUpRight, iconCls: 'text-emerald-500' },
-                { label: 'Egresos operativos', val: <Money value={-(summary?.expenses || 0)} negativoRojo={false} />, cls: summary?.expenses > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white', icon: ArrowDownRight, iconCls: 'text-red-500' },
-                { label: 'Ganancia neta', val: <Money value={netProfit} />, cls: netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400', icon: DollarSign, iconCls: 'text-emerald-500' },
-                { label: 'Rendimiento neto', val: `${netYield}%`, cls: 'text-slate-900 dark:text-white', icon: PieChart, iconCls: 'text-slate-400' },
-              ].map((item) => (
-                <div key={item.label} className="py-3.5 first:pt-1 last:pb-0">
-                  <dt className="flex items-center gap-1.5 text-chico text-slate-500 dark:text-slate-400">
-                    <item.icon className={`size-4 ${item.iconCls}`} /> {item.label}
-                  </dt>
-                  <dd className={`text-titulo font-bold tracking-[-0.02em] mt-1 ${item.cls}`}>{item.val}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
+          <DayTicket
+            title={periodLabel}
+            sales={revenue} cost={summary?.totalCost || 0} expenses={summary?.expenses || 0} net={netProfit}
+            count={summary?.totalSales || 0}
+            delta={prevSummary && prevNet > 0 ? <><Delta cur={netProfit} prev={prevNet} />{prevLabel}</> : undefined}
+          />
         </div>
 
         {/* Resumen del mes + rankings */}
@@ -608,5 +618,6 @@ export default function DashboardScreen() {
         )}
       </AnimatePresence>
     </div>
+    </HideMoney.Provider>
   );
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Ventra",
-  "version": "1.0.148",
+  "version": "1.0.149",
   "identifier": "com.godelivery.pos",
   "build": {
     "frontendDist": "../apps/frontend/dist",
@@ -21,19 +21,8 @@
         "maximized": true,
         "decorations": true,
         "devtools": true,
-        "visible": false
-      },
-      {
-        "label": "splashscreen",
-        "url": "splashscreen.html",
-        "width": 440,
-        "height": 260,
-        "resizable": false,
-        "decorations": false,
-        "alwaysOnTop": true,
-        "center": true,
-        "skipTaskbar": true,
-        "shadow": true
+        "visible": false,
+        "backgroundColor": "#F8FAFC"
       }
     ],
     "withGlobalTauri": true,

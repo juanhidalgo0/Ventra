@@ -9,6 +9,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { PGlite } = require('@electric-sql/pglite');
 const cs = require(`${ROOT}/firebase/functions/sync`);
 const { SyncService } = require(`${ROOT}/apps/backend/src/modules/sync/sync.service`);
+const { ensureProductImages } = require(`${ROOT}/apps/backend/src/database/product-images`);
 
 const DIR = path.join(__dirname, 'tmp', 'clave');
 fs.mkdirSync(DIR, { recursive: true });
@@ -58,7 +59,8 @@ async function main() {
     const svc: any = new SyncService(prisma, { getDeviceCredentials: () => ({ deviceId: name, deviceSecret: 'x' }) });
     process.chdir(cwd);
     svc.call = cloudCall(name);
-    const cycle = async (n = 1) => {
+    const cycle = async (n = 1) => { await ensureProductImages(prisma); // como al abrir la caja
+     
       for (let i = 0; i < n; i++) {
         svc.nextPullAt = 0; svc.retryAt = 0; svc.historyRetryAt = 0;
         await svc.cycle();

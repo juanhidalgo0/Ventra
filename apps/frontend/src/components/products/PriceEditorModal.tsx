@@ -30,6 +30,8 @@ const STALE = [{ v: 0, label: 'Cualquier fecha' }, { v: 30, label: 'Sin aumento 
 
 const chip = (on: boolean) =>
   `px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors ${on ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'}`;
+/** Muestra el número con 2 decimales como máximo (el costo puede venir de una cuenta con muchos). */
+const dec2 = <T,>(n: T): T => (typeof n === 'number' ? (Math.round(n * 100) / 100) as T : n);
 const selectCls = 'w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-rose-500';
 
 function daysAgo(ms: number | null) {
@@ -364,7 +366,7 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
       </div>}
 
         {/* Filtros */}
-        <div className="px-5 py-3 grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200">
+        <div className="px-5 py-3 grid grid-cols-2 md:grid-cols-[1.5fr_1fr_1fr_1.25fr_1fr] gap-2 border-b border-slate-200">
           <div className="relative col-span-2 md:col-span-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre o código (ej: papas kento)" className={selectCls + ' pl-8'} />
@@ -503,8 +505,8 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
                       <input
                         type="number" step="any" min="0"
                         data-col="cost" data-row={i}
-                        value={c.costPrice ?? (d?.prices.costPrice ?? '')}
-                        placeholder={String(p.costPrice || '')}
+                        value={dec2(c.costPrice ?? (d?.prices.costPrice ?? ''))}
+                        placeholder={String(dec2(p.costPrice) || '')}
                         onChange={(e) => (e.target.value === '' ? merge(p.id, { costPrice: p.costPrice }, d?.how || 'a mano') : editCost(p, e.target.value))}
                         onFocus={(e) => e.target.select()}
                         onKeyDown={onCellKey}
@@ -517,8 +519,8 @@ export default function PriceEditorModal({ onClose, onSaved, onPrintLabels }: { 
                       <input
                         type="number" step="any" min="0"
                         data-col="sale" data-row={i}
-                        value={c.salePrice ?? (d?.prices.salePrice ?? '')}
-                        placeholder={String(p.salePrice || '')}
+                        value={dec2(c.salePrice ?? (d?.prices.salePrice ?? ''))}
+                        placeholder={String(dec2(p.salePrice) || '')}
                         onChange={(e) => (e.target.value === '' ? merge(p.id, { salePrice: p.salePrice }, d?.how || 'a mano') : editSale(p, e.target.value))}
                         onFocus={(e) => e.target.select()}
                         onKeyDown={onCellKey}

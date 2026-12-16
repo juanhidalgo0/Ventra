@@ -26,6 +26,8 @@ const { PrismaService } = require('../src/database/prisma.service');
 const { SalesService } = require('../src/modules/sales/sales.service');
 const { ProductsService } = require('../src/modules/products/products.service');
 const { PurchasesService } = require('../src/modules/purchases/purchases.service');
+const { SupplierClaimsService } = require('../src/modules/purchases/supplier-claims.service');
+const { SuppliersService } = require('../src/modules/suppliers/suppliers.service');
 const { DeliveryRunsService } = require('../src/modules/preorders/delivery-runs.service');
 const { CommissionsService } = require('../src/modules/preorders/commissions.service');
 const { PreOrdersService } = require('../src/modules/preorders/preorders.service');
@@ -261,6 +263,96 @@ async function main() {
     assert.strictEqual(await prisma.purchase.findUnique({ where: { id: pend.id } }), null, 'la pendiente se borra');
     // Una factura con otros productos no es la de ese remito
     assert.strictEqual(await purchases.findRemitoFor(prov.id, [{ productId: p.id, quantity: 6 }]), null, 'ya tiene factura');
+  });
+
+  const claims = new SupplierClaimsService(prisma, firebase);
+  const deudaDe = async (id: string) => (await new SuppliersService(prisma).debts()).get(id)?.debt ?? 0;
+
+  await t('faltante: entra lo que llegó, se debe lo facturado y queda el reclamo; lo traen en dos veces', async () => {
+    const prov = await prisma.supplier.create({ data: { name: 'PROV FALTANTE', phone: '3875551234' } });
+    const p = await nuevo('GALLETA FALTANTE', 5);
+    const c = await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'OWED', invoiceNumber: '1-77', items: [{ productId: p.id, quantity: 7, missing: 3, cost: 100 }] });
+    assert.strictEqual(await stockDe(p.id), 12);
+    assert.ok(Math.abs(await deudaDe(prov.id) - 1210) < 0.01, 'se debe lo facturado (10), no lo que llegó (7)');
+    let [r] = await claims.open(prov.id);
+    assert.deepStrictEqual([r.productName, r.quantity, r.amount, r.invoiceNumber, r.supplierPhone], ['GALLETA FALTANTE', 3, 363, '1-77', '3875551234']);
+    await assert.rejects(() => claims.close(r.id, 'RECEIVED', admin.id, 4), /entre 1 y 3/);
+    await claims.close(r.id, 'RECEIVED', admin.id, 1);
+    assert.strictEqual(await stockDe(p.id), 13);
+    [r] = await claims.open(prov.id);
+    assert.strictEqual(r.quantity, 2);
+    await claims.close(r.id, 'RECEIVED', admin.id);
+    assert.strictEqual((await claims.open(prov.id)).length, 0);
+    await assert.rejects(() => claims.close(r.id, 'RECEIVED', admin.id), /ya estaba resuelto/);
+    assert.strictEqual(await stockDe(p.id), 15);
+    // Deshacer la boleta también saca lo que llegó después
+    await purchases.undoPurchase(c.id);
+    assert.strictEqual(await stockDe(p.id), 5);
+  });
+
+  await t('faltante: no llegó nada de un renglón (ni stock ni costo) y un producto nuevo no se crea', async () => {
+    const prov = await prisma.supplier.create({ data: { name: 'PROV NADA' } });
+    const p = await nuevo('NADA LLEGO', 4);
+    await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'OWED', items: [
+      { productId: p.id, quantity: 0, missing: 6, cost: 999 }, { quantity: 0, missing: 2, cost: 50, newProductData: { name: 'NUEVO QUE NO VINO' } } ] });
+    const d = await prisma.product.findUnique({ where: { id: p.id } });
+    assert.deepStrictEqual([d!.stock, d!.costPrice], [4, 500]);
+    assert.strictEqual(await prisma.product.count({ where: { name: 'NUEVO QUE NO VINO' } }), 0);
+    const rows = await claims.open(prov.id);
+    assert.strictEqual(rows.length, 2);
+    await assert.rejects(() => claims.close(rows.find((x: any) => !x.productId).id, 'RECEIVED', admin.id), /no está cargado/);
+  });
+
+  await t('faltante: por bulto y en un pack armado se reclama en unidades', async () => {
+    const prov = await prisma.supplier.create({ data: { name: 'PROV BULTO' } });
+    const b = await nuevo('CAJA ALFAJOR', 0, { presentationType: 'PACK', unitsPerPack: 12 });
+    const lata = await nuevo('LATA FALT', 0);
+    const pack = await nuevo('SIXPACK FALT', 0, { isKit: true });
+    await prisma.productKitItem.create({ data: { parentProductId: pack.id, childProductId: lata.id, quantity: 6 } });
+    await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'OWED', items: [
+      { productId: b.id, quantity: 2, missing: 1, cost: 1200, buyFormat: 'PACK' }, { productId: pack.id, quantity: 1, missing: 2, cost: 600 } ] });
+    assert.deepStrictEqual([await stockDe(b.id), await stockDe(lata.id)], [24, 6]);
+    const rows = await claims.open(prov.id);
+    assert.deepStrictEqual(rows.map((x: any) => [x.productName, x.quantity, x.amount]).sort(), [['CAJA ALFAJOR', 12, 1452], ['LATA FALT', 12, 1452]]);
+  });
+
+  await t('faltante: el crédito baja la deuda de boletas anteriores; borrarlo reabre el reclamo y borrar la boleta lo cierra', async () => {
+    const prov = await prisma.supplier.create({ data: { name: 'PROV CREDITO' } });
+    const p = await nuevo('YERBA FALT', 0);
+    const c = await purchases.create({ supplierId: prov.id, userId: admin.id, paymentStatus: 'OWED', items: [{ productId: p.id, quantity: 8, missing: 2, cost: 100 }] });
+    const id = (await claims.open(prov.id))[0].id;
+    await claims.close(id, 'CREDITED', admin.id);
+    assert.ok(Math.abs(await deudaDe(prov.id) - 968) < 0.01, String(await deudaDe(prov.id)));
+    const credito = await prisma.purchase.findFirst({ where: { supplierId: prov.id, total: { lt: 0 } } });
+    await purchases.deleteOne(credito!.id);
+    assert.ok(Math.abs(await deudaDe(prov.id) - 1210) < 0.01);
+    assert.strictEqual((await claims.open(prov.id))[0].id, id, 'se reabre');
+    await claims.close(id, 'CREDITED', admin.id);
+    await purchases.deleteOne(c.id);
+    assert.strictEqual(await deudaDe(prov.id), 0);
+    assert.strictEqual(await prisma.purchase.count({ where: { supplierId: prov.id } }), 0, 'el crédito se va con su boleta');
+    assert.strictEqual((await claims.open(prov.id)).length, 0);
+  });
+
+  await t('faltante en una boleta escaneada: no se aprende como error de lectura y la nota de crédito cierra el reclamo', async () => {
+    const prov = await prisma.supplier.create({ data: { name: 'PROV ESCANEO' } });
+    const p = await nuevo('FIDEOS FALT', 0);
+    const pend = await prisma.purchase.create({ data: { supplierId: prov.id, userId: admin.id, total: 1210, status: 'PENDING', paymentStatus: 'OWED' } });
+    await prisma.$executeRawUnsafe(`UPDATE purchases SET draft = ? WHERE id = ?`, JSON.stringify({ items: [{ name: 'FIDEOS', quantity: 10, cost: 100 }] }), pend.id);
+    let flags: any = null; let learnedQty: any = null;
+    const orig = purchases.confirmSamples; const origMatcher = purchases.matcher;
+    purchases.matcher = mute();
+    purchases.confirmSamples = (_d: any, dat: any, f: any) => { flags = f; learnedQty = dat.items[0].quantity; };
+    try { await purchases.confirmPending(pend.id, { supplierId: prov.id, userId: admin.id, paymentStatus: 'OWED', items: [{ productId: p.id, quantity: 6, missing: 4, cost: 100, source: { name: 'FIDEOS' } }] }); }
+    finally { purchases.confirmSamples = orig; purchases.matcher = origMatcher; }
+    assert.deepStrictEqual([flags.untouched, learnedQty], [true, 10]);
+    assert.strictEqual(await stockDe(p.id), 6);
+    const [cl] = await claims.open(prov.id);
+    const nc = await prisma.purchase.create({ data: { supplierId: prov.id, userId: admin.id, total: 0, status: 'PENDING', paymentStatus: 'OWED' } });
+    await purchases.confirmCreditNote(nc.id, { supplierId: prov.id, userId: admin.id, total: 484, claimIds: [cl.id] });
+    assert.strictEqual((await claims.open(prov.id)).length, 0);
+    assert.ok(Math.abs(await deudaDe(prov.id) - 726) < 0.01);
+    assert.strictEqual(await stockDe(p.id), 6);
   });
 
   await t('nota de crédito: resta deuda; el stock solo si se devolvió la mercadería, y no toca precios', async () => {

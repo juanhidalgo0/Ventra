@@ -43,7 +43,7 @@ export function fileToLogo(file: File): Promise<string> {
 }
 
 /**
- * Logo del comercio para las impresiones (nota de venta, remito, factura). Opcional: se guarda al
+ * Logo del comercio: pantalla de ingreso, comprobantes, informes, catálogo y carteles. Opcional: se guarda al
  * elegirlo y se puede quitar. Lo comparten todas las cajas del comercio.
  */
 export default function StoreLogoField({ onChange, compact }: { onChange?: (logo: string) => void; compact?: boolean }) {
@@ -61,7 +61,7 @@ export default function StoreLogoField({ onChange, compact }: { onChange?: (logo
     setBusy(true);
     try {
       apply(await fileToLogo(file));
-      toast.success('Logo guardado: va a salir en las impresiones');
+      toast.success('Logo guardado');
     } catch (err: any) {
       toast.error(err?.message === 'El logo es muy pesado' ? 'El logo es muy pesado: probá con una imagen más simple o más chica.' : 'No se pudo usar esa imagen. Probá con un PNG o JPG.');
     } finally {
@@ -76,8 +76,8 @@ export default function StoreLogoField({ onChange, compact }: { onChange?: (logo
         {logo ? <img src={logo} alt="Logo del comercio" className="max-w-full max-h-full object-contain" /> : <span className="text-[11px] text-slate-400">Sin logo</span>}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[12.5px] font-semibold text-slate-800">Logo para las impresiones</p>
-        <p className="text-[11.5px] text-slate-500 leading-snug">Opcional. Sale arriba de las notas de venta, remitos y facturas.</p>
+        <p className="text-[12.5px] font-semibold text-slate-800">Logo de tu comercio</p>
+        <p className="text-[11.5px] text-slate-500 leading-snug">Se ve al abrir Ventra y sale en los tickets, notas de venta, remitos, facturas, informes, catálogo y carteles. Opcional.</p>
       </div>
       <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}

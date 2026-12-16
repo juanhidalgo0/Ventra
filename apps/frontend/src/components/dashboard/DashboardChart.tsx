@@ -3,6 +3,7 @@ import {
   ComposedChart, BarChart, Bar, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell,
 } from 'recharts';
 import { Panel, Segmented } from '../ui/Page';
+import { HIDDEN_MONEY, useMoneyHidden } from '../../utils/hideMoney';
 
 type View = 'day' | 'cumulative' | 'hour' | 'pay';
 type Measure = 'money' | 'count';
@@ -34,8 +35,8 @@ const METHODS: { id: string; label: string; color: string }[] = [
   { id: 'DEBT', label: 'Cuenta corriente', color: '#EDBE24' },
 ];
 
-const fmtMoney = (v: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(v || 0);
-const fmtAxis = (v: number) => (Math.abs(v) >= 1_000_000 ? `$${(v / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 1 })}M` : Math.abs(v) >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`);
+const moneyText = (v: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(v || 0);
+const axisText = (v: number) => (Math.abs(v) >= 1_000_000 ? `$${(v / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 1 })}M` : Math.abs(v) >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`);
 const keyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayLabel = (d: Date) => d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
 const dayLong = (d: Date) => d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '');
@@ -46,6 +47,9 @@ const dayLong = (d: Date) => d.toLocaleDateString('es-AR', { weekday: 'long', da
  * (regla de la app liviana) y con los días sin ventas en $0 para no inventar continuidad.
  */
 export default function DashboardChart({ history, prevHistory, byHour, payByDay, from, to, filterMode, prevLabel, prevSameSpan }: Props) {
+  const hidden = useMoneyHidden();
+  const fmtMoney = (v: number) => (hidden ? HIDDEN_MONEY : moneyText(v));
+  const fmtAxis = (v: number) => (hidden ? '••' : axisText(v));
   const singleDay = filterMode === 'day';
   const [view, setView] = useState<View>(singleDay ? 'hour' : 'day');
   const [measure, setMeasure] = useState<Measure>('money');
@@ -235,7 +239,7 @@ export default function DashboardChart({ history, prevHistory, byHour, payByDay,
         <ResponsiveContainer width="100%" height="100%">
           {activeView === 'day' ? (
             <ComposedChart data={days} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="18%">
-              <CartesianGrid vertical={false} stroke="#eef2f6" />
+              <CartesianGrid vertical={false} stroke="#94a3b8" strokeOpacity={0.18} />
               <XAxis dataKey="label" {...axis} dy={6} minTickGap={14} />
               {yAxis}
               <Tooltip content={<DayTip />} cursor={{ fill: 'rgba(148,163,184,.12)' }} />
@@ -256,7 +260,7 @@ export default function DashboardChart({ history, prevHistory, byHour, payByDay,
                   <stop offset="95%" stopColor={BRAND} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid vertical={false} stroke="#eef2f6" />
+              <CartesianGrid vertical={false} stroke="#94a3b8" strokeOpacity={0.18} />
               <XAxis dataKey="label" {...axis} dy={6} minTickGap={14} />
               {yAxis}
               <Tooltip content={<CumTip />} cursor={{ stroke: '#cbd5e1', strokeDasharray: '4 4' }} />
@@ -265,7 +269,7 @@ export default function DashboardChart({ history, prevHistory, byHour, payByDay,
             </ComposedChart>
           ) : activeView === 'hour' ? (
             <BarChart data={hours} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="14%">
-              <CartesianGrid vertical={false} stroke="#eef2f6" />
+              <CartesianGrid vertical={false} stroke="#94a3b8" strokeOpacity={0.18} />
               <XAxis dataKey="label" {...axis} dy={6} />
               {yAxis}
               <Tooltip content={<HourTip />} cursor={{ fill: 'rgba(148,163,184,.12)' }} />
@@ -275,7 +279,7 @@ export default function DashboardChart({ history, prevHistory, byHour, payByDay,
             </BarChart>
           ) : (
             <BarChart data={payDays} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="18%">
-              <CartesianGrid vertical={false} stroke="#eef2f6" />
+              <CartesianGrid vertical={false} stroke="#94a3b8" strokeOpacity={0.18} />
               <XAxis dataKey="label" {...axis} dy={6} minTickGap={14} />
               {yAxis}
               <Tooltip content={<PayTip />} cursor={{ fill: 'rgba(148,163,184,.12)' }} />

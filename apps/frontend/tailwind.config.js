@@ -96,7 +96,7 @@ export default {
       // Ojo: un texto que pasa de 9 a 11 px puede no entrar en un chip con
       // mayúsculas y espaciado ancho; revisarlos uno por uno.
       fontSize: {
-        nota: ['0.6875rem', { lineHeight: '0.875rem' }],   // etiquetas, chips, ayudas al pie
+        nota: ['max(0.6875rem, 10.5px)', { lineHeight: '0.875rem' }],   // etiquetas, chips, ayudas al pie
         chico: ['0.75rem', { lineHeight: '1rem' }],  // datos secundarios, encabezados de tabla
         cuerpo: ['0.8125rem', { lineHeight: '1.125rem' }], // texto normal del panel
         medio: ['0.875rem', { lineHeight: '1.25rem' }],  // nombres de producto, ítems de menú, botones
@@ -134,5 +134,8 @@ export default {
       keyframes: { pulseSoft: { '0%, 100%': { opacity: '1' }, '50%': { opacity: '0.5' } } },
     },
   },
-  plugins: [],
+  plugins: [
+    // `bajo:` = notebook chica (1366×768 dentro del navegador). La misma condición que en index.css.
+    ({ addVariant }) => addVariant('bajo', '@media screen and (min-width: 1024px) and (max-height: 720px) and (pointer: fine)'),
+  ],
 };

@@ -5,6 +5,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { CashRegisterService } from '../cash-register/cash-register.service';
 import { PrismaService } from '../../database/prisma.service';
 import { PurchasesService } from './purchases.service';
+import { SupplierClaimsService, type ClaimClose } from './supplier-claims.service';
 import { ScanJobsService } from './scan-jobs.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
@@ -12,7 +13,7 @@ import { RolesGuard, Roles } from '../../common/guards/roles.guard';
 @Controller('purchases')
 @UseGuards(JwtAuthGuard)
 export class PurchasesController {
-  constructor(private purchasesService: PurchasesService, private scanJobs: ScanJobsService, private cash: CashRegisterService, private prisma: PrismaService) {}
+  constructor(private purchasesService: PurchasesService, private scanJobs: ScanJobsService, private cash: CashRegisterService, private prisma: PrismaService, private claims: SupplierClaimsService) {}
 
   /** Compra pagada en el momento: la plata sale de la caja elegida (cashSource), si es efectivo */
   private async payPurchase(purchaseId: string, data: any, req: any) {
@@ -31,6 +32,31 @@ export class PurchasesController {
   @Get('pending')
   pending() {
     return this.purchasesService.pending();
+  }
+
+  /** Mercadería facturada que no llegó: reclamos abiertos (?supplierId= los de un proveedor) */
+  @Get('claims')
+  openClaims(@Query('supplierId') supplierId?: string) {
+    return this.claims.open(supplierId || undefined);
+  }
+
+  @Post('claims/sent')
+  claimsSent(@Body() body: { ids?: string[] }) {
+    return this.claims.markSent(body?.ids);
+  }
+
+  /** Llegó lo que faltaba: suma el stock. Lo puede marcar cualquiera que reciba mercadería */
+  @Post('claims/:id/received')
+  claimReceived(@Param('id') id: string, @Body() body: { quantity?: number }, @Request() req) {
+    return this.claims.close(id, 'RECEIVED', req.user.sub, body?.quantity);
+  }
+
+  /** Cerrar con crédito, por arreglo o sin reclamar: toca plata, solo dueño o encargado */
+  @Post('claims/:id/close')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'SUPERVISOR')
+  claimClose(@Param('id') id: string, @Body() body: { how: ClaimClose; quantity?: number }, @Request() req) {
+    return this.claims.close(id, body?.how, req.user.sub, body?.quantity);
   }
 
   @Get('suggested-replenishment')

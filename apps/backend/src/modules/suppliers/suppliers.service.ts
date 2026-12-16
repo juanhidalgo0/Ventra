@@ -31,10 +31,13 @@ export class SuppliersService {
       this.extras(),
     ]);
     const paid = new Map<string, number>(payments.map((p: any) => [p.supplierId, Number(p._sum.amount) || 0]));
+    // Notas de crédito (compras en negativo): cubren deuda como un pago, también la de boletas anteriores
+    for (const p of purchases as any[]) if (p.total < 0) paid.set(p.supplierId, (paid.get(p.supplierId) || 0) - p.total);
     const now = Date.now();
     const out = new Map<string, { debt: number; overdue: number; dueSoon: number; nextDueAt: string | null }>();
     for (const p of purchases as any[]) {
       const cur = out.get(p.supplierId) || { debt: 0, overdue: 0, dueSoon: 0, nextDueAt: null };
+      if (p.total < 0) { out.set(p.supplierId, cur); continue; }
       let left = paid.get(p.supplierId) || 0;
       const covered = Math.min(left, p.total);
       paid.set(p.supplierId, left - covered);

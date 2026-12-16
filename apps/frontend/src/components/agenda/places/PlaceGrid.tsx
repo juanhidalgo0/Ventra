@@ -103,13 +103,13 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
   const unsure = (b: Booking) => b.status === 'PENDING' || b.status === 'AWAITING_PAYMENT';
   // Atendiéndose ahora: lleno. Por venir: claro. Ya atendido: apagado. Así de un vistazo se ve dónde va el día.
   const liveNow = (b: Booking, s: number, e: number) => isToday && s <= nowMin && nowMin < e && b.status !== 'DONE' && b.status !== 'NO_SHOW' && !b.payment;
-  const ink = (color: string) => `color-mix(in srgb, ${color} 55%, #0f172a)`;
+  const ink = (color: string) => `color-mix(in srgb, ${color} 55%, var(--ag-ink, #0f172a))`;
   const look = (b: Booking, color: string, live: boolean): React.CSSProperties => (b.status === 'NO_SHOW'
-    ? { background: '#f1f5f9', borderColor: '#cbd5e1', color: '#64748b' }
-    : unsure(b) ? { background: '#fff', borderColor: color, borderStyle: 'dashed', color: ink(color) }
+    ? { background: 'var(--ag-off, #f1f5f9)', borderColor: 'var(--ag-off-line, #cbd5e1)', color: 'var(--ag-done, #64748b)' }
+    : unsure(b) ? { background: 'var(--ag-base, #fff)', borderColor: color, borderStyle: 'dashed', color: ink(color) }
       : live ? { background: color, borderColor: color, color: '#fff', boxShadow: `0 4px 14px ${color}55` }
-        : b.status === 'DONE' || b.payment ? { background: `linear-gradient(${color}12, ${color}12), #fff`, borderColor: `${color}66`, color: '#475569' }
-          : { background: `linear-gradient(${color}2e, ${color}2e), #fff`, borderColor: color, color: ink(color) });
+        : b.status === 'DONE' || b.payment ? { background: `linear-gradient(${color}12, ${color}12), var(--ag-base, #fff)`, borderColor: `${color}66`, color: 'var(--ag-done, #475569)' }
+          : { background: `linear-gradient(${color}2e, ${color}2e), var(--ag-base, #fff)`, borderColor: color, color: ink(color) });
   const HATCH = 'repeating-linear-gradient(135deg, rgb(100 116 139 / .10) 0 1px, transparent 1px 8px)';
   // Columnas angostas (celular, muchos profesionales): un solo ícono por turno para que se lea el nombre
   const [tight, setTight] = useState(false);
@@ -128,7 +128,7 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
             {courts.map((c) => {
               const detail = c.role || (c.uses?.length ? `Junta ${c.uses.map((id) => agenda.staff.find((x) => x.id === id)?.name).filter(Boolean).join(' y ')}` : c.roof ? 'Techada' : '');
               return (
-                <div key={c.id} className="px-3 py-2 border-l border-slate-100 min-w-0 flex items-center gap-3" style={sport ? undefined : { background: `linear-gradient(${colorOf(c)}14, ${colorOf(c)}14), #fff`, boxShadow: `inset 0 3px 0 ${colorOf(c)}` }}>
+                <div key={c.id} className="px-3 py-2 border-l border-slate-100 min-w-0 flex items-center gap-3" style={sport ? undefined : { background: `linear-gradient(${colorOf(c)}14, ${colorOf(c)}14), var(--ag-base, #fff)`, boxShadow: `inset 0 3px 0 ${colorOf(c)}` }}>
                   {!sport && <StaffFace name={c.name} color={colorOf(c)} photoUrl={c.photoUrl} size="w-9 h-9 text-medio" />}
                   <div className="min-w-0">
                   <p className="text-medio font-bold text-slate-900 flex items-center gap-1.5"><span className="truncate">{c.name}</span></p>

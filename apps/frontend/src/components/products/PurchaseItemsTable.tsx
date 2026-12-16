@@ -152,7 +152,7 @@ export default function PurchaseItemsTable<T extends TableItem>(p: Props<T>) {
             return [
               <tr key={rowId(item)} className={`border-b border-slate-100 ${isOpen ? 'bg-slate-50/70' : 'hover:bg-slate-50/50'} focus-within:bg-emerald-50/40`}>
                 <td className="px-3 py-3 text-center text-[12.5px] font-semibold text-slate-400 align-top pt-[18px]">{idx + 1}</td>
-                <td className="px-3 pb-3 pt-[17px] align-top">
+                <td className="px-3 pb-3 pt-[17px] align-top bajo:max-xl:max-w-[220px]">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[14px] font-semibold text-slate-800 truncate" title={item.name}>{item.name}</span>
                     {item.isNew && <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10.5px] font-bold">Nuevo</span>}
@@ -168,7 +168,7 @@ export default function PurchaseItemsTable<T extends TableItem>(p: Props<T>) {
                 <td className="px-2 py-3 align-top">
                   <input type="number" min={0} step="any" value={numVal(item.cost)} {...nav(idx, 'cost')}
                     onChange={(e) => { const v = parseFloat(e.target.value); p.update(rowId(item), 'cost' as keyof T, isNaN(v) ? '' : v); }}
-                    className={`${field} text-right`} />
+                    className={`${field} min-w-[84px] text-right`} />
                 </td>
                 {showBonif && (
                   <td className="px-2 py-3 align-top">
@@ -201,10 +201,10 @@ export default function PurchaseItemsTable<T extends TableItem>(p: Props<T>) {
                 <td className="px-2 py-3 align-top">
                   <input type="number" min={0} step="any" value={numVal(item.salePrice)} {...nav(idx, 'price')}
                     onChange={(e) => { const v = parseFloat(e.target.value); p.update(rowId(item), 'salePrice' as keyof T, isNaN(v) ? '' : v); }}
-                    className={`${field} text-right font-bold text-emerald-800 border-emerald-200 bg-emerald-50/40`} />
+                    className={`${field} min-w-[84px] text-right font-bold text-emerald-800 border-emerald-200 bg-emerald-50/40`} />
                   {priceChanged && <div className="mt-1 text-right text-[11px] font-medium text-amber-700">antes {money(oldPrice)}</div>}
                 </td>
-                <td className="px-3 py-3 align-top pt-[18px] text-right text-[14px] font-semibold text-slate-800 tabular-nums">{money(item.total)}</td>
+                <td className="px-3 py-3 align-top pt-[18px] text-right text-[14px] font-semibold text-slate-800 tabular-nums whitespace-nowrap">{money(item.total)}</td>
                 <td className="px-2 py-3 align-top">
                   <div className="flex items-center justify-end gap-1">
                     <button type="button" onClick={() => toggle(rowId(item))} title="Más datos: código, categoría, vencimiento, descuentos"
@@ -213,7 +213,7 @@ export default function PurchaseItemsTable<T extends TableItem>(p: Props<T>) {
                       {needs && !isOpen && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500" />}
                     </button>
                     <button type="button" onClick={() => p.remove(rowId(item))} title="Sacar de la compra"
-                      className="h-9 w-9 rounded-lg text-slate-400 hover:text-[#dc2626] hover:bg-[#fef2f2] inline-flex items-center justify-center cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                      className="h-9 w-9 rounded-lg text-slate-400 hover:text-[#dc2626] hover:bg-red-50 inline-flex items-center justify-center cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                   </div>
                 </td>
               </tr>,

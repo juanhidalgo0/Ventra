@@ -466,7 +466,7 @@ function ClosingStory({ r, year, ventri, onClose }: { r: Review; year: number; v
       {top && <Rise delay={500}><p className="mt-4 text-[14px] text-white/85">Y lo que más salió: <b className="text-white">{top.name}</b>.</p></Rise>}
       <Rise delay={700}><p className="mt-2 text-[14px] text-white/75">¡Que el {year + 1} venga todavía mejor!</p></Rise>
       <Rise delay={900}>
-        <button onClick={onClose} className="mt-7 w-full h-12 rounded-full bg-yellow-300 hover:bg-yellow-200 text-emerald-950 text-[15px] font-extrabold">
+        <button onClick={onClose} className="mt-7 w-full h-12 rounded-full bg-yellow-300 hover:bg-yellow-200 text-[#022c22] text-[15px] font-extrabold">
           {ventri ? '¡Gracias, Ventri!' : 'Cerrar'}
         </button>
         <button onClick={() => { onClose(); openInviteStore(); }}

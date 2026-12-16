@@ -71,7 +71,7 @@ export default function StoreNameRequired({ mobile }: { mobile: boolean }) {
     if (!logo) return;
     setStoreSetting('store_logo', logo);
     setShow(false);
-    toast.success('Logo guardado: va a salir en las impresiones');
+    toast.success('Logo guardado');
   };
   const logoLater = () => setShow(false);
 

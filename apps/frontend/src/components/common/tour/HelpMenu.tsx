@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GraduationCap, PlayCircle, Keyboard, X, ChevronRight, ChevronUp, MessageCircleQuestion, Sparkles, Lightbulb } from 'lucide-react';
+import { GraduationCap, PlayCircle, Keyboard, X, ChevronRight, ChevronUp, MessageCircleQuestion, Rocket, Sparkles, Lightbulb, BookOpen } from 'lucide-react';
 import { openWhatsNew, publishedNovedades } from '../WhatsNew';
 import { openSuggestIdea } from '../SuggestIdea';
 import { tourSteps, ROUTE_HELP, ROUTE_SHORTCUTS, type HelpEntry } from './tours';
@@ -8,6 +8,11 @@ import { getTourCtx } from './tourContext';
 import { useTourStore } from './tourStore';
 import HelpChat from './HelpChat';
 import { useVentri } from '../Ventri';
+import { startFinished, useStartHidden } from '../../../utils/gettingStarted';
+import { openExternal } from '../../subscription/SubscriptionPanel';
+
+/** La wiki de la web: guías paso a paso con capturas */
+export const GUIAS_URL = 'https://ventra.store/guia/';
 
 /** A tour is offered only if at least one of its targets is on screen right now. */
 function isAvailable(entry: HelpEntry) {
@@ -50,6 +55,7 @@ export default function HelpMenu({ pathname, placement, iconOnly }: { pathname: 
   const entries = ROUTE_HELP[pathname] || [];
   const shortcuts = ROUTE_SHORTCUTS[pathname];
   const start = useTourStore((s) => s.start);
+  const { hidden: stepsHidden, show: showSteps } = useStartHidden();
   const tourActive = useTourStore((s) => !!s.activeTour);
   const [open, setOpen] = useState(false);
   // En la caja, con Ventri prendida, la ayuda es ella (ver HelpChat)
@@ -144,6 +150,30 @@ export default function HelpMenu({ pathname, placement, iconOnly }: { pathname: 
                 </span>
                 <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 shrink-0" />
               </button>
+              <button
+                onClick={() => { setOpen(false); openExternal(GUIAS_URL); }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group"
+              >
+                <BookOpen className="w-5 h-5 text-rose-600 shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[13px] font-semibold text-slate-800 dark:text-slate-100">Guías paso a paso</span>
+                  <span className="block text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">Con capturas, en ventra.store/guia</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 shrink-0" />
+              </button>
+              {stepsHidden && placement === 'header' && !startFinished() && (
+                <button
+                  onClick={() => { setOpen(false); showSteps(); }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group"
+                >
+                  <Rocket className="w-5 h-5 text-rose-600 shrink-0" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[13px] font-semibold text-slate-800 dark:text-slate-100">Primeros pasos</span>
+                    <span className="block text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">Volver a ver lo que falta para arrancar</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 shrink-0" />
+                </button>
+              )}
               {available.length > 0 && <div className="h-px bg-slate-100 dark:bg-slate-800 my-1.5 mx-2" />}
               {available.map((entry) => (
                 <button

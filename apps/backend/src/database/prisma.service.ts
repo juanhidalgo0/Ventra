@@ -424,6 +424,24 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             if (!purchaseCols.some((c) => c.name === 'doc_type')) await this.$executeRawUnsafe(`ALTER TABLE purchases ADD COLUMN doc_type TEXT DEFAULT NULL;`);
             // Comprobante fiscal (Factura A/B/C o presupuesto en negro), IVA por alícuota y percepciones, en JSON
             if (!purchaseCols.some((c) => c.name === 'fiscal')) await this.$executeRawUnsafe(`ALTER TABLE purchases ADD COLUMN fiscal TEXT DEFAULT NULL;`);
+            // Mercadería facturada que no llegó: reclamos abiertos al proveedor (ver SupplierClaimsService). Fechas en milisegundos.
+            await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "supplier_claims" (
+              "id" TEXT NOT NULL PRIMARY KEY,
+              "supplier_id" TEXT NOT NULL,
+              "purchase_id" TEXT NOT NULL,
+              "product_id" TEXT,
+              "product_name" TEXT NOT NULL,
+              "invoice_number" TEXT,
+              "quantity" REAL NOT NULL,
+              "unit_cost" REAL NOT NULL DEFAULT 0,
+              "status" TEXT NOT NULL DEFAULT 'OPEN',
+              "sent_at" INTEGER,
+              "resolved_ref" TEXT,
+              "resolved_at" INTEGER,
+              "created_at" INTEGER NOT NULL,
+              "updated_at" INTEGER NOT NULL
+            );`);
+            await this.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "supplier_claims_status_idx" ON "supplier_claims"("status", "supplier_id");`);
             await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "product_lots" (
               "id" TEXT NOT NULL PRIMARY KEY,
               "product_id" TEXT NOT NULL,

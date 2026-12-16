@@ -137,7 +137,8 @@ export async function sendTestEmail(storeId: string): Promise<string> {
 }
 
 /** Bot de turnos por WhatsApp desde el número del comercio (firebase/functions/agenda-bot.js) */
-export interface WaBot { allowed: boolean; connected: boolean; lost: boolean; enabled: boolean; display: string }
+export interface WaBotBilling { price: number; amount: number; paid: boolean; gift: boolean; paidUntil: number | null; renews: boolean; cancelled: boolean; pendingUrl: string | null }
+export interface WaBot { allowed: boolean; connected: boolean; lost: boolean; released?: boolean; enabled: boolean; display: string; billing?: WaBotBilling }
 async function botCall(storeId: string, body: Record<string, unknown>) {
   const user = await ensureVentraSession();
   const res = await fetch('https://us-central1-ventra-9cba5.cloudfunctions.net/agendaBot', {
@@ -152,6 +153,9 @@ async function botCall(storeId: string, body: Record<string, unknown>) {
 export const waBotStatus = (storeId: string): Promise<WaBot> => botCall(storeId, { action: 'status' });
 export const waBotConnect = async (storeId: string): Promise<string> => (await botCall(storeId, { action: 'connect' })).url;
 export const waBotToggle = (storeId: string, enabled: boolean): Promise<WaBot> => botCall(storeId, { action: 'toggle', enabled });
+/** Contratar el bot (extra mensual aparte del plan): devuelve el link de pago de Mercado Pago */
+export const waBotBuy = async (storeId: string): Promise<string> => (await botCall(storeId, { action: 'buy' })).initPoint;
+export const waBotCancel = (storeId: string): Promise<WaBot> => botCall(storeId, { action: 'cancel' });
 
 /** Días libres o vacaciones: un bloqueo de día entero por cada día (hasta 62) */
 export async function createDaysOff(storeId: string, b: { fromKey: string; toKey: string; staffId: string; staffName?: string; reason?: string }) {

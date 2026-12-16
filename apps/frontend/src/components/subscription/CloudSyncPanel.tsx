@@ -27,7 +27,7 @@ const ago = (iso: string | null) => {
   return new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
-/** Configuración → Suscripción: estado de la copia en la nube y recuperación. */
+/** Configuración → Plan y nube: estado de la copia en la nube y recuperación. */
 export default function CloudSyncPanel() {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [busy, setBusy] = useState<'now' | 'restore' | null>(null);

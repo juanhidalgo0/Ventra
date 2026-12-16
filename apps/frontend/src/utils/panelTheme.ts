@@ -1,26 +1,22 @@
 /**
  * Modo claro/oscuro del panel (todo menos la caja, que tiene su propio botón y guarda en localStorage.theme).
- * Se guarda por equipo en localStorage.panel_theme: 'light' | 'dark' | 'system' (como la computadora).
- * Los colores oscuros están en index.css ("Modo oscuro del panel"); en /pos se pone html.es-caja y esa capa no aplica.
+ * Se guarda por equipo en localStorage.panel_theme: 'light' | 'dark'.
+ * Siempre manual: nunca cambia solo, ni por la hora ni por el tema de la computadora (pedido del dueño).
+ * Los colores oscuros están en index.css ("Modo oscuro del panel"); en /pos se pone html.es-caja: ahí solo aplica la capa base y la caja conserva sus tonos.
  */
 import { useEffect, useState } from 'react';
 
-export type PanelTheme = 'light' | 'dark' | 'system';
+export type PanelTheme = 'light' | 'dark';
 const KEY = 'panel_theme';
 const EVT = 'ventra-panel-theme';
 
 export function getPanelTheme(): PanelTheme {
   try {
-    const v = localStorage.getItem(KEY);
-    return v === 'dark' || v === 'system' ? v : 'light';
+    return localStorage.getItem(KEY) === 'dark' ? 'dark' : 'light';
   } catch { return 'light'; }
 }
 
-const systemDark = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-
-export function panelIsDark(t: PanelTheme = getPanelTheme()) {
-  return t === 'dark' || (t === 'system' && systemDark());
-}
+export const panelIsDark = () => getPanelTheme() === 'dark';
 
 /** Aplica el tema según la ruta: en la caja manda su propio botón. */
 export function applyTheme(pathname: string) {
@@ -41,21 +37,30 @@ if (typeof window !== 'undefined') {
   let was = false;
   window.addEventListener('beforeprint', () => {
     const c = document.documentElement.classList;
-    was = c.contains('dark') && !c.contains('es-caja');
+    was = c.contains('dark');
     if (was) c.remove('dark');
   });
   window.addEventListener('afterprint', () => { if (was) document.documentElement.classList.add('dark'); was = false; });
 }
 
-/** Vuelve a aplicar cuando cambia la elección o el tema de la computadora. */
+/** App de escritorio: la ventana se abre con este fondo antes de cargar nada (sin destello blanco). */
+let sentDark: boolean | null = null;
+function saveWindowTheme() {
+  const dark = panelIsDark();
+  if (dark === sentDark) return;
+  sentDark = dark;
+  const w = window as any;
+  const invoke = w.__TAURI__?.core?.invoke || w.__TAURI_INTERNALS__?.invoke;
+  invoke?.('save_window_theme', { dark })?.catch(() => { /* versión instalada anterior */ });
+}
+
+/** Vuelve a aplicar cuando cambia la elección. */
 export function useApplyTheme(pathname: string) {
   useEffect(() => {
-    applyTheme(pathname);
-    const re = () => applyTheme(pathname);
-    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const re = () => { applyTheme(pathname); saveWindowTheme(); };
+    re();
     window.addEventListener(EVT, re);
-    mq?.addEventListener?.('change', re);
-    return () => { window.removeEventListener(EVT, re); mq?.removeEventListener?.('change', re); };
+    return () => { window.removeEventListener(EVT, re); };
   }, [pathname]);
 }
 

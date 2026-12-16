@@ -54,3 +54,27 @@ export function NoShowRule({ a, setA, toggle }: { a: AgendaConfig; setA: (a: Age
     </div>
   );
 }
+
+/** Tarjeta de sellos: opcional, el dueño elige cada cuántos turnos y qué descuento (la aplica agendaBook) */
+export function LoyaltyRule({ a, setA, toggle }: { a: AgendaConfig; setA: (a: AgendaConfig) => void; toggle: (on: boolean, change: (v: boolean) => void) => React.ReactNode }) {
+  const r = a.loyalty || { enabled: false, every: 5, percent: 50 };
+  const set = (p: Partial<typeof r>) => setA({ ...a, loyalty: { ...r, ...p } });
+  const prize = r.percent >= 100 ? 'gratis' : `con ${r.percent}% de descuento`;
+  return (
+    <div className="mt-5 pt-5 border-t border-slate-100">
+      <div className="flex items-center gap-4">
+        <div className="flex-1">
+          <p className="text-medio font-semibold text-slate-800">Tarjeta de sellos</p>
+          <p className="text-chico text-slate-500">{r.enabled ? `Cada ${r.every} turnos atendidos, el siguiente va ${prize}. El cliente ve su tarjeta en tu página y el descuento se aplica solo al reservar.` : 'Premiá a los que vuelven: cada tantos turnos, uno con descuento. Vos elegís cuántos y cuánto.'}</p>
+        </div>
+        {toggle(r.enabled, (v) => set({ enabled: v }))}
+      </div>
+      {r.enabled && (
+        <div className="mt-3 grid sm:grid-cols-2 gap-3">
+          <label><span className={label}>Cada</span><select className={input} value={r.every} onChange={(e) => set({ every: Number(e.target.value) })}>{[3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n} turnos atendidos</option>)}</select></label>
+          <label><span className={label}>El siguiente va</span><select className={input} value={r.percent} onChange={(e) => set({ percent: Number(e.target.value) })}>{[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n === 100 ? 'Gratis' : `Con ${n}% de descuento`}</option>)}</select></label>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -14,6 +14,7 @@ import { readArcaQr, qrKind, qrTotalPesos, type ArcaQr } from './invoice-reader/
 import { applyBonuses, handQtyOf, olderThanLast, daysOld, raiseSummary, supplierByProducts } from './invoice-reader/bonus';
 import { explainLine, cleanBox } from './invoice-reader/explain';
 import { movePhotos, savePhotos, photoCount } from './invoice-reader/invoice-photos';
+import { addClaim, creditClaims, dropPurchaseClaims } from './supplier-claims.service';
 import { lazyModule } from '../../common/lazy-module';
 
 // Pesadas: se cargan la primera vez que se usan
@@ -528,6 +529,8 @@ export class PurchasesService {
       setBarcode?: string;
       /** Unidades de regalo incluidas en quantity: el producto queda con el costo sin el regalo */
       freeUnits?: number;
+      /** Facturado que no llegó (misma unidad que quantity, que es solo lo que llegó): no suma stock y queda como reclamo */
+      missing?: number;
       /** Boleta más vieja que la última compra: suma stock, no toca costo ni precio de venta */
       stockOnly?: boolean;
       newProductData?: {
@@ -557,7 +560,7 @@ export class PurchasesService {
   }) {
     const total = data.manualTotal !== undefined 
       ? Number(data.manualTotal) 
-      : (data.items || []).reduce((acc, item) => acc + (item.quantity * item.cost), 0) * 1.21;
+      : (data.items || []).reduce((acc, item) => acc + ((item.quantity + Math.max(0, Number(item.missing) || 0)) * item.cost), 0) * 1.21;
     const productsToSync: { barcode: string; newStock: number; salePrice: number; name: string; description: string; categoryName: string; minStock: number; imageUrl: string }[] = [];
 
     const learned: { code?: string; name?: string; productId: string }[] = [];
@@ -582,6 +585,15 @@ export class PurchasesService {
       if (data.items && data.items.length > 0) {
         for (let item of data.items) {
           let productId = item.productId;
+          const missing = Math.max(0, Number(item.missing) || 0);
+          const claim = { supplierId: data.supplierId, purchaseId: newPurchase.id, invoiceNumber: data.invoiceNumber };
+
+        // Producto nuevo del que no llegó nada: se reclama, pero no se crea
+        if (missing > 0 && !(item.quantity > 0) && !productId) {
+          const per = item.buyFormat === 'PACK' ? item.newProductData?.unitsPerPack || 1 : 1;
+          await addClaim(tx, { ...claim, productId: null, productName: item.newProductData?.name || item.source?.name || 'Producto', quantity: missing * per, unitCost: (item.cost / per) * 1.21 });
+          continue;
+        }
 
         // If it's a new product, create it first
         if (!productId && item.newProductData) {
@@ -642,6 +654,13 @@ export class PurchasesService {
           include: { category: true }
         });
         if (!product) throw new NotFoundException(`Producto ${productId} no encontrado`);
+        // Lo que no llegó, en unidades (un pack armado se reclama en piezas, como entra al stock)
+        if (missing > 0) {
+          const piece = await packToPiece(tx, product, { ...item, quantity: missing });
+          const per = !piece && item.buyFormat === 'PACK' && product.presentationType === 'PACK' ? product.unitsPerPack || 1 : 1;
+          await addClaim(tx, { ...claim, productId: (piece?.product || product).id, productName: (piece?.product || product).name, quantity: (piece ? piece.item.quantity : missing) * per, unitCost: ((piece ? piece.item.cost : item.cost) / per) * 1.21 });
+          if (!(item.quantity > 0)) continue; // no llegó nada: ni stock ni costo
+        }
         // Un pack armado (6 latas) entra como latas
         const asPiece = await packToPiece(tx, product, item);
         if (asPiece) { product = asPiece.product; item = asPiece.item; productId = product.id; }
@@ -1703,7 +1722,7 @@ export class PurchasesService {
    * Nota de crédito (tanda 5.2): resta deuda con el proveedor (queda como compra en negativo). Resta stock
    * solo si el dueño confirma que es devolución de mercadería, y nunca toca costos ni precios de venta.
    */
-  async confirmCreditNote(pendingId: string, data: { supplierId: string; userId: string; invoiceNumber?: string; total: number; returnStock?: boolean; items?: { productId?: string; quantity: number }[] }) {
+  async confirmCreditNote(pendingId: string, data: { supplierId: string; userId: string; invoiceNumber?: string; total: number; returnStock?: boolean; claimIds?: string[]; items?: { productId?: string; quantity: number }[] }) {
     const row = await this.prisma.purchase.findUnique({ where: { id: pendingId }, select: { status: true } });
     if (!row || row.status !== 'PENDING') throw new BadRequestException('Esta nota de crédito ya fue cargada.');
     const total = -Math.abs(Number(data.total) || 0);
@@ -1723,6 +1742,7 @@ export class PurchasesService {
         notes: `Nota de crédito${lines.length ? ' (devolución de mercadería: se restó el stock)' : ''}: resta de lo que le debés al proveedor.`,
       } });
       await tx.$executeRawUnsafe(`UPDATE purchases SET doc_type = 'nota de credito', draft = NULL WHERE id = ?`, pendingId);
+      await creditClaims(tx, data.claimIds, data.supplierId, pendingId);
     });
     return { id: pendingId, total, returned: lines.length };
   }
@@ -1846,6 +1866,8 @@ export class PurchasesService {
       return r;
     }
     const result: any = await this.confirmPendingInner(id, { ...data, docType: draft?.docType || null } as any);
+    // Lo que faltó no es un error de lectura: para aprender se compara lo facturado, no lo que llegó
+    data = { ...data, items: (data.items || []).map((i: any) => (Number(i.missing) > 0 ? { ...i, quantity: (Number(i.quantity) || 0) + Number(i.missing) } : i)) };
     if (draft?.items?.length) this.learnFromCorrections(draft, data).catch(() => { /* aprender nunca frena la compra */ });
     const untouched = !!draft && !this.correctionsOf(draft, data.items || []).length && (data.items || []).length === (draft.items || []).length;
     if (draft) this.confirmSamples(draft, data, { untouched });
@@ -1965,6 +1987,7 @@ export class PurchasesService {
       source?: { code?: string; name?: string };
       newProductData?: any;
       freeUnits?: number;
+      missing?: number;
       stockOnly?: boolean;
     }[];
     paymentStatus: 'PAID' | 'OWED';
@@ -1978,7 +2001,7 @@ export class PurchasesService {
     const draftRow = await this.prisma.$queryRawUnsafe<{ status: string; draft: string | null }[]>(`SELECT status, draft FROM purchases WHERE id = ?`, id);
     if (!draftRow.length) throw new NotFoundException('Compra no encontrada');
     if (draftRow[0].status !== 'PENDING') throw new BadRequestException('Esta compra ya fue confirmada: su stock ya está cargado');
-    if (draftRow[0].draft || (data.items || []).some((it: any) => !it.productId)) {
+    if (draftRow[0].draft || (data.items || []).some((it: any) => !it.productId || Number(it.missing) > 0)) {
       const purchase = await this.create(data as any);
       // Las fotos de la boleta siguen con la compra confirmada (que tiene otro id)
       movePhotos(id, purchase.id);
@@ -2185,6 +2208,7 @@ export class PurchasesService {
     await this.prisma.$transaction(async (tx) => {
       const again = await tx.purchase.findUnique({ where: { id }, select: { status: true } });
       if (again?.status !== 'COMPLETED') throw new BadRequestException('Esta compra ya se deshizo.');
+      await dropPurchaseClaims(tx, id);
       await tx.productLot.updateMany({ where: { purchaseId: id, status: 'ACTIVE' }, data: { status: 'REMOVED' } });
       await this.revertPurchaseStock(tx, purchase);
       for (const row of info!.rows) {
@@ -2238,6 +2262,7 @@ export class PurchasesService {
       await tx.productLot.updateMany({ where: { purchaseId: id, status: 'ACTIVE' }, data: { status: 'REMOVED' } });
       await this.revertPurchaseStock(tx, purchase);
 
+      await dropPurchaseClaims(tx, id);
       // Delete the purchase items first, then the purchase
       await tx.purchaseItem.deleteMany({ where: { purchaseId: id } });
       await tx.purchase.delete({ where: { id } });
@@ -2254,6 +2279,7 @@ export class PurchasesService {
     await this.prisma.$transaction(async (tx) => {
       await tx.productLot.updateMany({ where: { purchaseId: { not: null }, status: 'ACTIVE' }, data: { status: 'REMOVED' } });
       for (const p of purchases) await this.revertPurchaseStock(tx, p);
+      await tx.$executeRawUnsafe(`UPDATE supplier_claims SET status = 'CANCELLED', resolved_at = ?, updated_at = ? WHERE status = 'OPEN'`, Date.now(), Date.now());
 
       await tx.purchaseItem.deleteMany({});
       await tx.purchase.deleteMany({});

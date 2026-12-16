@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search, X, ShoppingBag, Camera, ChevronRight } from 'lucide-react';
 import ScanInvoiceSheet from './ScanInvoiceSheet';
+import { OwedGoods } from '../products/MissingGoods';
 import ReviewInvoiceSheet from './ReviewInvoiceSheet';
 import api from '../../services/api';
 import { flushScans, queuedScans } from '../../utils/scanQueue';
@@ -105,6 +106,7 @@ export default function MobilePurchasesScreen() {
           <p className="mt-1.5 text-[12.5px] text-sky-800 font-semibold">{queued === 1 ? '1 boleta espera' : `${queued} boletas esperan`} conexión: se manda{queued === 1 ? '' : 'n'} sola{queued === 1 ? '' : 's'} cuando vuelva internet.</p>
         )}
       </div>
+      {rows !== null && <div className="px-4 pt-3 empty:hidden"><OwedGoods refreshKey={rows} onChanged={load} /></div>}
       <ScanInvoiceSheet open={scanning} onClose={() => setScanning(false)} onDone={load} />
 
       <div

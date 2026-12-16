@@ -210,21 +210,16 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
           collapsible: true,
           subItems: [
             { label: 'Control de Caja', path: '/cash-control' },
-            { label: 'Cuentas Corrientes', path: '/clients' },
             { label: 'Tesorería', path: '/treasury' },
           ]
         },
         { label: 'Clientes', icon: Users, path: '/clients' },
         { label: 'Proveedores', icon: Truck, path: '/suppliers' },
         { label: 'Gastos', icon: Receipt, path: '/gastos' },
-      ]
-    },
-    {
-      title: 'Ventas',
-      items: [
         { label: 'Historial de Ventas', icon: History, path: '/historial' },
         // Solo si el comercio permite que los empleados consuman (Configuración)
         ...(user?.role === 'ADMIN' && localStorage.getItem('employee_consumption') === '1' ? [{ label: 'Consumo propio', icon: Coffee, path: '/employee-consumption' }] : []),
+        // Control de anulaciones: solo el dueño, también con el candado (los cajeros no saben que existe)
         // Función premium: siempre a la vista del dueño; sin el extra la pantalla invita a sumarla
         ...(isOwner ? [{ label: 'Control de anulaciones', icon: ShieldAlert, path: '/anulaciones', ...(voidControlOn() && voidControlInfo().why !== 'trial' ? {} : { badgeText: 'Premium' }) }] : []),
       ]
@@ -233,9 +228,19 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       title: 'Pedidos y turnos',
       items: [
         ...((ordersVisible || !used.caja) && used.tienda && user?.role === 'ADMIN' ? [{ label: 'Pedidos online', icon: ShoppingCart, path: '/pedidos', badge: newOrders }] : []),
-        ...(user?.role === 'ADMIN' && !agendaOnly ? [{ label: consultorio ? 'Agenda' : 'Agenda de turnos', icon: CalendarDays, path: '/agenda' }] : []),
-        // Los turnos se cobran en la agenda, no en la caja: clientes y cobros propios
-        ...(user?.role === 'ADMIN' && used.agenda ? [
+        // Con la caja: la agenda y lo suyo en un submenú (como Productos), para que el menú entre sin scroll
+        ...(user?.role === 'ADMIN' && !agendaOnly ? [used.agenda ? {
+          label: consultorio ? 'Agenda' : 'Agenda de turnos', icon: CalendarDays, path: '/agenda', collapsible: true,
+          subItems: [
+            { label: consultorio ? 'Agenda' : 'Turnos', path: '/agenda' },
+            { label: 'Clientes', path: '/agenda/clientes' },
+            { label: 'Cobros', path: '/agenda/cobros' },
+            ...(consultorio ? [] : [{ label: 'Gift cards y abonos', path: '/agenda/regalos' }]),
+            { label: 'Números', path: '/agenda/numeros' },
+          ],
+        } : { label: consultorio ? 'Agenda' : 'Agenda de turnos', icon: CalendarDays, path: '/agenda' }] : []),
+        // Solo turnos: los turnos se cobran en la agenda, no en la caja: clientes y cobros propios
+        ...(user?.role === 'ADMIN' && used.agenda && agendaOnly ? [
           { label: agendaOnly ? 'Clientes' : 'Clientes de la agenda', icon: Users, path: '/agenda/clientes' },
           { label: agendaOnly || consultorio ? 'Cobros' : 'Cobros de turnos', icon: Banknote, path: '/agenda/cobros' },
           ...(consultorio ? [] : [{ label: 'Gift cards y abonos', icon: Gift, path: '/agenda/regalos' }]),
@@ -261,11 +266,9 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         // Tu año en Ventra: arriba de todo y con "Nuevo" del 2 de enero a fin de febrero (solo el dueño)
         ...(isOwner && yearVisible ? [{ label: `Tu ${reviewYear()} en Ventra`, icon: Sparkles, path: '#year-review', action: () => openYearReview(), isNew: !yearSeen }] : []),
         // Cómo viene la agenda en frases, mapa de calor y logros
-        ...(user?.role === 'ADMIN' && used.agenda ? [{ label: agendaOnly ? 'Números' : 'Números de la agenda', icon: TrendingUp, path: '/agenda/numeros' }] : []),
+        ...(user?.role === 'ADMIN' && agendaOnly ? [{ label: 'Números', icon: TrendingUp, path: '/agenda/numeros' }] : []),
         { label: 'Reportes', icon: BarChart3, path: '/reports' },
         ...(isOwner ? [{ label: 'División de ganancias', icon: Users2, path: '/earnings-division' }] : []),
-        // Preguntarle a Ventra por WhatsApp: abre el panel de la IA en esa parte (no es una pantalla)
-        ...(isManager ? [{ label: 'Preguntale por WhatsApp', icon: MessageCircle, path: '#whatsapp', action: () => openAskBusiness({ whatsapp: true }), isNew: true }] : []),
       ]
     },
     {
@@ -282,13 +285,13 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
             { label: 'Métricas y Ventas', path: '/online-store/metrics' },
           ]
         },
-        // GO Delivery: con la cuenta vinculada (se vincula desde Configuración → Integraciones)
-        // Siempre para el dueño: si la cuenta no está vinculada, la pantalla de GO ofrece vincularla
-        ...(isOwner && (used.caja || used.tienda) ? [{ label: 'GO Delivery', icon: GoIcon, path: '/go', badgeText: goLinked ? undefined : 'Vincular' }] : []),
+        // GO Delivery: solo con la cuenta vinculada (se vincula desde Configuración → Conexiones)
+        ...(isOwner && goLinked && (used.caja || used.tienda) ? [{ label: 'GO Delivery', icon: GoIcon, path: '/go' }] : []),
         ...(hasFeature('quotes') ? [
           { label: 'Presupuestos', icon: FileText, path: '/quotes' }
         ] : []),
         ...(hasFeature('workorders') ? [{ label: 'Encargos', icon: Printer, path: '/encargos' }] : []),
+        ...(user?.role === 'ADMIN' && !agendaOnly ? [{ label: 'Acceso Remoto', icon: Smartphone, path: '/remote-access' }] : []),
       ]
     },
     {
@@ -301,14 +304,6 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         ] : []),
       ]
     },
-    {
-      title: 'Conexión',
-      items: [
-        ...(user?.role === 'ADMIN' && !agendaOnly ? [
-          { label: 'Acceso Remoto', icon: Smartphone, path: '/remote-access' }
-        ] : [])
-      ]
-    }
   ];
 
   // Solo lo que incluye el plan (Caja / Tienda / Full)
@@ -320,6 +315,11 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
   })).filter((group) => group.items.length > 0);
 
   const isActive = (path: string) => location.pathname === path;
+  // Si la pantalla está adentro de un submenú (Productos, Caja, Agenda…), ese submenú se abre solo
+  const openFor = visibleGroups.flatMap((g) => g.items).find((item: any) => item.subItems?.some((sub: any) => sub.path === location.pathname))?.label;
+  useEffect(() => {
+    if (openFor) setExpandedGroups((prev) => (prev.includes(openFor) ? prev : [...prev, openFor]));
+  }, [openFor]);
 
   return (
     <aside
@@ -352,12 +352,12 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-3.5 space-y-4 py-3">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-3.5 space-y-2 py-3">
         {/* Main Action Buttons */}
         <div className="space-y-1.5">
           <button
             onClick={() => { navigate(home.path); onCloseMobile?.(); }}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-[13.5px] transition-all active:scale-[0.98] bg-white text-[#0E6E52] hover:bg-[#EAF7F1] shadow-[0_6px_16px_-8px_rgba(0,0,0,0.5)] cursor-pointer"
+            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-semibold text-[13.5px] transition-all active:scale-[0.98] bg-white text-[#0E6E52] hover:bg-[#EAF7F1] dark:!bg-rose-600 dark:!text-white dark:hover:!bg-rose-500 shadow-[0_6px_16px_-8px_rgba(0,0,0,0.5)] cursor-pointer"
           >
             <home.icon className="w-[18px] h-[18px] shrink-0" />
             {!isCollapsed && <span>{home.label}</span>}
@@ -365,7 +365,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
 
           {used.caja && !consultorio && !production && !gastroRole && <button
             onClick={() => handleSidebarClick('/dashboard')}
-            className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg font-medium text-[13.5px] transition-colors cursor-pointer ${isActive('/dashboard') ? 'bg-white/[0.12] text-white font-semibold' : 'text-[#C3E3D5] hover:bg-white/[0.08] hover:text-white'}`}
+            className={`relative w-full flex items-center gap-3 px-3 h-8 rounded-lg font-medium text-[13.5px] transition-colors cursor-pointer ${isActive('/dashboard') ? 'bg-white/[0.12] text-white font-semibold' : 'text-[#C3E3D5] hover:bg-white/[0.08] hover:text-white'}`}
           >
             {isActive('/dashboard') && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#67C7A0] rounded-r-full" />}
             <LayoutDashboard className="w-[18px] h-[18px] shrink-0" />
@@ -377,7 +377,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         {visibleGroups.map((group) => (
           <div key={group.title} className="space-y-0.5">
             {!isCollapsed && (
-              <div className="flex items-center gap-2.5 px-3 mb-1.5 mt-4">
+              <div className="flex items-center gap-2.5 px-3 mb-1 mt-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5FA98A]">{group.title}</span>
               </div>
             )}
@@ -388,7 +388,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
                 <div key={item.label} className="space-y-0.5">
                   <button
                     onClick={() => (item as any).action ? (item as any).action() : item.collapsible ? toggleGroup(item.label) : (item.path && handleSidebarClick(item.path))}
-                    className={`relative w-full flex items-center gap-3 px-3 h-9 rounded-lg transition-colors group cursor-pointer ${itemActive ? 'text-white bg-white/[0.12]' : 'text-[#C3E3D5] hover:text-white hover:bg-white/[0.08]'}`}
+                    className={`relative w-full flex items-center gap-3 px-3 h-8 rounded-lg transition-colors group cursor-pointer ${itemActive ? 'text-white bg-white/[0.12]' : 'text-[#C3E3D5] hover:text-white hover:bg-white/[0.08]'}`}
                   >
                     {itemActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#67C7A0] rounded-r-full" />}
                     <item.icon className={`w-[17px] h-[17px] shrink-0 ${itemActive ? 'text-[#9EDDC3]' : 'text-[#7FC4A6] group-hover:text-[#CDEEE0]'}`} />
@@ -427,12 +427,12 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       </div>
 
       {/* Bottom Section */}
-      <div className="p-3.5 pt-3 shrink-0 border-t border-white/10">
+      <div className="px-3.5 py-2.5 shrink-0 border-t border-white/10">
         {/* El plan del comercio, solo para el dueño */}
         {isOwner && <SidebarPlanCard collapsed={isCollapsed} />}
         <button
           onClick={() => handleSidebarClick('/settings')}
-          className={`w-full flex items-center gap-3 px-3 h-9 rounded-lg transition-colors cursor-pointer ${isActive('/settings') ? 'text-white font-semibold bg-white/[0.12]' : 'text-[#C3E3D5] font-medium hover:text-white hover:bg-white/[0.08]'}`}
+          className={`w-full flex items-center gap-3 px-3 h-8 rounded-lg transition-colors cursor-pointer ${isActive('/settings') ? 'text-white font-semibold bg-white/[0.12]' : 'text-[#C3E3D5] font-medium hover:text-white hover:bg-white/[0.08]'}`}
         >
           <Settings className="w-[17px] h-[17px] text-[#7FC4A6]" />
           {!isCollapsed && <span className="text-[13px]">Configuración</span>}

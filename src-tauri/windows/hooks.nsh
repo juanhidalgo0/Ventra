@@ -55,3 +55,10 @@ FunctionEnd
   DeleteRegKey SHCTX "Software\godelivery\${PRODUCTNAME}"
   DeleteRegKey /ifempty SHCTX "Software\godelivery"
 !macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; "Abrir Ventra al prender la PC": se saca al desinstalar, no al actualizar
+  ${If} $UpdateMode <> 1
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Ventra"
+  ${EndIf}
+!macroend

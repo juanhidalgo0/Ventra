@@ -37,6 +37,18 @@ function loginOrigin(req: any): string {
   return String(req.ip || req.socket?.remoteAddress || '');
 }
 
+/**
+ * Pedido que llega desde esta PC o desde otra del local (misma red), sin pasar por internet. El
+ * túnel público entra como si fuera esta misma PC, pero siempre con los encabezados del proxy.
+ */
+export function fromStoreNetwork(req: any): boolean {
+  if (process.env.VENTRA_NODE_KIND === 'cloud' || process.env.FLY_APP_NAME) return false;
+  const h = req.headers || {};
+  if (h['cf-connecting-ip'] || h['cf-ray'] || h['x-forwarded-for'] || h['x-real-ip'] || h['forwarded']) return false;
+  const ip = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+  return ip === '127.0.0.1' || ip === '::1' || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -325,6 +337,12 @@ export class AuthController {
   @Get('init-status')
   async getInitStatus() {
     return this.authService.getInitStatus();
+  }
+
+  /** Tarjetas del ingreso: quiénes pueden entrar. Solo dentro del local; por internet, lista vacía. */
+  @Get('login-users')
+  async getLoginUsers(@Req() req: any) {
+    return fromStoreNetwork(req) ? this.authService.getLoginUsers() : [];
   }
 
   @Post('register-first-admin')

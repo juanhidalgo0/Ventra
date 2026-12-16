@@ -20,7 +20,7 @@ import { startOverlayWatchdog } from '../../utils/overlayWatchdog';
 import GuidedTour from '../common/tour/GuidedTour';
 import GoOrderAlert from '../go/GoOrderAlert';
 import OfflineStartBanner from '../common/OfflineStartBanner';
-import { offlineStartedWith, dataState } from '../../services/offlineStart';
+import { offlineStartedWith, dataState, startsInstantly } from '../../services/offlineStart';
 import { useTourStore } from '../common/tour/tourStore';
 import UpdateBadge from '../updater/UpdateBadge';
 import NotificationBell from '../notifications/NotificationBell';
@@ -43,7 +43,8 @@ import { myWorkRole, useWorkRole, WORK_PATH, isProductionRole, PRODUCTION_PATHS,
 import DemoPlanSwitcher from '../subscription/DemoPlanSwitcher';
 import StoreSwitcher from './StoreSwitcher';
 import { GettingStartedPill } from '../onboarding/GettingStarted';
-import { VentriImprimiendo, useVentri } from '../common/Ventri';
+import OpeningScreen from '../common/OpeningScreen';
+import { chosenStartPath } from '../../utils/startScreen';
 
 const PrintAgent = lazy(() => import('../gastro/PrintAgent'));
 
@@ -54,8 +55,9 @@ export default function MainLayout({ children }: Props) {
   const { user } = useAuthStore();
   const [showUpdate, setShowUpdate] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
-  const [isConnecting, setIsConnecting] = useState(true);
-  const ventri = useVentri();
+  // Recién bajó los productos: el servidor contesta, no hace falta otra pantalla de espera
+  const justLoaded = () => Date.now() - dataState().freshAt < 15000 || (dataState().mode === 'updating' && !startsInstantly());
+  const [isConnecting, setIsConnecting] = useState(() => !justLoaded());
   const [connectionFailed, setConnectionFailed] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [retryTrigger, setRetryTrigger] = useState(0);
@@ -118,24 +120,6 @@ export default function MainLayout({ children }: Props) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
-  const loadingMessages = [
-    "Inicializando aplicación...",
-    "Estableciendo conexión segura...",
-    "Sincronizando inventario y stock...",
-    "Cargando catálogo de productos...",
-    "Preparando terminal de caja...",
-    "Verificando base de datos local..."
-  ];
-  const [messageIndex, setMessageIndex] = useState(0);
-
-  useEffect(() => {
-    if (!isConnecting) return;
-    const interval = setInterval(() => {
-      setMessageIndex((prev) => (prev + 1) % loadingMessages.length);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [isConnecting]);
-
   useEffect(() => {
     let wasOffline = false;
     // Arrancó con lo guardado en el equipo: la franja de arriba ya avisa "Sin señal" y "Datos al
@@ -144,6 +128,12 @@ export default function MainLayout({ children }: Props) {
     let isMounted = true;
 
     const checkConnection = async (isFirstCheck = false) => {
+      if (isFirstCheck && justLoaded()) {
+        setIsOnline(true);
+        setIsConnecting(false);
+        setConnectionFailed(false);
+        return;
+      }
       // Arrancó sin señal con lo guardado en el equipo: se trabaja igual, sin la pantalla de
       // "sin conexión"; los chequeos de fondo avisan cuando vuelve
       if (isFirstCheck && (offlineStartedWith() || dataState().mode === 'updating')) {
@@ -253,13 +243,26 @@ export default function MainLayout({ children }: Props) {
     sessionStorage.setItem('owner_mobile_started', '1');
     if (location.pathname === '/pos' || location.pathname === '/') navigate('/inicio', { replace: true });
   }, [ownerMobile.active]);
+  // Esta PC eligió con qué pantalla abre (Configuración → Esta PC): manda sobre las automáticas de
+  // abajo. Una vez por sesión; si alguien tiene un trabajo fijo (mozo, taller), vale el suyo.
+  useEffect(() => {
+    if (ownerMobile.active || staffMobile.active || sessionStorage.getItem('start_screen_done')) return;
+    if (useTourStore.getState().activeTour || (location.pathname !== '/pos' && location.pathname !== '/')) return;
+    sessionStorage.setItem('start_screen_done', '1');
+    const path = chosenStartPath(isAdminUser);
+    if (!path) return;
+    sessionStorage.setItem('distrib_started', '1');
+    sessionStorage.setItem('gastro_started', '1');
+    if (path !== location.pathname) navigate(path, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownerMobile.active, staffMobile.active]);
   // Sin vender en el mostrador (solo turnos o solo tienda, en Configuración → Qué hacés con Ventra): abrir la app
   // no cae en la caja sino en la agenda o la tienda. La caja sigue andando si se entra por el link.
   const planFeatures = usePlanStore((s) => s.features);
   const intents = useBusinessStore((s) => s.intents);
   const counterOff = planFeatures.caja && !usedFeatures(planFeatures, intents).caja;
   useEffect(() => {
-    if (!counterOff || ownerMobile.active || !isAdminUser) return;
+    if (!counterOff || ownerMobile.active || !isAdminUser || chosenStartPath(isAdminUser)) return;
     if (location.pathname === '/pos' || location.pathname === '/' || location.pathname === '/dashboard') navigate(planHome(usedFeatures(planFeatures, intents), false), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counterOff, isAdminUser]);
@@ -351,39 +354,7 @@ export default function MainLayout({ children }: Props) {
   }
 
   if (isConnecting) {
-    return (
-      <div className="h-screen w-full bg-[#f1f5f9] flex flex-col items-center justify-center relative overflow-hidden select-none">
-        <div className="relative z-10 flex flex-col items-center gap-10">
-          <div className="flex items-center justify-center">
-            <GoDeliveryLogo className="w-28 h-28" />
-          </div>
-
-          <div className="text-center flex flex-col items-center gap-1.5">
-            <h1 className="text-3xl font-bold text-slate-800 tracking-tight leading-none">Ventra POS</h1>
-            <p className="text-rose-700 text-[13px] font-medium mt-3 flex items-center justify-center gap-2">
-              <span>Cargando el punto de venta</span>
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600"></span>
-              </span>
-            </p>
-          </div>
-
-          <div className="flex flex-col items-center justify-center mt-2">
-            {/* Giro en CSS: se ve en movimiento también con framer-motion apagado. Con Ventri
-                prendida, en vez del círculo sale impresa de la ranura (ver components/common/Ventri) */}
-            {ventri
-              ? <VentriImprimiendo size={92} />
-              : <div className="w-10 h-10 rounded-full border-[3px] border-slate-200 border-t-rose-600 animate-spin" />}
-            <div className="h-6 flex items-center justify-center overflow-hidden mt-6 min-w-[280px]">
-              <span key={messageIndex} className="text-[13px] font-medium text-slate-500 block text-center anim-rise">
-                {loadingMessages[messageIndex]}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <OpeningScreen status="Preparando la caja…" />;
   }
 
   if (staffMobile.active) {
@@ -472,7 +443,7 @@ export default function MainLayout({ children }: Props) {
                 title="Instalá Ventra como app: se abre en su propia ventana, sin el navegador"
                 className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 xl:px-3 rounded-full whitespace-nowrap shrink-0 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[12px] font-semibold transition-colors"
               >
-                <Download className="w-3.5 h-3.5" /> <span className="hidden xl:inline">Instalar app</span>
+                <Download className="w-3.5 h-3.5" /> <span className="hidden xl:inline bajo:!hidden">Instalar app</span>
               </button>
             )}
             <SystemStatusPill />
@@ -497,7 +468,7 @@ export default function MainLayout({ children }: Props) {
 
         {/* Content Area */}
         <main className={`flex-1 min-w-0 min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950 relative flex flex-col ${location.pathname.startsWith('/agenda') ? 'ag-warm' : ''} ${isPOS ? 'p-0 md:p-4' : /^\/(salon|cocina)/.test(location.pathname) ? 'p-0' : 'p-4'}`}>
-          <SubscriptionBanner />
+          <SubscriptionBanner menuShowsTrial={!fullScreen && !isCollapsed && user?.role === 'ADMIN' && location.pathname !== '/dashboard'} />
           {showUpdate && (
             <motion.div initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mx-2 mb-3 p-3 bg-rose-600 rounded-xl flex items-center justify-between z-50">
               <div className="flex items-center gap-3 text-white">

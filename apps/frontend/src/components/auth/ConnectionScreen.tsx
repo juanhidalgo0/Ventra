@@ -346,6 +346,10 @@ export default function ConnectionScreen() {
             </motion.div>
           ) : (
             <motion.div key="select" className="space-y-3">
+              <div className="pb-3">
+                <h1 className="text-[26px] leading-tight font-bold tracking-[-0.025em] text-slate-900">¿Cómo vas a usar esta PC?</h1>
+                <p className="mt-1 text-[14px] text-slate-600">Si es la única del local, elegí la caja principal.</p>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <motion.button {...cardIn(0.04)} onClick={handleStartLocal} className={`${choice} p-5 flex flex-col justify-between min-h-[172px]`}>
                   <div>

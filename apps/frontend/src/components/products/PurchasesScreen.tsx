@@ -7,6 +7,7 @@ import NewPurchaseScreen from './NewPurchaseScreen';
 import SuggestedReplenishmentModal from './SuggestedReplenishmentModal';
 import BarcodeLabelModal from './BarcodeLabelModal';
 import InvoiceScanCard, { requestInvoiceScan, OPEN_SCAN_KEY } from './InvoiceScanCard';
+import { OwedGoods } from './MissingGoods';
 import ReviewTabs from './ReviewTabs';
 import { REVIEW_KEY, OPEN_REVIEW_EVENT } from './ScanJobPanel';
 import api from '../../services/api';
@@ -249,7 +250,7 @@ export default function PurchasesScreen() {
       <PageHeader
         className="px-1"
         title="Compras"
-        description="Lo que les compraste a tus proveedores"
+        description={<>Lo que les compraste a tus proveedores<span className="hidden bajo:inline text-emerald-700 font-medium"> · Escáner listo</span></>}
         actions={<>
           <div className="w-64">
             <Input icon={Search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Proveedor, factura o producto" aria-label="Buscar compras" title="Buscá por proveedor, número de factura o producto" />
@@ -259,10 +260,12 @@ export default function PurchasesScreen() {
       />
 
       {/* Cargar la boleta: por WhatsApp (lo más fácil) o desde la PC */}
-      <InvoiceScanCard onUploadPc={() => { requestInvoiceScan(); handleSetView('new'); }} />
+      <InvoiceScanCard startClosed={window.matchMedia('(min-width: 1024px) and (max-height: 720px)').matches /* notebook chica: en un renglón */} onUploadPc={() => { requestInvoiceScan(); handleSetView('new'); }} />
+
+      <OwedGoods refreshKey={purchases} onChanged={() => loadPurchases(true)} className="shrink-0" />
 
       {/* El lector está listo (sin titileo: nada que corra todo el tiempo) */}
-      <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-4 py-2.5 rounded-2xl flex items-center gap-3">
+      <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-4 py-2.5 rounded-2xl flex bajo:hidden items-center gap-3">
          <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
          <Scan className="size-4 text-emerald-600 shrink-0" />
          <p className="text-cuerpo font-semibold text-emerald-800 dark:text-emerald-300">
@@ -291,7 +294,7 @@ export default function PurchasesScreen() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center sm:flex-wrap gap-2 min-w-0 lg:justify-end">
-          <div className="w-full sm:w-60">
+          <div className="w-full sm:w-60 bajo:!w-44">
             <Input icon={Search} value={supplierQuery} onChange={(e) => setSupplierQuery(e.target.value)} placeholder="Buscar proveedor…" aria-label="Buscar proveedor" />
           </div>
           <Button icon={Sparkles} onClick={() => setShowSuggestedReplenishment(true)} title="Calcular faltantes de stock mínimo y armar pedidos a proveedores">Pedido sugerido</Button>

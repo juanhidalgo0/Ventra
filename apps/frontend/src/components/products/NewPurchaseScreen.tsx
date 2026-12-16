@@ -29,6 +29,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import ScanNotesPanel, { restockCost, applyRaiseGroup, type ScanNote } from './ScanNotesPanel';
+import { MissingField, missingOf, splitMissing } from './MissingGoods';
 import InvoiceBoletaView, { useStoredPhotos } from './InvoiceBoletaView';
 import { useFeature } from '../../stores/businessStore';
 import { toast } from 'react-hot-toast';
@@ -99,6 +100,8 @@ interface PurchaseItem {
   stockOnly?: boolean;
   /** Corrección a mano en la boleta (faltó mercadería): la cantidad que quedaría */
   handQuantity?: number | null;
+  /** Facturado que no llegó (en la unidad del renglón): quantity sigue siendo lo facturado */
+  missing?: number;
   /** Lo que conviene saber del renglón y no frena nada (regalo, boleta vieja) */
   info?: string[];
   /** Producto nuevo de una boleta: los parecidos que ya tenés, para asociarlo en vez de crearlo */
@@ -995,6 +998,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     row.freeUnits = Number(item.freeUnits) > 0 ? Number(item.freeUnits) : undefined;
     row.gift = !!item.gift || undefined;
     row.stockOnly = !!item.stockOnly || undefined;
+    if (Number(item.missing) > 0) row.missing = Number(item.missing);
     row.handQuantity = item.handQuantity === null || item.handQuantity === undefined || !(Number(item.handQuantity) >= 0) ? null : Number(item.handQuantity);
     row.info = Array.isArray(item.info) && item.info.length ? item.info : undefined;
     // Producto nuevo con regalo: el precio sugerido sale del costo sin regalo
@@ -1042,6 +1046,15 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     const reasons = (it.reasons || []).filter((r) => !r.startsWith('a mano anotaron'));
     return { ...it, quantity: q, total: q * netCostOf(it), handQuantity: null, reasons, doubtful: it.isNew || reasons.length > 0 };
   }));
+
+  /** Lo anotado a mano, pero lo cobraron igual: el renglón queda como está y la diferencia se reclama */
+  const claimHandRow = (row: PurchaseItem) => setItems((prev) => prev.map((it) => {
+    if (rowId(it) !== rowId(row) || it.handQuantity === null || it.handQuantity === undefined) return it;
+    const reasons = (it.reasons || []).filter((r) => !r.startsWith('a mano anotaron'));
+    return { ...it, missing: Math.max(0, (Number(it.quantity) || 0) - Number(it.handQuantity)) || undefined, handQuantity: null, reasons, doubtful: it.isNew || reasons.length > 0 };
+  }));
+  // La factura de un remito no mueve stock: ahí no hay faltantes que anotar
+  const canMissing = !(remitoMatch && asRemitoInvoice);
 
   /** Boleta vieja: el dueño elige si este producto solo suma stock o también cambia costo y precio */
   const toggleStockOnly = (row: PurchaseItem, on: boolean) => setItems((prev) => prev.map((it) => {
@@ -1531,10 +1544,10 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
           const backendCost = costVal * ivaMul(i) * (docKind ? fTotals.factor : 1) / 1.21;
           return { 
             productId: i.isNew ? undefined : i.productId, 
-            quantity: parseFloat(i.quantity as any) || 0, 
+            // Si faltó mercadería: al stock entra lo que llegó y el resto queda para reclamar
+            ...splitMissing(parseFloat(i.quantity as any) || 0, canMissing ? i.missing : 0, i.freeUnits),
             cost: backendCost, 
-            // Regalo (el producto queda con el costo sin regalo) y boleta vieja (solo stock)
-            freeUnits: Number(i.freeUnits) > 0 && (parseFloat(i.quantity as any) || 0) > Number(i.freeUnits) ? Number(i.freeUnits) : undefined,
+            // Boleta vieja: solo stock (el regalo va arriba, en splitMissing)
             stockOnly: i.isNew ? undefined : (i.stockOnly || undefined),
             buyFormat: i.buyFormat,
             expiresAt: (i.trackExpiry || (i.isNew && expiryEnabled)) && i.expiresAt ? i.expiresAt : undefined,
@@ -1565,7 +1578,8 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
       });
       warnCash(saved);
       if (docKind && selectedSupplier?.id) setStoreSetting('purchase_doc_kinds', JSON.stringify({ ...kindsBySupplier(), [selectedSupplier.id]: docKind }));
-      toast.success('Compra registrada con éxito');
+      const short = canMissing && items.some((i) => missingOf(i) > 0);
+      toast.success(short ? `Compra registrada. Lo que faltó quedó en Compras → "Te deben mercadería"` : 'Compra registrada con éxito', short ? { duration: 8000 } : undefined);
       clearDraft();
       // Las últimas 5 boletas de este proveedor salieron sin tocar nada: ofrecer que se carguen solas (tanda 6.2)
       const offer = (saved as any)?.data?.offerAuto;
@@ -1593,7 +1607,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     <motion.div 
       initial={{ opacity: 0, y: 10 }} 
       animate={{ opacity: 1, y: 0 }} 
-      className="h-full flex flex-col gap-4 bg-slate-50/30 p-2 overflow-hidden"
+      className="h-full flex flex-col gap-4 bajo:gap-3 bg-slate-50/30 p-2 bajo:p-1 overflow-hidden"
     >
       {/* Las fotos traían varios comprobantes */}
       {otherDocs && (
@@ -1829,11 +1843,13 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
       </AnimatePresence>
 
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2">
+      <div className="flex items-center justify-between px-4 py-2 bajo:px-2 bajo:py-0">
          <div className="flex items-center gap-6">
             <div className="flex items-center gap-4">
                <button onClick={onBack} className="p-2 hover:bg-white rounded-xl transition-colors"><ArrowLeft className="w-5 h-5" /></button>
                <h2 className="text-lg font-bold text-slate-800 tracking-tight">Registrar Compra</h2>
+               {/* Notebook chica: el lector se avisa acá y no en una franja propia */}
+               {!isFixedAmount && <span className="hidden bajo:inline-flex items-center gap-1.5 text-chico font-semibold text-emerald-700"><Scan className="w-4 h-4" /> Escáner activo</span>}
             </div>
             
             {/* Monto Fijo Toggle Switch */}
@@ -1866,11 +1882,11 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
          )}
       </div>
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar px-2 space-y-4">
-         {/* Top Info Bar */}
-         <div className="card p-6 grid grid-cols-12 gap-6 items-end">
-            <div className="col-span-4 relative">
-               <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Proveedor</span>
+      <div className="flex-1 overflow-y-auto custom-scrollbar px-2 space-y-4 bajo:space-y-3">
+         {/* Top Info Bar (en pantallas bajas los campos se alinean arriba: la ayuda del comprobante no los corre) */}
+         <div className="card p-6 grid grid-cols-12 gap-6 items-end bajo:px-5 bajo:py-4 bajo:gap-4 bajo:items-start">
+            <div className="col-span-4 bajo:max-xl:col-span-3 relative">
+               <span className="text-nota font-bold text-slate-600 uppercase tracking-widest bajo:normal-case bajo:tracking-normal bajo:text-chico bajo:font-semibold bajo:whitespace-nowrap mb-2 bajo:mb-1.5 block ml-1">Proveedor</span>
                 <div className="relative flex items-center">
                    <Search className="absolute left-4 w-4 h-4 text-slate-300 pointer-events-none" />
                   <input 
@@ -1883,7 +1899,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                     }}
                     onFocus={() => setShowSupplierResults(true)}
                     placeholder="Buscar proveedor..."
-                    className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl pl-11 pr-4 py-3 text-sm font-bold text-slate-800 focus:bg-white focus:border-rose-500/50 outline-none transition-all"
+                    className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl pl-11 pr-4 py-3 bajo:py-2 text-sm font-bold text-slate-800 focus:bg-white focus:border-rose-500/50 outline-none transition-all"
                   />
                   {showSupplierResults && !selectedSupplier && (
                     <div className="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-xl border border-slate-300 z-50 overflow-hidden max-h-48 overflow-y-auto">
@@ -1899,7 +1915,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                </div>
             </div>
                  <div className="col-span-2">
-                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1 flex items-center gap-1.5">
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest bajo:normal-case bajo:tracking-normal bajo:text-chico bajo:font-semibold bajo:whitespace-nowrap mb-2 bajo:mb-1.5 ml-1 flex items-center gap-1.5">
                       Comprobante
                       {docKind && (
                         <span className={`px-1.5 py-0.5 rounded-md text-nota font-extrabold ${docKindInfo(docKind)?.blanco ? 'bg-sky-100 text-sky-800' : 'bg-slate-800 text-white'}`}>
@@ -1911,7 +1927,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                       value={docKind}
                       onChange={(e) => setDocKind(e.target.value as DocKind)}
                       title={docKindInfo(docKind)?.hint || 'Elegí el tipo de comprobante para cargar el IVA y las percepciones'}
-                      className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-3 py-3 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 cursor-pointer"
+                      className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-3 py-3 bajo:py-2 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 cursor-pointer"
                     >
                       <option value="">Sin elegir</option>
                       {DOC_KINDS.map((d) => <option key={d.id} value={d.id}>{d.id === 'X' ? 'Presupuesto' : d.label}</option>)}
@@ -1927,9 +1943,9 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                  </div>
              {!isFixedAmount && (
                <>
-                 <div className="col-span-2">
-                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 ml-1 flex items-center justify-between gap-1">
-                      {hideMargin ? 'Redondeo' : 'Margen % · Redondeo'}
+                 <div className="col-span-2 bajo:max-xl:col-span-3">
+                    <span className="text-nota font-bold text-slate-600 uppercase tracking-widest bajo:normal-case bajo:tracking-normal bajo:text-chico bajo:font-semibold bajo:whitespace-nowrap mb-2 bajo:mb-1.5 ml-1 flex items-center justify-between gap-1">
+                      <span>{hideMargin ? 'Redondeo' : <>Margen %<span className="bajo:max-xl:hidden"> · Redondeo</span></>}</span>
                       <button type="button" onClick={toggleMargin} className="normal-case tracking-normal text-nota font-semibold text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
                         title={hideMargin ? 'Volver a mostrar el margen de ganancia' : 'Ocultar el margen de ganancia (los precios de venta se siguen calculando igual)'}>
                         {hideMargin ? 'Mostrar margen' : 'Ocultar'}
@@ -1941,14 +1957,14 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                         type="number"
                         value={defaultMargin}
                         onChange={e => setDefaultMargin(parseInt(e.target.value) || 0)}
-                        className="w-full min-w-0 bg-slate-50 border-2 border-slate-300 rounded-2xl px-2 py-3 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all text-center"
+                        className="w-full min-w-0 bg-slate-50 border-2 border-slate-300 rounded-2xl px-2 py-3 bajo:py-2 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 transition-all text-center"
                       />
                       )}
                       <select
                         value={priceRound}
                         onChange={e => changePriceRound(Number(e.target.value))}
                         title="A cuánto se redondean para arriba los precios de venta de la boleta"
-                        className={`${hideMargin ? 'w-full' : 'shrink-0'} bg-slate-50 border-2 border-slate-300 rounded-2xl px-2 py-3 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 cursor-pointer`}
+                        className={`${hideMargin ? 'w-full' : 'shrink-0'} bg-slate-50 border-2 border-slate-300 rounded-2xl px-2 py-3 bajo:py-2 text-sm font-bold outline-none focus:bg-white focus:border-rose-500/50 cursor-pointer`}
                       >
                         {PRICE_ROUND_STEPS.map((n) => <option key={n} value={n}>{n ? `$${n.toLocaleString('es-AR')}` : 'Sin'}</option>)}
                       </select>
@@ -1957,14 +1973,14 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                </>
              )}
              <div className={isFixedAmount ? "col-span-3" : "col-span-2"}>
-                <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">Fecha</span>
-                <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-5 py-3 text-sm font-bold outline-none" />
+                <span className="text-nota font-bold text-slate-600 uppercase tracking-widest bajo:normal-case bajo:tracking-normal bajo:text-chico bajo:font-semibold bajo:whitespace-nowrap mb-2 bajo:mb-1.5 block ml-1">Fecha</span>
+                <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl px-5 bajo:px-3 py-3 bajo:py-2 text-sm font-bold outline-none" />
              </div>
              <div className={isFixedAmount ? "col-span-3" : "col-span-2"}>
-                <span className="text-nota font-bold text-slate-600 uppercase tracking-widest mb-2 block ml-1">N° Comprobante (opc.)</span>
+                <span className="text-nota font-bold text-slate-600 uppercase tracking-widest bajo:normal-case bajo:tracking-normal bajo:text-chico bajo:font-semibold bajo:whitespace-nowrap mb-2 bajo:mb-1.5 block ml-1">N° Comprobante<span className="bajo:max-xl:hidden"> (opc.)</span></span>
                 <div className="relative">
                    <FileText className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-                   <input type="text" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} placeholder="FA 0001-00001234" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl pl-11 pr-4 py-3 text-sm font-bold outline-none" />
+                   <input type="text" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} placeholder="FA 0001-00001234" className="w-full bg-slate-50 border-2 border-slate-300 rounded-2xl pl-11 pr-4 py-3 bajo:py-2 text-sm font-bold outline-none" />
                 </div>
              </div>
           </div>
@@ -1972,7 +1988,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
           {!isFixedAmount ? (
             <>
               {/* Scanner Active Bar */}
-              <div className="bg-[#f0fdf4] border border-emerald-100 px-6 py-3 rounded-2xl flex items-center gap-3">
+              <div className="bg-emerald-50 border border-emerald-100 px-6 py-3 bajo:hidden rounded-2xl flex items-center gap-3">
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <Scan className="w-4 h-4 text-emerald-500" />
             <p className="text-nota font-bold text-emerald-700 uppercase tracking-widest">Escáner activo — Escaneá productos para agregarlos</p>
@@ -2522,11 +2538,12 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                 ivaMul={(r) => ivaMul(r as any)} check={scanCheck} totalWithIva={rowsTotalWithIva}
                 onUpdate={(id, field, value) => updateItem(id, field as keyof PurchaseItem, value)} onRemove={removeItem}
                 onAssociate={(row, id) => associateNewRow(row as PurchaseItem, id)} onHand={(row) => updateHandRow(row as PurchaseItem)}
+                onClaimHand={canMissing ? (row) => claimHandRow(row as PurchaseItem) : undefined} canMissing={canMissing}
                 onStockOnly={(row, on) => toggleStockOnly(row as PurchaseItem, on)} onOpenPhotos={() => setShowPhotos(true)} />
             </div>
           )}
           {/* Products Table */}
-          <div className={`bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden flex flex-col min-h-[400px] ${scanReview && reviewView === 'boleta' ? 'hidden' : ''}`}>
+          <div className={`bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden flex flex-col min-h-[400px] bajo:min-h-[300px] ${scanReview && reviewView === 'boleta' ? 'hidden' : ''}`}>
              <PurchaseItemsTable<PurchaseItem>
                items={foldOk ? lookRows : items}
                ivaMulOf={ivaMul}
@@ -2548,6 +2565,12 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                      <button type="button" onClick={() => updateHandRow(item)} className="mt-1 h-6 px-2 rounded-full border border-amber-300 bg-amber-50 text-nota font-bold text-amber-800 hover:bg-amber-100 cursor-pointer">
                        {item.handQuantity === 0 ? 'Sacar: no vino (anotado a mano)' : `Usar ${String(item.handQuantity).replace('.', ',')} (lo anotado a mano)`}
                      </button>
+                   )}
+                   {canMissing && item.handQuantity !== null && item.handQuantity !== undefined && item.handQuantity < Number(item.quantity) && (
+                     <button type="button" onClick={() => claimHandRow(item)} className="mt-1 ml-1 h-6 px-2 rounded-full border border-red-200 bg-red-50 text-nota font-bold text-red-800 hover:bg-red-100 cursor-pointer">Me lo cobraron igual: reclamar</button>
+                   )}
+                   {canMissing && (item.handQuantity === null || item.handQuantity === undefined) && (
+                     <div><MissingField quantity={item.quantity} missing={item.missing} pack={item.buyFormat === 'PACK'} onChange={(n) => updateItem(rowId(item), 'missing', n)} /></div>
                    )}
                    {item.info?.some((t) => !t.startsWith('el costo bajó')) ? <p className="text-chico text-emerald-700 mt-0.5">{item.info.filter((t) => !t.startsWith('el costo bajó')).join(' · ')}</p> : null}
                    {(() => {
@@ -2630,7 +2653,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                          </div>
                )}
              />
-             <div className="mt-auto p-6 border-t border-slate-300 flex flex-col items-end gap-2 bg-slate-50/20">
+             <div className="mt-auto p-6 bajo:px-4 bajo:py-3 border-t border-slate-300 flex flex-col items-end gap-2 bajo:gap-1 bg-slate-50/20">
                 {isFixedAmount ? (
                   <div className="flex items-center gap-6 w-72 justify-end">
                      <span className="text-nota font-extrabold text-slate-700 uppercase tracking-widest">Total Fijo</span>

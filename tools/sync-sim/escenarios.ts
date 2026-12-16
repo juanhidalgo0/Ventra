@@ -12,6 +12,7 @@ const { PGlite } = require('@electric-sql/pglite');
 const cs = require(`${ROOT}/firebase/functions/sync`);
 const ar = require(`${ROOT}/firebase/functions/archive`);
 const { SyncService } = require(`${ROOT}/apps/backend/src/modules/sync/sync.service`);
+const { ensureProductImages } = require(`${ROOT}/apps/backend/src/database/product-images`);
 
 const DIR = path.join(__dirname, 'tmp');
 fs.mkdirSync(DIR, { recursive: true });
@@ -103,7 +104,8 @@ async function main() {
     const svc: any = new SyncService(prisma, { getDeviceCredentials: () => ({ deviceId: name, deviceSecret: 'x' }) });
     process.chdir(cwd);
     svc.call = cloudCall(name);
-    const cycle = async () => { svc.nextPullAt = 0; svc.retryAt = 0; svc.historyRetryAt = 0; await svc.cycle(); if (svc.lastError) throw new Error(`${name}: ${svc.lastError}`); };
+    const cycle = async () => { await ensureProductImages(prisma); // como al abrir la caja
+      svc.nextPullAt = 0; svc.retryAt = 0; svc.historyRetryAt = 0; await svc.cycle(); if (svc.lastError) throw new Error(`${name}: ${svc.lastError}`); };
     return { svc, prisma, cycle, name };
   };
 

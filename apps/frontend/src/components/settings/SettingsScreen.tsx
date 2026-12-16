@@ -1,19 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '../ui/Button';
 import TicketPrinterCard from './TicketPrinterCard';
+import StartupCard from './StartupCard';
 import FontSizeCard from './FontSizeCard';
 import CursorSizeCard from './CursorSizeCard';
 import TicketLookCard from './TicketLookCard';
 import { useAutoTour } from '../common/tour/GuidedTour';
-import { buildSetupSteps, setupPercent as calcSetupPercent, posnetsSaved, useSetupStore } from '../../utils/setupProgress';
+import { markPaymentsReviewed } from '../../utils/gettingStarted';
 import api from '../../services/api';
 import { workRoleLabel } from '../../services/workRole';
 import toast from 'react-hot-toast';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Store, Laptop, RotateCcw, AlertTriangle, ShieldAlert, CheckCircle2, Trash2, Database, Lock,
+  Store, Laptop, RotateCcw, AlertTriangle, ShieldAlert, Trash2, Database, Lock,
   Users, UserPlus, Plus, X, KeyRound, Pencil, Download, Clock, Check, Upload, Percent, Smartphone,
-  Circle, ChevronRight, Sparkles, LayoutGrid, SlidersHorizontal, Wallet, CreditCard, Loader2,
+  ChevronRight, Sparkles, LayoutGrid, SlidersHorizontal, Wallet, CreditCard, Loader2,
 } from 'lucide-react';
 import SubscriptionPanel from '../subscription/SubscriptionPanel';
 import CloudSyncPanel from '../subscription/CloudSyncPanel';
@@ -23,6 +25,8 @@ import { useAuthStore } from '../../stores/authStore';
 import { getOpeningFloat, saveOpeningFloat } from '../../utils/openingFloat';
 import { setStoreSetting } from '../../services/storeSettings';
 import StoreLogoField from '../common/StoreLogoField';
+import EntryLook from '../common/EntryLook';
+import { storeBrand } from '../../utils/storeBrand';
 import ScaleSettingsCard from './ScaleSettingsCard';
 import StaffDevicesCard from './StaffDevicesCard';
 import UserFormModal, { type UserFormValues } from './UserFormModal';
@@ -78,7 +82,6 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   const [isCreatingBackup, setIsCreatingBackup] = useState(false);
   const [autoBackupEnabled, setAutoBackupEnabled] = useState(false);
   const [backupTime, setBackupTime] = useState('22:00');
-  const [savedAutoBackup, setSavedAutoBackup] = useState(false);
 
   // Restauración
   const [isRestoring, setIsRestoring] = useState(false);
@@ -90,6 +93,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
 
   // Datos del comercio: salen en tickets, cierres, notas de venta y remitos, en todos los equipos
   const [storeName, setStoreName] = useState(() => localStorage.getItem('gd_store_name') || '');
+  /** El logo recién subido, para la vista previa del ingreso */
+  const [entryLogo, setEntryLogo] = useState(() => storeBrand().logo);
   const [storeAddress, setStoreAddress] = useState(() => localStorage.getItem('gd_store_address') || '');
   const [storePhone, setStorePhone] = useState(() => localStorage.getItem('gd_store_phone') || '');
   const [storeCuit, setStoreCuit] = useState(() => localStorage.getItem('gd_store_cuit') || '');
@@ -145,6 +150,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     const fromHash = window.location.hash.match(/[?&]tab=([a-z]+)/)?.[1];
     return normalizeSettingsTab(initialTab) || normalizeSettingsTab(fromHash) || 'comercio';
   });
+  // Ya estando en Configuración, un link a otra sección (Primeros pasos, buscador) también la abre
+  const location = useLocation();
+  useEffect(() => {
+    if (initialTab) return;
+    const wanted = normalizeSettingsTab(new URLSearchParams(location.search).get('tab') || undefined);
+    if (wanted) setActiveTab(wanted);
+  }, [location.key, location.search, initialTab]);
 
   // Posnets (de esta PC)
   const [posnets, setPosnets] = useState<{ id: string; name: string }[]>(() => {
@@ -353,7 +365,6 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
       const settingsRes = await api.get('/system/backup/settings');
       if (settingsRes.data) {
         setAutoBackupEnabled(settingsRes.data.autoBackupEnabled);
-        setSavedAutoBackup(!!settingsRes.data.autoBackupEnabled);
         setBackupTime(settingsRes.data.backupTime || '22:00');
       }
     } catch (err) {
@@ -366,7 +377,6 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     setBackupTime(time);
     try {
       await api.post('/system/backup/settings', { autoBackupEnabled: enabled, backupTime: time });
-      setSavedAutoBackup(enabled);
       toastSaved();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'No se pudo guardar la copia automática');
@@ -533,19 +543,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     }
   };
 
-  // Pasos de "Terminá de configurarlo": se recalculan en cada render
-  const setupSteps = buildSetupSteps({
-    posnetsSaved: posnetsSaved(),
-    userCount: users.length,
-    autoBackupEnabled: savedAutoBackup,
-    isAdmin,
-  });
-  const setupDone = setupSteps.filter((st) => st.done).length;
-  const setupPercent = calcSetupPercent(setupSteps);
-  // La píldora de la barra superior se mantiene al día (solo se ve con rol ADMIN)
-  useEffect(() => {
-    if (user?.role === 'ADMIN') useSetupStore.getState().setPercent(setupPercent);
-  }, [setupPercent, user?.role]);
+  // Va antes del "Cargando…": un hook después de un return rompe la pantalla
+  useEffect(() => { if (activeTab === 'pagos') markPaymentsReviewed(); }, [activeTab]);
 
   if (isLoading) return <div className="h-full card flex items-center justify-center text-slate-600">Cargando configuración...</div>;
 
@@ -602,32 +601,6 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
             <div className="mt-3 pt-3 border-t border-slate-200 flex flex-col gap-0.5">{dangerItems.map(navButton)}</div>
           )}
         </nav>
-
-        {setupDone < setupSteps.length && (
-          <div className="hidden lg:block mt-auto bg-white rounded-xl border border-slate-200 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-cuerpo font-semibold text-slate-800">Terminá de configurarlo</p>
-              <span className="text-chico font-semibold text-slate-500 tabular-nums">{setupPercent}%</span>
-            </div>
-            <div className="h-1.5 rounded-full bg-slate-100 mt-2 overflow-hidden">
-              <div className="h-full rounded-full bg-rose-600 transition-all duration-500" style={{ width: `${setupPercent}%` }} />
-            </div>
-            <ul className="mt-2.5 space-y-0.5">
-              {setupSteps.map((step) => (
-                <li key={step.label}>
-                  <button
-                    onClick={() => setActiveTab(normalizeSettingsTab(step.tab) || 'comercio')}
-                    className="w-full flex items-center gap-2 px-1.5 py-1 -mx-1.5 rounded-md text-left hover:bg-slate-50 cursor-pointer"
-                  >
-                    {step.done ? <CheckCircle2 className="w-3.5 h-3.5 text-rose-600 shrink-0" /> : <Circle className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                    <span className={`flex-1 text-chico ${step.done ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{step.label}</span>
-                    {!step.done && <ChevronRight className="w-3.5 h-3.5 text-slate-300" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </aside>
 
       {/* ── Contenido de la sección ── */}
@@ -673,7 +646,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   </div>
                   <div className="mt-4 pt-4 border-t border-slate-100">
                     {/* El logo se guarda al elegirlo (no necesita Guardar) */}
-                    <StoreLogoField />
+                    <StoreLogoField onChange={setEntryLogo} />
                   </div>
                   <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                     <p className="text-chico text-slate-500">Solo el nombre es obligatorio.</p>
@@ -681,6 +654,11 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       <Check className="w-4 h-4" /> Guardar datos
                     </Button>
                   </div>
+                </SettingsCard>
+              )}
+              {tab === 'comercio' && (
+                <SettingsCard icon={Laptop} title="Pantalla de ingreso" description="Cómo se ve Ventra al abrir, antes de entrar.">
+                  <EntryLook name={storeName} logo={entryLogo} />
                 </SettingsCard>
               )}
 
@@ -1144,7 +1122,7 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                   />
                 </SettingsCard>
               )}
-              {tab === 'equipo' && <><FontSizeCard /><CursorSizeCard /></>}
+              {tab === 'equipo' && <><StartupCard /><FontSizeCard /><CursorSizeCard /></>}
 
               {/* ══ Plan y nube ══ */}
               {tab === 'suscripcion' && isAdmin && (

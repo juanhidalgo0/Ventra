@@ -20,11 +20,12 @@ import Kbd from './Kbd';
 export type ModalSize = 'chico' | 'mediano' | 'grande' | 'enorme';
 
 const WIDTHS: Record<ModalSize, string> = {
-  chico: 'max-w-[420px]',
-  mediano: 'max-w-[560px]',
-  grande: 'max-w-[820px]',
+  // En pantallas grandes (Full HD) un poco más anchas: con el ancho de una notebook se veían chicas
+  chico: 'max-w-[420px] 2xl:max-w-[460px]',
+  mediano: 'max-w-[560px] 2xl:max-w-[640px]',
+  grande: 'max-w-[820px] 2xl:max-w-[980px]',
   // Catálogos y grillas de fotos
-  enorme: 'max-w-[1080px]',
+  enorme: 'max-w-[1080px] 2xl:max-w-[1280px]',
 };
 
 // Solo la ventana de más arriba atiende Esc y Enter (una ventana puede abrir otra).

@@ -81,7 +81,7 @@ export default function YearReviewInvite() {
           <h2 id="year-invite-title" className="mt-1 text-[30px] leading-[1.05] font-black">Tu <span className="text-yellow-300">{year}</span> en Ventra</h2>
           <p className="mt-3 text-[14px] text-white/85 leading-snug">Tu mejor día, el producto estrella, la hora pico y mucho más, contado en historias.</p>
           <div className="mt-6 flex gap-2">
-            <button onClick={go} className="flex-1 h-11 rounded-full bg-yellow-300 hover:bg-yellow-200 text-emerald-950 text-[14.5px] font-extrabold">Ver mi año</button>
+            <button onClick={go} className="flex-1 h-11 rounded-full bg-yellow-300 hover:bg-yellow-200 text-[#022c22] text-[14.5px] font-extrabold">Ver mi año</button>
             <button onClick={later} className="h-11 px-4 rounded-full bg-white/10 hover:bg-white/15 text-[13.5px] font-semibold">Más tarde</button>
           </div>
         </div>

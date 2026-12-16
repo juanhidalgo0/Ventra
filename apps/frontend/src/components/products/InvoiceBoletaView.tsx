@@ -10,13 +10,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Gift, AlertTriangle, ImageIcon, Trash2, PenLine, Eye } from 'lucide-react';
 import { rowId } from './PurchaseItemsTable';
+import { MissingField, missingOf } from './MissingGoods';
 import { restockCost } from './ScanNotesPanel';
 import api from '../../services/api';
 
 export type BoletaRow = {
   productId: string; lineId?: string; name: string; quantity: number; cost: number; total: number;
   salePrice?: number; isNew?: boolean; doubtful?: boolean; reasons?: string[]; info?: string[];
-  freeUnits?: number; gift?: boolean; stockOnly?: boolean; handQuantity?: number | null;
+  freeUnits?: number; gift?: boolean; stockOnly?: boolean; handQuantity?: number | null; missing?: number; buyFormat?: string;
   candidates?: { id: string; name: string }[]; scanned?: any; base?: { costPrice: number; salePrice: number };
 };
 
@@ -128,7 +129,7 @@ export function PhotoCrop({ src, box, turn }: { src: string; box: number[] | nul
   return <canvas ref={ref} className="max-w-full rounded-lg border border-slate-200 bg-white" />;
 }
 
-export default function InvoiceBoletaView({ items, photos, photoImages, turns, ivaMul, check, totalWithIva, onUpdate, onRemove, onAssociate, onHand, onStockOnly, onOpenPhotos }: {
+export default function InvoiceBoletaView({ items, photos, photoImages, turns, ivaMul, check, totalWithIva, onUpdate, onRemove, onAssociate, onHand, onClaimHand, canMissing, onStockOnly, onOpenPhotos }: {
   items: BoletaRow[];
   /** Fotos de la boleta (URLs), en el orden de photoImages */
   photos: string[];
@@ -142,6 +143,9 @@ export default function InvoiceBoletaView({ items, photos, photoImages, turns, i
   onRemove: (id: string) => void;
   onAssociate: (row: BoletaRow, productId: string) => void;
   onHand: (row: BoletaRow) => void;
+  /** Lo anotado a mano no llegó pero lo cobraron: reclamarlo */
+  onClaimHand?: (row: BoletaRow) => void;
+  canMissing?: boolean;
   onStockOnly: (row: BoletaRow, on: boolean) => void;
   onOpenPhotos: () => void;
 }) {
@@ -243,6 +247,7 @@ export default function InvoiceBoletaView({ items, photos, photoImages, turns, i
                     {r.scanned?.name || r.name}
                     {Number(r.freeUnits) > 0 && <span className="ml-1 text-teal-700">+{qtyTxt(Number(r.freeUnits))}</span>}
                     {r.handQuantity !== null && r.handQuantity !== undefined && <span className="ml-1 text-red-600">a mano</span>}
+                    {canMissing && missingOf(r) > 0 && <span className="ml-1 font-semibold text-red-700">faltan {qtyTxt(missingOf(r))}</span>}
                   </span>
                   <span className="tabular-nums text-slate-700">{money(Number(r.total) * ivaMul(r))}</span>
                 </button>
@@ -330,7 +335,13 @@ export default function InvoiceBoletaView({ items, photos, photoImages, turns, i
               </label>
             )}
 
+            {canMissing && (cur.handQuantity === null || cur.handQuantity === undefined) && (
+              <div><MissingField key={rowId(cur)} quantity={cur.quantity} missing={cur.missing} pack={cur.buyFormat === 'PACK'} onChange={(n) => onUpdate(rowId(cur), 'missing', n)} /></div>
+            )}
             <div className="flex flex-wrap gap-2 pt-1">
+              {onClaimHand && cur.handQuantity !== null && cur.handQuantity !== undefined && cur.handQuantity < Number(cur.quantity) && (
+                <button type="button" onClick={() => onClaimHand(cur)} className="h-9 px-3 rounded-lg border border-red-200 bg-red-50 text-[13px] font-semibold text-red-800 hover:bg-red-100 cursor-pointer">Me lo cobraron igual: reclamar</button>
+              )}
               {cur.handQuantity !== null && cur.handQuantity !== undefined && (
                 <button type="button" onClick={() => onHand(cur)} className="h-9 px-3 rounded-lg border border-amber-300 bg-amber-50 text-[13px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer inline-flex items-center gap-1.5">
                   <PenLine className="w-4 h-4" /> {cur.handQuantity === 0 ? 'Sacarlo: no vino' : `Usar ${qtyTxt(cur.handQuantity)} (anotado a mano)`}

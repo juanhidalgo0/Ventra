@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Check, ChevronRight, Rocket, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
-import { useGettingStarted, useStartHidden, type StartStep } from '../../utils/gettingStarted';
+import { clearStartOpen, startOpenPending, useGettingStarted, useStartHidden, type StartStep } from '../../utils/gettingStarted';
 
 const isAdmin = (role?: string) => role === 'ADMIN' || sessionStorage.getItem('admin_unlocked') === 'true';
 
@@ -20,7 +20,7 @@ function StepList({ steps, onGo }: { steps: StartStep[]; onGo: (s: StartStep) =>
             </span>
             <span className="flex-1 min-w-0">
               <span className={`block text-[13.5px] font-semibold ${s.done ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{s.title}</span>
-              {!s.done && <span className="block text-[12px] text-slate-500 truncate">{s.hint}</span>}
+              {!s.done && <span className="block text-[12px] text-slate-500 leading-snug">{s.hint}</span>}
             </span>
             {!s.done && <ChevronRight className={`w-4 h-4 shrink-0 ${s.id === nextId ? 'text-rose-600' : 'text-slate-300'}`} />}
           </button>
@@ -41,10 +41,10 @@ function Progress({ done, total }: { done: number; total: number }) {
 /** Tarjeta de "Primeros pasos" para el inicio (celular) y la agenda. Se va sola al completarla. */
 export function GettingStartedCard({ mobile }: { mobile: boolean }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const role = useAuthStore((s) => s.user?.role);
   const { hidden, hide } = useStartHidden();
-  const { steps, done, total, complete } = useGettingStarted(isAdmin(role) && !hidden, mobile, pathname);
+  const { steps, done, total, complete } = useGettingStarted(isAdmin(role) && !hidden, mobile, pathname + search);
   if (!steps || complete || hidden || !total) return null;
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
@@ -65,12 +65,15 @@ export function GettingStartedCard({ mobile }: { mobile: boolean }) {
 /** Píldora de la barra superior (PC) con el panel de pasos. */
 export function GettingStartedPill() {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const role = useAuthStore((s) => s.user?.role);
   const { hidden, hide } = useStartHidden();
   const [open, setOpen] = useState(false);
+  // Recién terminó la bienvenida, o la pidió desde Ayuda: aparece abierta
+  useEffect(() => { if (!hidden && startOpenPending()) setOpen(true); }, [hidden]);
+  useEffect(() => { if (open) return clearStartOpen; }, [open]);
   const ref = useRef<HTMLDivElement>(null);
-  const { steps, done, total, percent, complete } = useGettingStarted(isAdmin(role) && !hidden, false, pathname);
+  const { steps, done, total, percent, complete } = useGettingStarted(isAdmin(role) && !hidden, false, pathname + search);
 
   useEffect(() => {
     if (!open) return;
@@ -85,8 +88,8 @@ export function GettingStartedPill() {
       <button onClick={() => setOpen((v) => !v)} title="Primeros pasos: lo que te falta para arrancar"
         className="flex items-center gap-2 xl:gap-2.5 h-8 pl-3 pr-3 rounded-full whitespace-nowrap shrink-0 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-800 transition-colors">
         <Rocket className="w-3.5 h-3.5 text-orange-600" />
-        <span className="text-[12px] font-semibold whitespace-nowrap"><span className="hidden xl:inline">Primeros pasos </span>{done}/{total}</span>
-        <span className="hidden xl:block w-14 h-1.5 rounded-full bg-orange-200/70 overflow-hidden">
+        <span className="text-[12px] font-semibold whitespace-nowrap"><span className="hidden xl:inline bajo:!hidden">Primeros pasos </span>{done}/{total}</span>
+        <span className="hidden xl:block bajo:!hidden w-14 h-1.5 rounded-full bg-orange-200/70 overflow-hidden">
           <span className="block h-full rounded-full bg-orange-600 transition-all" style={{ width: `${percent}%` }} />
         </span>
       </button>
@@ -98,7 +101,7 @@ export function GettingStartedPill() {
           </div>
           <Progress done={done} total={total} />
           <div className="mt-3 max-h-[60vh] overflow-y-auto"><StepList steps={steps} onGo={(s) => { setOpen(false); navigate(s.to); }} /></div>
-          <button onClick={() => { hide(); setOpen(false); }} className="mt-3 w-full text-center text-[12.5px] font-medium text-slate-400 hover:text-slate-600">No mostrar más</button>
+          <button onClick={() => { hide(); setOpen(false); }} className="mt-3 w-full text-center text-[12.5px] font-medium text-slate-400 hover:text-slate-600">Ocultar (vuelve desde Ayuda)</button>
         </div>
       )}
     </div>

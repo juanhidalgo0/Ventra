@@ -52,7 +52,7 @@ async function runChecks(isAdmin: boolean): Promise<Check[]> {
 
   if (sync) {
     if (!sync.enabled) {
-      checks.push({ key: 'cloud', label: 'Copia en la nube', icon: Cloud, level: 'off', detail: 'Esta caja no está vinculada a una cuenta', fix: 'Vinculala desde Configuración → Suscripción para tener todo guardado en la nube y verlo desde el celular.' });
+      checks.push({ key: 'cloud', label: 'Copia en la nube', icon: Cloud, level: 'off', detail: 'Esta caja no está vinculada a una cuenta', fix: 'Vinculala desde Configuración → Plan y nube para tener todo guardado en la nube y verlo desde el celular.' });
     } else if (sync.lastError && online) {
       checks.push({ key: 'cloud', label: 'Copia en la nube', icon: Cloud, level: 'warn', detail: `No se pudo sincronizar${sync.pending ? ` (${sync.pending} cambios esperando)` : ''}`, fix: 'Se vuelve a intentar sola cada minuto. Nada se pierde: los cambios quedan guardados en esta PC.' });
     } else {

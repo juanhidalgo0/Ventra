@@ -8,6 +8,7 @@ import { usePOSStore } from './stores/posStore';
 import LoginPage from './components/auth/LoginPage';
 import ConnectionScreen from './components/auth/ConnectionScreen';
 import MainLayout from './components/layout/MainLayout';
+import ScreenGuard from './components/common/ScreenGuard';
 import { useBusinessStore } from './stores/businessStore';
 import POSScreen from './components/pos/POSScreen';
 import { motion, MotionConfig, AnimatePresence } from 'framer-motion';
@@ -33,7 +34,7 @@ import GlobalLoadingBar from './components/common/GlobalLoadingBar';
 import SyncDownloadBanner from './components/common/SyncDownloadBanner';
 import { startOnlineOrdersSync, stopOnlineOrdersSync } from './services/onlineStoreOrders';
 import { APP_VERSION } from './appVersion';
-import { saveWarmData, loadWarmData, isUnreachable, isLocalServer, markOfflineStart, offlineStartedWith, markUpdating, markUpToDate, startsInstantly, dataState } from './services/offlineStart';
+import { saveWarmData, loadWarmData, isUnreachable, isLocalServer, markOfflineStart, markUpdating, markUpToDate, startsInstantly, dataState } from './services/offlineStart';
 
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { MangoLogo } from './components/common/MangoLogo';
@@ -44,7 +45,8 @@ import { startStoreSettingsSync } from './services/storeSettings';
 import ComingSoonScreen from './components/common/ComingSoon';
 import { COMING_SOON } from './utils/comingSoon';
 import { Calculator } from 'lucide-react';
-import { VentriImprimiendo, useVentri } from './components/common/Ventri';
+import toast from 'react-hot-toast';
+import OpeningScreen from './components/common/OpeningScreen';
 import { noteFullCatalog } from './utils/catalogSeq';
 
 // Code-split / Lazy-loaded screens
@@ -130,9 +132,9 @@ function rememberWarmData() {
  * está haciendo. Los pedidos y ventas guardados en el equipo se mandan con sus propias colas.
  */
 /** Baja catálogo, clientes y promos y los pone en la caja sin cortar lo que se está haciendo */
-async function refreshCatalog() {
+async function refreshCatalog(firstTimeout?: number) {
   const [categoriesRes, catalogRes, clientsRes, promotionsRes] = await Promise.all([
-    api.get('/categories', { silent: true } as any),
+    api.get('/categories', { silent: true, ...(firstTimeout ? { timeout: firstTimeout } : {}) } as any),
     api.get('/products/pos-catalog', { silent: true } as any),
     api.get('/clients', { silent: true } as any),
     api.get('/promotions', { silent: true } as any).catch(() => ({ data: usePOSStore.getState().rawPromotions })),
@@ -187,6 +189,42 @@ async function refreshWithNotice(savedAt: string | null) {
   } finally {
     refreshing = false;
   }
+}
+
+/**
+ * Abrir rápido en la PC. Pide todo junto; si en 0,7 s no llegó y hay algo guardado en el equipo,
+ * se abre con eso y se actualiza de fondo. Si el servidor no contesta, el error sube para que el
+ * arranque de siempre reintente.
+ */
+async function openFast(): Promise<boolean> {
+  const st = usePOSStore.getState();
+  const savedSoon = loadWarmData();
+  let done = false;
+  const fresh = refreshCatalog(7000).then(() => { done = true; });
+  fresh.catch(() => {}); // el error se atiende abajo; que no quede suelto
+  await Promise.race([fresh, new Promise((r) => setTimeout(r, 700))]);
+  const saved = done ? null : await savedSoon;
+  if (done || !saved?.products?.length) {
+    await fresh;
+    markUpToDate();
+    st.setIsWarmed(true);
+    return true;
+  }
+  st.setCategories(saved.categories || []);
+  st.setProducts(saved.products);
+  st.setPromotions(saved.promotions || []);
+  st.setClients(saved.clients || []);
+  markUpdating(saved.savedAt);
+  st.setIsWarmed(true);
+  fresh.then(() => {
+    const changed = usePOSStore.getState().refreshCartPrices(saved.products);
+    markUpToDate();
+    if (changed) toast(changed === 1 ? 'Cambió el precio de un producto del ticket: ya está actualizado.' : `Cambiaron ${changed} precios del ticket: ya están actualizados.`, { icon: '🏷️', duration: 6000 });
+  }).catch((err) => {
+    if (isUnreachable(err)) { markOfflineStart(saved.savedAt); reconnectInBackground(); }
+    else refreshWithNotice(saved.savedAt);
+  });
+  return true;
 }
 
 // Volver a la app después de un rato (el celular la tuvo en segundo plano): se actualiza sola
@@ -277,8 +315,6 @@ export default function App() {
   if (backendPort) {
     sessionStorage.setItem('active_backend_port', backendPort);
   }
-  // Ventri en la espera de "Preparando la caja" (si está prendida para quien entra, ver components/common/Ventri)
-  const ventri = useVentri();
 
   useEffect(() => {
     if ((window as any).__TAURI__) {
@@ -354,11 +390,19 @@ export default function App() {
     // El profesional de la agenda con la app instalada en su celular queda adentro
     const proApp = isStandalone() && !!useAuthStore.getState().user?.agendaStaffId;
     if (!syncToken && !proApp) {
-      localStorage.removeItem('server_ip');
-      localStorage.removeItem('connection_mode');
+      // En la PC se recuerda si es la caja principal o una adicional: antes lo preguntaba en cada
+      // arranque. Se cambia desde el ingreso, con "Cambiar cómo se usa esta PC".
+      const host = window.location.hostname;
+      const isPc = !host || host === 'localhost' || host === '127.0.0.1' || host.includes('tauri') || host.endsWith('.localhost');
+      if (!isPc || !localStorage.getItem('connection_mode')) {
+        localStorage.removeItem('server_ip');
+        localStorage.removeItem('connection_mode');
+      }
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
+      // La clave se sigue pidiendo en cada arranque: el store ya había leído la sesión anterior
+      useAuthStore.setState({ user: null, isAuthenticated: false });
     }
   }
 
@@ -381,7 +425,7 @@ export default function App() {
   // Cache Warming State
   const { products, isWarmed, setProducts, setCategories, setClients, setIsWarmed, setPromotions } = usePOSStore();
   const [warmingProgress, setWarmingProgress] = useState(0);
-  const [warmingStatus, setWarmingStatus] = useState('Iniciando base de datos...');
+  const [warmingStatus, setWarmingStatus] = useState('Preparando la caja…');
   const [warmingError, setWarmingError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -559,12 +603,12 @@ export default function App() {
             }
           }
         }
-        setWarmingProgress(10);
-        setWarmingStatus('Iniciando conexión con el servidor...');
-        await new Promise(r => setTimeout(r, 200));
+        // En la PC lo nuevo casi siempre llega enseguida. Si tarda, se abre con lo guardado y se
+        // pone al día de fondo (con los precios del ticket incluidos, ver openFast).
+        if (retryCount === 0 && await openFast()) return;
 
         setWarmingProgress(35);
-        setWarmingStatus('Cargando categorías de productos...');
+        setWarmingStatus('Preparando la caja…');
         // Es la primera consulta y es chica: si no contesta en unos segundos (señal débil o nula)
         // se la da por caída, en vez de quedar esperando para siempre
         // (silent: sin los reintentos propios de api.ts; los reintentos los maneja este arranque)
@@ -572,7 +616,7 @@ export default function App() {
         setCategories(categoriesRes.data);
 
         setWarmingProgress(60);
-        setWarmingStatus('Cargando catálogo de productos en memoria...');
+        setWarmingStatus('Cargando tus productos…');
         let rawProducts = [];
         try {
           const catalogRes = await api.get('/products/pos-catalog');
@@ -600,7 +644,6 @@ export default function App() {
         setProducts(processedProducts);
 
         setWarmingProgress(80);
-        setWarmingStatus('Cargando promociones y combos activos...');
         try {
           const promotionsRes = await api.get('/promotions');
           setPromotions(promotionsRes.data || []);
@@ -610,7 +653,6 @@ export default function App() {
         }
 
         setWarmingProgress(95);
-        setWarmingStatus('Sincronizando cuentas de clientes...');
         try {
           const clientsRes = await api.get('/clients');
           setClients(clientsRes.data || []);
@@ -619,18 +661,16 @@ export default function App() {
           setClients([]);
         }
 
-                setWarmingProgress(100);
-        setWarmingStatus('¡Sistema listo!');
+        setWarmingProgress(100);
         setWarmingError(null);
         rememberWarmData();
-        if (offlineStartedWith()) markOfflineStart(null);
-        await new Promise(r => setTimeout(r, 150));
+        markUpToDate();
         setIsWarmed(true);
       } catch (err: any) {
         retryCount++;
         // Sin señal: arrancar con lo último que bajó este equipo y seguir probando de fondo.
         // Con el servidor en esta misma PC se lo espera unos segundos más (está arrancando).
-        if (isUnreachable(err) && retryCount >= (isLocalServer() && navigator.onLine ? 7 : 1)) {
+        if (isUnreachable(err) && retryCount >= (isLocalServer() && navigator.onLine ? 20 : 1)) {
           const saved = await loadWarmData();
           if (saved) {
             setCategories(saved.categories || []);
@@ -643,12 +683,13 @@ export default function App() {
             return;
           }
         }
-        // During the first 7 attempts (~14-16s) while the backend finishes booting up,
+        // During the first 20 attempts (~14-16s) while the backend finishes booting up,
         // do not display an alarming red error box. Keep a clean, polite status.
-        if (retryCount <= 7) {
-          setWarmingStatus('Iniciando servicios del servidor...');
-          setWarmingProgress(15 + Math.min(retryCount * 5, 20));
-          setTimeout(warmCache, 2000);
+        if (retryCount <= 20) {
+          setWarmingStatus('Preparando la caja…');
+          setWarmingProgress(15 + Math.min(retryCount * 2, 20));
+          // Seguido: así se entra apenas el servidor está listo
+          setTimeout(warmCache, 700);
         } else {
           console.error('Failed to warm cache after retries:', err);
           const detailedError = err.response?.data?.message || err.message || 'Error desconocido';
@@ -701,46 +742,10 @@ export default function App() {
   }, []);
 
   if (isAuthenticated && !isWarmed) {
-    // Solo CSS: la barra avanza con transform y el brillo recorre la pista, así
-    // se ve en movimiento en cualquier PC (framer-motion está apagado en escritorio).
     return (
       <>
-      <SyncDownloadBanner />
-      {/* Misma estructura que el ingreso: logo centrado arriba y una tarjeta */}
-      <div className="fixed inset-0 bg-slate-50 text-slate-900 flex flex-col items-center justify-center p-4 z-50">
-        <div className="w-full max-w-[420px]">
-          <div className="text-center mb-8 flex flex-col items-center">
-            <MangoLogo className="w-12 h-12 rounded-xl" />
-            <h1 className="mt-4 text-[24px] font-semibold tracking-[-0.02em] leading-none">Ventra</h1>
-            <p className="mt-2 text-[13px] text-slate-500">Terminal de ventas</p>
-          </div>
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="text-[20px] leading-tight font-semibold tracking-[-0.02em]">Preparando la caja</h2>
-                <p key={warmingStatus} className="mt-1.5 text-[14px] text-slate-600 anim-rise">{warmingStatus}</p>
-              </div>
-              {ventri && <div className="-mt-2 shrink-0"><VentriImprimiendo size={64} /></div>}
-            </div>
-
-            <div className="mt-6 relative h-[3px] w-full bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full w-full rounded-full bg-rose-600 origin-left transition-transform duration-500 ease-out"
-                style={{ transform: `scaleX(${Math.max(0.04, warmingProgress / 100)})` }}
-              />
-              {warmingProgress < 100 && (
-                <div className="absolute inset-y-0 left-0 w-1/4 bg-white/50 anim-indeterminate" />
-              )}
-            </div>
-            <div className="mt-2.5 flex justify-between text-[12px] text-slate-500 tabular-nums">
-              <span>{Math.round(warmingProgress)}%</span>
-              {APP_VERSION && <span>Versión {APP_VERSION}</span>}
-            </div>
-
-            {warmingError && <p className="mt-5 text-[13px] text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{warmingError}</p>}
-          </div>
-        </div>
-      </div>
+        <SyncDownloadBanner />
+        <OpeningScreen status={warmingStatus} progress={warmingProgress || undefined} error={warmingError} />
       </>
     );
   }
@@ -756,6 +761,7 @@ export default function App() {
             <PrivateRoute>
               <ProAgendaOr>
               <MainLayout>
+                <ScreenGuard>
                 <Suspense fallback={
                   <div className="h-full w-full flex flex-col items-center justify-center p-8 text-slate-400">
                     <div className="w-8 h-8 border-3 border-rose-600 border-t-transparent rounded-full animate-spin mb-3" />
@@ -836,6 +842,7 @@ export default function App() {
                     </div>} />
                   </Routes>
                 </Suspense>
+                </ScreenGuard>
               </MainLayout>
               </ProAgendaOr>
             </PrivateRoute>

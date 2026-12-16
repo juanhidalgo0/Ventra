@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
+import toast from 'react-hot-toast';
 import api from '../services/api';
 import { usePlanStore, type PlanFeatures } from '../stores/planStore';
 import { useBusinessStore, ALL_INTENTS, INTENT_AREA, type BusinessIntent } from '../stores/businessStore';
 import { useOnlineOrders } from '../services/onlineStoreOrders';
 import { loadStoreConfig } from '../services/onlineStore';
 import { hasAnyBooking } from '../services/agenda';
-import { posnetsSaved } from './setupProgress';
+
+/** Entró a Medios de pago: si los que vienen le sirven, no hay nada que guardar y el paso igual queda hecho */
+export const markPaymentsReviewed = () => { try { localStorage.setItem('payments_reviewed', '1'); } catch { /* */ } };
+const paymentsReviewed = () => localStorage.getItem('posnet_configs') !== null || localStorage.getItem('payments_reviewed') === '1';
 
 /**
  * Pocos pasos a propósito (3 a 5 por lo que hace el comercio): una lista larga abruma y nadie
@@ -14,7 +18,7 @@ import { posnetsSaved } from './setupProgress';
  *
  * "Primeros pasos": lo que lleva a un comercio nuevo a usar Ventra de verdad, según lo que
  * hace (mostrador, online, turnos). Cada paso se detecta solo con datos reales (no se tilda a
- * mano), así el progreso no miente. Reemplaza al viejo "Configuración %" de la barra superior.
+ * mano), así el progreso no miente. Es la única lista: Configuración no tiene otra aparte.
  */
 export interface StartStep {
   id: string;
@@ -43,9 +47,9 @@ export function buildStartSteps(intents: BusinessIntent[], f: Facts, mobile: boo
   const steps: StartStep[] = [];
   if (intents.includes('mostrador')) {
     steps.push(
-      { id: 'products', title: 'Cargá tus productos', hint: 'A mano, con el lector o importando una planilla', done: f.products > 0, to: '/products' },
+      { id: 'products', title: 'Cargá tus productos', hint: 'Con el lector, a mano o desde un Excel', done: f.products > 0, to: '/products' },
       { id: 'sale', title: 'Hacé tu primera venta', hint: 'Abrí la caja y cobrá', done: f.hasSales, to: '/pos' },
-      { id: 'payments', title: 'Revisá tus medios de cobro', hint: 'Posnets, Mercado Pago, transferencias', done: posnetsSaved(), to: settings('pagos') },
+      { id: 'payments', title: 'Revisá tus medios de cobro', hint: 'Posnets, Mercado Pago, transferencias', done: paymentsReviewed(), to: settings('pagos') },
     );
     // El backup automático es de la PC (en la nube ya está resguardado)
     if (isDesktopApp) steps.push({ id: 'backup', title: 'Activá el backup automático', hint: 'Una copia diaria de tus datos', done: f.autoBackup, to: settings('backups') });
@@ -68,10 +72,30 @@ export function buildStartSteps(intents: BusinessIntent[], f: Facts, mobile: boo
 }
 
 /** Ocultar la lista es por equipo: el que la cierra en la PC la puede seguir viendo en el celular. */
-export const useStartHidden = create<{ hidden: boolean; hide: () => void }>((set) => ({
+export const useStartHidden = create<{ hidden: boolean; hide: () => void; show: () => void }>((set) => ({
   hidden: (() => { try { return localStorage.getItem('getting_started_hidden') === '1'; } catch { return false; } })(),
   hide: () => { try { localStorage.setItem('getting_started_hidden', '1'); } catch { /* */ } set({ hidden: true }); },
+  /** Desde Ayuda: vuelve la lista, ya abierta */
+  show: () => { openStartOnPanel(); try { localStorage.removeItem('getting_started_hidden'); } catch { /* */ } set({ hidden: false }); },
 }));
+
+/** La próxima vez que se vea el panel, la lista aparece abierta (recién terminó la bienvenida) */
+const OPEN_KEY = 'getting_started_open';
+export const openStartOnPanel = () => { try { sessionStorage.setItem(OPEN_KEY, '1'); } catch { /* */ } };
+export const startOpenPending = () => { try { return sessionStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } };
+export const clearStartOpen = () => { try { sessionStorage.removeItem(OPEN_KEY); } catch { /* */ } };
+
+/** Ya completó todos los pasos en este equipo */
+export const startFinished = () => { try { return localStorage.getItem('getting_started_done') === '1'; } catch { return false; } };
+/** Cierra la lista: avisa una sola vez, y solo a quien la vio a medias (no a un comercio que ya trabajaba) */
+function finishOnce(complete: boolean) {
+  try {
+    if (!complete) { localStorage.setItem('getting_started_seen', '1'); localStorage.removeItem('getting_started_done'); return; }
+    if (startFinished()) return;
+    localStorage.setItem('getting_started_done', '1');
+    if (localStorage.getItem('getting_started_seen') === '1') toast.success('¡Listo! Ya tenés todo para trabajar con Ventra', { duration: 6000 });
+  } catch { /* sin almacenamiento */ }
+}
 
 /** Pasos con su estado. Se recalcula al navegar (refreshKey), así refleja lo que se acaba de hacer. */
 export function useGettingStarted(enabled: boolean, mobile: boolean, refreshKey?: unknown) {
@@ -111,5 +135,6 @@ export function useGettingStarted(enabled: boolean, mobile: boolean, refreshKey?
 
   const done = steps ? steps.filter((s) => s.done).length : 0;
   const total = steps ? steps.length : 0;
+  useEffect(() => { if (total) finishOnce(done === total); }, [done, total]);
   return { steps, done, total, percent: total ? Math.round((done / total) * 100) : 100, complete: !!steps && done === total };
 }

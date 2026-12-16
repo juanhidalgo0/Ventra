@@ -92,7 +92,7 @@ export default function InviteStore() {
           {data && !data.linked && (
             <div className="py-2 text-[14px] text-slate-600 dark:text-slate-300 leading-relaxed">
               <p className="font-semibold text-slate-900 dark:text-slate-100">Esta caja todavía no está vinculada a tu cuenta de ventra.store.</p>
-              <p className="mt-1.5">Vinculala desde Configuración → Suscripción y vas a tener tu link para invitar.</p>
+              <p className="mt-1.5">Vinculala desde Configuración → Plan y nube y vas a tener tu link para invitar.</p>
             </div>
           )}
           {data?.linked && data.link && (

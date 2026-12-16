@@ -189,6 +189,17 @@ export class AuthService {
     return { initialized: userCount > 0 };
   }
 
+  /** Usuarios activos para las tarjetas del ingreso: los que entraron hace menos, primero */
+  async getLoginUsers() {
+    const users = await this.prisma.user.findMany({
+      where: { isActive: true },
+      select: { username: true, fullName: true, role: true, lastLogin: true },
+    });
+    return users
+      .sort((a, b) => (b.lastLogin?.getTime() || 0) - (a.lastLogin?.getTime() || 0) || a.username.localeCompare(b.username))
+      .map(({ username, fullName, role }) => ({ username, fullName, role }));
+  }
+
   async registerFirstAdmin(username: string, password: string, fullName: string) {
     const userCount = await this.prisma.user.count();
     if (userCount > 0) {

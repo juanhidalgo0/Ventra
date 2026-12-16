@@ -9,6 +9,8 @@ import { forgetStoreSettings } from '../../services/storeSettings';
 import AuthLayout, { authCard, authInput, authLabel, authLead, authPrimaryButton, authTitle } from './AuthLayout';
 import AdminRecovery from './AdminRecovery';
 import FirstLink from './FirstLink';
+import OpeningScreen from '../common/OpeningScreen';
+import { UserCards, NumberPad, type LoginUser } from './UserCards';
 import { usePlanStore, PLANS, SOLD_PLANS, type PlanId } from '../../stores/planStore';
 import { startDemo, applyDemoLink } from '../../demo/session';
 import { pendingDemoLink } from '../../demo/link';
@@ -31,7 +33,17 @@ export default function LoginPage() {
   const [showBackToSetup, setShowBackToSetup] = useState(false);
   const [recovering, setRecovering] = useState(false);
 
-  const [loadingMessage, setLoadingMessage] = useState('Abriendo la base de datos…');
+  const [loadingMessage, setLoadingMessage] = useState('Abriendo la caja…');
+
+  // Caja adicional que no encuentra a la principal
+  const [serverLost, setServerLost] = useState(false);
+  // Tarjetas con los usuarios del comercio (solo dentro del local: por internet el servidor no las da)
+  const [users, setUsers] = useState<LoginUser[]>([]);
+  const [usersTick, setUsersTick] = useState(0);
+  const [picked, setPicked] = useState<LoginUser | null>(null);
+  const [manual, setManual] = useState(false);
+  // Clave mal: se dice ahí mismo, con un temblor corto (el número lo repite si vuelve a fallar)
+  const [wrong, setWrong] = useState<{ text: string; n: number } | null>(null);
 
   const { login, supportLogin, groupLogin, isLoading } = useAuthStore();
   const navigate = useNavigate();
@@ -114,76 +126,62 @@ export default function LoginPage() {
       return;
     }
 
-    let retries = 0;
-    const maxRetries = 150; // Extended retries for slow systems/first extract
-
-    const detectPortAndCheckInit = async () => {
-      const savedPort = sessionStorage.getItem('active_backend_port');
-      const basePorts = [3001, 3002, 3003, 3004, 3005];
-      const portsToTry = savedPort ? Array.from(new Set([parseInt(savedPort), ...basePorts])) : basePorts;
-
-      const host = '127.0.0.1';
-
-      for (const p of portsToTry) {
-        try {
-          const controller = new AbortController();
-          const id = setTimeout(() => controller.abort(), 200); // Fast 200ms ping
-          const response = await fetch(`http://${host}:${p}/api/auth/init-status`, { signal: controller.signal });
-          clearTimeout(id);
-          
-          if (response.ok) {
-            const data = await response.json();
-            console.log(`[Frontend] Successfully connected to backend on port: ${p}`);
-            sessionStorage.setItem('active_backend_port', p.toString());
-            setIsInitialized(data.initialized);
-            setCheckLoading(false);
- 
-            // Fetch local IP (show toast with connection address if server mode)
-            try {
-              const infoRes = await fetch(`http://${host}:${p}/api/system/info`);
-              if (infoRes.ok) {
-                const infoData = await infoRes.json();
-                console.log(`[Frontend] Server local IP detected: ${infoData.localIp}`);
-                const isServerMode = localStorage.getItem('connection_mode') !== 'CLIENT';
-                if (isServerMode && infoData.localIp && infoData.localIp !== 'localhost') {
-                  toast.success(
-                    `Caja lista. Para sumar otra PC, usá la dirección ${infoData.localIp}`, 
-                    { duration: 8000, id: 'server-started-toast' }
-                  );
-                }
-              }
-            } catch (err) {
-              console.error('Error fetching system info:', err);
-            }
-            return; // Success! Stop retrying
-          }
-        } catch (e) {
-          // Port not active, check next one
-        }
-      }
-
-      // If no port responded, schedule next retry in 1s
-      retries++;
-      console.warn(`[Frontend] Backend not ready on ports 3001-3005, retry #${retries}...`);
-
-      if (retries >= 35) {
-        setLoadingMessage('Sigue cargando. Si pasa más de un minuto, cerrá Ventra y volvé a abrirlo.');
-      } else if (retries >= 20) {
-        setLoadingMessage('Ya casi está: cargando tus productos y ventas…');
-      } else if (retries >= 5) {
-        setLoadingMessage('La primera vez tarda un poco más: estamos preparando todo.');
-      } else {
-        setLoadingMessage('Abriendo la base de datos…');
-      }
-
-      if (retries < maxRetries) {
-        setTimeout(detectPortAndCheckInit, 1000);
-      } else {
-        setCheckLoading(false); // Fallback to show login if server fails permanently
-      }
+    let alive = true;
+    const started = Date.now();
+    const remote = localStorage.getItem('connection_mode') === 'CLIENT';
+    const ready = (data: any) => {
+      setIsInitialized(data.initialized);
+      setCheckLoading(false);
+      setServerLost(false);
     };
 
-    detectPortAndCheckInit();
+    /** Puerto del servidor de esta PC: se prueban todos juntos y gana el primero de la lista que contesta */
+    const findLocal = async () => {
+      const savedPort = Number(sessionStorage.getItem('active_backend_port')) || 0;
+      const ports = Array.from(new Set([savedPort, 3001, 3002, 3003, 3004, 3005].filter(Boolean)));
+      const answers = await Promise.all(ports.map(async (p) => {
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), 800);
+        try {
+          const r = await fetch(`http://127.0.0.1:${p}/api/auth/init-status`, { signal: controller.signal });
+          return r.ok ? { port: p, data: await r.json() } : null;
+        } catch { return null; } finally { clearTimeout(id); }
+      }));
+      return answers.find(Boolean) || null;
+    };
+
+    const check = async () => {
+      if (!alive) return;
+      try {
+        if (remote) {
+          // Caja adicional: la que tiene que contestar es la principal, no la de esta PC
+          const { data } = await api.get('/auth/init-status', { timeout: 3000, silent: true } as any);
+          if (alive) ready(data);
+          return;
+        }
+        const found = await findLocal();
+        if (!alive) return;
+        if (found) {
+          sessionStorage.setItem('active_backend_port', String(found.port));
+          ready(found.data);
+          return;
+        }
+      } catch { /* todavía no contesta */ }
+      if (!alive) return;
+      const secs = (Date.now() - started) / 1000;
+      if (remote && secs > 8) setServerLost(true);
+      setLoadingMessage(remote ? 'Buscando la caja principal…'
+        : secs >= 35 ? 'Sigue cargando. Si pasa más de un minuto, cerrá Ventra y volvé a abrirlo.'
+        : secs >= 20 ? 'Ya casi está: cargando tus productos y ventas…'
+        : secs >= 5 ? 'La primera vez tarda un poco más: estamos preparando todo.'
+        : 'Abriendo la caja…');
+      // Seguido al principio, para entrar apenas el servidor está listo
+      if (remote || secs < 150) setTimeout(check, secs < 20 ? 300 : 1000);
+      else setCheckLoading(false);
+    };
+
+    check();
+    return () => { alive = false; };
   }, []);
 
   // Demo: el visitante elige qué plan probar; queda en su navegador. Los datos van en su
@@ -215,8 +213,22 @@ export default function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemo, isInitialized]);
 
+  useEffect(() => {
+    if (checkLoading || !isInitialized || isDemo || webWho) return;
+    api.get('/auth/login-users', { silent: true } as any)
+      .then(({ data }) => { if (Array.isArray(data)) setUsers(data); })
+      .catch(() => { /* servidor de una versión anterior: queda el ingreso escribiendo el usuario */ });
+  }, [checkLoading, isInitialized, isDemo, webWho, usersTick]);
+
+  const pick = (u: LoginUser) => { setPicked(u); setUsername(u.username); setPassword(''); setWrong(null); };
+  const back = () => { setPicked(null); setManual(false); setUsername(users.length === 1 ? users[0].username : ''); setPassword(''); setWrong(null); };
+  // Un solo usuario: no hay nada que elegir
+  const entering = picked || (users.length === 1 && !manual ? users[0] : null);
+  useEffect(() => { if (users.length === 1) setUsername(users[0].username); }, [users]);
+
   // Después de traer los datos con Google: la PC ya tiene los usuarios del comercio
   const recheckInit = () => {
+    setUsersTick((n) => n + 1);
     api.get('/auth/init-status').then(({ data }) => setIsInitialized(data.initialized)).catch(() => {});
     setUsername('');
     setPassword('');
@@ -229,7 +241,11 @@ export default function LoginPage() {
       await login(username, password);
       navigate('/pos');
     } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message);
+      const text = err.response?.data?.message || err.message;
+      if (!entering) { toast.error(text); return; }
+      setWrong((w) => ({ text, n: (w?.n || 0) + 1 }));
+      setPassword('');
+      document.getElementById('login-password')?.focus();
     }
   };
 
@@ -248,10 +264,11 @@ export default function LoginPage() {
     }
   };
 
+  const goToSetup = () => { localStorage.removeItem('server_ip'); localStorage.removeItem('connection_mode'); navigate('/setup'); };
   const changeSetup = showBackToSetup ? (
     <button
       type="button"
-      onClick={() => { localStorage.removeItem('server_ip'); localStorage.removeItem('connection_mode'); navigate('/setup'); }}
+      onClick={goToSetup}
       className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
     >
       <ArrowLeft className="w-3.5 h-3.5" /> Cambiar cómo se usa esta PC
@@ -260,21 +277,18 @@ export default function LoginPage() {
 
   if (checkLoading) {
     return (
-      <AuthLayout>
-        <div className={authCard}>
-          <h2 className={authTitle}>Abriendo la caja</h2>
-          <p key={loadingMessage} className={`${authLead} anim-rise`}>{loadingMessage}</p>
-          <div className="mt-6 relative h-[3px] w-full bg-slate-100 rounded-full overflow-hidden">
-            {/* Barra indeterminada en CSS (transform): se mueve en cualquier modo */}
-            <div className="absolute inset-y-0 left-0 w-1/3 rounded-full bg-rose-600 anim-indeterminate" />
+      <OpeningScreen status={loadingMessage}>
+        {serverLost && (
+          <div className="mt-5">
+            <p className="text-[13px] text-slate-600 leading-snug">La PC principal no contesta. Fijate que esté prendida, con Ventra abierto y en la misma red.</p>
+            <button type="button" onClick={goToSetup} className="mt-3 h-10 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13.5px] font-medium cursor-pointer">Cambiar cómo se usa esta PC</button>
           </div>
-          <p className="mt-3 text-[13px] text-slate-500">No cierres la aplicación, tarda unos segundos.</p>
-        </div>
-      </AuthLayout>
+        )}
+      </OpeningScreen>
     );
   }
 
-  const passwordField = (id: string, placeholder: string) => (
+  const passwordField = (id: string, placeholder: string, autoFocus = false) => (
     <div className="relative">
       <input
         id={id}
@@ -282,6 +296,8 @@ export default function LoginPage() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         placeholder={placeholder}
+        autoFocus={autoFocus}
+        autoComplete={id === 'login-password' ? 'current-password' : 'new-password'}
         className={`${authInput} pr-11`}
         required
       />
@@ -296,8 +312,41 @@ export default function LoginPage() {
     </div>
   );
 
+  const submitButton = (
+    <button id="login-submit" type="submit" disabled={isLoading || !username || !password} className={`${authPrimaryButton} !mt-5`}>
+      {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Ingresando…</> : 'Iniciar turno'}
+    </button>
+  );
+
+  // Debajo del ingreso, con o sin tarjetas
+  const extras = (
+    <>
+            {!isDemo && !webWho && <FirstLink onDone={recheckInit} />}
+            {webWho && (
+              <p className="mt-5 text-center text-[12.5px] text-slate-500 leading-snug">
+                {webWho.staff ? 'Este celular está habilitado para la caja del comercio.' : <>Caja de <b className="text-slate-700">{webWho.email || 'tu comercio'}</b>.</>}{' '}
+                <a href="/_ventra/logout" className="font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-900">{webWho.staff ? 'Salir' : '¿No es la tuya? Salir'}</a>
+              </p>
+            )}
+            {(!isDemo || supportAvailable) && (
+              <div className="mt-5 flex flex-col items-center gap-2 text-[13px]">
+                {!isDemo && (
+                  <button type="button" onClick={() => setRecovering(true)} className="text-slate-500 hover:text-slate-900 transition-colors cursor-pointer">
+                    ¿Olvidaste la contraseña del administrador?
+                  </button>
+                )}
+                {supportAvailable && (
+                  <button type="button" onClick={enterAsSupport} disabled={isLoading} className="text-amber-700 hover:text-amber-800 transition-colors cursor-pointer disabled:opacity-50">
+                    Volver a entrar como soporte (administrador)
+                  </button>
+                )}
+              </div>
+            )}
+    </>
+  );
+
   return (
-    <AuthLayout topLeft={changeSetup}>
+    <AuthLayout topLeft={changeSetup} brand={!isDemo && isInitialized}>
       {isDemo && isInitialized && (
         <div className={`${authCard} mb-3`}>
           <h2 className={authTitle}>{demoLink ? `La demo de ${demoLink.name}` : 'Probá Ventra'}</h2>
@@ -324,7 +373,23 @@ export default function LoginPage() {
 
       {/* En la demo lo principal son los planes: entrar con usuario queda en un botón, así en el
           celular la pantalla no termina con una tarjeta cortada abajo */}
-      {isDemo && isInitialized && !demoUserOpen ? (
+      {isInitialized && !isDemo && !manual && users.length > 0 ? (
+        <>
+          <UserCards users={users} picked={entering} onPick={pick} onBack={back} onManual={() => { setPicked(null); setManual(true); setUsername(''); setPassword(''); }}>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <input type="text" value={username} readOnly autoComplete="username" className="hidden" tabIndex={-1} />
+              <div key={wrong?.n || 0} className={wrong ? 'anim-shake' : undefined}>
+                <label htmlFor="login-password" className={authLabel}>Contraseña</label>
+                {passwordField('login-password', '', true)}
+                {wrong && !password && <p role="alert" className="mt-2 text-[13.5px] font-medium text-red-700">{wrong.text}</p>}
+              </div>
+              <NumberPad onDigit={(d) => setPassword((v) => v + d)} onDelete={() => setPassword((v) => v.slice(0, -1))} />
+              {submitButton}
+            </form>
+          </UserCards>
+          {extras}
+        </>
+      ) : isDemo && isInitialized && !demoUserOpen ? (
         <button type="button" onClick={() => setDemoUserOpen(true)}
           className="w-full py-3 text-center text-[13.5px] font-semibold text-slate-600 hover:text-slate-900 underline underline-offset-4 decoration-slate-300 cursor-pointer">
           ¿Ya tenés usuario? Entrar con usuario y contraseña
@@ -365,31 +430,10 @@ export default function LoginPage() {
                 <label htmlFor="login-password" className={authLabel}>Contraseña</label>
                 {passwordField('login-password', '')}
               </div>
-              <button id="login-submit" type="submit" disabled={isLoading || !username || !password} className={`${authPrimaryButton} !mt-6`}>
-                {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Ingresando…</> : 'Iniciar turno'}
-              </button>
+              {submitButton}
             </form>
-            {!isDemo && !webWho && <FirstLink onDone={recheckInit} />}
-            {webWho && (
-              <p className="mt-5 text-center text-[12.5px] text-slate-500 leading-snug">
-                {webWho.staff ? 'Este celular está habilitado para la caja del comercio.' : <>Caja de <b className="text-slate-700">{webWho.email || 'tu comercio'}</b>.</>}{' '}
-                <a href="/_ventra/logout" className="font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-900">{webWho.staff ? 'Salir' : '¿No es la tuya? Salir'}</a>
-              </p>
-            )}
-            {(!isDemo || supportAvailable) && (
-              <div className="mt-5 flex flex-col items-center gap-2 text-[13px]">
-                {!isDemo && (
-                  <button type="button" onClick={() => setRecovering(true)} className="text-slate-500 hover:text-slate-900 transition-colors cursor-pointer">
-                    ¿Olvidaste la contraseña del administrador?
-                  </button>
-                )}
-                {supportAvailable && (
-                  <button type="button" onClick={enterAsSupport} disabled={isLoading} className="text-amber-700 hover:text-amber-800 transition-colors cursor-pointer disabled:opacity-50">
-                    Volver a entrar como soporte (administrador)
-                  </button>
-                )}
-              </div>
-            )}
+            {manual && users.length > 0 && <button type="button" onClick={back} className="mt-4 w-full text-center text-[13px] text-slate-500 hover:text-slate-900 cursor-pointer">Volver a elegir el nombre</button>}
+            {extras}
           </>
         )}
       </div>
