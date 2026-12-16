@@ -34,6 +34,14 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.147',
+    fecha: '2026-12-16',
+    items: [
+      { tipo: 'nuevo', titulo: 'Traé tus productos desde el Excel de tu sistema anterior', detalle: 'En Productos → Importar ya podés subir la planilla tal como la sacás de otro programa: Ventra reconoce solo las columnas de siempre (código de barras, descripción, precio, stock, rubro…), te muestra cuáles usa y cuáles deja afuera, y si un precio en realidad es un código de barras lo carga en 0 para que lo completes.', plan: 'caja' },
+      { tipo: 'mejora', titulo: 'Más productos con foto, y más rápido', detalle: 'Las fotos que cargan los comercios de Ventra se comparten entre todos: cuando das de alta un producto, Ventra busca primero una foto que ya exista, también por el nombre si no tiene código de barras. La búsqueda de fotos de todo el catálogo es más rápida.', plan: 'caja' },
+    ],
+  },
+  {
     version: '1.0.146',
     fecha: '2026-12-15',
     items: [
