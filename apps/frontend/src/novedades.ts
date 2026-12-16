@@ -34,61 +34,6 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
-    version: '1.0.146',
-    fecha: '2026-12-15',
-    items: [
-      { tipo: 'nuevo', titulo: 'Funciones premium: el Control de anulaciones', detalle: 'El control que te avisa cuando un empleado saca productos del ticket o borra productos pasa a ser una función premium, que se suma aparte por $9.900 por mes. Tenés 7 días gratis para seguir usándolo y decidir: se suma desde Mi cuenta en ventra.store, se paga con Mercado Pago y lo das de baja cuando quieras. En el menú lo vas a ver con la etiqueta Premium.', plan: 'caja' },
-    ],
-  },
-  {
-    version: '1.0.145',
-    fecha: '2026-12-14',
-    items: [
-      { tipo: 'nuevo', titulo: 'Aceptá los cobros de tus vendedores', detalle: 'Prendelo en Configuración → "Aceptar los cobros de los empleados". Lo que cobra un vendedor entra a su caja, pero la deuda del cliente baja recién cuando vos lo aceptás en Clientes → "Cobros por aceptar", donde ves quién cobró, cómo y en qué caja. Si la plata no llegó, lo rechazás.', plan: 'caja', pedido: true },
-      { tipo: 'nuevo', titulo: 'Cuánta plata tenés en transferencias, Mercado Pago y tarjetas', detalle: 'En Tesorería ves cuánto hay en cada medio: lo que entró por ventas y cobros y lo que salió en pagos y gastos. Con "Poner saldo real" lo igualás al banco. Y al pagarle a un proveedor por transferencia te muestra cuánto te queda.', plan: 'caja', pedido: true },
-      { tipo: 'nuevo', titulo: 'Cada vendedor ve solo sus clientes', detalle: 'Asignale sus clientes a cada vendedor y prendé en Configuración "Cada vendedor ve solo sus clientes". Los que carga un vendedor quedan como suyos.', plan: 'caja', pedido: true },
-      { tipo: 'nuevo', titulo: 'Factura del mes a nombre de otro', detalle: 'Si un cliente compra para otros (una escuela, una cooperadora), al hacer la factura del mes elegís a nombre de quién sale y qué compras van. En el historial queda "Facturado a…".', plan: 'caja', pedido: true },
-      { tipo: 'arreglo', titulo: 'Montos con puntos de miles', detalle: 'Los montos se ven como 1.250.000 mientras escribís, y si ponés 741.86 lo toma como $741,86: ya no se borra el punto al pagarle a un proveedor.', plan: 'caja', pedido: true },
-    ],
-  },
-  {
-    version: '1.0.144',
-    fecha: '2026-12-11',
-    items: [
-      { tipo: 'nuevo', titulo: 'Probá la factura electrónica sin trámites', detalle: 'En Facturación tocá "Probar ya, sin ARCA": facturás como siempre, sin cargar CUIT ni certificado, y ves cómo salen el ticket, la A4 y las notas de crédito. Son de práctica y no tienen validez. Cuando quieras facturar de verdad, completás los pasos y elegís Modo real.', plan: 'caja', pedido: true },
-      { tipo: 'arreglo', titulo: 'Recargos con tus propios medios de pago', detalle: 'En los recargos por categoría ahora aparecen los posnets que creaste vos, como "Tarjeta de crédito", además de Clover y Mercado Pago.', plan: 'caja', pedido: true },
-      { tipo: 'nuevo', titulo: 'El vendedor tiene su app en el celular', detalle: 'Abajo ve Pedidos, Cobrar, Vender (grande, en el medio), Productos y Mi caja. Cobra en la calle sin abrir la caja antes y ve los precios y el stock sin poder cambiarlos. Para que lo vea así, ponele el rol Vendedor en Usuarios.', plan: 'caja', rubros: ['DISTRIBUIDORA'], pedido: true },
-      { tipo: 'mejora', titulo: 'Ventra instalado en el iPhone del empleado', detalle: 'Desde Mi caja, "Instalá Ventra en tu celular" lo deja en la pantalla de inicio y entra directo, sin volver a poner la clave.', plan: 'caja' },
-      { tipo: 'arreglo', titulo: 'Fotos del catálogo PDF nítidas', detalle: 'Las fotos que sacás de un catálogo PDF ya no se ven borrosas en el celular. Si ya las habías cargado, volvé a subir el PDF desde "Fotos desde catálogo PDF".', plan: 'caja' },
-    ],
-  },
-  {
-    version: '1.0.143',
-    fecha: '2026-12-11',
-    items: [
-      { tipo: 'mejora', titulo: 'La agenda, más linda', detalle: 'Le dimos un estilo nuevo a toda la agenda: fondo crema, tarjetas que flotan, títulos con más personalidad y los huecos libres en color arena. Más cómoda para mirar todo el día.', plan: 'agenda' },
-    ],
-  },
-  {
-    version: '1.0.142',
-    fecha: '2026-12-10',
-    items: [
-      { tipo: 'nuevo', titulo: 'Números que te hablan', detalle: 'En "Números" ves cómo viene el mes comparado con el anterior a la misma altura ("Vas 30 % arriba de noviembre"), tus días y horarios fuertes, el momento más flojo de la semana y un mapa de cuándo viene la gente.', plan: 'agenda' },
-      { tipo: 'nuevo', titulo: 'Logros para compartir', detalle: 'Cuando llegás a 100, 500 o 1.000 turnos atendidos te armamos una historia de Instagram para festejarlo con tus clientes.', plan: 'agenda' },
-      { tipo: 'mejora', titulo: 'El turno se abre al costado', detalle: 'En la compu el turno se abre a la derecha y seguís viendo la agenda. Arriba ves quién es: si es la primera vez, cuántas veces vino y cuánto gastó. Con "Vino" y "Faltó" lo marcás de un toque, y abajo está todo lo que pasó con el turno.', plan: 'agenda' },
-      { tipo: 'mejora', titulo: 'Los huecos libres a la vista', detalle: 'En la vista por profesional cada hueco dice "Libre 14:45 a 17:00". Tocalo y cargás un turno a esa hora.', plan: 'agenda' },
-      { tipo: 'nuevo', titulo: 'Sabé de dónde vienen tus clientes', detalle: 'Cada red tiene su link (Instagram, WhatsApp, Google…) y en Clientes ves cuántos llegaron por cada una y cuánto te dejaron. Mientras alguien reserva, el horario queda apartado 5 minutos para que nadie se lo saque, y podés pedir seña solo a los clientes nuevos.', plan: 'agenda' },
-    ],
-  },
-  {
-    version: '1.0.141',
-    fecha: '2026-12-10',
-    items: [
-      { tipo: 'nuevo', titulo: 'Notas de venta en media hoja', detalle: 'Tildá "Media hoja (A5)" arriba de la hoja: la nota sale en la mitad de arriba de una A4, con la letra de siempre, como los pedidos de otros sistemas. Gastás menos papel y se lee igual de bien.', plan: 'caja', rubros: ['DISTRIBUIDORA'], pedido: true },
-      { tipo: 'mejora', titulo: 'Sacá las firmas si no las usás', detalle: 'Destildá "Lugar para las firmas" y la nota de venta y las hojas de entrega salen sin el "Recibí conforme", la firma ni la aclaración. Queda guardado en cada compu.', plan: 'caja', rubros: ['DISTRIBUIDORA'], pedido: true },
-    ],
-  },
-  {
     version: '1.0.140',
     fecha: '2026-12-09',
     items: [
