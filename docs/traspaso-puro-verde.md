@@ -46,6 +46,12 @@ Estado al 16/12/2026. Rama `rediseno-ui`. **Nada de esto tiene commit.** El árb
 - Tiendas con `skin = 'ensaladera'` (la última visita lo deja guardado): fondo crema y un bowl que se llena, con el nombre y "Preparando la carta…".
 - Solo cambia `firebase/tienda/index.html`. Copia de antes en el scratchpad de la sesión (no en el repo).
 
+## Prender y apagar los armadores (16/12)
+- Un armador (ensalada o sándwich) está prendido si su producto está en la tienda y tiene al menos un grupo de ingredientes propio (asignado a ese producto) con "Se ofrece en la tienda" tildado. Apagado, el producto no se muestra y la portada queda con un solo botón.
+- El dueño pidió dejar el sándwich APAGADO: que ellas lo prendan desde el panel → Extras y agregados → tildar "Se ofrece en la tienda" en Pan, Proteína, Queso y Vegetales.
+- Por script: `node scripts/estilo-puro-verde.js --sandwich-off` / `--sandwich-on`.
+- `loadSkin` pasó a `?v=2`.
+
 ## Falta
 1. **OK del dueño para publicar** (se le preguntó y todavía no contestó).
 2. Publicar, en este orden:

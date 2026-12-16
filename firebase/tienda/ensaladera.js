@@ -3,7 +3,9 @@
    cfg.ensaladera = {line1, line2, sub, cta, hero:[cut], productId, sandwichId, cuts:[{src,cut}]}
      productId: el producto "Armá tu ensalada" (con agregados): su ficha muestra un bowl que se llena con lo que se elige
      sandwichId: el producto "Armá tu sándwich" (con agregados): su ficha muestra un sándwich que se apila
-     Para apagar cualquiera de los dos alcanza con sacar el producto de la tienda online desde el panel: la portada se acomoda sola
+     Prender/apagar (lo hace el comercio desde el panel → Extras y agregados → "Se ofrece en la tienda"):
+     un armador está prendido si su producto está en la tienda y tiene al menos un grupo de ingredientes propio (asignado a
+     ese producto, no a toda la categoría) que se ofrece. Apagado, el producto no se muestra y la portada se acomoda sola
      cuts: foto del producto → la misma foto recortada (PNG/WebP sin fondo). Si el comercio cambia la foto, deja de aplicarse sola */
 (function(){
   var E=function(){ return (S.cfg&&S.cfg.ensaladera)||{}; };
@@ -362,8 +364,9 @@
   var ICO_BOWL='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 19c-1-5 3-8 6-6 1-4 7-5 9-1 4-2 8 1 7 6" fill="#8CC63F"/><circle cx="20" cy="17" r="3.4" fill="#F4614C"/><circle cx="30" cy="16" r="3" fill="#FFC53D"/><path d="M5 21h38c0 10-8 17-19 17S5 31 5 21Z" fill="#F6E2B8"/><path d="M5 21h38" stroke="#E0B681" stroke-width="3" stroke-linecap="round"/></svg>',
       ICO_SAND='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 21C6 12 15 8 24 8s18 4 17 13Z" fill="#E7B76A"/><circle cx="17" cy="14" r="1.2" fill="#FFF3D6"/><circle cx="25" cy="12" r="1.2" fill="#FFF3D6"/><circle cx="31" cy="15" r="1.2" fill="#FFF3D6"/><path d="M5 24c3-4 6 0 9-3s6 1 9-2 6 1 9-2 6 1 11 2l-1 3H5Z" fill="#8CC63F"/><rect x="7" y="25" width="34" height="4" rx="2" fill="#F4614C"/><rect x="6" y="29" width="36" height="4" rx="1.5" fill="#F8D65E"/><path d="M7 33h34c0 4-2 6-5 6H12c-3 0-5-2-5-6Z" fill="#E7B76A"/></svg>';
   function builder(p){ return !!p&&(p.id===E().productId||!!E().sandwichId&&p.id===E().sandwichId); }
-  /* Un armador se ofrece si su producto está en la tienda y se puede pedir */
-  function prod(id){ var p=id&&S.byId[id]; return p&&p.inStock!==false?p:null; }
+  /* Un armador se ofrece si su producto está en la tienda, se puede pedir y tiene ingredientes propios prendidos */
+  function propios(id){ return (S.cfg.extraGroups||[]).filter(function(g){ return g.active!==false&&(g.options||[]).length&&(g.productIds||[]).indexOf(id)>=0; }); }
+  function prod(id){ var p=id&&S.byId[id]; return p&&p.inStock!==false&&propios(id).length?p:null; }
 
   // Las tarjetas de los armadores llevan su marca (la lista se vuelve a dibujar: se marca cada vez)
   new MutationObserver(function(){ [E().productId,E().sandwichId].forEach(function(id){ if(id) document.querySelectorAll('[id="p-'+id+'"]:not(.en-armable)').forEach(function(el){ el.classList.add('en-armable'); }); }); }).observe(document.documentElement,{childList:true,subtree:true});
@@ -391,7 +394,10 @@
     cut:function(u){ var x=u&&(E().cuts||[]).filter(function(q){ return q.src===u; })[0]; return x?x.cut:null; },
     /* Primero las categorías con más bowls recortados. "Armá tu ensalada", si es una categoría con ese solo producto, no va: ya está en la portada */
     cats:function(list){
-      var self=this, p=S.byId[E().productId], n={};
+      // Los armadores apagados (sin ingredientes propios prendidos) no se muestran
+      [E().productId,E().sandwichId].forEach(function(id){ if(id&&S.byId[id]&&!propios(id).length){ S.products=S.products.filter(function(x){ return x.id!==id; }); delete S.byId[id]; } });
+      list=list.filter(function(c){ return S.products.some(function(x){ return x.top===c; }); });
+      var self=this, p=prod(E().productId), n={};
       S.products.forEach(function(x){ if(self.cut(x.imageUrl)) n[x.top]=(n[x.top]||0)+1; });
       var sola=p&&p.inStock!==false&&S.products.every(function(x){ return x.top!==p.top||x.id===p.id; })?p.top:null;
       return list.filter(function(c){ return c!==sola; }).map(function(c,i){ return [c,i,n[c]||0]; }).sort(function(a,b){ return b[2]-a[2]||a[1]-b[1]; }).map(function(x){ return x[0]; });

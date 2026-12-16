@@ -1480,7 +1480,7 @@ async function loadCatalog(ref, cfg){
 function loadSkin(name){
   return new Promise(function(ok){
     var s=document.createElement('script'), t=setTimeout(function(){ ok(null); },5000), end=function(){ clearTimeout(t); ok(window.VENTRA_SKIN||null); };
-    s.src=(/ventra\.store$/.test(location.hostname)?'https://tienda.ventra.store':'')+'/'+name+'.js?v=1'; s.onload=end; s.onerror=end; document.head.appendChild(s);
+    s.src=(/ventra\.store$/.test(location.hostname)?'https://tienda.ventra.store':'')+'/'+name+'.js?v=2'; s.onload=end; s.onerror=end; document.head.appendChild(s);
   });
 }
 /* Foto recortada de un producto (solo las tiendas con estilo propio) */

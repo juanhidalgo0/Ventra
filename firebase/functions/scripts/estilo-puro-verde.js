@@ -4,6 +4,8 @@
 //   node scripts/estilo-puro-verde.js            → muestra cómo está
 //   node scripts/estilo-puro-verde.js --aplicar  → sube los recortes y prende el estilo
 //   node scripts/estilo-puro-verde.js --sacar    → vuelve al diseño con hojas
+//   node scripts/estilo-puro-verde.js --sandwich-off / --sandwich-on → apaga o prende "Armá tu sándwich"
+//     (lo mismo que tildar "Se ofrece en la tienda" en sus 4 grupos de ingredientes desde el panel)
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -18,6 +20,13 @@ const DIR = path.join(__dirname, "../../../docs/puroverde-fotos/recortes");
   const d = (await ref.get()).data();
   if (!d || d.subdomain !== "puroverde") throw new Error("Esa no es la tienda de Puro Verde");
   console.log("Ahora: skin =", d.skin || "(ninguno)", "· recortes =", (d.ensaladera && d.ensaladera.cuts || []).length);
+  const sw = process.argv.find((x) => x === "--sandwich-off" || x === "--sandwich-on");
+  if (sw) {
+    const on = sw === "--sandwich-on", ids = ["s-pan", "s-prote", "s-queso", "s-vege"];
+    const groups = (d.extraGroups || []).map((g) => (ids.includes(g.id) ? { ...g, active: on } : g));
+    await ref.update({ extraGroups: groups });
+    return console.log("Armá tu sándwich:", on ? "prendido" : "apagado", "·", groups.filter((g) => ids.includes(g.id)).map((g) => g.name + "=" + g.active).join(", "));
+  }
   if (process.argv.includes("--sacar")) { await ref.update({ skin: admin.firestore.FieldValue.delete() }); return console.log("Sacado."); }
   if (!process.argv.includes("--aplicar")) return;
   const up = async (file) => {
