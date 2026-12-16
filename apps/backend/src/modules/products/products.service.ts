@@ -10,6 +10,7 @@ import { parse } from 'csv-parse/sync';
 import * as fs from 'fs';
 import { randomUUID } from 'crypto';
 import { PRODUCT_WITHOUT_IMAGE, productIdFromImageLink, productImageLink } from '../../database/product-select';
+import { readImageData, resolveProductImage } from '../../database/product-images';
 import { consumeLotsFefo } from './lots.util';
 import { withKitStock } from './kit-stock';
 import { PosTrailService } from '../pos-trail/pos-trail.service';
@@ -181,8 +182,9 @@ export class ProductsService {
 
   /**
    * Enlaces de foto para el catálogo del POS sin mandar las fotos en sí.
-   * Las URLs externas se devuelven tal cual; las guardadas en la base (data:...)
-   * se reemplazan por /api/product-images/:id, que las sirve de a una.
+   * Las fotos guardadas viven en product_images y products.image_url ya trae el enlace
+   * (/api/product-images/:id?v=), o una URL externa: se devuelve tal cual. Un data: que haya
+   * quedado en products (el paso a product_images falló al arrancar) también sale como enlace.
    */
   private async getCatalogImageUrls(ids: string[]): Promise<Map<string, string>> {
     const map = new Map<string, string>();
@@ -227,15 +229,25 @@ export class ProductsService {
   private async imageFromLink(link: string): Promise<string | null> {
     const sourceId = productIdFromImageLink(link);
     if (!sourceId) return link;
+    const data = await readImageData(this.prisma, sourceId);
+    if (data) return data;
+    // El otro producto tiene una URL externa (o una foto vieja que no pasó a la tabla)
     const source = await this.prisma.product.findUnique({ where: { id: sourceId }, select: { imageUrl: true } });
-    return source?.imageUrl || null;
+    return source?.imageUrl && !productIdFromImageLink(source.imageUrl) ? source.imageUrl : null;
   }
 
   /** Foto de un producto guardada en la base, lista para servir como archivo. */
-  async getProductImage(id: string): Promise<{ mime: string; data: Buffer } | { redirect: string } | null> {
-    const product = await this.prisma.product.findUnique({ where: { id }, select: { imageUrl: true } });
-    const url = product?.imageUrl;
-    if (!url) return null;
+  async getProductImage(id: string, depth = 0): Promise<{ mime: string; data: Buffer } | { redirect: string } | null> {
+    // Lo normal: la foto está en product_images (sin leer la fila del producto)
+    let url = await readImageData(this.prisma, id);
+    if (!url) {
+      const product = await this.prisma.product.findUnique({ where: { id }, select: { imageUrl: true } });
+      url = product?.imageUrl || null;
+      if (!url) return null;
+      // Enlace a la foto de otro producto (no debería quedar ninguno, pero por las dudas)
+      const other = productIdFromImageLink(url);
+      if (other) return other !== id && depth < 2 ? this.getProductImage(other, depth + 1) : null;
+    }
     const m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(url);
     if (!m) return { redirect: url };
     const mime = m[1] || 'image/jpeg';
@@ -1174,8 +1186,14 @@ export class ProductsService {
         barcode: v.barcode ?? current?.barcode ?? null,
         sku: v.sku ?? current?.sku ?? null,
       };
-      // Foto propia de la variante (en indumentaria, una por color); si no trae, queda la del modelo
-      if (v.imageUrl !== undefined) payload.imageUrl = v.imageUrl || null;
+      // Foto propia de la variante (en indumentaria, una por color); si no trae, queda la del modelo.
+      // Un enlace a la foto de otro producto se guarda como copia de esa foto (ver imageFromLink);
+      // el de la misma variante es que no cambió.
+      if (v.imageUrl !== undefined) {
+        const linked = productIdFromImageLink(v.imageUrl);
+        if (linked && current && linked === current.id) { /* la misma foto: no se toca */ }
+        else payload.imageUrl = linked ? await this.imageFromLink(v.imageUrl) : (v.imageUrl || null);
+      }
       if (v.salePrice !== undefined) payload.salePrice = Number(v.salePrice) || 0;
       if (v.costPrice !== undefined) payload.costPrice = Number(v.costPrice) || 0;
       if (v.stock !== undefined) payload.stock = Number(v.stock) || 0;
@@ -2174,15 +2192,16 @@ export class ProductsService {
       include: { category: true }
     }));
 
-    return products.map(p => ({
+    return Promise.all(products.map(async p => ({
       barcode: p.barcode || '',
       name: p.name,
       price: p.salePrice,
       stock: p.stock,
       category: p.category?.name || 'Varios',
       description: p.description || '',
-      image: p.imageUrl || ''
-    }));
+      // La foto en sí (la guardada en product_images), no el enlace local
+      image: (await resolveProductImage(this.prisma, p.imageUrl)) || ''
+    })));
   }
 
   async getGoDeliveryStats(userId: string, googleEmail?: string) {

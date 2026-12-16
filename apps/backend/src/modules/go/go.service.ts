@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy, BadRequestException } from '@nestjs/common';
+import { resolveProductImage } from '../../database/product-images';
 import axios from 'axios';
 import * as crypto from 'crypto';
 import * as os from 'os';
@@ -379,14 +380,18 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
     const mode = l?.publish_mode || 'selected';
     // "Lo que se vende": la última venta de cada producto (solo en ese modo: recorre las ventas)
     const sold = mode === 'sold';
+    // La huella de la foto sale de la foto en sí (product_images), como cuando vivía en products:
+    // así el paso de las fotos a su tabla no hace que se vuelvan a subir todas
+    const IMG = `CASE WHEN pi.data IS NOT NULL THEN pi.data ELSE p.image_url END`;
     const rows: any[] = await this.prisma.$queryRawUnsafe(`
       SELECT p.id, p.barcode, p.name, p.description, CAST(p.sale_price AS REAL) AS sale_price, CAST(p.stock AS REAL) AS stock,
              p.unlimited_stock, p.unit, p.category_id, c.name AS category,
-             length(p.image_url) AS img_len, substr(p.image_url, 1, 40) AS img_head, substr(p.image_url, -40) AS img_tail,
+             length(${IMG}) AS img_len, substr(${IMG}, 1, 40) AS img_head, substr(${IMG}, -40) AS img_tail,
              g.publish AS override, g.go_category, g.missing_at, sc.percentage AS sc_pct, sc.payment_methods AS sc_pm${sold ? ', ls.last_sold' : ''}
       FROM products p
       LEFT JOIN categories c ON c.id = p.category_id
       LEFT JOIN go_products g ON g.id = p.id
+      LEFT JOIN product_images pi ON pi.product_id = p.id
       LEFT JOIN surcharges sc ON sc.category_id = p.category_id
       ${sold ? `LEFT JOIN (SELECT si.product_id AS pid, MAX(s.created_at) AS last_sold FROM sale_items si JOIN sales s ON s.id = si.sale_id
                  WHERE s.status = 'COMPLETED' GROUP BY si.product_id) ls ON ls.pid = p.id` : ''}
@@ -611,7 +616,7 @@ export class GoService implements OnModuleInit, OnModuleDestroy {
           let image: string | undefined;
           if (c.withImage) {
             const [row]: any[] = await this.prisma.$queryRawUnsafe(`SELECT image_url FROM products WHERE id = ?`, c.r.id);
-            const url = String(row?.image_url || '');
+            const url = String((await resolveProductImage(this.prisma, row?.image_url)) || '');
             if (url.startsWith('data:image/') || /^https:\/\//.test(url)) image = url;
           }
           upserts.push({

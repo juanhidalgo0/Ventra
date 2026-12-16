@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import * as path from 'path';
 import * as fs from 'fs';
 import { PrismaService } from '../../database/prisma.service';
+import { resolveProductImage } from '../../database/product-images';
+import { productIdFromImageLink } from '../../database/product-select';
 import { EventsGateway } from '../../websockets/events.gateway';
 import { GoService } from '../go/go.service';
 import { lazyModule } from '../../common/lazy-module';
@@ -563,7 +565,9 @@ export class FirebaseSyncService implements OnModuleInit {
 
       const defaultPlaceholder = 'https://godelivery-magdalena.web.app/logo.png';
       
-      const finalImageUrl = extraData?.imageUrl || defaultPlaceholder;
+      // Una foto guardada en la caja llega como enlace local (/api/product-images/...): a GoDelivery va la foto
+      const sentImage = await resolveProductImage(this.prisma, extraData?.imageUrl);
+      const finalImageUrl = sentImage || defaultPlaceholder;
 
       if (!querySnapshot.empty) {
         const docRef = querySnapshot.docs[0].ref;
@@ -580,7 +584,7 @@ export class FirebaseSyncService implements OnModuleInit {
         if (categoryId) updates.categoryId = categoryId;
         
         // Only update product image URL if provided to prevent overwriting with default placeholder during sales
-        if (extraData?.imageUrl) {
+        if (sentImage) {
           updates.image = finalImageUrl;
         }
 
@@ -614,7 +618,8 @@ export class FirebaseSyncService implements OnModuleInit {
         console.log(`[FirebaseSync] Producto [${barcode}] creado exitosamente en GoDelivery (comercio: ${this.comercioId}).`);
       }
 
-      return finalImageUrl;
+      // Quien llama compara con lo que tiene guardado: el enlace local vuelve tal cual (no cambió nada)
+      return productIdFromImageLink(extraData?.imageUrl) ? extraData!.imageUrl : finalImageUrl;
     } catch (err: any) {
       console.error(`[FirebaseSync] Error al sincronizar producto [${barcode}]:`, err.message);
       // Don't throw — Firebase errors must never break a sale

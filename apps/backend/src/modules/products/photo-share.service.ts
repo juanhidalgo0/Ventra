@@ -1,4 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { resolveProductImage } from '../../database/product-images';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
@@ -71,7 +72,7 @@ export class PhotoShareService implements OnModuleInit, OnModuleDestroy {
     try {
       const state = this.load();
       const after = state.cursorAt ? new Date(state.cursorAt) : null;
-      const rows = await this.prisma.product.findMany({
+      const found = await this.prisma.product.findMany({
         where: {
           barcode: { not: null },
           imageUrl: { not: null },
@@ -82,7 +83,9 @@ export class PhotoShareService implements OnModuleInit, OnModuleDestroy {
         take: BATCH,
         select: { id: true, barcode: true, name: true, imageUrl: true, updatedAt: true },
       });
-      if (!rows.length) return false;
+      if (!found.length) return false;
+      // Las fotos guardadas en la caja: la foto en sí (vive en product_images), no el enlace local
+      const rows = await Promise.all(found.map(async (r) => ({ ...r, imageUrl: await resolveProductImage(this.prisma, r.imageUrl) })));
 
       const pick = pickToShare(rows, state.sent);
       if (pick.files.length) await this.shared.share(pick.files, true);

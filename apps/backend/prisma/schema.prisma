@@ -922,6 +922,19 @@ model ImageSuggestion {
   @@map("image_suggestions")
 }
 
+// Fotos de los productos (data: URL), fuera de la tabla products para que ninguna consulta de
+// productos las arrastre. products.image_url guarda el enlace /api/product-images/<id>?v=<updated_at>.
+// La tabla y sus triggers los arma también PrismaService al arrancar (database/product-images.ts);
+// se lee y escribe con SQL directo. Sin relación a propósito (ver ese archivo).
+model ProductImage {
+  productId String  @id @map("product_id")
+  data      String
+  hash      String?
+  updatedAt BigInt  @map("updated_at")
+
+  @@map("product_images")
+}
+
 // Lotes con fecha de vencimiento (solo productos con trackExpiry)
 model ProductLot {
   id         String   @id @default(uuid())

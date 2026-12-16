@@ -1,3 +1,4 @@
+import { ensureProductImages } from './product-images';
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { isDemoMode, demoVisitors, routeToVisitor } from '../modules/system/demo-visitors';
@@ -5,7 +6,7 @@ import { isDemoMode, demoVisitors, routeToVisitor } from '../modules/system/demo
 // Subir este valor cada vez que se agreguen tablas/columnas al esquema. Al arrancar con
 // una versión distinta a la última aplicada, se hace una copia completa de la base
 // ANTES de tocar el esquema (queda en backups/ como "backup_preupdate_*.db").
-const SCHEMA_VERSION = '2026-10-20';
+const SCHEMA_VERSION = '2026-12-16'; // fotos de productos a product_images
 
 /** Cada cuánto se vuelca el WAL al archivo principal. */
 const CHECKPOINT_MS = 3 * 60 * 1000;
@@ -711,6 +712,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           }
         } catch (err) {
           console.warn('[PrismaService] No se pudo preparar el registro de productos tocados:', err);
+        }
+
+        // 1.10 Fotos de productos en su propia tabla (product_images): las que siguen en
+        //      products.image_url (base64) se pasan de a tandas y ahí queda solo el enlace. Ver
+        //      database/product-images.ts. Seguro de repetir: si no hay nada que pasar no hace nada.
+        try {
+          await ensureProductImages(this, (m) => console.log(`[PrismaService] ${m}`));
+        } catch (err) {
+          console.error('[PrismaService] No se pudieron pasar las fotos a product_images (siguen en products, se reintenta al arrancar):', err);
         }
 
         // 2.0 Usuarios: hora del último cambio de clave (la usa el sync para no volver a una clave vieja)
