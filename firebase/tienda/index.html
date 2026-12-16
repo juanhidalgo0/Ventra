@@ -316,6 +316,18 @@
   .sp-i{animation:spCae 2.6s cubic-bezier(.3,1.2,.45,1) infinite both}
   .sp-i.i2{animation-delay:.25s}.sp-i.i3{animation-delay:.5s}.sp-i.i4{animation-delay:.75s}.sp-i.i5{animation-delay:1s}
   @keyframes spCae{0%{transform:translateY(-110px);opacity:0}12%{opacity:1}30%,82%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+  .sp-horno{display:none}
+  #splash.horno{background:radial-gradient(120% 80% at 50% 100%,#5A2414,#1A0D0A 70%)}
+  #splash.horno .sk-in{display:none}
+  #splash.horno .sp-horno{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;height:100%}
+  .sp-horno svg{width:170px;overflow:visible;filter:drop-shadow(0 16px 18px rgba(0,0,0,.5))}
+  .sp-horno .sp-gira{animation:spGira 3s linear infinite;transform-origin:0 0}
+  .sp-horno .sp-corte{stroke-dasharray:96;animation:spCorte 1.6s ease-in-out infinite}
+  .sp-horno .sp-corte:nth-of-type(2){animation-delay:.2s}.sp-horno .sp-corte:nth-of-type(3){animation-delay:.4s}.sp-horno .sp-corte:nth-of-type(4){animation-delay:.6s}
+  .sp-horno .sp-name{font:800 21px 'Plus Jakarta Sans',sans-serif;letter-spacing:-.03em;color:#FFF3E6}
+  .sp-horno .sp-sub{font:500 14px 'Inter',sans-serif;color:#E9CDBB;margin-top:-10px}
+  @keyframes spGira{to{transform:rotate(360deg)}}
+  @keyframes spCorte{0%{stroke-dashoffset:96}50%,70%{stroke-dashoffset:0}100%{stroke-dashoffset:-96}}
   @media(prefers-reduced-motion:reduce){#splash *{animation-duration:0s!important;animation-iteration-count:1!important}}
 
   /* Gastronomía: formato carta */
@@ -1047,7 +1059,7 @@
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sk-in"><div class="sk-top"><span class="sk-logo" id="spLogo"></span><span class="sk-name" id="spName"></span><span class="sk-bt"></span><span class="sk-bt"></span></div><div class="sk-hero"></div><div class="sk-row"><i></i><i></i><i></i></div><div class="sk-cats"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="sk-grid"><b></b><b></b><b></b><b></b></div></div><div class="sp-ens"><svg viewBox="0 0 200 140" aria-hidden="true"><g transform="translate(100 64) scale(1.45) translate(-96 -60)"><g class="sp-i i1"><path d="M58 62c-4-12 8-18 15-12 3-10 17-11 21-2 9-4 18 3 15 13z" fill="#8CC63F"/></g><g class="sp-i i2"><path d="M96 60c-2-11 9-15 15-9 5-7 17-4 17 5 8 0 11 8 7 13z" fill="#5F9E3A"/></g><g class="sp-i i3"><circle cx="82" cy="58" r="10" fill="#E8382B"/><circle cx="80" cy="56" r="7" fill="#F4614C"/></g><g class="sp-i i4"><ellipse cx="118" cy="57" rx="13" ry="10" fill="#FFFEF9"/><circle cx="118" cy="57" r="5.5" fill="#FFC53D"/></g><g class="sp-i i5"><path d="M98 52c4-6 12-7 16-2-6 0-10 3-12 7z" fill="#B9D75B"/></g></g><path d="M20 66h160c0 38-36 66-80 66S20 104 20 66z" fill="#E0B681"/><path d="M20 66h160c-2 6-6 12-10 17H30c-4-5-8-11-10-17z" fill="#EBCB9E"/><ellipse cx="100" cy="66" rx="80" ry="7" fill="#D2A46C"/></svg><div class="sp-name" id="spName2"></div><div class="sp-sub">Preparando la carta…</div></div></div>
+<div id="splash" aria-hidden="true"><div class="sk-in"><div class="sk-top"><span class="sk-logo" id="spLogo"></span><span class="sk-name" id="spName"></span><span class="sk-bt"></span><span class="sk-bt"></span></div><div class="sk-hero"></div><div class="sk-row"><i></i><i></i><i></i></div><div class="sk-cats"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="sk-grid"><b></b><b></b><b></b><b></b></div></div><div class="sp-ens"><svg viewBox="0 0 200 140" aria-hidden="true"><g transform="translate(100 64) scale(1.45) translate(-96 -60)"><g class="sp-i i1"><path d="M58 62c-4-12 8-18 15-12 3-10 17-11 21-2 9-4 18 3 15 13z" fill="#8CC63F"/></g><g class="sp-i i2"><path d="M96 60c-2-11 9-15 15-9 5-7 17-4 17 5 8 0 11 8 7 13z" fill="#5F9E3A"/></g><g class="sp-i i3"><circle cx="82" cy="58" r="10" fill="#E8382B"/><circle cx="80" cy="56" r="7" fill="#F4614C"/></g><g class="sp-i i4"><ellipse cx="118" cy="57" rx="13" ry="10" fill="#FFFEF9"/><circle cx="118" cy="57" r="5.5" fill="#FFC53D"/></g><g class="sp-i i5"><path d="M98 52c4-6 12-7 16-2-6 0-10 3-12 7z" fill="#B9D75B"/></g></g><path d="M20 66h160c0 38-36 66-80 66S20 104 20 66z" fill="#E0B681"/><path d="M20 66h160c-2 6-6 12-10 17H30c-4-5-8-11-10-17z" fill="#EBCB9E"/><ellipse cx="100" cy="66" rx="80" ry="7" fill="#D2A46C"/></svg><div class="sp-name" id="spName2"></div><div class="sp-sub">Preparando la carta…</div></div><div class="sp-horno"><svg viewBox="-60 -60 120 120" aria-hidden="true"><g class="sp-gira"><circle r="52" fill="#C9772E"/><circle r="49" fill="#E39A4A"/><circle r="43" fill="#B8341F"/><path d="M-38-8C-40-26-24-40-6-41 14-43 34-30 39-12 43 6 37 24 22 35 6 44-16 42-30 31-41 20-37 6-38-8Z" fill="#F6C24F"/><circle cx="-14" cy="-16" r="6" fill="#C7392A"/><circle cx="16" cy="-6" r="6" fill="#C7392A"/><circle cx="-4" cy="18" r="6" fill="#C7392A"/><circle cx="22" cy="20" r="2.8" fill="none" stroke="#2B2220" stroke-width="2"/><circle cx="-24" cy="8" r="2.8" fill="none" stroke="#2B2220" stroke-width="2"/></g><path class="sp-corte" d="M-48 0H48" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M0-48V48" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M-34-34 34 34" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M34-34-34 34" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/></svg><div class="sp-name" id="spName3"></div><div class="sp-sub">Calentando el horno…</div></div></div>
 <div id="app"></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -1518,7 +1530,7 @@ async function init(){
     cfg.pickupEnabled = cfg.pickupEnabled!==false;
     cfg.paymentMethods = (cfg.paymentMethods&&cfg.paymentMethods.length)?cfg.paymentMethods:['Efectivo','Transferencia'];
     applyBrand(cfg);
-    if(cfg.skin==='ensaladera') S.skin=await loadSkin('ensaladera');
+    if(cfg.skin==='ensaladera'||cfg.skin==='horno') S.skin=await loadSkin(cfg.skin);
 
     var list=S.turnoOnly?[]:await loadCatalog(doc.ref, cfg);
     // Venta a comercios: el link personal del cliente (?c=…) trae sus datos y su último pedido
@@ -1621,6 +1633,7 @@ function splashKey(slug){ return 'ventra_splash_'+slug; }
   $('#spLogo').innerHTML=c&&c.logo?'<img src="'+esc(c.logo)+'" alt="">':(c&&c.name?initial(c.name):ic('bag'));
   $('#spName').textContent=c&&c.name?c.name:'';
   if(c&&c.skin==='ensaladera'){ $('#splash').classList.add('ens'); $('#spName2').textContent=c.name||''; }
+  if(c&&c.skin==='horno'){ $('#splash').classList.add('horno'); $('#spName3').textContent=c.name||''; }
 })();
 function splashBrand(cfg,slug){
   var brand=legibleBrand(cfg.primaryColor);
@@ -1633,6 +1646,7 @@ function splashBrand(cfg,slug){
   }
   $('#spName').textContent=cfg.businessName||'';
   if(cfg.skin==='ensaladera'){ $('#splash').classList.add('ens'); $('#spName2').textContent=cfg.businessName||''; }
+  if(cfg.skin==='horno'){ $('#splash').classList.add('horno'); $('#spName3').textContent=cfg.businessName||''; }
   try{ localStorage.setItem(splashKey(slug),JSON.stringify({logo:cfg.logoUrl||'',color:brand,name:cfg.businessName||'',skin:cfg.skin||''})); }catch(e){}
 }
 function hideSplash(){
@@ -1807,7 +1821,7 @@ function renderPromoSheet(){
   }).join('');
   var pay=comboPay(c,sum);
   el.innerHTML='<div class="grab"></div><div class="sheet-head"><h3></h3><button class="sheet-close" data-act="close" aria-label="Cerrar">'+ic('x')+'</button></div>'
-    +'<div class="sheet-body"><span class="pm-badge" style="display:inline-block">'+esc(left?promoBadge(c,f):'Ahorrás '+money(r2(sum-pay)))+'</span>'
+    +'<div class="sheet-body">'+(S.skin&&S.skin.promoTop?S.skin.promoTop(c,f):'')+'<span class="pm-badge" style="display:inline-block">'+esc(left?promoBadge(c,f):'Ahorrás '+money(r2(sum-pay)))+'</span>'
     +'<h2 class="pd-name display" style="margin-top:4px">'+esc(nice(c.name))+'</h2><div class="pd-price">'+promoPrice(c,f)+'</div>'+body+'</div>'
     +'<div class="sheet-foot"><button class="btn btn-brand btn-block" data-act="pm-add"'+(left?' disabled':'')+'>'+(left?'Elegí '+left+' más':T('Agregar')+' '+money(pay))+'</button></div>';
   if(top) el.querySelector('.sheet-body').scrollTop=top;
@@ -2214,7 +2228,7 @@ function renderList(){
     html='<div class="section"><h2 class="display">Resultados <small>'+found.length+'</small></h2>'
       +(found.length?'<div class="grid">'+found.slice(0,200).map(storeCard()).join('')+'</div>':'<div class="empty"><b>No encontramos “'+esc(S.q)+'”</b>Probá con otra palabra o escribinos por WhatsApp.</div>')+'</div>';
   } else {
-    if(S.cat==='ALL') html+=(S.carta?catCirclesHtml()+promoBannerHtml():'')+promoStripHtml()+bestHtml();
+    if(S.cat==='ALL') html+=(S.skin&&S.skin.listTop?S.skin.listTop():'')+(S.carta?catCirclesHtml()+promoBannerHtml():'')+promoStripHtml()+bestHtml();
     var cats=S.cats; S.subIds={}; S.open=S.open||{};
     var card=storeCard();
     cats.forEach(function(ct,ci){
@@ -2518,9 +2532,10 @@ function renderProductSheet(id){
   }
   var halfV=S.pdHalfOn&&S.pdHalf?S.byId[S.pdHalf]:null;
   var unit=(halfV?halfPrice(sel.price,halfV.price):sel.price)+extraSum;
+  var skTop=S.skin&&S.skin.pdTop&&!out?S.skin.pdTop(p,sel):'';
   $('#productSheet').innerHTML='<div class="grab"></div>'
     +'<div class="sheet-head"><h3></h3><button class="sheet-close" data-act="close" aria-label="Cerrar">'+ic('x')+'</button></div>'
-    +'<div class="sheet-body">'+(S.food&&!(sel.imageUrl||p.imageUrl)?'':S.skin&&S.skin.builder(p)&&!out?S.skin.bowl(p,groups):'<div class="pd-img">'+imgOrPh(cutOf(sel.imageUrl||p.imageUrl)||sel.imageUrl||p.imageUrl,p.name).replace('<img ',cutOf(sel.imageUrl||p.imageUrl)?'<img class="cutimg" ':'<img ')+'</div>')
+    +'<div class="sheet-body">'+(skTop?skTop:S.food&&!(sel.imageUrl||p.imageUrl)?'':S.skin&&S.skin.builder(p)&&!out?S.skin.bowl(p,groups):'<div class="pd-img">'+imgOrPh(cutOf(sel.imageUrl||p.imageUrl)||sel.imageUrl||p.imageUrl,p.name).replace('<img ',cutOf(sel.imageUrl||p.imageUrl)?'<img class="cutimg" ':'<img ')+'</div>')
     +(p.isGroup?variantThumbs(p,sel):'')
     +(p.brand&&!S.food?'<div class="card-brand" style="margin-top:14px">'+esc(p.brand)+'</div>':'')
     +'<h2 class="pd-name display" style="'+(p.brand&&!S.food?'margin-top:2px':'')+'">'+esc(p.name)+'</h2>'
@@ -2833,6 +2848,7 @@ async function sendOrder(btn){
   var viaApp=channel==='APP' && saved;
   if(channel==='APP' && !saved) toast('No pudimos enviarlo online: mandalo por WhatsApp');
   S.lastOrder={code:code,url:c.whatsappNumber?url:'',viaApp:viaApp,phone:phone,table:S.table&&viaApp?tableText():''};
+  if(S.skin&&S.skin.onOrder) try{ S.skin.onOrder(); }catch(e){}
   S.cart={}; S.notes={}; S.lines={}; S.coupon=null; S.couponOpen=false; S.couponMsg=null; saveCart(); refreshCartBar();
   S.products.forEach(function(p){ refreshProduct(p.id); });
   S.step='done'; renderCartSheet();
@@ -4301,7 +4317,7 @@ document.addEventListener('click',function(e){
       var key=parts.length?target+'~'+parts.join('.'):target;
       if(parts.length) S.lines[key]={extras:chosen,half:halfId?{id:halfId}:null};
       if(nEl2){ var nv=nEl2.value.trim(); if(nv) S.notes[key]=nv; else delete S.notes[key]; }
-      setQty(key,(S.cart[key]||0)+S.pdQty); closeSheets(); toast('Agregado al pedido'); break;
+      setQty(key,(S.cart[key]||0)+S.pdQty); closeSheets(); toast('Agregado al pedido'); if(S.skin&&S.skin.afterAdd) S.skin.afterAdd(target); break;
     case 'open-cart': S.step='cart'; renderCartSheet(); openSheet('cartSheet'); break;
     case 'close': closeSheets(); break;
     case 'to-checkout': S.step='checkout'; renderCartSheet(); break;

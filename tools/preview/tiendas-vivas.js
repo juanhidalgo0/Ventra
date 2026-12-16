@@ -7,6 +7,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '../../firebase/tienda');
 const RC = path.join(__dirname, '../../docs/puroverde-fotos/recortes');
 const EXTRA = {
+  'danys-pizza': { skin: 'horno' },
   puroverde: { skin: 'ensaladera', ensaladera: { line1: 'Armala', line2: 'como vos quieras', cta: 'Empezar mi ensalada', hero: ['23.webp', '04.webp', '10.webp'].map((f) => '/_d/puroverde-fotos/recortes/' + f),
     productId: '95341ad5-603b-43d8-843f-c47c089ada61',
     sandwichId: '48e249bb-2ab5-4114-8b3a-b0c1ddedd106',
