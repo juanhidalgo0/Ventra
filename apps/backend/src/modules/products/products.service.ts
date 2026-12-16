@@ -323,14 +323,53 @@ export class ProductsService {
     return rows.map((r) => ({ id: r.id, minStock: Number(r.minStock) }));
   }
 
-  async getPOSCatalog(updatedAfter?: string) {
+  /** Hasta dónde llega el registro de productos tocados (pos_catalog_changes); null si no existe */
+  private async catalogChangeRange(): Promise<{ max: number; min: number } | null> {
+    try {
+      const [r] = await this.prisma.$queryRawUnsafe<any[]>(`SELECT COALESCE(MAX(seq), 0) AS max, COALESCE(MIN(seq), 0) AS min FROM pos_catalog_changes`);
+      return { max: Number(r?.max) || 0, min: Number(r?.min) || 0 };
+    } catch {
+      return null;
+    }
+  }
+
+  async getPOSCatalog(updatedAfter?: string, changesAfter?: string) {
     // "Venta Rápida" is opened with code "1" / F1, never shown as a catalog card.
     // "Pago de cuenta corriente" es interno (lo usan los cobros de fiado): no se vende tocándolo.
     const where: any = { isActive: true, id: { notIn: ['VENTA_RAPIDA', 'SERVICIO', 'PAGO_CTA_CTE'] } };
-    if (updatedAfter) {
+    const range = await this.catalogChangeRange();
+    /** Productos tocados pedidos por la caja (changesAfter): los que se dieron de baja van aparte */
+    let touched: string[] | null = null;
+    if (changesAfter != null && changesAfter !== '' && range) {
+      const after = Math.floor(Number(changesAfter));
+      // Base cambiada (restaurada, carga total) o registro recortado: la caja baja el catálogo entero
+      if (!Number.isFinite(after) || after < 0 || after > range.max || (after < range.min - 1)) {
+        return { reset: true, changeSeq: range.max, serverTime: new Date().toISOString(), products: [], removed: [] };
+      }
+      const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT DISTINCT product_id AS id FROM pos_catalog_changes WHERE seq > ?`, after);
+      const ids = new Set(rows.map((r) => String(r.id)));
+      // Packs y kits: su stock sale de las piezas, así que si se tocó una pieza va también el pack
+      if (ids.size) {
+        const parents = await this.prisma.$queryRawUnsafe<{ id: string }[]>(
+          `SELECT DISTINCT parent_product_id AS id FROM product_kit_items WHERE child_product_id IN (SELECT value FROM json_each(?))`,
+          JSON.stringify([...ids]),
+        ).catch(() => [] as { id: string }[]);
+        parents.forEach((r) => ids.add(String(r.id)));
+      }
+      // Muchísimos cambios (una carga masiva): conviene el catálogo entero
+      if (ids.size > 1500) return { reset: true, changeSeq: range.max, serverTime: new Date().toISOString(), products: [], removed: [] };
+      if (!ids.size) return { changeSeq: range.max, serverTime: new Date().toISOString(), products: [], removed: [] };
+      touched = [...ids];
+      where.AND = [{ id: { in: touched } }];
+    }
+    // Solo lo que cambió (la caja después de cobrar): sin "lo más vendido", que recorre 60 días de
+    // ventas; la caja conserva el orden que ya tenía
+    let partial = !!touched;
+    if (updatedAfter && !touched) {
       const date = new Date(updatedAfter);
       if (!isNaN(date.getTime())) {
         where.updatedAt = { gt: date };
+        partial = true;
       }
     }
 
@@ -384,7 +423,7 @@ export class ProductsService {
     // Unidades vendidas en los últimos 60 días: es lo que ordena el catálogo del POS
     const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
     let soldByProduct = new Map<string, number>();
-    try {
+    if (!partial) try {
       const rows: { productId: string; sold: number }[] = await this.prisma.$queryRaw`
         SELECT si.product_id AS productId, SUM(si.quantity) AS sold
         FROM sale_items si
@@ -424,7 +463,7 @@ export class ProductsService {
       variantGroupId: p.variantGroupId,
       variantAttrs: p.variantAttrs,
       additionalBarcodes: p.additionalBarcodes,
-      salesCount: soldByProduct.get(p.id) ?? 0
+      ...(partial ? {} : { salesCount: soldByProduct.get(p.id) ?? 0 }),
     }));
 
     // Más vendidos primero; entre los que nunca se vendieron, por nombre
@@ -432,8 +471,16 @@ export class ProductsService {
       (b.salesCount ?? 0) - (a.salesCount ?? 0) || (a.name || '').localeCompare(b.name || '', 'es'),
     );
 
+    // Recorte del registro: con el catálogo entero ya en la caja, lo muy viejo no hace falta
+    if (!partial && range && range.max - range.min > 200000) {
+      this.prisma.$executeRawUnsafe(`DELETE FROM pos_catalog_changes WHERE seq <= ?`, range.max - 100000).catch(() => { /* se recorta la próxima */ });
+    }
+
     return {
       serverTime: new Date().toISOString(),
+      ...(range ? { changeSeq: range.max } : {}),
+      // Tocados que ya no están para la venta (dados de baja o borrados): la caja los saca
+      ...(touched ? { removed: touched.filter((id) => !mappedProducts.some((p: any) => p.id === id)) } : {}),
       products: mappedProducts
     };
   }

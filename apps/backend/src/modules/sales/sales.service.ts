@@ -153,7 +153,7 @@ export class SalesService {
       // Ensure virtual products exist in the database
       for (const id of productIds) {
         if (id === 'VIRTUAL_LOAD_1' || id === 'VIRTUAL_LOAD_2' || id === 'PAGO_CTA_CTE' || id === 'VENTA_RAPIDA' || id === 'SERVICIO') {
-          const exists = await tx.product.findUnique({ where: { id } });
+          const exists = await tx.product.findUnique({ where: { id }, select: { id: true, isActive: true } });
           if (exists && !exists.isActive) {
             await tx.product.update({ where: { id }, data: { isActive: true } });
           }
@@ -172,7 +172,7 @@ export class SalesService {
                 id,
                 name: virtualName,
                 // Sin código si otro producto ya lo usa (ej. uno creado a mano como parche)
-                barcode: (await tx.product.findUnique({ where: { barcode: id } })) ? null : id,
+                barcode: (await tx.product.findUnique({ where: { barcode: id }, select: { id: true } })) ? null : id,
                 salePrice: 0,
                 costPrice: 0,
                 stock: 999999,
@@ -184,8 +184,11 @@ export class SalesService {
         }
       }
 
+      // Sin la foto: guardada en la base pesa cientos de KB por producto y se leía en cada venta,
+      // con la base bloqueada para escribir (cobrar se volvía más lento a medida que se cargaban fotos)
       const dbProducts = await tx.product.findMany({
-        where: { id: { in: productIds } }
+        where: { id: { in: productIds } },
+        select: PRODUCT_WITHOUT_IMAGE,
       });
 
       for (const item of dto.items) {
@@ -209,7 +212,7 @@ export class SalesService {
         if (product.isKit) {
           const kitComponents = await tx.productKitItem.findMany({
             where: { parentProductId: product.id },
-            include: { childProduct: true }
+            include: { childProduct: { select: PRODUCT_WITHOUT_IMAGE } }
           });
           for (const kitComp of kitComponents) {
             const childQty = kitComp.quantity * item.quantity;

@@ -199,8 +199,8 @@ export class ProductsController {
   }
 
   @Get('pos-catalog')
-  getPOSCatalog(@Query('updatedAfter') updatedAfter?: string) {
-    return this.productsService.getPOSCatalog(updatedAfter);
+  getPOSCatalog(@Query('updatedAfter') updatedAfter?: string, @Query('changesAfter') changesAfter?: string) {
+    return this.productsService.getPOSCatalog(updatedAfter, changesAfter);
   }
 
   /** Productos marcados para la tienda, sin fotos (solo si tienen): para saber si hay cambios sin publicar. */

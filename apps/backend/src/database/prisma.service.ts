@@ -690,6 +690,29 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           console.error('[PrismaService] Failed to auto-migrate products table:', err);
         }
 
+        // 1.9 Productos tocados (para la caja): cada alta, cambio o baja de un producto o de sus
+        //     códigos deja su id acá, venga de una venta, de otra caja por la sincronización (el stock
+        //     llega como una suma, sin tocar updated_at), del admin o de una carga masiva. Así la caja,
+        //     después de cobrar, pide solo esos productos y no el catálogo entero. No se sincroniza.
+        try {
+          const hasProducts: any[] = await this.$queryRawUnsafe(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='products'`);
+          if (hasProducts.length) {
+            await this.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "pos_catalog_changes" ("seq" INTEGER PRIMARY KEY AUTOINCREMENT, "product_id" TEXT NOT NULL)`);
+            const log = (v: string) => `BEGIN INSERT INTO pos_catalog_changes (product_id) VALUES (${v}); END`;
+            await this.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS "pos_catalog_products_ins" AFTER INSERT ON "products" ${log('NEW.id')}`);
+            await this.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS "pos_catalog_products_upd" AFTER UPDATE ON "products" ${log('NEW.id')}`);
+            await this.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS "pos_catalog_products_del" AFTER DELETE ON "products" ${log('OLD.id')}`);
+            const hasBarcodes: any[] = await this.$queryRawUnsafe(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='product_barcodes'`);
+            if (hasBarcodes.length) {
+              await this.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS "pos_catalog_barcodes_ins" AFTER INSERT ON "product_barcodes" ${log('NEW.product_id')}`);
+              await this.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS "pos_catalog_barcodes_upd" AFTER UPDATE ON "product_barcodes" ${log('NEW.product_id')}`);
+              await this.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS "pos_catalog_barcodes_del" AFTER DELETE ON "product_barcodes" ${log('OLD.product_id')}`);
+            }
+          }
+        } catch (err) {
+          console.warn('[PrismaService] No se pudo preparar el registro de productos tocados:', err);
+        }
+
         // 2.0 Usuarios: hora del último cambio de clave (la usa el sync para no volver a una clave vieja)
         try {
           const userColumns: any[] = await this.$queryRawUnsafe(`PRAGMA table_info(users);`);
