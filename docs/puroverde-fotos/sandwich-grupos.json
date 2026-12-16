@@ -1,0 +1,22 @@
+[
+  { "id": "s-pan", "name": "Pan", "min": 1, "max": 1, "categories": [], "productIds": ["48e249bb-2ab5-4114-8b3a-b0c1ddedd106"], "active": true, "options": [
+    { "id": "s-pan-int", "name": "Pan integral", "price": 0 },
+    { "id": "s-pan-bla", "name": "Pan blanco", "price": 0 } ] },
+  { "id": "s-prote", "name": "Proteína", "min": 1, "max": 2, "categories": [], "productIds": ["48e249bb-2ab5-4114-8b3a-b0c1ddedd106"], "active": true, "options": [
+    { "id": "s-pollo", "name": "Pollo", "price": 0 },
+    { "id": "s-jamon", "name": "Jamón cocido", "price": 0 },
+    { "id": "s-crudo", "name": "Jamón crudo", "price": 1000 },
+    { "id": "s-atun", "name": "Atún", "price": 0 },
+    { "id": "s-huevo", "name": "Huevo", "price": 0 } ] },
+  { "id": "s-queso", "name": "Queso", "min": 0, "max": 1, "categories": [], "productIds": ["48e249bb-2ab5-4114-8b3a-b0c1ddedd106"], "active": true, "options": [
+    { "id": "s-queso-c", "name": "Queso", "price": 0 },
+    { "id": "s-parme", "name": "Queso parmesano", "price": 0 },
+    { "id": "s-cheddar", "name": "Cheddar", "price": 800 } ] },
+  { "id": "s-vege", "name": "Vegetales", "min": 0, "max": 4, "categories": [], "productIds": ["48e249bb-2ab5-4114-8b3a-b0c1ddedd106"], "active": true, "options": [
+    { "id": "s-lechuga", "name": "Lechuga", "price": 0 },
+    { "id": "s-tomate", "name": "Tomate", "price": 0 },
+    { "id": "s-rucula", "name": "Rúcula", "price": 0 },
+    { "id": "s-pepino", "name": "Pepino", "price": 0 },
+    { "id": "s-cebolla", "name": "Cebolla morada", "price": 0 },
+    { "id": "s-palta", "name": "Palta", "price": 1500 } ] }
+]
