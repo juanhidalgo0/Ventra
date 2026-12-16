@@ -2569,6 +2569,16 @@ export default function POSScreen() {
             {/* Ayuda en la barra: flotante se escondía cuando tenía un producto debajo */}
             <HelpMenu pathname="/pos" placement="header" iconOnly />
 
+            <button
+              data-tour="pos-pantalla"
+              onClick={() => toggleFullscreen()}
+              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 cursor-pointer shrink-0"
+              title="Pantalla completa [F11]"
+              aria-label="Pantalla completa"
+            >
+              <Maximize2 strokeWidth={2.5} className="w-4 h-4" />
+            </button>
+
             {/* Lo que se usa cada tanto, junto en un solo botón */}
             <BarMenu
               tour="pos-mas"
@@ -2578,7 +2588,6 @@ export default function POSScreen() {
                 { icon: Search, label: 'Buscar acciones', keys: 'Ctrl K', onClick: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })) },
                 { icon: Smartphone, label: 'Conectar celular', onClick: handleOpenCellularModal },
                 { icon: theme === 'light' ? Moon : Sun, label: theme === 'light' ? 'Modo oscuro' : 'Modo claro', onClick: () => setTheme(theme === 'light' ? 'dark' : 'light') },
-                { icon: Maximize2, label: 'Pantalla completa', keys: 'F11', onClick: () => toggleFullscreen() },
               ]}
             >
               <MoreHorizontal strokeWidth={2.5} className="w-[18px] h-[18px]" />
@@ -2600,8 +2609,8 @@ export default function POSScreen() {
               <Settings strokeWidth={2.5} className="w-4 h-4" />
             </button>
 
-            {/* Marca Ventra */}
-            <div className="keep-style flex items-center pl-1.5 xl:pl-2.5 ml-1 border-l border-slate-200 dark:border-slate-800 shrink-0 select-none">
+            {/* Marca Ventra (en ventanas angostas no va: el lugar es para el nombre de quien cobra) */}
+            <div className="keep-style hidden xl:flex items-center pl-1.5 xl:pl-2.5 ml-1 border-l border-slate-200 dark:border-slate-800 shrink-0 select-none">
               <MangoLogo className="w-8 h-8" />
             </div>
             </div>
