@@ -1,6 +1,6 @@
 # Traspaso: estilo "Horno a leña" para Dany's Pizzas
 
-Estado al 16/12/2026. Rama `rediseno-ui`. **Hecho, sin commit y sin publicar.** Falta el OK del dueño.
+Estado al 16/12/2026. Rama `rediseno-ui`. **Publicado el 16/12/2026** (commit `4eecc34`, hosting:tienda subido y `skin: "horno"` guardado en la tienda).
 Tienda: `ventra.store/danys-pizza` (doc `ventra_stores/store_b0eba996f02e41d3b961dc97f97c3f97`).
 
 ## Qué es
@@ -24,10 +24,10 @@ Estilo propio como "La ensaladera" de Puro Verde (ver `docs/traspaso-puro-verde.
 - `firebase/tienda/index.html`: `loadSkin` acepta `horno`; enganches opcionales del estilo `promoTop` (ficha de promo), `pdTop` (ficha de producto), `listTop` (arriba de la lista), `afterAdd` (al sumar desde la ficha) y `onOrder` (al mandar el pedido); pantalla de carga `#splash.horno`.
 - `tools/preview/tiendas-vivas.js`: `danys-pizza` con `skin: 'horno'` → `http://localhost:5247/danys-pizza`.
 
-## Para publicar (con OK del dueño)
-1. Desde `firebase/`: `firebase deploy --only hosting:tienda --project ventra-9cba5`.
-2. Guardar `skin: "horno"` en su tienda (no hay script todavía; es un solo campo). Para sacarlo, borrar el campo.
-3. Tarda 10 a 20 minutos en verse en ventra.store.
+## Publicar, prender y sacar
+- Subir la página: desde `firebase/`, `firebase deploy --only hosting:tienda --project ventra-9cba5`.
+- Prender o sacar el estilo (desde `firebase/functions`): `node scripts/estilo-danys.js --aplicar` / `--sacar`. Sin opciones muestra cómo está. Sacarlo vuelve al diseño común al instante, sin tocar productos ni precios.
+- Tarda 10 a 20 minutos en verse en ventra.store (caché de la función `storePage`).
 
 ## Ideas que quedaron
 - Fotos: faltan las de bebidas, postres, fainá y varias pizzas y empanadas.
