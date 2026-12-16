@@ -40,10 +40,12 @@ function loginOrigin(req: any): string {
 /**
  * Pedido que llega desde esta PC o desde otra del local (misma red), sin pasar por internet. El
  * túnel público entra como si fuera esta misma PC, pero siempre con los encabezados del proxy.
+ * En la caja web lo decide el anfitrión (cloud-host/host.js): solo si ya se entró con la cuenta del
+ * comercio. Ese encabezado lo pone él y borra el que mande el navegador.
  */
 export function fromStoreNetwork(req: any): boolean {
-  if (process.env.VENTRA_NODE_KIND === 'cloud' || process.env.FLY_APP_NAME) return false;
   const h = req.headers || {};
+  if (process.env.VENTRA_NODE_KIND === 'cloud' || process.env.FLY_APP_NAME) return h['x-ventra-login-cards'] === '1';
   if (h['cf-connecting-ip'] || h['cf-ray'] || h['x-forwarded-for'] || h['x-real-ip'] || h['forwarded']) return false;
   const ip = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
   return ip === '127.0.0.1' || ip === '::1' || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
@@ -339,7 +341,7 @@ export class AuthController {
     return this.authService.getInitStatus();
   }
 
-  /** Tarjetas del ingreso: quiénes pueden entrar. Solo dentro del local; por internet, lista vacía. */
+  /** Tarjetas del ingreso: quiénes pueden entrar. Solo dentro del local o en la caja web con la cuenta del comercio; si no, lista vacía. */
   @Get('login-users')
   async getLoginUsers(@Req() req: any) {
     return fromStoreNetwork(req) ? this.authService.getLoginUsers() : [];

@@ -58,6 +58,8 @@ const STAFF_CHECK_MS = 10 * 60 * 1000;
 // Llave con la que la caja acepta la entrada automática de soporte. Cada caja recibe
 // una distinta al arrancar; solo la conoce este anfitrión y nunca llega al navegador.
 const SUPPORT_HEADER = 'x-ventra-support-key';
+// Ya se entró con la cuenta del comercio (no es el celular de un empleado): el ingreso puede mostrar quiénes entran
+const LOGIN_CARDS_HEADER = 'x-ventra-login-cards';
 // Lo único que se deja hacer en modo solo mirar fuera de GET: entrar (login) y lo que la caja pide para leer
 const READ_ONLY_ALLOWED = /^\/api\/auth\/(login|support-login|admin-unlock|refresh)(\?|$)/;
 // Sitios desde los que se puede entrar directo con la sesión de Google ya iniciada
@@ -751,16 +753,18 @@ async function staffPasswordLogin({ code, username, password }, req, route) {
 
 // ── Proxy ──────────────────────────────────────────────
 /** Encabezados hacia la caja: la llave de soporte solo la pone el anfitrión, nunca el navegador. */
-function upstreamHeaders(req, port, supportKey) {
+function upstreamHeaders(req, port, supportKey, loginCards) {
   const headers = { ...req.headers, host: `127.0.0.1:${port}` };
   delete headers[SUPPORT_HEADER];
+  delete headers[LOGIN_CARDS_HEADER];
   delete headers[router.HOP_HEADER];
   if (supportKey) headers[SUPPORT_HEADER] = supportKey;
+  if (loginCards) headers[LOGIN_CARDS_HEADER] = '1';
   return headers;
 }
 
-function proxyHttp(req, res, port, supportKey) {
-  const upstream = http.request({ host: '127.0.0.1', port, method: req.method, path: req.url, headers: upstreamHeaders(req, port, supportKey) }, (up) => {
+function proxyHttp(req, res, port, supportKey, loginCards) {
+  const upstream = http.request({ host: '127.0.0.1', port, method: req.method, path: req.url, headers: upstreamHeaders(req, port, supportKey, loginCards) }, (up) => {
     res.writeHead(up.statusCode || 502, up.headers);
     up.pipe(res);
   });
@@ -1183,7 +1187,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { message: 'Modo solo mirar: desde el soporte no se puede guardar nada en este comercio.' });
       }
       const port = await ensureTenant(session.uid);
-      return proxyHttp(req, res, port, session.support ? tenants.get(session.uid)?.supportKey : undefined);
+      return proxyHttp(req, res, port, session.support ? tenants.get(session.uid)?.supportKey : undefined, !session.staff);
     }
     return serveStatic(req, res, session);
   } catch (err) {

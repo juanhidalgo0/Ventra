@@ -99,6 +99,16 @@ const check = (name, cond, extra = '') => { if (cond) { ok++; console.log('ok   
     const api = await fetch(base + '/api/users', { headers: { cookie, Authorization: 'Bearer ' + r.body.auth.accessToken } });
     check('con la cookie y el token ya usa la caja', api.status === 200, 'status ' + api.status);
 
+    // Tarjetas del ingreso: solo con la cuenta del comercio; el celular de un empleado no ve la lista, ni mandando el encabezado
+    const cards = (c) => fetch(base + '/api/auth/login-users', { redirect: 'manual', headers: { ...(c ? { cookie: c } : {}), 'x-ventra-login-cards': '1' } });
+    const cardsOf = async (x) => { const b = await x.json().catch(() => null); return Array.isArray(b) ? b : b && b.data; };
+    check('tarjetas: el celular del empleado no las ve', (await cardsOf(await cards(cookie)))?.length === 0);
+    check('tarjetas: sin sesión, no', (await cards('')).status === 401);
+    const ownerBody = Buffer.from(JSON.stringify({ uid: UID, email: 'a@a.com', exp: Date.now() + 864e5 })).toString('base64url');
+    const ownerCookie = 'ventra_web=' + ownerBody + '.' + require('crypto').createHmac('sha256', 'x'.repeat(40)).update(ownerBody).digest('base64url');
+    const list = await cardsOf(await cards(ownerCookie));
+    check('tarjetas: con la cuenta del comercio se ven, sin claves', Array.isArray(list) && list.some((u) => u.username === 'VENDE') && !/hash|password/i.test(JSON.stringify(list)), JSON.stringify(list));
+
     // App instalada en el iPhone: pase de un solo uso
     const askPass = (c, type = 'application/json') => fetch(base + '/_ventra/app-pass', { method: 'POST', redirect: 'manual', headers: { ...(c ? { cookie: c } : {}), 'Content-Type': type }, body: JSON.stringify({ accessToken: r.body.auth.accessToken, refreshToken: r.body.auth.refreshToken, user: { ...r.body.auth.user, fullName: '</script>' } }) });
     check('pase de la app sin sesión: no', (await askPass('')).status === 302);

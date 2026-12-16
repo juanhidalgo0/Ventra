@@ -214,7 +214,7 @@ export default function LoginPage() {
   }, [isDemo, isInitialized]);
 
   useEffect(() => {
-    if (checkLoading || !isInitialized || isDemo || webWho) return;
+    if (checkLoading || !isInitialized || isDemo || webWho?.staff) return;
     api.get('/auth/login-users', { silent: true } as any)
       .then(({ data }) => { if (Array.isArray(data)) setUsers(data); })
       .catch(() => { /* servidor de una versión anterior: queda el ingreso escribiendo el usuario */ });
