@@ -10,6 +10,11 @@ import { applyCombos, combosFromPromotions, type ComboUse } from './combos';
  * reenvía solo; como el servidor lo guarda por ese id, reenviarlo nunca lo duplica.
  */
 
+/** Producto que sale por única vez (vasos, algo que no está cargado): nombre y precio los pone el vendedor */
+export const QUICK_ID = 'VENTA_RAPIDA';
+/** Renglón del pedido que el cliente devuelve (va con cantidad en negativo) */
+export const isReturnLine = (it: { quantity: number }) => it.quantity < 0;
+
 export interface PreOrderItem {
   productId: string;
   productName: string;
@@ -119,8 +124,16 @@ export function loadPreOrderIntoCart(order: any): string[] {
   usePOSStore.setState({ promotions: [] });
   try {
     for (const it of order.items || []) {
+      const qty = Number(it.quantity);
+      // Venta rápida: va con su nombre y su precio; lo devuelto entra como devolución (vuelve al stock)
+      if (it.productId === QUICK_ID) {
+        const price = Number(it.unitPrice);
+        st.addToCart({ id: QUICK_ID, name: it.productName, barcode: QUICK_ID, salePrice: price, categoryId: null, unlimitedStock: true, stock: 999999, lineTag: it.productName }, price, Math.abs(qty), qty < 0, true);
+        continue;
+      }
       const product = st.products.find((p: any) => p.id === it.productId);
       if (!product) { missing.push(it.productName); continue; }
+      if (qty < 0) { st.addToCart(product, Number(it.unitPrice), Math.abs(qty), true, true); continue; }
       const pack = Number(it.packSize) > 1 ? Number(it.packSize) : 0;
       if (pack && packOf(product, hasFeature('bulk'))) {
         st.addPackToCart(product, { size: pack, price: Math.round(Number(it.unitPrice) * pack * 100) / 100 }, Number(it.quantity) / pack);
@@ -174,8 +187,10 @@ export function withoutCombos(items: any[]): PreOrderItem[] {
 export function withOffers(items: PreOrderItem[], products: any[]): (PreOrderItem & { offer?: boolean })[] {
   const byId = new Map(products.map((p: any) => [p.id, p]));
   const units = new Map<string, number>();
-  for (const it of items) units.set(it.productId, (units.get(it.productId) || 0) + it.quantity);
+  // Lo devuelto (cantidad en negativo) no cuenta para la oferta por cantidad
+  for (const it of items) if (it.quantity > 0) units.set(it.productId, (units.get(it.productId) || 0) + it.quantity);
   return items.map((it) => {
+    if (it.quantity < 0 || it.productId === QUICK_ID) return it;
     const p: any = byId.get(it.productId);
     const price = Number(p?.wholesalePrice) || 0;
     const min = Number(p?.wholesaleMinQty) || 0;

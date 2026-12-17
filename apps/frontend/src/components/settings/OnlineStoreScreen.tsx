@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { useClientPreview, openPublicPage, demoShareInstead } from '../../services/clientPreview';
+import { isStaffLimited, STAFF_LIMIT_MSG } from '../../utils/staffLimit';
 import { useNavigate } from 'react-router-dom';
 import ExtrasEditor from '../store/ExtrasEditor';
 import ImageCropModal, { STORE_LOGO, STORE_BANNER } from '../common/ImageCropModal';
@@ -283,6 +284,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
   };
 
   const publishCatalog = async () => {
+    if (isStaffLimited()) { toast.error(STAFF_LIMIT_MSG); return; }
     const online = products.filter((p) => p.showOnline);
     if (online.length === 0 && published && published.length > 0 && !(await confirm({
       title: '¿Dejar la tienda sin productos?',
@@ -303,6 +305,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
 
   /** Publica todo lo pendiente: los datos de la tienda y los productos. */
   const publishAll = async (extra?: Partial<StoreConfig>) => {
+    if (isStaffLimited()) { toast.error(STAFF_LIMIT_MSG); return; }
     if (!config || publishing) return;
     const next = { ...config, ...extra };
     const bad = validate(next, !!next.isPublished);
@@ -390,6 +393,7 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
     const idSet = new Set(ids);
     setProducts((list) => list.map((p) => (idSet.has(p.id) ? { ...p, showOnline: value } : p)));
     try {
+      if (isStaffLimited()) { toast.error(STAFF_LIMIT_MSG); return; }
       await api.post('/products/bulk-set-show-online', { ids, showOnline: value });
     } catch {
       setProducts(prev);
@@ -408,6 +412,9 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
 
   return (
     <div ref={scrollRef} className="h-full overflow-y-auto bg-slate-50 custom-scrollbar">
+      {isStaffLimited() && (
+        <div className="bg-amber-50 border-b border-amber-200 px-6 py-2.5 text-cuerpo font-semibold text-amber-900 text-center">Solo para mirar: los cambios de la tienda los hace el dueño.</div>
+      )}
       {/* Encabezado */}
       <div className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-6 py-5 flex flex-col md:flex-row md:items-center gap-4">

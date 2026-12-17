@@ -46,6 +46,8 @@ import DuplicatesModal from './DuplicatesModal';
 import { useConfirm } from '../common/ConfirmDialog';
 import { checkPhotos, warningText, PHOTO_TIP, type PhotoWarning } from '../../utils/photoQuality';
 import MoneyField from '../ui/MoneyField';
+import FloatingList from '../common/FloatingList';
+import CostReviewModal, { isCostReviewOn, type CostChange } from './CostReviewModal';
 
 function buildCategoryTree(cats: any[]) {
   const parents = cats.filter(c => !c.parentCategory && !c.parentCategoryId);
@@ -312,6 +314,8 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
   // Boleta que ya se cargó antes: al confirmar se pide un sí explícito (si no, el stock se suma dos veces)
   const [duplicateOf, setDuplicateOf] = useState<{ createdAt: string; status?: string } | null>(null);
   const [askConfirm, confirmDialog] = useConfirm();
+  // "Cambios de costo": al confirmar, los productos que cambiaron de costo juntos para elegir el precio
+  const [costReview, setCostReview] = useState<CostChange[] | null>(null);
   // Avisos de la boleta escaneada (regalos, boleta vieja, correcciones a mano, aumentos…) y los ya resueltos
   const [scanNotes, setScanNotes] = useState<ScanNote[]>([]);
   const [notesDone, setNotesDone] = useState<Set<number>>(new Set());
@@ -1481,7 +1485,42 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
   // Las cuentas de la factura: subtotal, descuento, IVA por alícuota, percepciones y total
   const fTotals = fiscalTotals(docKind, items.map((i) => ({ amount: Number(i.total) || 0, rate: docKind === 'A' ? rateOf(i) : 0 })), extras);
 
-  const handleSubmit = async () => {
+  const itemsNow = items;
+  /** Productos que ya existían y cambiaron de costo en esta boleta (para el cartel "Cambios de costo") */
+  const costChanges = (list: PurchaseItem[]): CostChange[] => {
+    const step = readPurchaseAuto().round;
+    const out: CostChange[] = [];
+    for (const it of list) {
+      const base: any = it.base;
+      if (it.isNew || it.stockOnly || it.gift || !base || !it.productId) continue;
+      const oldCost = Number(base.costPrice) || 0;
+      const ref = marginBase(base);
+      const cost = restockCost(netCostOf(it), Number(it.quantity) || 0, it.freeUnits) * ivaMul(it);
+      if (!(oldCost > 0) || !(ref > 0) || !(cost > 0) || Math.abs(cost / oldCost - 1) < 0.005) continue;
+      const oldPrice = Number(base.salePrice) || 0;
+      const current = Number(it.salePrice) || oldPrice;
+      // Lo que ya muestra la tabla: si subió, el precio ya subió con el costo; si bajó, quedó igual
+      const moved = Math.abs(current - oldPrice) >= 0.01;
+      const newPrice = moved ? current : roundPriceUp(oldPrice * (cost / ref), step);
+      if (!moved && Math.abs(newPrice - oldPrice) < 0.01) continue;
+      out.push({ id: rowId(it), name: it.name, oldCost, newCost: cost, oldPrice, newPrice, checked: moved || cost > ref + 0.01 });
+    }
+    return out;
+  };
+  const confirmCostReview = (changeIds: Set<string>) => {
+    const rows = costReview || [];
+    const updated = items.map((it) => {
+      const r = rows.find((x) => x.id === rowId(it));
+      if (!r) return it;
+      return { ...it, salePrice: changeIds.has(r.id) ? r.newPrice : r.oldPrice, priceManual: true };
+    });
+    setItems(updated);
+    setCostReview(null);
+    handleSubmit(updated);
+  };
+
+  const handleSubmit = async (reviewed?: PurchaseItem[]) => {
+    const items: PurchaseItem[] = reviewed || itemsNow;
     if (!selectedSupplier) return toast.error('Selecciona un proveedor');
     if (duplicateOf && !isFixedAmount && !(await askConfirm({
       title: 'Esta boleta ya se cargó',
@@ -1524,6 +1563,12 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
     }
 
     if (items.length === 0) return toast.error('Agrega al menos un producto');
+
+    // Antes de guardar: los que cambiaron de costo, juntos, para tildar a cuáles se les cambia el precio
+    if (!reviewed && isCostReviewOn()) {
+      const rows = costChanges(items);
+      if (rows.length) { setCostReview(rows); return; }
+    }
 
     setIsSubmitting(true);
     try {
@@ -2630,7 +2675,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                               className="w-full bg-slate-50/50 border border-slate-300 rounded-xl pl-10 pr-4 py-2 text-nota font-bold outline-none focus:bg-white focus:border-rose-300 transition-all"
                             />
                             {(productResults.length > 0 || productSearch.trim().length >= 2) && (
-                              <div className="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-300 z-[100] overflow-hidden max-h-64 overflow-y-auto">
+                              <FloatingList anchorRef={productInputRef} className="bg-white rounded-2xl shadow-2xl border border-slate-300">
                                  {productResults.map(p => (
                                    <button key={p.id} type="button" onClick={() => addItem(p)} className="w-full text-left px-5 py-4 hover:bg-slate-50 flex items-center justify-between border-b border-slate-50 last:border-0 group transition-colors border-0 cursor-pointer">
                                       <div className="flex flex-col">
@@ -2648,7 +2693,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                                    <Plus className="w-4 h-4" />
                                    <span>Crear y agregar producto nuevo: "{productSearch.toUpperCase()}"</span>
                                  </button>
-                              </div>
+                              </FloatingList>
                             )}
                          </div>
                )}
@@ -2767,7 +2812,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
                      Descartar boleta
                    </button>
                   <button 
-                    onClick={handleSubmit}
+                    onClick={() => handleSubmit()}
                     disabled={isSubmitting}
                     className="px-12 py-3 rounded-xl bg-emerald-500 text-white text-nota font-bold uppercase tracking-widest shadow-xl shadow-emerald-200 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
                   >
@@ -2779,6 +2824,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
          </div>
       </div>
       {confirmDialog}
+      {costReview && <CostReviewModal rows={costReview} onCancel={() => setCostReview(null)} onConfirm={confirmCostReview} saving={isSubmitting} />}
     </motion.div>
   );
 }

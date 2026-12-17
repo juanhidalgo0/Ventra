@@ -1916,6 +1916,88 @@ async function main() {
     await assert.rejects(() => acc.setPayAccountBalance(prisma, admin.id, 'Efectivo', 10), /no es una cuenta/);
   });
 
+  await t('factura del mes a nombre de otro: pasa la deuda al que recibe la factura y el redondeo va en un renglón', async () => {
+    const { FiscalService } = require('../src/modules/fiscal/fiscal.service');
+    const { WsaaService } = require('../src/modules/fiscal/wsaa.service');
+    let ultimo = 0;
+    const wsfe: any = {
+      ultimoAutorizado: async () => ultimo,
+      solicitarCae: async (_ctx: any, req: any) => { ultimo = req.numero; return { cae: `CAE${req.numero}`, caeVencimiento: '20991231', numero: req.numero, fecha: req.fecha, observaciones: [], replayed: false }; },
+      consultar: async () => null,
+    };
+    const fiscal = new FiscalService(prisma, new WsaaService(prisma), wsfe, mute(), mute());
+    (fiscal as any).transportFor = async () => ({ kind: 'direct' });
+    await prisma.fiscalConfig.update({ where: { id: 'fiscal_config' }, data: { enabled: true, cuit: '20000000001', ivaCondition: 'RESPONSABLE_INSCRIPTO', pointOfSale: 3, autoInvoice: false } as any });
+
+    const bach = await prisma.client.create({ data: { name: 'Natalia Bach' } });
+    const betsabe = await prisma.client.create({ data: { name: 'Betsabé Márquez', cuit: '30000000007', ivaCondition: 'EXENTO', addresses: JSON.stringify([{ id: 'dir-b', name: 'Escuela 7', address: 'Sarmiento 1', locality: 'San Jorge' }]) } as any });
+    const lapiz = await nuevo('Lápiz', 100, { salePrice: 1239, taxRate: 21 });
+    const fiar = (q: number) => crear({ sessionId: session.id, clientId: bach.id, items: [{ productId: lapiz.id, quantity: q, price: 1239 }], payments: [{ method: 'DEBT', amount: q * 1239 }] }, cajero.id);
+    const a = await fiar(10); const b = await fiar(10);
+    const saldo = async (id: string) => (await prisma.client.findUnique({ where: { id } }))!.balance;
+    assert.strictEqual(await saldo(bach.id), 24780);
+
+    // Redondeo desmedido: no
+    await assert.rejects(() => fiscal.invoiceGroup(bach.id, [a.id, b.id], { clientId: betsabe.id, cuit: betsabe.cuit, name: betsabe.name, ivaCondition: 'EXENTO' }, admin.id, { adjustment: 9000, moveDebt: true }), /redondeo es muy grande/);
+
+    const doc = await fiscal.invoiceGroup(bach.id, [a.id, b.id], { clientId: betsabe.id, cuit: betsabe.cuit, name: betsabe.name, ivaCondition: 'EXENTO', address: 'Escuela 7 — Sarmiento 1, San Jorge' }, admin.id, { adjustment: 20, moveDebt: true });
+    assert.strictEqual(doc.status, 'AUTHORIZED', doc.error || '');
+    assert.strictEqual(doc.total, 24800, 'el total redondeado');
+    assert.strictEqual(doc.receptor.name, 'Betsabé Márquez');
+    assert.strictEqual(doc.receptor.address, 'Escuela 7 — Sarmiento 1, San Jorge', 'la dirección elegida');
+    const vista = await fiscal.documentViewById(doc.id);
+    assert.ok(vista.lines.some((l: any) => /Redondeo/.test(l.name || l.productName || '') && l.total === 20), 'el redondeo va en su renglón');
+    assert.strictEqual(await saldo(bach.id), 0, 'a Bach se le descuenta');
+    assert.strictEqual(await saldo(betsabe.id), 24800, 'a Betsabé se le suma con el redondeo');
+
+    // Sin pasar la deuda: el redondeo (para abajo) queda en la cuenta del que compró
+    const c = await fiar(2);
+    await fiscal.invoiceGroup(bach.id, [c.id], undefined, admin.id, { adjustment: -78 });
+    assert.strictEqual(await saldo(bach.id), 2400, '2478 menos 78 de bonificación');
+    await prisma.fiscalConfig.update({ where: { id: 'fiscal_config' }, data: { enabled: false } as any });
+  });
+
+  await t('pedido con devolución y venta rápida: lo devuelto vuelve al stock y se descuenta de la cuenta', async () => {
+    const pre = new PreOrdersService(prisma);
+    const cli = await prisma.client.create({ data: { name: 'Comercio Devuelve' } });
+    const p = await nuevo('Detergente', 10, { salePrice: 1000 });
+    const vend = await prisma.user.create({ data: { username: 'GABRIEL', passwordHash: 'x', fullName: 'Gabriel', role: 'CASHIER', workRole: 'VENDEDOR' } as any });
+    const o = await pre.save('po-devol-1', { clientId: cli.id, items: [
+      { productId: p.id, productName: 'Detergente', quantity: 3, unitPrice: 1 },
+      { productId: p.id, productName: 'Detergente', quantity: -2, unitPrice: 1 },
+      { productId: 'VENTA_RAPIDA', productName: 'Vasos x50', quantity: 2, unitPrice: 500 },
+      { productId: 'VENTA_RAPIDA', productName: 'Sin precio', quantity: 1, unitPrice: 0 },
+    ] }, vend.id);
+    const byKey = (q: number) => o.items.find((i: any) => i.productId === p.id && i.quantity === q);
+    assert.strictEqual(byKey(3).unitPrice, 1000, 'el vendedor no inventa el precio del catálogo');
+    assert.strictEqual(byKey(-2).unitPrice, 1000);
+    assert.ok(o.items.some((i: any) => i.productName === 'Vasos x50' && i.unitPrice === 500), 'la venta rápida con su precio');
+    assert.ok(!o.items.some((i: any) => i.productName === 'Sin precio'), 'venta rápida sin precio no entra');
+    assert.strictEqual(o.total, 2000);
+    assert.strictEqual((await pre.committed())[p.id], 3, 'lo devuelto no reserva stock');
+
+    const run = await runs.create({ orderIds: ['po-devol-1'] });
+    await runs.dispatch(run.id, { allowShortages: true, invoice: 'none' }, admin.id);
+    assert.strictEqual(await stockDe(p.id), 9, '10 - 3 vendidos + 2 devueltos');
+    assert.strictEqual((await prisma.client.findUnique({ where: { id: cli.id } }))!.balance, 2000);
+  });
+
+  await t('cobros por aceptar por empleado: el que cobra directo baja la deuda en el momento', async () => {
+    const { ClientsService } = require('../src/modules/clients/clients.service');
+    const clients = new ClientsService(prisma);
+    const mariana = await prisma.user.create({ data: { username: 'MARIANA', passwordHash: 'x', fullName: 'Mariana', role: 'CASHIER' } });
+    const cli = await prisma.client.create({ data: { name: 'Cliente Por Empleado', balance: 5000 } });
+    const up = (id: string, value: string) => prisma.storeSetting.upsert({ where: { id }, create: { id, value }, update: { value } });
+    await up('payment_approval', '"1"');
+    await up('payment_approval_free', JSON.stringify(JSON.stringify([mariana.id])));
+    const m: any = await clients.addMovement(cli.id, { type: 'PAYMENT', amount: 1000, userId: mariana.id }, 'CASHIER');
+    assert.ok(!m.pending, 'Mariana cobra directo');
+    const g: any = await clients.addMovement(cli.id, { type: 'PAYMENT', amount: 1000, userId: cajero.id }, 'CASHIER');
+    assert.ok(g.pending, 'el otro queda por aceptar');
+    assert.strictEqual((await prisma.client.findUnique({ where: { id: cli.id } }))!.balance, 4000);
+    await up('payment_approval', '"0"');
+  });
+
   await prisma.$disconnect();
   fs.rmSync(DIR, { recursive: true, force: true });
   console.log(`\n${ok} bien, ${fallas} con falla`);

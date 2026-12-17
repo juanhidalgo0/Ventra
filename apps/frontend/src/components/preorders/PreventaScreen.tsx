@@ -17,7 +17,7 @@ import { useMobileFocus } from '../mobile/MobileShell';
 import { useAutoTour } from '../common/tour/GuidedTour';
 import { setTourScreen } from '../common/tour/tourContext';
 import {
-  newPreOrderId, savePreOrder, flushPreOrderQueue, readQueue, loadPreOrderIntoCart, priceFor, withOffers, previewCombos, withoutCombos,
+  QUICK_ID, isReturnLine, newPreOrderId, savePreOrder, flushPreOrderQueue, readQueue, loadPreOrderIntoCart, priceFor, withOffers, previewCombos, withoutCombos,
   PREORDER_QUEUE_EVENT, type PreOrderItem,
 } from '../../services/preorders';
 import OnlineInbox from './OnlineInbox';
@@ -473,7 +473,8 @@ function OrderList({ clients, products, queue, draft, onNew, onResume, onDiscard
                         {(o.items || []).map((it: any) => (
                           <li key={it.id} className="py-2 flex items-baseline gap-3 text-cuerpo">
                             <span className="w-20 shrink-0 font-bold text-slate-800">
-                              {Number(it.packSize) > 1 ? plural(it.quantity / it.packSize, 'bulto', 'bultos') : plural(it.quantity, 'unidad', 'unidades')}
+                              {it.quantity < 0 && <span className="font-bold text-amber-700">Devuelve </span>}
+                              {Number(it.packSize) > 1 ? plural(Math.abs(it.quantity) / it.packSize, 'bulto', 'bultos') : plural(Math.abs(it.quantity), 'unidad', 'unidades')}
                             </span>
                             <span className="flex-1 min-w-0 text-slate-700">{it.productName}{it.promoId && <span className="ml-1.5 text-chico font-bold text-emerald-700">· {it.promoName || 'Combo'}</span>}</span>
                             <span className="font-semibold text-slate-800">{money(it.total)}</span>
@@ -647,10 +648,29 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
   const priced = useMemo(() => withOffers(items, products), [items, products]);
   const cliForCombos = (client && baseClients.find((c) => c.id === client.id)) || client;
   // Combos (lavandina + detergente a precio fijo): los mismos que arma el servidor al guardar
-  const combos = useMemo(() => previewCombos(priced, promotions, cliForCombos, new Set(initial.keepPromos || [])), [priced, promotions, cliForCombos?.id, cliForCombos?.priceList]);
+  const combos = useMemo(() => previewCombos(priced.filter((i) => i.quantity > 0 && i.productId !== QUICK_ID), promotions, cliForCombos, new Set(initial.keepPromos || [])), [priced, promotions, cliForCombos?.id, cliForCombos?.priceList]);
   const comboDiscount = combos.reduce((s, c) => s + c.discount, 0);
   const total = priced.reduce((s, i) => s + i.quantity * i.unitPrice, 0) - comboDiscount;
-  const bultos = items.reduce((s, i) => s + (i.packSize ? i.quantity / i.packSize : 0), 0);
+  const bultos = items.reduce((s, i) => s + (i.packSize && i.quantity > 0 ? i.quantity / i.packSize : 0), 0);
+  const devueltos = items.filter(isReturnLine).length;
+  // Devolución: lo que se agrega va como devuelto (vuelve al stock y se le descuenta al cliente)
+  const [devol, setDevol] = useState(false);
+  // Venta rápida: algo que sale por única vez, con nombre y precio que pone el vendedor
+  const [quick, setQuick] = useState<{ name: string; price: string; qty: string } | null>(null);
+  const addQuick = () => {
+    if (!quick) return;
+    const name = quick.name.trim();
+    const price = Number(String(quick.price).replace(/\./g, '').replace(',', '.'));
+    const qty = Number(String(quick.qty).replace(',', '.')) || 1;
+    if (!name) { toast.error('Escribí qué es'); return; }
+    if (!(price > 0)) { toast.error('Poné el precio de la unidad'); return; }
+    if (!(qty > 0)) { toast.error('Poné la cantidad'); return; }
+    const q = devol ? -qty : qty;
+    setItems((prev) => [...prev, { productId: QUICK_ID, productName: name.slice(0, 200), quantity: q, packSize: null, unitPrice: Math.round(price * 100) / 100 }]);
+    setQuick(null);
+    setShowItems(true);
+    toast.success(devol ? `${name}: anotado como devuelto` : `${name} agregado`);
+  };
   const zones = useMemo(() => Array.from(new Set(clients.map((c) => (c.locality || '').trim()).filter(Boolean))).sort(), [clients]);
 
   const foundClients = useMemo(() => {
@@ -669,13 +689,13 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
     return list.slice(0, 40);
   }, [products, query]);
 
-    const inOrder = (productId: string) => items.filter((i) => i.productId === productId);
+    const inOrder = (productId: string) => items.filter((i) => i.productId === productId && i.quantity > 0);
 
   // Stock comprometido: lo que ya está en otros pedidos pendientes no se puede volver a prometer.
   // Al corregir un pedido ya guardado, lo suyo propio no cuenta como "de otros".
   const own = useMemo(() => {
     const m: Record<string, number> = {};
-    if (initial.orderNumber) for (const i of initial.items) m[i.productId] = (m[i.productId] || 0) + i.quantity;
+    if (initial.orderNumber) for (const i of initial.items) if (i.quantity > 0) m[i.productId] = (m[i.productId] || 0) + i.quantity;
     return m;
   }, []);
   const othersOf = (p: any) => Math.max(0, (committed[p.id] || 0) - (own[p.id] || 0));
@@ -705,6 +725,14 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
   const add = (p: any, byPack: boolean) => {
     const { unitPrice, packSize } = priceFor(p, byPack, cli);
     const step = packSize || 1;
+    if (devol) {
+      setItems((prev) => {
+        const i = prev.findIndex((x) => x.quantity < 0 && x.productId === p.id && (x.packSize || null) === (packSize || null));
+        if (i >= 0) return prev.map((x, k) => (k === i ? { ...x, quantity: x.quantity - step } : x));
+        return [...prev, { productId: p.id, productName: p.name, quantity: -step, packSize, unitPrice }];
+      });
+      return;
+    }
     const free = freeOf(p);
     const mineUnits = inOrder(p.id).reduce((s, m) => s + m.quantity, 0);
     if (Number.isFinite(free) && mineUnits + step > free + 1e-9 && !warned.current.has(p.id)) {
@@ -715,7 +743,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
       toast(`De ${p.name} quedan ${leftText} sin pedir. El pedido se guarda igual: avisá en el depósito.`, { icon: '⚠️', duration: 6000 });
     }
     setItems((prev) => {
-      const i = prev.findIndex((x) => x.productId === p.id && (x.packSize || null) === (packSize || null));
+      const i = prev.findIndex((x) => x.quantity > 0 && x.productId === p.id && (x.packSize || null) === (packSize || null));
       if (i >= 0) return prev.map((x, k) => (k === i ? { ...x, quantity: x.quantity + step } : x));
       return [...prev, { productId: p.id, productName: p.name, quantity: step, packSize, unitPrice }];
     });
@@ -728,6 +756,8 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
     const next: PreOrderItem[] = [];
     let missing = 0;
     for (const it of last.items || []) {
+      // Lo devuelto y lo que salió por única vez no se repite
+      if (!(it.quantity > 0) || it.productId === QUICK_ID) continue;
       const p = byId.get(it.productId);
       if (!p) { missing++; continue; }
       // Con el precio de hoy. Si lo pidió por bulto y el producto sigue teniendo bulto, en bultos
@@ -745,9 +775,10 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
     setShowItems(true);
     toast.success(missing ? `Se cargó el último pedido (${missing} producto(s) ya no están). Revisá las cantidades.` : 'Se cargó el último pedido con los precios de hoy. Revisá las cantidades.');
   };
+  // En lo devuelto (cantidad en negativo), "uno más" es uno más devuelto
   const change = (idx: number, dir: 1 | -1) => setItems((prev) => prev
-    .map((x, k) => (k === idx ? { ...x, quantity: x.quantity + dir * (x.packSize || 1) } : x))
-    .filter((x) => x.quantity > 0));
+    .map((x, k) => (k === idx ? { ...x, quantity: x.quantity + (x.quantity < 0 ? -dir : dir) * (x.packSize || 1) } : x))
+    .filter((x) => Math.abs(x.quantity) > 1e-9));
 
   const leave = () => {
     const kept = !!(client || items.length);
@@ -931,26 +962,31 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
           {items.length > 0 && (
             <section data-tour="pedido-items"  className="rounded-2xl bg-white border border-slate-200 overflow-hidden">
               <button onClick={() => setShowItems((v) => !v)} className="w-full px-4 py-3 flex items-center justify-between cursor-pointer">
-                <span className="text-medio font-bold text-slate-900">Tu pedido · {plural(items.length, 'producto', 'productos')}</span>
+                <span className="text-medio font-bold text-slate-900">Tu pedido · {plural(items.length - devueltos, 'producto', 'productos')}{devueltos > 0 && <span className="text-amber-700"> · {devueltos} devuelto{devueltos === 1 ? '' : 's'}</span>}</span>
                 {showItems ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
               </button>
               {showItems && (
                 <div className="divide-y divide-slate-100 border-t border-slate-100">
-                  {priced.map((it, idx) => (
-                    <div key={`${it.productId}-${it.packSize || 0}`} className="px-3 py-2.5 flex items-center gap-2.5">
+                  {priced.map((it, idx) => {
+                    const back = isReturnLine(it);
+                    const q = Math.abs(it.quantity);
+                    return (
+                    <div key={`${it.productId}-${it.packSize || 0}-${back ? 'dev' : 'va'}-${it.productId === QUICK_ID ? `${it.productName}-${idx}` : ''}`} className={`px-3 py-2.5 flex items-center gap-2.5 ${back ? 'bg-amber-50/70' : ''}`}>
                       <div className="min-w-0 flex-1">
+                        {back && <p className="text-nota font-bold uppercase tracking-wide text-amber-700">Devuelve</p>}
                         <p className="text-medio font-semibold text-slate-900 leading-tight">{it.productName}</p>
-                        <p className="text-chico text-slate-500 mt-0.5">{it.packSize ? `Bulto x${it.packSize} · ${money(it.unitPrice * it.packSize)}` : `Unidad · ${money(it.unitPrice)}`}{it.offer && <span className="ml-1.5 font-bold text-emerald-700">Oferta por cantidad</span>}</p>
+                        <p className="text-chico text-slate-500 mt-0.5">{it.productId === QUICK_ID ? `Por única vez · ${money(it.unitPrice)}` : it.packSize ? `Bulto x${it.packSize} · ${money(it.unitPrice * it.packSize)}` : `Unidad · ${money(it.unitPrice)}`}{it.offer && <span className="ml-1.5 font-bold text-emerald-700">Oferta por cantidad</span>}</p>
                       </div>
                       <Stepper
-                        value={it.packSize ? it.quantity / it.packSize : it.quantity}
-                        unit={it.packSize ? (it.quantity / it.packSize === 1 ? 'bulto' : 'bultos') : (it.quantity === 1 ? 'unidad' : 'unid.')}
+                        value={it.packSize ? q / it.packSize : q}
+                        unit={it.packSize ? (q / it.packSize === 1 ? 'bulto' : 'bultos') : (q === 1 ? 'unidad' : 'unid.')}
                         onMinus={() => change(idx, -1)} onPlus={() => change(idx, 1)}
-                        removes={it.quantity <= (it.packSize || 1)}
+                        removes={q <= (it.packSize || 1)}
                       />
-                      <span className="w-[76px] text-right text-medio font-bold text-slate-900 shrink-0">{money(it.quantity * it.unitPrice)}</span>
+                      <span className={`w-[76px] text-right text-medio font-bold shrink-0 ${back ? 'text-amber-700' : 'text-slate-900'}`}>{money(it.quantity * it.unitPrice)}</span>
                     </div>
-                  ))}
+                    );
+                  })}
                   {combos.map((c) => (
                     <div key={c.id} className="px-4 py-2.5 flex items-center gap-2.5 bg-emerald-50/60">
                       <Sparkles className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -973,6 +1009,33 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
                 className="w-full h-12 pl-10 pr-10 rounded-xl bg-white border border-slate-300 text-medio outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15" />
               {query && <button onClick={() => setQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 cursor-pointer" aria-label="Borrar búsqueda"><X className="w-4 h-4 text-slate-400" /></button>}
             </div>
+            <div className="flex gap-2">
+              <button onClick={() => setDevol((v) => !v)} aria-pressed={devol}
+                className={`flex-1 h-10 rounded-xl border text-cuerpo font-bold cursor-pointer flex items-center justify-center gap-1.5 ${devol ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-slate-700'}`}>
+                <RotateCcw className="w-4 h-4" /> {devol ? 'Cargando devolución' : 'Devolución'}
+              </button>
+              <button onClick={() => setQuick(quick ? null : { name: query.trim(), price: '', qty: '1' })} aria-expanded={!!quick}
+                className={`flex-1 h-10 rounded-xl border text-cuerpo font-bold cursor-pointer flex items-center justify-center gap-1.5 ${quick ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 text-slate-700'}`}>
+                <Plus className="w-4 h-4" /> Venta rápida
+              </button>
+            </div>
+            {devol && (
+              <p className="px-1 text-chico text-amber-800 leading-snug">Lo que agregues ahora va como <b>devuelto</b>: vuelve al stock y se le descuenta al cliente cuando el pedido pase a venta. Tocá de nuevo para volver a vender.</p>
+            )}
+            {quick && (
+              <div className="rounded-2xl bg-white border border-slate-300 p-3 space-y-2">
+                <p className="text-cuerpo font-bold text-slate-800">{devol ? 'Devuelve algo que no está cargado' : 'Algo que sale por única vez'}</p>
+                <input autoFocus value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} placeholder="Qué es (ej.: vasos térmicos x50)" maxLength={200}
+                  className="w-full h-11 px-3 rounded-xl border border-slate-300 text-medio outline-none focus:border-rose-500" />
+                <div className="flex gap-2">
+                  <input value={quick.price} onChange={(e) => setQuick({ ...quick, price: e.target.value })} inputMode="decimal" placeholder="Precio c/u $"
+                    className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-slate-300 text-medio outline-none focus:border-rose-500" />
+                  <input value={quick.qty} onChange={(e) => setQuick({ ...quick, qty: e.target.value })} inputMode="decimal" placeholder="Cant." aria-label="Cantidad"
+                    className="w-20 h-11 px-3 rounded-xl border border-slate-300 text-medio outline-none focus:border-rose-500" />
+                  <button onClick={addQuick} className="h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-cuerpo font-bold cursor-pointer">Agregar</button>
+                </div>
+              </div>
+            )}
             <p className="px-1 text-chico font-bold text-slate-500">{query ? `${foundProducts.length} resultado(s)` : 'Los más vendidos'}</p>
             {products.length === 0 && (
               <p className="py-6 text-center text-cuerpo text-slate-500">No hay catálogo en este equipo. Abrí esta pantalla una vez con señal para bajarlo.</p>
@@ -1037,7 +1100,7 @@ function OrderEditor({ initial, products, clients: baseClients, committed, lastO
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-chico text-slate-500 truncate">
-              {items.length ? `${plural(items.length, 'producto', 'productos')}${bultos > 0 ? ` · ${plural(bultos, 'bulto', 'bultos')}` : ''}` : 'Todavía no agregaste productos'}
+              {items.length ? `${plural(items.length - devueltos, 'producto', 'productos')}${devueltos ? ` · ${devueltos} devuelto${devueltos === 1 ? '' : 's'}` : ''}${bultos > 0 ? ` · ${plural(bultos, 'bulto', 'bultos')}` : ''}` : 'Todavía no agregaste productos'}
             </p>
             <p className="text-[21px] font-bold text-slate-900 leading-tight">{money(total)}</p>
           </div>

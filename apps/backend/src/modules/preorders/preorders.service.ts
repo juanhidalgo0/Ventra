@@ -5,6 +5,8 @@ import { nextDocNumber } from '../sync/numbering';
 import { applyCombos, combosFromPromotions, comboShares, COMBO_TYPES } from './combos';
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+/** Producto que sale por única vez: nombre y precio los pone el vendedor (como la venta rápida de la caja) */
+export const QUICK_ID = 'VENTA_RAPIDA';
 
 const INCLUDE = {
   client: { select: { id: true, name: true, address: true, locality: true, phone: true, cuit: true, dni: true, ivaCondition: true } },
@@ -49,7 +51,8 @@ export class PreOrdersService {
   }
 
   async committed() {
-    const items = await (this.prisma as any).preOrderItem.findMany({ where: { order: { status: 'PENDING' } }, select: { productId: true, quantity: true } });
+    // Las devoluciones (cantidad en negativo) y la venta rápida no reservan stock
+    const items = await (this.prisma as any).preOrderItem.findMany({ where: { order: { status: 'PENDING' }, quantity: { gt: 0 }, productId: { not: QUICK_ID } }, select: { productId: true, quantity: true } });
     const out: Record<string, number> = {};
     for (const it of items) out[it.productId] = Math.round(((out[it.productId] || 0) + it.quantity) * 1000) / 1000;
     return out;
@@ -78,18 +81,22 @@ export class PreOrdersService {
         // Un renglón de combo que vuelve al editar el pedido: cuenta como suelto (el combo se arma de nuevo abajo)
         const unitPrice = i.promoId && Number(i.regularPrice) > 0 ? Number(i.regularPrice) : Number(i.unitPrice);
         const packSize = Number(i.packSize) > 1 ? Math.round(Number(i.packSize)) : null;
+        const quick = String(i.productId || '') === QUICK_ID;
         return {
           productId: String(i.productId || ''),
-          productName: String(i.productName || 'Producto').slice(0, 200),
+          productName: (String(i.productName || '').trim() || (quick ? 'Venta rápida' : 'Producto')).slice(0, 200),
           quantity, packSize, unitPrice,
           total: round2(quantity * unitPrice),
         } as any;
       })
-      .filter((i: any) => i.productId && Number.isFinite(i.quantity) && i.quantity > 0 && Number.isFinite(i.unitPrice) && i.unitPrice >= 0);
-    // El mismo producto, de la misma forma y al mismo precio, va en un solo renglón
+      // Cantidad en negativo: devolución (lleva 10, vendió 5 y devuelve 5: vuelve al stock y se le descuenta)
+      .filter((i: any) => i.productId && Number.isFinite(i.quantity) && Math.abs(i.quantity) > 1e-9 && Math.abs(i.quantity) <= 1e6 && Number.isFinite(i.unitPrice) && i.unitPrice >= 0
+        && !(i.productId === QUICK_ID && !(i.unitPrice > 0)));
+    // El mismo producto, de la misma forma y al mismo precio, va en un solo renglón (lo devuelto aparte)
     const items: any[] = [];
     for (const it of parsed) {
-      const same = items.find((x) => x.productId === it.productId && x.packSize === it.packSize && Math.abs(x.unitPrice - it.unitPrice) < 1e-9);
+      const same = items.find((x) => x.productId === it.productId && x.packSize === it.packSize && Math.abs(x.unitPrice - it.unitPrice) < 1e-9
+        && Math.sign(x.quantity) === Math.sign(it.quantity) && (it.productId !== QUICK_ID || x.productName === it.productName));
       if (same) { same.quantity += it.quantity; same.total = round2(same.quantity * same.unitPrice); } else items.push(it);
     }
         if (!items.length) throw new BadRequestException('El pedido no tiene productos');
@@ -104,7 +111,7 @@ export class PreOrdersService {
     // pedido no cambia al editarlo, y uno tomado sin señal antes de un aumento entra con el precio
     // de antes (si el celular manda ese, y solo si es el que tenía el producto: no se inventa).
     if (!canSetPrices) {
-      const ids = [...new Set(items.map((i: any) => i.productId))] as string[];
+      const ids = [...new Set(items.filter((i: any) => i.productId !== QUICK_ID).map((i: any) => i.productId))] as string[];
       const products = await (this.prisma as any).product.findMany({
         where: { id: { in: ids } },
         select: { id: true, salePrice: true, unitsPerPack: true, packPrice: true, packDiscount: true, wholesalePrice: true, wholesaleMinQty: true, tradePrice: true, categoryId: true, brandId: true },
@@ -134,6 +141,8 @@ export class PreOrdersService {
         ? (packPrice > 0 ? packPrice : salePrice * packSize) / packSize
         : looseUnit ?? (salePrice || 0);
       for (const it of items) {
+        // Venta rápida: el precio lo pone el vendedor
+        if (it.productId === QUICK_ID) { it.packSize = null; it.total = round2(it.quantity * it.unitPrice); continue; }
         const p: any = byId.get(it.productId);
         if (!p) throw new BadRequestException(`El producto "${it.productName}" ya no está en el catálogo`);
         const byPack = it.packSize && Number(p.unitsPerPack) === it.packSize;
@@ -159,8 +168,9 @@ export class PreOrdersService {
       // Oferta por cantidad (precio mayorista): llevando el mínimo del producto entre todos sus
       // renglones, la unidad sale al precio de la oferta si es más barato
       const units = new Map<string, number>();
-      for (const it of items) units.set(it.productId, (units.get(it.productId) || 0) + it.quantity);
+      for (const it of items) if (it.quantity > 0) units.set(it.productId, (units.get(it.productId) || 0) + it.quantity);
       for (const it of items) {
+        if (it.quantity < 0 || it.productId === QUICK_ID) continue;
         const p: any = byId.get(it.productId);
         const price = Number(p?.wholesalePrice) || 0;
         const min = Number(p?.wholesaleMinQty) || 0;
@@ -205,7 +215,7 @@ export class PreOrdersService {
    * así el reparto, la rendición y la caja cobran lo mismo sin otra cuenta.
    */
   async withCombos(items: any[], isTrade: boolean, keep: Set<string>): Promise<any[]> {
-    const loose = items.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => !it.packSize);
+    const loose = items.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => !it.packSize && it.quantity > 0 && it.productId !== QUICK_ID);
     if (!loose.length) return items;
     const promos = await (this.prisma as any).promotion.findMany({ where: { type: { in: COMBO_TYPES } }, include: { products: true } }).catch(() => []);
     const combos = combosFromPromotions(promos, { trade: isTrade, keep });

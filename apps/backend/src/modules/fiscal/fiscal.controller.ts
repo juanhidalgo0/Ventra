@@ -59,7 +59,7 @@ export class FiscalController {
   /** Factura del mes: una sola factura con las ventas elegidas */
   @Post('clients/:clientId/monthly')
   invoiceMonthly(@Param('clientId') clientId: string, @Body() body: any, @Request() req: any) {
-    return this.fiscal.invoiceGroup(clientId, body?.saleIds, body?.receptor, req.user?.sub);
+    return this.fiscal.invoiceGroup(clientId, body?.saleIds, body?.receptor, req.user?.sub, { adjustment: body?.adjustment, moveDebt: body?.moveDebt });
   }
 
   /** Comprobantes de una venta (la factura vigente y su historia). */

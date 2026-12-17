@@ -12,6 +12,7 @@ import { ProductMergeService } from './product-merge.service';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
+import { StaffLimitGuard } from '../../common/guards/staff-limit.guard';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -339,6 +340,7 @@ export class ProductsController {
   }
 
   @Patch(':id')
+  @UseGuards(StaffLimitGuard)
   update(@Param('id') id: string, @Body() data: any, @Request() req) {
     return this.productsService.update(id, data, req.user.sub);
   }
@@ -349,6 +351,7 @@ export class ProductsController {
   }
 
   @Post(':id/movement')
+  @UseGuards(StaffLimitGuard)
   addMovement(@Param('id') id: string, @Body() data: any, @Request() req) {
     return this.productsService.addMovement(id, { ...data, userId: req.user.sub });
   }
@@ -592,6 +595,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
+  @UseGuards(StaffLimitGuard)
   delete(@Request() req, @Param('id') id: string) {
     return this.productsService.delete(id, req.user?.sub);
   }

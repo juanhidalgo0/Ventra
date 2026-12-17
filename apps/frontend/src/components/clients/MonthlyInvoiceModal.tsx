@@ -3,7 +3,8 @@ import toast from 'react-hot-toast';
 import { X, Loader2, FileText, Check, ChevronLeft, ChevronRight, AlertTriangle, Search, UserRound } from 'lucide-react';
 import api from '../../services/api';
 import FiscalDocModal from '../fiscal/FiscalDocModal';
-import { describeClientAddress } from './clientAddresses';
+import { describeClientAddress, parseClientAddresses } from './clientAddresses';
+import MoneyField from '../ui/MoneyField';
 
 const money = (n: number) => `$ ${(Math.round((n || 0) * 100) / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -47,6 +48,21 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
       .filter((c: any) => !t || `${c.name} ${c.cuit || ''} ${c.dni || ''}`.toLowerCase().includes(t))
       .slice(0, 8);
   }, [todos, q, client.id]);
+  // Pasar la deuda al que recibe la factura (Bach compra, se le cobra a Betsabé)
+  const [moverDeuda, setMoverDeuda] = useState(true);
+  // Total redondeado a mano ('' = el de las ventas)
+  const [totalManual, setTotalManual] = useState<number | ''>('');
+  // Dirección impresa escrita o elegida a mano (null = la automática)
+  const [dirTexto, setDirTexto] = useState<string | null>(null);
+  // Direcciones del que recibe la factura (el Ministerio con sus escuelas)
+  const [otroDirs, setOtroDirs] = useState<any[]>([]);
+  useEffect(() => {
+    setDirTexto(null); setOtroDirs([]);
+    if (!otro?.id) return;
+    let vivo = true;
+    api.get(`/clients/${otro.id}`).then((r) => { if (vivo) setOtroDirs(parseClientAddresses(r.data?.addresses)); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [otro?.id]);
   const elegirOtro = (c: any) => {
     const r: Receptor = { id: c.id, name: c.name, cuit: c.cuit, dni: c.dni, ivaCondition: c.ivaCondition, address: c.address, locality: c.locality };
     setOtro(r); setBuscando(false); setQ('');
@@ -57,7 +73,7 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
     const from = month;
     const to = new Date(Math.min(Date.now(), new Date(month.getFullYear(), month.getMonth() + 1, 1).getTime() - 1));
     api.get(`/fiscal/clients/${client.id}/monthly`, { params: { from: from.toISOString(), to: to.toISOString() } })
-      .then((r) => { setData(r.data); setDir('ALL'); setPicked(new Set((r.data.sales || []).map((s: any) => s.id))); })
+      .then((r) => { setData(r.data); setDir('ALL'); setTotalManual(''); setPicked(new Set((r.data.sales || []).map((s: any) => s.id))); })
       .catch((err) => { setData(false); toast.error(err?.response?.data?.message || 'No se pudieron traer las ventas'); });
   }, [month, client.id]);
 
@@ -70,6 +86,13 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
   const total = useMemo(() => sales.filter((s: any) => picked.has(s.id)).reduce((t: number, s: any) => t + s.amount, 0), [sales, picked]);
   const elegidas = sales.filter((s: any) => picked.has(s.id)).map((s: any) => s.id);
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const ajuste = totalManual === '' ? 0 : Math.round((Number(totalManual) - total) * 100) / 100;
+  const totalFactura = Math.round((total + ajuste) * 100) / 100;
+  // La dirección que sale impresa si no se toca nada
+  const dirAuto = otro
+    ? (dir !== 'ALL' && dir ? describeClientAddress(addresses.find((a) => a.id === dir)) : [otro.address, otro.locality].filter(Boolean).join(', '))
+    : dir === 'ALL' ? '' : dir ? describeClientAddress(addresses.find((a) => a.id === dir)) : [data?.client?.address, data?.client?.locality].filter(Boolean).join(', ');
+  const dirsReceptor: any[] = otro ? otroDirs : addresses;
   const isCurrent = month.getFullYear() === new Date().getFullYear() && month.getMonth() === new Date().getMonth();
 
   const emit = async () => {
@@ -77,13 +100,17 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
     setBusy(true);
     try {
       // Domicilio impreso: el de la escuela elegida (o el de la ficha)
-      const domicilio = dir === 'ALL' ? undefined : { address: dir ? describeClientAddress(addresses.find((a) => a.id === dir)) : null };
-      // Otro receptor: su CUIT, nombre y condición de IVA; el domicilio, el de la escuela elegida o el suyo
+      const domicilio = dirTexto !== null ? { address: dirTexto.trim() || null }
+        : dir === 'ALL' ? undefined : { address: dir ? describeClientAddress(addresses.find((a) => a.id === dir)) : null };
+      // Otro receptor: su CUIT, nombre y condición de IVA; el domicilio, el elegido, el de la escuela o el suyo
       const receptor = otro
-        ? { cuit: otro.cuit || null, dni: otro.dni || null, name: otro.name, ivaCondition: otro.ivaCondition || null,
+        ? { clientId: otro.id, cuit: otro.cuit || null, dni: otro.dni || null, name: otro.name, ivaCondition: otro.ivaCondition || null,
             address: domicilio ? domicilio.address : [otro.address, otro.locality].filter(Boolean).join(', ') || null }
         : domicilio;
-      const { data: d } = await api.post(`/fiscal/clients/${client.id}/monthly`, { saleIds: elegidas, ...(receptor ? { receptor } : {}) });
+      const { data: d } = await api.post(`/fiscal/clients/${client.id}/monthly`, {
+        saleIds: elegidas, ...(receptor ? { receptor } : {}),
+        ...(ajuste ? { adjustment: ajuste } : {}), ...(otro ? { moveDebt: moverDeuda } : {}),
+      });
       if (otro) { saveRecent(client.id, otro); setRecent(loadRecent(client.id)); }
       if (d.status === 'AUTHORIZED') toast.success('Factura del mes emitida');
       else if (d.status === 'REJECTED') toast.error(d.error || 'ARCA rechazó la factura');
@@ -165,7 +192,13 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
                     </div>
                   )}
                   {otro && (
-                    <p className="text-[12px] text-slate-500">La factura sale a nombre de <b>{otro.name}</b>{otro.cuit ? ` (CUIT ${otro.cuit})` : ''}. Las compras siguen siendo de {client.name}, y en su historial queda "Facturado a {otro.name}".</p>
+                    <>
+                      <p className="text-[12px] text-slate-500">La factura sale a nombre de <b>{otro.name}</b>{otro.cuit ? ` (CUIT ${otro.cuit})` : ''}. En el historial de {client.name} queda "Facturado a {otro.name}".</p>
+                      <button onClick={() => setMoverDeuda((v) => !v)} aria-pressed={moverDeuda} className="w-full text-left flex items-start gap-2.5 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                        <span className={`w-5 h-5 mt-0.5 rounded-md border-2 flex items-center justify-center shrink-0 ${moverDeuda ? 'bg-rose-600 border-rose-600' : 'border-slate-300 bg-white'}`}>{moverDeuda && <Check className="w-3.5 h-3.5 text-white" />}</span>
+                        <span className="text-[13px] text-slate-700"><b>Pasar la deuda a {otro.name}</b><span className="block text-[12px] text-slate-500">Se descuenta de la cuenta corriente de {client.name} y se suma a la de {otro.name}, así se lo cobrás a quien recibe la factura.</span></span>
+                      </button>
+                    </>
                   )}
                 </div>
               )}
@@ -196,6 +229,27 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
                   <p className="text-[12px] text-slate-500">
                     {dir === 'ALL' ? 'Una sola factura con todas las direcciones. Elegí una para hacer la factura de esa escuela con su dirección.' : `La factura sale con la dirección: ${dir ? describeClientAddress(addresses.find((a: any) => a.id === dir)) : [data.client.address, data.client.locality].filter(Boolean).join(', ') || 'la de la ficha'}`}
                   </p>
+                </div>
+              )}
+              {data.sales.length > 0 && (otro || dir !== 'ALL' || dirsReceptor.length > 0 || dirTexto !== null) && (
+                <div className="space-y-1.5">
+                  <p className="text-[13px] font-bold text-slate-700">Dirección en la factura</p>
+                  {dirsReceptor.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {dirsReceptor.map((a: any) => {
+                        const txt = describeClientAddress(a);
+                        const on = (dirTexto ?? dirAuto) === txt;
+                        return (
+                          <button key={a.id} onClick={() => setDirTexto(txt)}
+                            className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer ${on ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-rose-400'}`}>
+                            {a.name || a.address}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <input value={dirTexto ?? dirAuto} onChange={(e) => setDirTexto(e.target.value)} placeholder="Calle, número y localidad (sale impresa, no va a ARCA)"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-300 text-[13px] outline-none focus:border-rose-500" />
                 </div>
               )}
               {sales.length === 0 ? (
@@ -232,12 +286,22 @@ export default function MonthlyInvoiceModal({ client, onClose }: { client: any; 
         </div>
 
         <div className="px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] border-t border-slate-100 space-y-2">
-          <div className="flex items-baseline justify-between">
-            <span className="text-[13px] text-slate-600">{elegidas.length} {elegidas.length === 1 ? 'venta' : 'ventas'}</span>
-            <span className="text-[20px] font-black text-slate-900 tabular-nums">{money(total)}</span>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[13px] text-slate-600">{elegidas.length} {elegidas.length === 1 ? 'venta' : 'ventas'} · {money(total)}</span>
+            <label className="flex items-center gap-2">
+              <span className="text-[12.5px] font-semibold text-slate-600">Total de la factura</span>
+              <MoneyField value={totalManual === '' ? total : totalManual} onChange={(v) => setTotalManual(v === '' || Math.abs(Number(v) - total) < 0.005 ? '' : v)}
+                aria-label="Total de la factura" wrapperClassName="w-36" className="text-[16px] font-black text-right tabular-nums" />
+            </label>
           </div>
-          <button onClick={emit} disabled={busy || !elegidas.length || !data?.enabled || total <= 0} className="w-full h-12 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-[15px] font-bold cursor-pointer flex items-center justify-center gap-2">
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} Emitir una factura por {money(total)}
+          {ajuste !== 0 && (
+            <p className="text-[12px] text-slate-500 text-right">
+              {ajuste > 0 ? 'Redondeo' : 'Bonificación por redondeo'} de {money(Math.abs(ajuste))}: va en un renglón de la factura y en la cuenta corriente de {otro && moverDeuda ? otro.name : client.name}.
+              <button onClick={() => setTotalManual('')} className="ml-1.5 font-semibold text-rose-700 cursor-pointer">Sacar</button>
+            </p>
+          )}
+          <button onClick={emit} disabled={busy || !elegidas.length || !data?.enabled || totalFactura <= 0} className="w-full h-12 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-[15px] font-bold cursor-pointer flex items-center justify-center gap-2">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} Emitir una factura por {money(totalFactura)}
           </button>
         </div>
       </div>

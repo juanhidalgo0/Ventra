@@ -15,8 +15,9 @@ export function deliveredLines(order: any) {
   let changes: Record<string, number> = {};
   try { changes = order.deliveredItems ? JSON.parse(order.deliveredItems) : {}; } catch { changes = {}; }
   return (order.items || [])
-    .map((it: any) => ({ ...it, quantity: order.deliveryStatus === 'PARTIAL' && changes[it.id] !== undefined ? Math.max(0, Math.min(Number(changes[it.id]) || 0, it.quantity)) : it.quantity }))
-    .filter((it: any) => it.quantity > 0);
+    // Lo devuelto (cantidad en negativo) entra siempre: se lo lleva el chofer, no se "entrega"
+    .map((it: any) => ({ ...it, quantity: it.quantity > 0 && order.deliveryStatus === 'PARTIAL' && changes[it.id] !== undefined ? Math.max(0, Math.min(Number(changes[it.id]) || 0, it.quantity)) : it.quantity }))
+    .filter((it: any) => Math.abs(it.quantity) > 1e-9);
 }
 /** La cuenta fija del reparto (ver dayCash) */
 export const REPARTO_CASH_ID = 'reparto-cash';
@@ -69,7 +70,7 @@ export class DeliveryRunsService {
     // Resumen para la lista: paradas, bultos, total y zonas
     return runs.map((r: any) => {
       const live = r.orders.filter((o: any) => o.status !== 'CANCELLED');
-      const bultos = live.reduce((s: number, o: any) => s + o.items.reduce((t: number, i: any) => t + (Number(i.packSize) > 1 ? i.quantity / i.packSize : 0), 0), 0);
+      const bultos = live.reduce((s: number, o: any) => s + o.items.reduce((t: number, i: any) => t + (Number(i.packSize) > 1 && i.quantity > 0 ? i.quantity / i.packSize : 0), 0), 0);
       const zones = Array.from(new Set(live.map((o: any) => (o.client?.locality || '').trim()).filter(Boolean))).sort();
       const { orders, ...run } = r;
       return { ...run, stops: live.length, bultos, total: Math.round(live.reduce((s: number, o: any) => s + (o.total || 0), 0) * 100) / 100, zones };
@@ -105,7 +106,7 @@ export class DeliveryRunsService {
       for (const o of run.orders) {
         if (o.status !== 'PENDING') continue;
         for (const it of o.items || []) {
-          if (!it.productId) continue;
+          if (!it.productId || it.quantity <= 0 || it.productId === 'VENTA_RAPIDA') continue;
           const n = need.get(it.productId) || { name: it.productName, units: 0 };
           n.units += it.quantity;
           need.set(it.productId, n);

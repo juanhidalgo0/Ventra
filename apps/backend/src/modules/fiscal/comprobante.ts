@@ -78,6 +78,8 @@ export interface ReceptorInput {
   ivaCondition?: string | null;
   /** Domicilio impreso (la escuela a la que fue). No va a ARCA. undefined = el de la venta */
   address?: string | null;
+  /** Factura del mes a nombre de otro cliente cargado: su id (para pasarle la deuda) */
+  clientId?: string | null;
 }
 
 export interface Receptor {

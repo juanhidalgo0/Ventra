@@ -906,6 +906,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           if (!fiscalCols.some((c) => c.name === 'group_sale_ids')) await this.$executeRawUnsafe(`ALTER TABLE fiscal_documents ADD COLUMN group_sale_ids TEXT DEFAULT NULL;`);
           // Domicilio impreso del receptor (la escuela a la que fue): ARCA no lo pide, va en el papel
           if (!fiscalCols.some((c) => c.name === 'receptor_address')) await this.$executeRawUnsafe(`ALTER TABLE fiscal_documents ADD COLUMN receptor_address TEXT DEFAULT NULL;`);
+          // Factura del mes con el total redondeado a mano (la diferencia va en un renglón)
+          if (!fiscalCols.some((c) => c.name === 'adjustment')) await this.$executeRawUnsafe(`ALTER TABLE fiscal_documents ADD COLUMN adjustment REAL DEFAULT NULL;`);
         } catch (err) {
           console.error('[PrismaService] Failed to create fiscal tables:', err);
         }

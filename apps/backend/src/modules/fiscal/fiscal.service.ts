@@ -1431,7 +1431,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
    * Las ventas de una factura del mes como si fueran una sola: los renglones del mismo producto al
    * mismo precio se suman (y las devoluciones los restan). Las ventas anuladas quedan afuera.
    */
-  private async groupSale(doc: { saleId: string; groupSaleIds: string | null }): Promise<any> {
+  private async groupSale(doc: { saleId: string; groupSaleIds: string | null; adjustment?: number | null }): Promise<any> {
     const ids: string[] = JSON.parse(doc.groupSaleIds || '[]');
     const sales = await this.prisma.sale.findMany({
       where: { id: { in: ids } },
@@ -1451,10 +1451,15 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       }
     }
     const items = [...lines.values()].filter((l) => Math.abs(l.total) >= 0.005 || Math.abs(l.quantity) > 1e-9);
+    // Total redondeado a mano en la factura del mes: la diferencia va en su propio renglón
+    const ajuste = round2(Number(doc.adjustment) || 0);
+    if (ajuste && included.length) {
+      items.push({ id: 'AJUSTE', saleId: anchor.id, productId: null, productName: ajuste > 0 ? 'Redondeo' : 'Bonificación por redondeo', quantity: 1, unitPrice: ajuste, total: ajuste, discount: 0, product: { taxRate: null } });
+    }
     return {
       ...anchor,
       status: included.length ? 'COMPLETED' : 'CANCELLED',
-      total: round2(included.reduce((t, s) => t + s.total, 0)),
+      total: round2(included.reduce((t, s) => t + s.total, 0) + (included.length ? ajuste : 0)),
       discountAmount: round2(included.reduce((t, s) => t + (s.discountAmount || 0), 0)),
       items,
       includedIds: included.map((s) => s.id),
@@ -1535,7 +1540,10 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Emite la factura del mes de un cliente con las ventas elegidas. */
-  async invoiceGroup(clientId: string, saleIds: string[], receptorInput?: ReceptorInput, userId?: string) {
+  async invoiceGroup(clientId: string, saleIds: string[], receptorInput?: ReceptorInput, userId?: string, opts: { adjustment?: any; moveDebt?: any } = {}) {
+    // Redondeo a mano (ej. $24.756 a $24.800): se valida abajo contra el total
+    const ajuste = Math.round((Number(opts.adjustment) || 0) * 100) / 100;
+    const otroId = receptorInput?.clientId && receptorInput.clientId !== clientId ? String(receptorInput.clientId) : null;
     const ids = [...new Set((Array.isArray(saleIds) ? saleIds : []).map(String))];
     if (!ids.length) throw new BadRequestException('Elegí las ventas que van en la factura');
     const docId = await this.exclusive(async () => {
@@ -1557,10 +1565,17 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       if (!anchor) throw new BadRequestException('Elegí al menos una venta (las devoluciones solas no se facturan)');
 
       const group = { saleId: anchor.id, groupSaleIds: JSON.stringify([anchor.id, ...sales.filter((s) => s.id !== anchor.id).map((s) => s.id)]) };
-      const merged = await this.groupSale(group);
-      if (merged.items.some((l: any) => esFacturable(l.productId) && l.total < -0.005)) {
+      const sinAjuste = await this.groupSale(group);
+      if (sinAjuste.items.some((l: any) => esFacturable(l.productId) && l.total < -0.005)) {
         throw new BadRequestException('Hay devoluciones de productos que no están en las ventas elegidas: sacalas o sumá la venta original');
       }
+      const base = round2(sinAjuste.items.filter((l: any) => esFacturable(l.productId)).reduce((t: number, l: any) => t + l.total, 0) - (sinAjuste.discountAmount || 0));
+      if (ajuste && (Math.abs(ajuste) > Math.max(1000, base * 0.1) || base + ajuste <= 0)) {
+        throw new BadRequestException('El redondeo es muy grande: el total de la factura puede cambiar hasta un 10%');
+      }
+      const merged = ajuste ? await this.groupSale({ ...group, adjustment: ajuste }) : sinAjuste;
+      const otro = otroId ? await this.prisma.client.findUnique({ where: { id: otroId } }) : null;
+      if (otroId && !otro) throw new NotFoundException('El cliente a nombre de quien sale la factura ya no existe');
       const receptor = resolveReceptor({
         cuit: receptorInput?.cuit ?? merged.client?.cuit,
         dni: receptorInput?.dni ?? merged.client?.dni,
@@ -1582,7 +1597,7 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
       const domicilio = receptorInput?.address !== undefined ? cleanAddress(receptorInput.address) : dirs.size === 1 ? [...dirs][0] : null;
       await this.prisma.$transaction(async (tx) => {
         await tx.fiscalDocument.create({
-          data: { id, saleId: anchor.id, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor), receptorAddress: domicilio, groupSaleIds: group.groupSaleIds, createdById: userId || null,
+          data: { id, saleId: anchor.id, kind: 'FACTURA', ...this.baseDoc(config, node), ...this.receptorData(receptor), receptorAddress: domicilio, groupSaleIds: group.groupSaleIds, adjustment: ajuste || null, createdById: userId || null,
             observations: `Factura del mes: ${sales.length} ${sales.length === 1 ? 'venta' : 'ventas'} (N° ${sales.map((s) => s.saleNumber).join(', ')})` },
         });
         for (const s of sales.filter((x) => x.id !== anchor.id)) {
@@ -1590,6 +1605,25 @@ export class FiscalService implements OnModuleInit, OnModuleDestroy {
           await tx.fiscalDocument.create({
             data: { id: `${s.id}:G${n}`, saleId: s.id, kind: 'FACTURA', ...this.baseDoc(config, node), status: 'GROUPED', ...this.receptorData(receptor), assocDocumentId: id, createdById: userId || null },
           });
+        }
+        // Cuenta corriente: la deuda pasa al que recibe la factura (Bach compra, se factura y se le
+        // cobra a Betsabé) y el redondeo se anota en la cuenta de quien queda debiendo
+        const nros = sales.map((s) => s.saleNumber).join(', ');
+        const quien = userId || (await tx.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true } }))?.id;
+        const mover = async (cid: string, type: 'DEBT' | 'PAYMENT', amount: number, description: string) => {
+          const amt = round2(Math.abs(amount));
+          if (amt < 0.01 || !quien) return;
+          const c = await tx.client.findUnique({ where: { id: cid }, select: { balance: true } });
+          if (!c) return;
+          const balanceAfter = round2(type === 'DEBT' ? c.balance + amt : c.balance - amt);
+          await tx.accountMovement.create({ data: { clientId: cid, userId: quien, type, amount: amt, balanceBefore: c.balance, balanceAfter, description } });
+          await tx.client.update({ where: { id: cid }, data: { balance: balanceAfter } });
+        };
+        if (otro && opts.moveDebt) {
+          await mover(clientId, 'PAYMENT', base, `Pasado a la cuenta de ${otro.name} (factura del mes, ventas N° ${nros})`);
+          await mover(otro.id, 'DEBT', base + ajuste, `Factura del mes de las compras de ${merged.client?.name || 'otro cliente'} (ventas N° ${nros})${ajuste ? `, con redondeo de $${ajuste}` : ''}`);
+        } else if (ajuste) {
+          await mover(clientId, ajuste > 0 ? 'DEBT' : 'PAYMENT', ajuste, `Redondeo de la factura del mes (ventas N° ${nros})`);
         }
       });
       return id;

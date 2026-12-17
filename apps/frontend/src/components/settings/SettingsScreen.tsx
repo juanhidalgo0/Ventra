@@ -39,6 +39,9 @@ import { posAnimationsOn, setPosAnimations } from '../pos/cartFx';
 import { SectionHeader, SettingsCard, GroupLabel, SettingRow, ToggleRow, Field, DangerAction, inputCls, toastSaved } from './SettingsUI';
 import { undoable } from '../../utils/undo';
 import { isPosDiscountsOn } from '../../utils/posDiscounts';
+import { isKeepClientOn } from '../../utils/keepClient';
+import { isStaffLimitOn } from '../../utils/staffLimit';
+import { isCostReviewOn } from '../products/CostReviewModal';
 
 const RESTORE_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -110,6 +113,17 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   const [paymentApproval, setPaymentApproval] = useState(() => localStorage.getItem('payment_approval') === '1');
   const [sellerOwnClients, setSellerOwnClients] = useState(() => localStorage.getItem('seller_own_clients') === '1');
   const [posDiscounts, setPosDiscounts] = useState(() => isPosDiscountsOn());
+  const [keepClient, setKeepClient] = useState(() => isKeepClientOn());
+  const [staffLimit, setStaffLimit] = useState(() => isStaffLimitOn());
+  const [costReview, setCostReviewOn] = useState(() => isCostReviewOn());
+  // Empleados que cobran directo aunque haya que aceptar los cobros (Mariana sí, Gabriel no)
+  const [approvalFree, setApprovalFree] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('payment_approval_free') || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } });
+  const toggleApprovalFree = (id: string) => {
+    const next = approvalFree.includes(id) ? approvalFree.filter((x) => x !== id) : [...approvalFree, id];
+    setApprovalFree(next);
+    setStoreSetting('payment_approval_free', JSON.stringify(next));
+    toastSaved();
+  };
   // Cierre a ciegas: los empleados cuentan sin ver lo esperado ni la diferencia (ver utils/blindClose)
   const [blindClose, setBlindClose] = useState(() => localStorage.getItem('cash_blind_close') === '1');
   const [blindCloseZ, setBlindCloseZ] = useState(() => localStorage.getItem('cash_blind_close_z') === '1');
@@ -277,6 +291,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   const toggleMethod = (method: string) => {
     setSelectedMethods((prev) => (prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method]));
   };
+
+  useEffect(() => { if (paymentApproval && !users.length) loadUsers(); }, [paymentApproval]);
 
   // ── Usuarios ──
   const loadUsers = async () => {
@@ -843,6 +859,28 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       checked={paymentApproval}
                       onChange={saveToggle(setPaymentApproval, 'payment_approval', '01')}
                     />
+                    {paymentApproval && users.some((u: any) => u.role !== 'ADMIN') && (
+                      <div className="px-4 pb-3 -mt-1 space-y-1.5">
+                        <p className="text-[12.5px] text-slate-500">Por empleado: los que marques como <b>Cobra directo</b> bajan la deuda en el momento, sin que los aceptes.</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {users.filter((u: any) => u.role !== 'ADMIN').map((u: any) => {
+                            const free = approvalFree.includes(String(u.id));
+                            return (
+                              <button key={u.id} type="button" onClick={() => toggleApprovalFree(String(u.id))} aria-pressed={free}
+                                className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer ${free ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'}`}>
+                                {u.fullName || u.username} · {free ? 'Cobra directo' : 'Lo acepto yo'}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    <ToggleRow
+                      title="Empleados: solo vender y cobrar"
+                      description="Los empleados (no el supervisor) no ven Proveedores, Compras, Tesorería ni el control de stock, y los productos y la tienda online los pueden mirar pero no cambiar: ni precios ni stock. Con tu candado puesto en su equipo, ves todo."
+                      checked={staffLimit}
+                      onChange={saveToggle(setStaffLimit, 'staff_limited', '01')}
+                    />
                     <ToggleRow
                       title="Cada vendedor ve solo sus clientes"
                       description={<>Los usuarios con tarea &quot;Vendedor&quot; ven, cobran y le venden solo a los clientes que tienen asignados (en la ficha del cliente, &quot;Vendedor&quot;). Los clientes que da de alta un vendedor quedan como suyos. Vos y el resto de los empleados ven todos.</>}
@@ -855,7 +893,20 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       checked={posDiscounts}
                       onChange={saveToggle(setPosDiscounts, 'pos_line_discounts', '01')}
                     />
+                    <ToggleRow
+                      title="Dejar el último cliente después de cobrar"
+                      description="Apagado (como viene), cada ticket nuevo arranca en Consumidor final. Prendido, el próximo ticket sigue con el cliente de la venta anterior."
+                      checked={keepClient}
+                      onChange={saveToggle(setKeepClient, 'pos_keep_client', '01')}
+                    />
 
+                    <GroupLabel>Compras</GroupLabel>
+                    <ToggleRow
+                      title="Revisar los cambios de costo al confirmar una compra"
+                      description="Antes de guardar la boleta aparecen juntos los productos que cambiaron de costo, con la diferencia y la ganancia, para tildar a cuáles les cambiás el precio de venta. Si subió viene tildado; si bajó (una oferta), no: el precio queda igual."
+                      checked={costReview}
+                      onChange={saveToggle(setCostReviewOn, 'purchase_cost_review', '01')}
+                    />
                     <GroupLabel>Ventri</GroupLabel>
                     <SettingRow
                       first

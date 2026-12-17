@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useGastroConfig } from '../gastro/gastroApi';
+import { isStaffLimited, STAFF_HIDDEN_PATHS } from '../../utils/staffLimit';
 import { useProductReviews } from '../products/ProductReviews';
 import { MessageCircle, ChefHat, UtensilsCrossed , TrendingUp } from 'lucide-react';
 import { openAskBusiness } from '../common/AskBusiness';
@@ -179,7 +180,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       : { path: '/tienda', label: 'Mi tienda', icon: Globe, subtitle: 'Tienda online' };
 
   // Secciones con título (2026-11-12): el orden de siempre, sin mover nada, solo agrupado para leerlo mejor
-  const menuGroups = [
+  const limited = isStaffLimited();
+  const menuGroupsAll = [
     {
       title: 'Gestión',
       items: [
@@ -305,6 +307,12 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       ]
     },
   ];
+  // Empleado con "solo vender y cobrar": sin proveedores, compras, tesorería ni control de stock
+  const menuGroups = limited
+    ? menuGroupsAll.map((g: any) => ({ ...g, items: g.items
+        .filter((it: any) => !STAFF_HIDDEN_PATHS.includes(it.path))
+        .map((it: any) => (it.subItems ? { ...it, subItems: it.subItems.filter((x: any) => !STAFF_HIDDEN_PATHS.includes(x.path)) } : it)) }))
+    : menuGroupsAll;
 
   // Solo lo que incluye el plan (Caja / Tienda / Full)
   const visibleGroups = production || gastroRole ? [] : menuGroups.map((group) => ({

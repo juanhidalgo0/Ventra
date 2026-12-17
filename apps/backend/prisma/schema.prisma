@@ -627,6 +627,8 @@ model FiscalDocument {
   // Factura del mes: las ventas que junta (JSON [saleId]). saleId es la primera de ellas.
   // Cada una de las otras lleva una fila GROUPED que apunta acá, así no se factura de nuevo.
   groupSaleIds         String?   @map("group_sale_ids")
+  /// Factura del mes: redondeo del total (+ sube, - baja), va como renglón aparte
+  adjustment           Float?
   reason               String?   // NC: motivo
   ownerNode            Int       @default(0) @map("owner_node")
   attempts             Int       @default(0)

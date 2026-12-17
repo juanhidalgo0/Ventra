@@ -8,10 +8,12 @@ import { PurchasesService } from './purchases.service';
 import { SupplierClaimsService, type ClaimClose } from './supplier-claims.service';
 import { ScanJobsService } from './scan-jobs.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { StaffLimitGuard } from '../../common/guards/staff-limit.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
 
 @Controller('purchases')
-@UseGuards(JwtAuthGuard)
+// Con "Empleados: solo vender y cobrar", las compras las hace solo el dueño
+@UseGuards(JwtAuthGuard, StaffLimitGuard)
 export class PurchasesController {
   constructor(private purchasesService: PurchasesService, private scanJobs: ScanJobsService, private cash: CashRegisterService, private prisma: PrismaService, private claims: SupplierClaimsService) {}
 

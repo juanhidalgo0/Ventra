@@ -2,9 +2,11 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, Request, 
 import { CashRegisterService } from '../cash-register/cash-register.service';
 import { SuppliersService } from './suppliers.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { StaffLimitGuard } from '../../common/guards/staff-limit.guard';
 
 @Controller('suppliers')
-@UseGuards(JwtAuthGuard)
+// Con "Empleados: solo vender y cobrar", los proveedores los ve solo el dueño
+@UseGuards(JwtAuthGuard, StaffLimitGuard)
 export class SuppliersController {
   constructor(private suppliersService: SuppliersService, private cash: CashRegisterService) {}
 

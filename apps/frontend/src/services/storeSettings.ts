@@ -71,6 +71,14 @@ const SHARED: Record<string, string> = {
   void_control_info: 'void_control_info',
   /** Descuentos a mano en la caja (por producto y en la Venta rápida): '1' / '0', prendido de entrada (ver utils/posDiscounts) */
   pos_line_discounts: 'pos_line_discounts',
+  /** Después de cobrar queda el último cliente ('1') o vuelve a Consumidor final (de entrada, ver utils/keepClient) */
+  pos_keep_client: 'pos_keep_client',
+  /** Con payment_approval prendido: empleados (ids, JSON) cuyos cobros bajan la deuda sin aceptarlos */
+  payment_approval_free: 'payment_approval_free',
+  /** Empleados: solo vender y cobrar ('1' / '0', ver utils/staffLimit) */
+  staff_limited: 'staff_limited',
+  /** Cartel "Cambios de costo" al confirmar una compra ('1' / '0', prendido de entrada; ver products/CostReviewModal) */
+  purchase_cost_review: 'purchase_cost_review',
   /** Fondo inicial de la caja en pesos: queda siempre en el cajón (lo carga el dueño) */
     cash_opening_float: 'cash_opening_float',
   /** Cierre de caja a ciegas para los empleados: no ven lo esperado ni la diferencia ('1' / '0', ver utils/blindClose) */

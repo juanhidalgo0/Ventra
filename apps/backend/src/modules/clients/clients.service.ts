@@ -55,12 +55,20 @@ export class ClientsService {
     return clients.map((c) => (byClient.has(c.id) ? { ...c, pendingPayment: byClient.get(c.id) } : c));
   }
 
-  /** ¿El dueño pidió aceptar los cobros de los empleados antes de que bajen la deuda? */
-  async paymentApprovalEnabled(): Promise<boolean> {
-    const rows: { value: string }[] = await this.prisma
-      .$queryRawUnsafe<{ value: string }[]>(`SELECT value FROM store_settings WHERE id = 'payment_approval'`)
+  /**
+   * ¿El dueño pidió aceptar los cobros de los empleados antes de que bajen la deuda? Con
+   * `payment_approval_free` (lista de ids) algunos cobran directo: Mariana sí, Gabriel no.
+   */
+  async paymentApprovalEnabled(userId?: string): Promise<boolean> {
+    const rows: { id: string; value: string }[] = await this.prisma
+      .$queryRawUnsafe<{ id: string; value: string }[]>(`SELECT id, value FROM store_settings WHERE id IN ('payment_approval', 'payment_approval_free')`)
       .catch(() => []);
-    try { return String(JSON.parse(rows[0]?.value ?? 'null')) === '1'; } catch { return rows[0]?.value === '1'; }
+    const raw = (id: string) => { const v = rows.find((r) => r.id === id)?.value; try { return v == null ? null : JSON.parse(v); } catch { return v; } };
+    if (String(raw('payment_approval')) !== '1') return false;
+    if (!userId) return true;
+    let free: any = raw('payment_approval_free');
+    if (typeof free === 'string') { try { free = JSON.parse(free); } catch { free = []; } }
+    return !(Array.isArray(free) && free.map(String).includes(String(userId)));
   }
 
   /** Cobros que esperan que el dueño los acepte, los más viejos primero. */
@@ -270,7 +278,7 @@ export class ClientsService {
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) throw new BadRequestException('El monto tiene que ser mayor a cero');
     data = { ...data, amount: Math.round(amount * 100) / 100, description: data.description == null ? undefined : String(data.description).slice(0, 500) };
     // Cobro de un empleado con "aceptar cobros" prendido: queda por aceptar y no toca la deuda
-    const pending = data.type === 'PAYMENT' && role !== 'ADMIN' && (await this.paymentApprovalEnabled());
+    const pending = data.type === 'PAYMENT' && role !== 'ADMIN' && (await this.paymentApprovalEnabled(data.userId));
     return this.prisma.$transaction(async (tx) => {
       const client = await tx.client.findUnique({ where: { id: clientId } });
       if (!client) throw new NotFoundException('Cliente no encontrado');

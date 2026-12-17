@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { isSupply } from '../gastro/names';
 import { saleNote, comandaOf } from '../pos/gastro';
 import { diningInCart, usePOSStore } from '../../stores/posStore';
+import { resetClientAfterSale } from '../../utils/keepClient';
 import { ScreenHeader, headerInput, Chips, Sheet, PrimaryButton, MoneyInput, EmptyState, ProductThumb, money, qty, parseAmount } from './ui';
 import BarcodeScanner, { canScanBarcodes } from './BarcodeScanner';
 import { useCashSession } from './useCashSession';
@@ -297,6 +298,7 @@ export default function MobileSellScreen() {
           for (const i of soldCart) sold[i.productId] = (sold[i.productId] || 0) + i.quantity;
           setProducts(usePOSStore.getState().products.map((p: any) => (sold[p.id] && !p.unlimitedStock ? { ...p, stock: (p.stock ?? 0) - sold[p.id] } : p)));
           clearCart();
+          resetClientAfterSale();
           cash.refresh();
         }}
       />

@@ -40,6 +40,7 @@ import TicketReceipt from './TicketReceipt';
 import { qrImagen } from './InvoiceModal';
 import CierreCajaModal from './CierreCajaModal';
 import QuickSaleIcon from './QuickSaleIcon';
+import { resetClientAfterSale } from '../../utils/keepClient';
 import { MangoLogo } from '../common/MangoLogo';
 import CuentaNavidad from '../common/CuentaNavidad';
 import QuickSaleModal, { buildQuickSaleProduct, QUICK_SALE_PRODUCT_ID } from './QuickSaleModal';
@@ -1467,6 +1468,7 @@ export default function POSScreen() {
     if (idle) idle(() => applySoldStock(soldCart), { timeout: 1500 }); else setTimeout(() => applySoldStock(soldCart), 300);
     const mesa = usePOSStore.getState().activeDining;
     clearCart();
+    resetClientAfterSale();
     setShowPayment(false);
     setActivePaymentSurcharge(0); setActiveServices(0);
     scheduleCatalogRefresh();
