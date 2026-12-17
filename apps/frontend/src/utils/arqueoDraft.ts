@@ -7,6 +7,8 @@ export interface ArqueoDraft {
   bills?: Record<number, number>;
   cloverInputs?: number[];
   mpInputs?: number[];
+  /** Los otros posnets del comercio (Macro, Santander…): terminales por id */
+  otherInputs?: Record<string, number[]>;
   mpManual?: boolean;
   notes?: string;
   savedAt?: number;

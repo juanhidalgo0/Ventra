@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { methodLabel } from '../../utils/paymentMethods';
+import { methodLabel, readPosnets } from '../../utils/paymentMethods';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
 import { Calendar, Monitor, User, Clock, Banknote, Smartphone, CreditCard, X, ChevronRight, FileOutput, ArrowRightLeft, Landmark, ShieldCheck, Printer } from 'lucide-react';
@@ -117,7 +117,19 @@ export default function CajaInfoModal({ sessionId, onClose, onTriggerClose, onTr
   const withdrawals = session?.cashMovements?.filter((m: any) => m.type === 'WITHDRAWAL').reduce((s: number, m: any) => s + m.amount, 0) || 0;
   
   const expectedCash = cashPayments - expenses - withdrawals;
-  const totalInDrawer = expectedCash + cloverPayments + mpPayments;
+  // Lo cobrado por cada medio (también los posnets que agregó el comercio: Macro, Santander…)
+  const byMethod: Record<string, number> = { ...(session?.paymentBreakdown || session?.paymentsBreakdown || {}) };
+  if (!Object.keys(byMethod).length) {
+    for (const v of session?.sales || []) for (const p of v.payments || []) byMethod[p.method] = (byMethod[p.method] || 0) + (Number(p.amount) || 0);
+  }
+  byMethod.CLOVER = cloverPayments;
+  byMethod.MERCADOPAGO = mpPayments;
+  const posnetList = readPosnets();
+  const otherIds = Object.keys(byMethod).filter((m) => !['CASH', 'DEBT', 'CLOVER', 'MERCADOPAGO'].includes(m) && (byMethod[m] || 0) !== 0);
+  const extraIds = [...posnetList.map((p) => p.id).filter((id) => id !== 'CLOVER' && id !== 'MERCADOPAGO'), ...otherIds]
+    .filter((id, i, a) => a.indexOf(id) === i);
+  const extraTotal = extraIds.reduce((s, id) => s + (byMethod[id] || 0), 0);
+  const totalInDrawer = expectedCash + cloverPayments + mpPayments + extraTotal;
 
   const perfMode = typeof window !== 'undefined' && localStorage.getItem('performance_mode') === 'true';
   const MotionDiv = (perfMode ? 'div' : motion.div) as any;
@@ -135,12 +147,13 @@ export default function CajaInfoModal({ sessionId, onClose, onTriggerClose, onTr
     const m = /\s*\|\s*METODO:\s*([A-Z_]+)\s*$/i.exec(desc || '');
     return { text: (m ? (desc || '').slice(0, m.index) : desc) || 'Gasto general', method: m ? methodLabel(m[1].toUpperCase(), METHOD_LABEL) : null };
   };
-  const methodsTotal = cashPayments + cloverPayments + mpPayments;
+  const methodsTotal = cashPayments + cloverPayments + mpPayments + extraTotal;
   const share = (v: number) => (methodsTotal > 0 ? Math.round((v / methodsTotal) * 100) : 0);
   const methods = [
     { key: 'cash', label: 'Efectivo', hint: 'Cobrado en el mostrador', amount: cashPayments, Icon: Banknote },
     { key: 'clover', label: 'Clover', hint: 'Tarjetas, según comprobantes', amount: cloverPayments, Icon: CreditCard },
     { key: 'mp', label: 'Mercado Pago', hint: 'QR y transferencias', amount: mpPayments, Icon: Smartphone },
+    ...extraIds.map((id) => ({ key: id, label: methodLabel(id), hint: 'Según comprobantes', amount: byMethod[id] || 0, Icon: CreditCard })),
   ];
   const movements: any[] = session?.cashMovements || [];
 
@@ -221,7 +234,7 @@ export default function CajaInfoModal({ sessionId, onClose, onTriggerClose, onTr
                   <div className="rounded-xl bg-rose-700 text-white px-4 py-3">
                     <p className="text-[12.5px] font-medium text-white/80">Total esperado</p>
                     <p className="text-[26px] font-extrabold tracking-tight leading-tight mt-0.5">{fmt(totalInDrawer)}</p>
-                    <p className="text-[12px] text-white/75 mt-1">Efectivo, Clover y Mercado Pago, ya descontados gastos y retiros</p>
+                    <p className="text-[12px] text-white/75 mt-1">Efectivo y todos los medios de pago, ya descontados gastos y retiros</p>
                   </div>
                   <div className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-3">
                     <p className="text-[12.5px] font-medium text-slate-500 dark:text-slate-400">Ventas del turno</p>

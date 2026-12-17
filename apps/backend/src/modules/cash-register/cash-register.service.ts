@@ -488,12 +488,9 @@ export class CashRegisterService {
       sales: [
         {
           total: salesTotal,
-          payments: [
-            { method: 'CASH', amount: cashSales },
-            { method: 'CLOVER', amount: cloverSales },
-            { method: 'MERCADOPAGO', amount: mpSales },
-            { method: 'DEBT', amount: paymentBreakdown['DEBT'] || 0 },
-          ]
+          // Todos los medios: los posnets que agrega el comercio (Macro, Santander…) y las
+          // transferencias también, si no el cierre de caja esperaba $ 0 en ellos
+          payments: Object.entries(paymentBreakdown).map(([method, amount]) => ({ method, amount })),
         }
       ]
     };

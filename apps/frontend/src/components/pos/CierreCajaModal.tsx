@@ -39,15 +39,17 @@ export default function CierreCajaModal({ session, isFollowedByZ = false, onClos
   const [posnetDeclarations, setPosnetDeclarations] = useState<Record<string, number>>({});
   const [cloverInputs, setCloverInputs] = useState<number[]>(() => (draft?.cloverInputs?.length ? draft.cloverInputs : [0]));
   const [mpInputs, setMpInputs] = useState<number[]>(() => (draft?.mpInputs?.length ? draft.mpInputs : [0, 0]));
+  // Los posnets que agregó el comercio (Macro, Santander…): antes no aparecían en el cierre
+  const [otherInputs, setOtherInputs] = useState<Record<string, number[]>>(() => draft?.otherInputs || {});
+  const sumOf = (list: number[]) => list.reduce((a, b) => a + (Number(b) || 0), 0);
 
   useEffect(() => {
-    const mpTotal = mpInputs.reduce((a, b) => a + (Number(b) || 0), 0);
-    const cloverTotal = cloverInputs.reduce((a, b) => a + (Number(b) || 0), 0);
     setPosnetDeclarations({
-      CLOVER: cloverTotal,
-      MERCADOPAGO: mpTotal
+      ...Object.fromEntries(Object.entries(otherInputs).map(([id, list]) => [id, sumOf(list)])),
+      CLOVER: sumOf(cloverInputs),
+      MERCADOPAGO: sumOf(mpInputs),
     });
-  }, [cloverInputs, mpInputs]);
+  }, [cloverInputs, mpInputs, otherInputs]);
 
   const [notes, setNotes] = useState(() => draft?.notes || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -141,8 +143,8 @@ export default function CierreCajaModal({ session, isFollowedByZ = false, onClos
   // Se guarda lo cargado mientras se cuenta, y si este arqueo termina en un Cierre Z
   useEffect(() => {
     if (step >= 6) return;
-    saveArqueoDraft(activeSession?.id, { withZ: isFollowedByZ, step: Math.min(step, 4), bills, cloverInputs, mpInputs, mpManual, notes });
-  }, [activeSession?.id, isFollowedByZ, step, bills, cloverInputs, mpInputs, mpManual, notes]);
+    saveArqueoDraft(activeSession?.id, { withZ: isFollowedByZ, step: Math.min(step, 4), bills, cloverInputs, mpInputs, otherInputs, mpManual, notes });
+  }, [activeSession?.id, isFollowedByZ, step, bills, cloverInputs, mpInputs, otherInputs, mpManual, notes]);
 
   // Solo se cierra con la cruz (o Cancelar), y preguntando: un clic afuera o Esc no borran el conteo
   const requestClose = async () => {
@@ -362,7 +364,7 @@ export default function CierreCajaModal({ session, isFollowedByZ = false, onClos
   const diffClass = (n: number) => (isZero(n) ? 'text-emerald-600 dark:text-emerald-400' : n < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400');
 
   // Sistema contra declarado por medio, con lo que se cargó de cada terminal
-  const terminalsOf = (id: string): number[] => (id === 'CLOVER' ? cloverInputs : id === 'MERCADOPAGO' && !mpAuto ? mpInputs : []).map((v) => Number(v) || 0);
+  const terminalsOf = (id: string): number[] => (id === 'CLOVER' ? cloverInputs : id === 'MERCADOPAGO' ? (mpAuto ? [] : mpInputs) : (otherInputs[id] || [])).map((v) => Number(v) || 0);
   const reviewRows = [
     { key: 'CASH', label: 'Efectivo', expected: expectedCashProfits, declared: cashToWithdraw, terminals: [] as number[] },
     ...posnets.map((p) => ({
@@ -762,6 +764,37 @@ export default function CierreCajaModal({ session, isFollowedByZ = false, onClos
                     ))}
                   </div>
                 </section>
+
+                {/* Los posnets que agregó el comercio */}
+                {posnets.filter((p) => p.id !== 'CLOVER' && p.id !== 'MERCADOPAGO').map((p) => {
+                  const list = otherInputs[p.id]?.length ? otherInputs[p.id] : [0];
+                  const setList = (next: number[]) => setOtherInputs((prev) => ({ ...prev, [p.id]: next }));
+                  return (
+                    <section key={p.id}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="flex items-center gap-2 text-[13.5px] font-semibold text-slate-800 dark:text-slate-200">
+                          <CreditCard className="w-4 h-4 text-slate-500" /> {p.name}
+                        </span>
+                        <button type="button" onClick={() => setList([...list, 0])} className="flex items-center gap-1 text-[12.5px] font-semibold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer">
+                          <Plus className="w-3.5 h-3.5" /> Agregar terminal
+                        </button>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
+                        {list.map((val, idx) => (
+                          <div key={`${p.id}-${idx}`} className="flex items-center gap-3 px-4 py-2.5">
+                            <span className="flex-1 text-[13.5px] text-slate-700 dark:text-slate-300">Terminal {idx + 1}</span>
+                            <MoneyInput value={val} onChange={(v) => { const copy = [...list]; copy[idx] = v; setList(copy); }} />
+                            {list.length > 1 ? (
+                              <button type="button" onClick={() => setList(list.filter((_, i) => i !== idx))} title="Quitar" className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 cursor-pointer">
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            ) : <span className="w-7" />}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
 
               <aside className="border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-5 py-5 flex flex-col gap-2">
