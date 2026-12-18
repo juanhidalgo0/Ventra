@@ -3792,12 +3792,14 @@ exports.ventraIgInbox = onDocumentCreated({
 // Ventra Conecta (conecta/): lo que entró de los canales de cada comercio. Avisa al celular del dueño del comercio.
 const conecta = require("./conecta");
 exports.ventraConectaInbox = onDocumentCreated({
-  document: "ventra_conecta_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY], memory: "512MiB", timeoutSeconds: 180, maxInstances: 10,
+  document: "ventra_conecta_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY, NEON_DATABASE_URL], memory: "512MiB", timeoutSeconds: 180, maxInstances: 10,
 }, async (event) => {
   if (!event.data) return;
   await conecta.processInbox(db, event.data, {
     apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
     notify: (uid, msg) => notify.sendToAccount(db, uid, "conecta", { title: msg.title, body: msg.body, url: "/#/inicio", tag: `conecta-${msg.convId || "x"}` }),
+    // La IA busca en todos los productos de la caja (conecta/catalog.js)
+    getSql: () => cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
   }).catch((err) => logger.error("Conecta: error procesando", event.params.itemId, err));
 });
 

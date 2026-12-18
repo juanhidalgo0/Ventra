@@ -14,6 +14,7 @@ const D = require("./db");
 const { CHANNELS } = require("./channels");
 const ai = require("./ai");
 const premium = require("./premium");
+const catalog = require("./catalog");
 const { onlyEmoji, onlyMentions } = require("./text");
 
 const { ms, TS, FV, DAY } = D;
@@ -74,7 +75,7 @@ async function route(db, chId, entry) {
 // ─── Procesar lo que entró ───
 
 /** Se ejecuta por cada documento nuevo de ventra_conecta_inbox. notify(ownerUid, { title, body, storeId }) avisa al dueño. */
-async function processInbox(db, snap, { apiKey, notify = null }) {
+async function processInbox(db, snap, { apiKey, notify = null, getSql = null }) {
   const item = snap.data();
   const done = (status, extra = {}) => snap.ref.set({ status, ...extra, processedAt: FV().serverTimestamp() }, { merge: true });
   const ch = CHANNELS[item.ch];
@@ -84,7 +85,9 @@ async function processInbox(db, snap, { apiKey, notify = null }) {
   const secret = secretOf(p.data(), item.ch);
   if (!active(cfg, item.ch, secret)) return done("off", { why: !cfg.allowed ? "Conecta no habilitado" : `${ch.label} sin conectar` });
   if (!(await premium.of(db, cfg)).on) return done("off", { why: "sin la premium de Conecta" });
-  const ctx = { db, item, cfg, ch, chCfg: chCfgOf(cfg, item.ch), secret, storeId: item.storeId, apiKey, notify, done };
+  // La IA busca en todos los productos del comercio (catalog.js)
+  const searchProducts = catalog.searcher(db, item.storeId, cfg, { getSql });
+  const ctx = { db, item, cfg, ch, chCfg: chCfgOf(cfg, item.ch), secret, storeId: item.storeId, apiKey, notify, done, searchProducts };
   if (item.kind === "echo") return onEcho(ctx);
   if (item.kind === "message") return onMessage(ctx);
   if (item.kind === "comment") return onComment(ctx);
@@ -232,7 +235,7 @@ async function onMessage(ctx) {
   const history = ai.historyFrom(await recentMessages(ref));
   if (!history.length) return done("sin respuesta", { why: "sin texto" });
   const channel = { label: ch.label, account: ch.handle(chCfg), markdown: ch.markdown, comments: ch.comments };
-  const out = await ai.aiReply(apiKey, cfg, channel, "dm", history);
+  const out = await ai.aiReply(apiKey, cfg, channel, "dm", history, { searchProducts: ctx.searchProducts });
   await D.addUsage(db, storeId, out.cost, out.action === "reply" ? "dmReplies" : null);
   if (out.action === "skip") return done("salteado", { topic: out.topic, intent: out.intent });
   if (out.action === "handoff") {
@@ -340,7 +343,7 @@ async function onComment(ctx) {
   if (!(await budgetLeft(db, storeId, cfg))) return done("sin respuesta", { why: "tope de gasto del mes" });
   const context = item.caption ? `[publicación: ${String(item.caption).slice(0, 600)}]\n` : "";
   const channel = { label: ch.label, account: ch.handle(chCfg), markdown: ch.markdown, comments: true };
-  const out = await ai.aiReply(apiKey, cfg, channel, "comment", [{ role: "user", content: `${context}@${item.username || "alguien"} comentó: ${item.text}` }]);
+  const out = await ai.aiReply(apiKey, cfg, channel, "comment", [{ role: "user", content: `${context}@${item.username || "alguien"} comentó: ${item.text}` }], { searchProducts: ctx.searchProducts });
   await D.addUsage(db, storeId, out.cost, out.action === "skip" ? null : "commentReplies");
   if (out.action === "skip" || !out.text) return done("salteado", { topic: out.topic, intent: out.intent });
   await ch.replyComment(secret, item.replyTo, out.text);

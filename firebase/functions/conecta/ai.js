@@ -44,7 +44,7 @@ function salesRules(profile) {
 
 Cómo vende este comercio:
 ${out.join("\n")}
-- Los precios de la lista son los cargados en Ventra: podés decirlos tal cual. Si algo no está en la lista, no lo sabés. Si lo que cargó el dueño dice otra cosa, vale lo del dueño.`;
+- Los precios de la lista son los cargados en Ventra: podés decirlos tal cual. Si lo que cargó el dueño dice otra cosa, vale lo del dueño.${profile && profile.search ? "\n- Productos y precios: para CUALQUIER pregunta por un producto (si hay, cuánto sale, qué variedades) buscalo primero con buscar_productos: tiene todos los productos con el precio de hoy. Si hay varias variedades o tamaños, nombrá las 2 o 3 más comunes con su precio y preguntá cuál quiere. Si después de buscar con otras palabras no aparece, decí que lo consultás (\"handoff\")." : " Si algo no está en la lista, no lo sabés."}`;
 }
 
 /**
@@ -82,7 +82,7 @@ Mensaje privado (canal "dm"): 1 o 2 oraciones, menos de 300 caracteres. Contest�
 Clasificá el último mensaje: "topic" (1 a 3 palabras en minúscula, por ejemplo "precio", "horario", "envío", "elogio") e "intent": "pedido" si quiere comprar o encargar algo; "consulta" para preguntas; "reclamo" para quejas; "elogio"; "ninguna"; "spam".
 
 Información del comercio:
-${profile && profile.text ? profile.text : `Nombre: ${name}`}
+${profile && profile.text ? (profile.search ? profile.text.split("\nPRECIOS (")[0].trim() : profile.text) : `Nombre: ${name}`}
 ${info ? `\nLo que cargó el dueño (vale por encima de todo lo anterior):\n${info}` : profile && profile.text ? "" : "(El comercio todavía no cargó información: para casi todo vas a tener que pasarlo a alguien del comercio.)"}`;
 }
 
@@ -101,25 +101,62 @@ function historyFrom(msgs, nowMs = Date.now(), max = 20) {
   return out;
 }
 
-/** Pide a Claude qué contestar. Devuelve { action, text, dm, topic, intent, cost }. Si falla o se niega: handoff sin texto. */
-async function aiReply(apiKey, cfg, channel, kind, messages) {
-  const client = anthropicClient({ apiKey, maxRetries: 3, timeout: 60e3 });
-  const res = await client.messages.create({
-    model: MODEL,
-    max_tokens: 2000,
-    output_config: { effort: "low", format: { type: "json_schema", schema: REPLY_SCHEMA } },
-    system: [{ type: "text", text: systemFor(cfg, channel), cache_control: { type: "ephemeral" } }],
-    messages: [...messages.slice(0, -1), { role: "user", content: `[canal: ${kind}]\n${messages[messages.length - 1].content}` }],
-  });
-  const cost = chat.costOf(res.usage || {});
-  const none = { action: "handoff", text: "", dm: "", topic: "", intent: "consulta", cost };
+/** Herramienta de la IA: busca en todos los productos del comercio (catalog.js) */
+const SEARCH_TOOL = {
+  name: "buscar_productos",
+  description: "Busca en la lista COMPLETA de productos del comercio (miles) y devuelve hasta 10 con su precio actual. Usala siempre que pregunten si tienen algo, cuánto sale o qué variedades hay, aunque no aparezca en la lista corta de precios. Buscá con 1 a 3 palabras clave (marca, tipo, tamaño), por ejemplo \"coca 2.25\" o \"alfajor jorgito\". Si no encuentra nada, probá con otra palabra (sin la marca, o el tipo de producto) antes de decir que no lo tienen.",
+  input_schema: { type: "object", properties: { texto: { type: "string", description: "Palabras clave del producto" } }, required: ["texto"], additionalProperties: false },
+};
+const MAX_SEARCHES = 4;
+
+/**
+ * Pide a Claude qué contestar. Devuelve { action, text, dm, topic, intent, cost, searches }. Si falla o se niega: handoff sin texto.
+ * opts.searchProducts(texto) → [{ name, price }]: si viene, la IA puede buscar en todos los productos.
+ */
+async function aiReply(apiKey, cfg, channel, kind, messages, opts = {}) {
+  const client = opts.client || anthropicClient({ apiKey, maxRetries: 3, timeout: 60e3 }); // opts.client: para las pruebas
+  const search = typeof opts.searchProducts === "function" ? opts.searchProducts : null;
+  // Con la búsqueda, las instrucciones le avisan que la lista de precios es corta y que busque lo demás
+  const sysCfg = search && cfg.profile && typeof cfg.profile.text === "string" ? { ...cfg, profile: { ...cfg.profile, search: true } } : cfg;
+  const convo = [...messages.slice(0, -1), { role: "user", content: `[canal: ${kind}]\n${messages[messages.length - 1].content}` }];
+  const usage = [];
+  const searches = [];
+  let res;
+  for (let round = 0; ; round++) {
+    const canSearch = search && round < MAX_SEARCHES;
+    res = await client.messages.create({
+      model: MODEL,
+      max_tokens: 2000,
+      output_config: { effort: "low", format: { type: "json_schema", schema: REPLY_SCHEMA } },
+      system: [{ type: "text", text: systemFor(sysCfg, channel), cache_control: { type: "ephemeral" } }],
+      ...(search ? { tools: [SEARCH_TOOL], tool_choice: canSearch ? { type: "auto" } : { type: "none" } } : {}),
+      messages: convo,
+    });
+    usage.push(res.usage || {});
+    if (res.stop_reason !== "tool_use" || !canSearch) break;
+    const calls = (res.content || []).filter((b) => b.type === "tool_use");
+    const results = [];
+    for (const c of calls) {
+      const q = String((c.input || {}).texto || "").slice(0, 80);
+      let found = [];
+      try { found = await search(q); } catch { found = []; }
+      searches.push({ q, n: found.length });
+      results.push({
+        type: "tool_result", tool_use_id: c.id,
+        content: found.length ? found.map((x) => `${x.name}: $${Math.round(Number(x.price)).toLocaleString("es-AR")}`).join("\n") : "No hay productos con esas palabras.",
+      });
+    }
+    convo.push({ role: "assistant", content: res.content }, { role: "user", content: results });
+  }
+  const cost = usage.reduce((sum, u) => sum + chat.costOf(u), 0);
+  const none = { action: "handoff", text: "", dm: "", topic: "", intent: "consulta", cost, searches };
   if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return none;
   let out;
   try { out = JSON.parse((res.content || []).filter((b) => b.type === "text").map((b) => b.text).join("")); } catch { return none; }
   const action = ["reply", "handoff", "skip"].includes(out.action) ? out.action : "handoff";
   if (kind === "dm" && !String(out.text || "").trim()) out.text = out.dm || "";
   return {
-    action, cost,
+    action, cost, searches,
     text: action === "skip" ? "" : plain(out.text),
     dm: action === "skip" || kind === "dm" ? "" : plain(out.dm),
     topic: String(out.topic || "").toLowerCase().trim().slice(0, 40),
@@ -150,4 +187,4 @@ AHORA NO CONTESTÁS VOS: le sugerís a una persona del comercio qué responderle
   return { text: plain(text).slice(0, 1000), cost };
 }
 
-module.exports = { MODEL, REPLY_SCHEMA, INTENTS, systemFor, salesRules, historyFrom, aiReply, suggest, storeFacts };
+module.exports = { MODEL, REPLY_SCHEMA, INTENTS, SEARCH_TOOL, systemFor, salesRules, historyFrom, aiReply, suggest, storeFacts };

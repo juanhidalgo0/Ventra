@@ -136,6 +136,47 @@ async function clear() {
   const cashier = await owner.ownerAction(db, "store_tacos", { action: "profile", actor: { id: "c", name: "Caja", role: "CASHIER" } }, {}).catch((e) => e);
   ok(cashier && cashier.status === 403, "una cajera no lo ve");
 
+  console.log("Todos los productos");
+  const catalog = require(FN + "/conecta/catalog");
+  const BIG = [...Array(6000)].map((_, i) => ({ name: `PRODUCTO GENERICO ${i}`, price: 100 + i }));
+  BIG.push({ name: "ALFAJOR JORGITO NEGRO", price: 900 }, { name: "COCA COLA 2.25L", price: 3200 }, { name: "COCA COLA ZERO 1.5L", price: 2600 }, { name: "YERBA ROSAMONTE SUAVE X 500", price: 2250 });
+  ok(catalog.search(BIG, "¿tenés alfajores jorgito?")[0]?.name === "ALFAJOR JORGITO NEGRO", "encuentra en miles, con plural y signos");
+  ok(catalog.search(BIG, "coca 2,25")[0]?.name === "COCA COLA 2.25L", "con el tamaño escrito con coma");
+  ok(catalog.search(BIG, "coca").length === 2, "todas las variedades");
+  ok(catalog.search(BIG, "pañales").length === 0, "lo que no hay no aparece");
+  // La lista de la caja (Neon) se lee una vez y queda 10 min en memoria
+  catalog.clearCache();
+  let reads = 0;
+  const fakeSql = { query: async (text, params) => { reads++; return [{ name: "FERNET BRANCA 750ML", price: "9800", active: "true" }, { name: "VIEJO", price: "100", active: "false" }]; } };
+  const find = catalog.searcher(db, "store_kiosco", { ownerUid: "uidKiosco", profile: { modes: { caja: true } } }, { getSql: () => fakeSql });
+  const f1 = await find("fernet"); await find("viejo");
+  ok(f1.length === 1 && f1[0].price === 9800 && reads === 1, "busca en la caja y no vuelve a leer todo", { f1, reads });
+  ok((await find("viejo")).length === 0, "los productos dados de baja no salen");
+  catalog.clearCache();
+  const fromStore = await catalog.searcher(db, "store_tacos", { ownerUid: "uidTacos", profile: { modes: { tienda: true } } }, {})("taco clasico");
+  ok(fromStore[0] && fromStore[0].name === "TACO CLÁSICO" && fromStore[0].price === 3900, "con tienda online busca en la tienda", fromStore);
+
+  console.log("La IA busca antes de contestar");
+  const sent = [];
+  const fakeClient = (script) => ({ messages: { create: async (req) => { sent.push(req); return script.shift(); } } });
+  const toolTurn = { stop_reason: "tool_use", usage: {}, content: [{ type: "tool_use", id: "t1", name: "buscar_productos", input: { texto: "fernet" } }] };
+  const answer = { stop_reason: "end_turn", usage: {}, content: [{ type: "text", text: JSON.stringify({ action: "reply", text: "Sí, el Fernet Branca 750 sale $9.800", dm: "", topic: "precio", intent: "consulta" }) }] };
+  sent.length = 0;
+  const searched = [];
+  let rep = await ai.aiReply("x", { businessName: "Paulos", profile: kiosco }, { label: "Instagram" }, "dm", [{ role: "user", content: "¿Tenés fernet?" }],
+    { client: fakeClient([toolTurn, answer]), searchProducts: async (q) => { searched.push(q); return [{ name: "FERNET BRANCA 750ML", price: 9800 }]; } });
+  ok(rep.action === "reply" && /9\.800/.test(rep.text) && searched[0] === "fernet" && rep.searches.length === 1, "busca el producto y contesta con el precio", rep);
+  ok(sent[0].tools && sent[0].tools[0].name === "buscar_productos" && /buscalo primero con buscar_productos/.test(sent[0].system[0].text) && !/PRECIOS \(/.test(sent[0].system[0].text), "le avisa que la lista es corta y que busque");
+  const tr = sent[1].messages[sent[1].messages.length - 1].content[0];
+  ok(tr.type === "tool_result" && tr.tool_use_id === "t1" && /FERNET BRANCA 750ML: \$9\.800/.test(tr.content), "le pasa lo que encontró", tr);
+  sent.length = 0;
+  const loop = [...Array(6)].map(() => ({ ...toolTurn })).concat([answer]);
+  rep = await ai.aiReply("x", { businessName: "Paulos", profile: kiosco }, { label: "Instagram" }, "dm", [{ role: "user", content: "hola" }], { client: fakeClient(loop), searchProducts: async () => [] });
+  ok(sent.length === 5 && sent[4].tool_choice.type === "none", "como mucho 4 búsquedas por respuesta", sent.map((x) => x.tool_choice));
+  sent.length = 0;
+  rep = await ai.aiReply("x", { businessName: "Paulos", profile: kiosco }, { label: "Instagram" }, "dm", [{ role: "user", content: "hola" }], { client: fakeClient([answer]) });
+  ok(!sent[0].tools && !/buscar_productos/.test(sent[0].system[0].text), "sin búsqueda, como antes");
+
   console.log(`\n${passed} bien, ${failed} mal`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

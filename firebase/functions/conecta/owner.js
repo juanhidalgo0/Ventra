@@ -189,7 +189,8 @@ async function ownerAction(db, storeId, body, io = {}) {
       const ch = channel(chId);
       const history = ai.historyFrom((Array.isArray(body.messages) ? body.messages : []).slice(-20).map((m) => ({ by: m.by === "user" ? "user" : "bot", text: str(m.text, 1000), at: Date.now() })));
       if (!history.length) throw bad("Escribí un mensaje de prueba");
-      const out = await ai.aiReply(io.apiKey, cfg, { label: ch.label, account: ch.handle(engine.chCfgOf(cfg, chId)), markdown: ch.markdown, comments: ch.comments }, "dm", history);
+      const out = await ai.aiReply(io.apiKey, cfg, { label: ch.label, account: ch.handle(engine.chCfgOf(cfg, chId)), markdown: ch.markdown, comments: ch.comments }, "dm", history,
+        { searchProducts: require("./catalog").searcher(db, storeId, cfg, { getSql: io.sql || null }) });
       await D.addUsage(db, storeId, out.cost, "testReplies");
       return { action: out.action, text: out.action === "handoff" && !out.text ? engine.HANDOFF_NOTICE : out.text, topic: out.topic, intent: out.intent };
     }
