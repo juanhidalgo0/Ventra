@@ -1,38 +1,44 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bot, Inbox, Loader2, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Bot, ChevronDown, Inbox, Loader2, SlidersHorizontal, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2 } from 'lucide-react';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
 import { openExternal } from '../../utils/externalLinks';
 import type { Assignee, ChannelId, ConectaBackend, ConectaConfig, ConectaConv, QuickReply } from '../../services/conecta';
 import { getBackend, currentActor, displayName, needsAnswer, rememberConectaOn, CHANNEL_LABEL } from '../../services/conecta';
-import { Avatar, CHANNEL_STYLE, when } from './common';
+import { Avatar, ChannelBadge, CHANNEL_STYLE, when } from './common';
 import ConectaThread, { ContactCard } from './ConectaThread';
 
 const ConectaSettings = lazy(() => import('./ConectaSettings'));
 const ConectaContacts = lazy(() => import('./ConectaContacts'));
 
-type Filter = 'todas' | 'contestar' | 'mias' | 'sinasignar' | 'ia' | 'persona' | 'cerradas';
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'contestar', label: 'Sin contestar' },
-  { id: 'todas', label: 'Abiertas' },
-  { id: 'mias', label: 'Mías' },
-  { id: 'sinasignar', label: 'Sin asignar' },
-  { id: 'persona', label: 'Esperan persona' },
-  { id: 'ia', label: 'Las atiende la IA' },
+type Status = 'contestar' | 'abiertas' | 'cerradas';
+type Who = 'todas' | 'mias' | 'sinasignar' | 'persona' | 'ia';
+const STATUSES: { id: Status; label: string }[] = [
+  { id: 'contestar', label: 'Por contestar' },
+  { id: 'abiertas', label: 'Abiertas' },
   { id: 'cerradas', label: 'Cerradas' },
+];
+const WHO: { id: Who; label: string }[] = [
+  { id: 'todas', label: 'Todas' },
+  { id: 'mias', label: 'Solo mías' },
+  { id: 'sinasignar', label: 'Sin asignar' },
+  { id: 'persona', label: 'Esperan a una persona' },
+  { id: 'ia', label: 'Las atiende la IA' },
 ];
 const botActive = (c: ConectaConv) => !c.botOff && !(c.pausedUntil && c.pausedUntil > Date.now()) && !c.needsHuman;
 
-function matches(c: ConectaConv, f: Filter, me: string): boolean {
+function byStatus(c: ConectaConv, f: Status): boolean {
   if (f === 'cerradas') return c.status === 'closed';
   if (c.status === 'closed') return false;
-  if (f === 'contestar') return needsAnswer(c);
-  if (f === 'mias') return c.assignee?.id === me;
-  if (f === 'sinasignar') return !c.assignee;
-  if (f === 'persona') return c.needsHuman;
-  if (f === 'ia') return botActive(c);
+  return f === 'contestar' ? needsAnswer(c) : true;
+}
+function byWho(c: ConectaConv, w: Who, me: string): boolean {
+  if (w === 'mias') return c.assignee?.id === me;
+  if (w === 'sinasignar') return !c.assignee;
+  if (w === 'persona') return c.needsHuman;
+  if (w === 'ia') return botActive(c);
   return true;
 }
 
@@ -68,16 +74,17 @@ export default function ConectaScreen() {
 
   const me: Assignee = { id: currentActor().id, name: currentActor().name };
   const Tabs = (
-    <div className="flex items-center gap-1 px-3 sm:px-5 pt-3 pb-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-      <h1 className="text-[19px] font-bold text-slate-900 dark:text-white mr-3 flex items-center gap-2"><MessagesSquare className="w-5 h-5 text-emerald-600" /> Mensajes</h1>
+    <div className="flex items-center gap-1 sm:gap-2 px-3 sm:px-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <h1 className="text-[18px] font-bold text-slate-900 dark:text-white mr-2 sm:mr-4 flex items-center gap-2 py-3"><span className="w-8 h-8 rounded-xl bg-emerald-600 text-white grid place-items-center"><MessagesSquare className="w-[18px] h-[18px]" /></span> <span className="hidden sm:inline">Mensajes</span></h1>
       {[
         { id: 'charlas', label: 'Charlas', icon: Inbox, path: '/mensajes' },
         { id: 'contactos', label: 'Contactos', icon: Users, path: '/mensajes/contactos' },
         ...(owner ? [{ id: 'ajustes', label: 'Ajustes', icon: Settings2, path: '/mensajes/ajustes' }] : []),
       ].map((t) => (
         <button key={t.id} onClick={() => navigate(t.path)}
-          className={`h-9 px-3 rounded-xl text-[13.5px] font-semibold flex items-center gap-1.5 ${tab === t.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
-          <t.icon className="w-4 h-4" /> <span className={t.id === 'charlas' ? '' : 'hidden sm:inline'}>{t.label}</span>
+          className={`relative h-14 px-2.5 sm:px-3 text-[14px] font-semibold flex items-center gap-1.5 transition-colors ${tab === t.id ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}>
+          <t.icon className="w-4 h-4 hidden sm:block" /> {t.label}
+          {tab === t.id && <span className="absolute left-2 right-2 bottom-0 h-[3px] rounded-t-full bg-emerald-600" />}
         </button>
       ))}
     </div>
@@ -101,11 +108,14 @@ function Inbox_({ b, storeId, config, me, owner }: { b: ConectaBackend; storeId:
   const { search } = useLocation();
   const [convs, setConvs] = useState<ConectaConv[] | null>(null);
   const [max, setMax] = useState(30);
-  const [filter, setFilter] = useState<Filter>('contestar');
+  const [status, setStatus] = useState<Status>('contestar');
+  const [who, setWho] = useState<Who>('todas');
   const [chFilter, setChFilter] = useState<ChannelId | null>(null);
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(search).get('c'));
   const [showContact, setShowContact] = useState(true);
+  // En pantallas más chicas la ficha se abre encima, tocando el nombre
+  const [peek, setPeek] = useState(false);
   const [quick, setQuick] = useState<QuickReply[]>([]);
   const [team, setTeam] = useState<Assignee[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -121,51 +131,75 @@ function Inbox_({ b, storeId, config, me, owner }: { b: ConectaBackend; storeId:
 
   // Con "ver solo lo mío", cada empleado ve las suyas y las que no tienen a nadie
   const visible = useMemo(() => (convs || []).filter((c) => owner || config.team.seeAll !== false || !c.assignee || c.assignee.id === me.id), [convs, owner, config.team.seeAll, me.id]);
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, visible.filter((c) => matches(c, f.id, me.id)).length])), [visible, me.id]);
+  const channelsOn = (Object.keys(config.channels) as ChannelId[]).filter((k) => config.channels[k]?.connected);
+  // Lo que queda después de elegir canal y "quién": de ahí salen los números de cada pestaña
+  const base = useMemo(() => visible.filter((c) => (!chFilter || c.channel === chFilter) && byWho(c, who, me.id)), [visible, chFilter, who, me.id]);
+  const statusCount = useMemo(() => Object.fromEntries(STATUSES.map((f) => [f.id, base.filter((c) => byStatus(c, f.id)).length])) as Record<Status, number>, [base]);
+  const pendingBy = (ch: ChannelId | null) => visible.filter((c) => (!ch || c.channel === ch) && needsAnswer(c)).length;
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return visible
-      .filter((c) => matches(c, filter, me.id) && (!chFilter || c.channel === chFilter))
+    return base
+      .filter((c) => byStatus(c, status))
       .filter((c) => !t || displayName(c).toLowerCase().includes(t) || (c.username || '').toLowerCase().includes(t) || (c.last?.text || '').toLowerCase().includes(t));
-  }, [visible, filter, chFilter, q, me.id]);
-  const channelsOn = (Object.keys(config.channels) as ChannelId[]).filter((k) => config.channels[k]?.connected);
+  }, [base, status, q]);
   const open = visible.find((c) => c.id === openId) || null;
 
   return (
     <div className="flex h-full min-h-0">
       {/* Lista */}
-      <div className={`${open ? 'hidden md:flex' : 'flex'} flex-col w-full md:w-[340px] lg:w-[360px] shrink-0 min-h-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900`}>
-        <div className="p-3 space-y-2 border-b border-slate-100 dark:border-slate-800">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o mensaje" className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-[14px] outline-none focus:ring-2 focus:ring-emerald-500/30" />
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {FILTERS.map((f) => (
-              <button key={f.id} onClick={() => setFilter(f.id)}
-                className={`h-7 px-2.5 rounded-full text-[12px] font-semibold whitespace-nowrap border ${filter === f.id ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
-                {f.label}{counts[f.id] ? <span className={`ml-1.5 ${filter === f.id ? 'text-emerald-100' : 'text-slate-400'}`}>{counts[f.id]}</span> : null}
-              </button>
-            ))}
-          </div>
+      <div className={`${open ? 'hidden md:flex' : 'flex'} flex-col w-full md:w-[340px] xl:w-[380px] shrink-0 min-h-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900`}>
+        <div className="px-3 pt-3 space-y-2.5">
+          {/* Canal: Todos / Instagram / Facebook */}
           {channelsOn.length > 1 && (
-            <div className="flex gap-1.5">
-              {channelsOn.map((ch) => {
-                const s = CHANNEL_STYLE[ch];
+            <div className="flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
+              {[null, ...channelsOn].map((ch) => {
                 const on = chFilter === ch;
+                const n = pendingBy(ch);
                 return (
-                  <button key={ch} onClick={() => setChFilter(on ? null : ch)} className={`h-7 px-2.5 rounded-lg text-[12px] font-semibold border flex items-center gap-1.5 ${on ? s.chip : 'border-slate-200 dark:border-slate-700 text-slate-500'}`}>
-                    <s.icon className="w-3.5 h-3.5" /> {CHANNEL_LABEL[ch]}
+                  <button key={ch || 'all'} onClick={() => setChFilter(ch)}
+                    className={`flex-1 min-w-0 h-10 px-1.5 rounded-xl flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-all ${on ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}>
+                    {ch ? <ChannelBadge ch={ch} size={20} /> : <Inbox className="w-[18px] h-[18px]" />}
+                    <span className={ch ? 'md:hidden xl:inline' : ''}>{ch ? CHANNEL_LABEL[ch] : 'Todos'}</span>
+                    {n > 0 && <span className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold grid place-items-center ${on ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>{n}</span>}
                   </button>
                 );
               })}
             </div>
           )}
+          {/* Buscar + quién */}
+          <div className="flex gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[14px] outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+            </div>
+            <label className={`relative h-10 rounded-xl border flex items-center gap-1.5 pl-3 pr-7 text-[13px] font-semibold cursor-pointer ${who !== 'todas' ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}>
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span className="max-w-[92px] truncate">{who === 'todas' ? 'Filtrar' : WHO.find((w) => w.id === who)?.label}</span>
+              <ChevronDown className="w-4 h-4 absolute right-2 opacity-60" />
+              <select value={who} onChange={(e) => setWho(e.target.value as Who)} aria-label="Filtrar charlas" className="absolute inset-0 opacity-0 cursor-pointer">
+                {WHO.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
+              </select>
+            </label>
+          </div>
+        </div>
+        {/* Estado */}
+        <div className="flex px-3 mt-1 border-b border-slate-200 dark:border-slate-800">
+          {STATUSES.map((f) => {
+            const on = status === f.id;
+            return (
+              <button key={f.id} onClick={() => setStatus(f.id)}
+                className={`relative flex-1 h-11 text-[13.5px] font-semibold flex items-center justify-center gap-1.5 ${on ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}>
+                {f.label}
+                {f.id !== 'cerradas' && statusCount[f.id] > 0 && <span className={`text-[12px] ${on ? 'text-emerald-600' : 'text-slate-400'}`}>{statusCount[f.id]}</span>}
+                {on && <span className="absolute left-3 right-3 bottom-0 h-[3px] rounded-t-full bg-emerald-600" />}
+              </button>
+            );
+          })}
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto">
           {convs == null && !loadError && <div className="grid place-items-center py-16 text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>}
           {loadError && <p className="p-4 text-[13px] text-red-600">No se pudieron traer las charlas: {loadError}</p>}
-          {convs != null && list.length === 0 && <Empty filter={filter} any={visible.length > 0} />}
+          {convs != null && list.length === 0 && <Empty status={status} any={base.length > 0} />}
           {list.map((c) => <Row key={c.id} c={c} active={c.id === openId} me={me.id} onClick={() => setOpenId(c.id)} />)}
           {convs != null && convs.length >= max && (
             <button onClick={() => setMax((m) => m + 30)} className="w-full py-3 text-[13px] font-semibold text-emerald-700 hover:bg-slate-50 dark:hover:bg-slate-800">Ver más charlas</button>
@@ -176,14 +210,21 @@ function Inbox_({ b, storeId, config, me, owner }: { b: ConectaBackend; storeId:
       {/* Charla */}
       <div className={`${open ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 min-h-0 flex-col`}>
         {open
-          ? <ConectaThread b={b} storeId={storeId} conv={open} quick={quick} team={team} me={me} onBack={() => setOpenId(null)} onToggleContact={() => setShowContact((v) => !v)} />
-          : <NoneOpen config={config} pending={counts.contestar || 0} />}
+          ? <ConectaThread b={b} storeId={storeId} conv={open} quick={quick} team={team} me={me} onBack={() => setOpenId(null)} onToggleContact={() => { if (window.matchMedia('(min-width: 1536px)').matches) setShowContact((v) => !v); else setPeek((v) => !v); }} />
+          : <NoneOpen config={config} pending={pendingBy(null)} />}
       </div>
 
-      {/* Ficha del cliente */}
+      {/* Ficha del cliente: columna fija en pantallas grandes, encima en las demás */}
       {open && showContact && (
-        <div className="hidden xl:block w-[300px] shrink-0 border-l border-slate-200 dark:border-slate-800">
+        <div className="hidden 2xl:block w-[300px] shrink-0 border-l border-slate-200 dark:border-slate-800">
           <ContactCard conv={open} onClose={() => setShowContact(false)} />
+        </div>
+      )}
+      {open && peek && (
+        <div className="2xl:hidden fixed inset-0 z-40 flex justify-end bg-slate-900/20" onClick={() => setPeek(false)}>
+          <div className="w-[300px] max-w-[85vw] h-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <ContactCard conv={open} onClose={() => setPeek(false)} />
+          </div>
         </div>
       )}
     </div>
@@ -219,8 +260,8 @@ function Row({ c, active, me, onClick }: { c: ConectaConv; active: boolean; me: 
 
 const Tag = ({ className, children }: { className: string; children: React.ReactNode }) => <span className={`inline-flex items-center gap-1 h-5 px-1.5 rounded-md text-[11px] font-semibold ${className}`}>{children}</span>;
 
-function Empty({ filter, any }: { filter: Filter; any: boolean }) {
-  if (filter === 'contestar' && any) {
+function Empty({ status, any }: { status: Status; any: boolean }) {
+  if (status === 'contestar' && any) {
     return (
       <div className="px-6 py-14 text-center">
         <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500" />

@@ -111,14 +111,17 @@ export default function ConectaThread({ b, storeId, conv, quick, team, me, onBac
           </span>
         </button>
         <div className="ml-auto flex items-center gap-1.5">
-          <select value={conv.assignee?.id || ''} onChange={(e) => assignTo(e.target.value)} disabled={busy === 'assign'}
-            className="h-9 max-w-[96px] sm:max-w-[150px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] px-2" aria-label="Quién la atiende">
-            <option value="">Sin asignar</option>
-            {team.map((t) => <option key={t.id} value={t.id}>{t.id === me.id ? `${t.name} (yo)` : t.name}</option>)}
-          </select>
+          <label className={`relative h-9 rounded-xl border flex items-center gap-1.5 pl-2.5 pr-2.5 text-[13px] font-semibold cursor-pointer ${conv.assignee ? 'border-sky-200 bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-900' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`} title="Quién la atiende">
+            <UserRound className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline max-w-[110px] truncate">{conv.assignee ? (conv.assignee.id === me.id ? 'Yo' : conv.assignee.name) : 'Asignar'}</span>
+            <select value={conv.assignee?.id || ''} onChange={(e) => assignTo(e.target.value)} disabled={busy === 'assign'} aria-label="Quién la atiende" className="absolute inset-0 opacity-0 cursor-pointer">
+              <option value="">Sin asignar</option>
+              {team.map((t) => <option key={t.id} value={t.id}>{t.id === me.id ? `${t.name} (yo)` : t.name}</option>)}
+            </select>
+          </label>
           {conv.status === 'closed'
-            ? <button onClick={() => run('close', 'reopen', {}, 'Charla abierta')} className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-[13px] font-semibold flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800"><RotateCcw className="w-4 h-4" /> Reabrir</button>
-            : <button onClick={() => run('close', 'close', {}, 'Charla cerrada')} className="h-9 px-3 rounded-xl bg-emerald-600 text-white text-[13px] font-semibold flex items-center gap-1.5 hover:bg-emerald-700"><CheckCheck className="w-4 h-4" /> <span className="hidden sm:inline">Cerrar</span></button>}
+            ? <button onClick={() => run('close', 'reopen', {}, 'Charla abierta')} title="Volver a abrir la charla" className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-[13px] font-semibold flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800"><RotateCcw className="w-4 h-4" /> <span className="hidden sm:inline">Reabrir</span></button>
+            : <button onClick={() => run('close', 'close', {}, 'Charla terminada')} title="Ya está resuelta: pasa a Cerradas" className="h-9 px-3 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[13px] font-semibold flex items-center gap-1.5 hover:bg-emerald-100"><CheckCheck className="w-4 h-4" /> <span className="hidden sm:inline">Terminar</span></button>}
         </div>
       </div>
 
@@ -153,18 +156,20 @@ export default function ConectaThread({ b, storeId, conv, quick, team, me, onBac
 
       {/* Para contestar */}
       <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 pt-2 pb-3">
-        <div className="flex items-center gap-1 mb-2">
-          <button onClick={() => setMode('reply')} className={`h-8 px-3 rounded-lg text-[13px] font-semibold ${mode === 'reply' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>Responder</button>
-          <button onClick={() => setMode('note')} className={`h-8 px-3 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 ${mode === 'note' ? 'bg-yellow-100 text-yellow-900 dark:bg-yellow-900/40 dark:text-yellow-200' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}><StickyNote className="w-3.5 h-3.5" /> Nota interna</button>
-          <div className="ml-auto flex items-center gap-1">
-            {!commentOnly && (BOT_PAUSED(conv)
-              ? <button onClick={() => run('bot', 'state', { toBot: true }, 'La IA vuelve a contestar')} title="Que la IA vuelva a contestar esta charla" className="h-8 px-2.5 rounded-lg text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5"><Bot className="w-4 h-4" /> <span className="hidden md:inline">Devolver a la IA</span></button>
-              : <button onClick={() => run('bot', 'state', { botOff: true }, 'La IA no contesta más esta charla')} title="Que la IA no conteste más esta charla" className="h-8 px-2.5 rounded-lg text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5"><BotOff className="w-4 h-4" /> <span className="hidden md:inline">Apagar IA acá</span></button>)}
+        <div className="flex items-center gap-2 mb-2">
+          <div className="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button onClick={() => setMode('reply')} className={`h-8 px-3 rounded-[10px] text-[13px] font-semibold flex items-center gap-1.5 transition-all ${mode === 'reply' ? 'bg-white dark:bg-slate-900 shadow-sm text-emerald-700 dark:text-emerald-300' : 'text-slate-500'}`}><Send className="w-3.5 h-3.5" /> Responder</button>
+            <button onClick={() => setMode('note')} className={`h-8 px-3 rounded-[10px] text-[13px] font-semibold flex items-center gap-1.5 transition-all ${mode === 'note' ? 'bg-white dark:bg-slate-900 shadow-sm text-yellow-700 dark:text-yellow-300' : 'text-slate-500'}`}><StickyNote className="w-3.5 h-3.5" /> Nota</button>
+          </div>
+          <div className="ml-auto flex items-center gap-1.5">
             {canReply && mode === 'reply' && (
-              <button onClick={suggest} disabled={!!busy} className="h-8 px-2.5 rounded-lg text-[12.5px] font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-1.5">
+              <button onClick={suggest} disabled={!!busy} className="h-8 px-3 rounded-xl whitespace-nowrap text-[13px] font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 hover:bg-violet-100 flex items-center gap-1.5">
                 {busy === 'suggest' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} Sugerir
               </button>
             )}
+            {!commentOnly && (BOT_PAUSED(conv)
+              ? <button onClick={() => run('bot', 'state', { toBot: true }, 'La IA vuelve a contestar')} title="Que la IA vuelva a contestar esta charla" className="h-8 px-3 rounded-xl whitespace-nowrap text-[13px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 flex items-center gap-1.5"><Bot className="w-4 h-4" /> <span className="hidden md:inline">Que siga la IA</span></button>
+              : <button onClick={() => run('bot', 'state', { botOff: true }, 'La IA no contesta más esta charla')} title="Que la IA no conteste más esta charla" className="h-8 px-3 rounded-xl whitespace-nowrap text-[13px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 flex items-center gap-1.5"><BotOff className="w-4 h-4" /> <span className="hidden md:inline">Pausar IA</span></button>)}
           </div>
         </div>
         {mode === 'reply' && commentOnly ? (
