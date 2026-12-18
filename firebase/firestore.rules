@@ -24,6 +24,15 @@ service cloud.firestore {
     }
     // Cupo de recordatorios automáticos por WhatsApp (reminder-quota.js): el dueño ve cuánto le
     // queda; lo cuentan y acreditan solo las funciones. Los pagos de paquetes, ni eso.
+    // ── Ventra Conecta (functions/conecta) ──────────────────────────
+    // El comercio (sus equipos entran con la cuenta del dueño) lee en vivo su bandeja, contactos,
+    // config y actividad. Escribe solo la nube: así queda el registro de actividad y nadie se saltea
+    // las reglas de Meta. Los tokens están en ventra_conecta_private, que nadie lee (no tiene regla).
+    match /ventra_conecta/{storeId}/{document=**} {
+      allow read: if signedIn()
+        && get(/databases/$(database)/documents/ventra_stores/$(storeId)).data.get('ownerUid', null) == request.auth.uid;
+      allow write: if false;
+    }
     match /ventra_wa_quota/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;

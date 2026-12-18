@@ -1,0 +1,383 @@
+// ═══════════════════════════════════════════════════
+// Conecta · motor: lo que entra de cualquier canal (mensajes, ecos, comentarios) y lo que contesta la IA.
+// No sabe de qué canal viene nada: habla con el canal por su adaptador (channels/).
+//
+// Reglas que vienen del bot de Instagram por comercio (18/12):
+//   - ráfagas: espera unos segundos y contesta el último mensaje, con todo junto;
+//   - eco: lo que salió de la cuenta y no lo mandó Conecta lo escribió el dueño desde el celular → el bot se calla 12 h;
+//   - respuestas automáticas del canal (saludo, respuestas guardadas) se reconocen porque salen pegadas al mensaje;
+//   - pasar a una persona: aviso al celular del dueño (uno por charla por hora) y el bot se calla un día;
+//   - tope de gasto de IA por comercio y por mes.
+// ═══════════════════════════════════════════════════
+const logger = require("firebase-functions/logger");
+const D = require("./db");
+const { CHANNELS } = require("./channels");
+const ai = require("./ai");
+const { onlyEmoji, onlyMentions } = require("./text");
+
+const { ms, TS, FV, DAY } = D;
+
+const LIMITS = {
+  burstWaitMs: 8000,
+  dmPerThreadDay: 20,
+  commentsPerDay: 80,
+  historyMessages: 20,
+  /** Pasó a una persona: el bot no contesta esa charla por un día */
+  handoffPauseMs: DAY,
+  /** Alguien del comercio contestó: el bot se calla 12 h en esa charla */
+  humanPauseMs: 12 * 3600e3,
+  autoReplyMs: 10e3,
+  commentMediaDays: 21,
+  commentMaxAgeMs: 3 * DAY,
+  /** Tope de gasto de IA por comercio y por mes (US$), si el comercio no tiene otro */
+  monthlyBudgetUsd: 5,
+};
+
+const HANDOFF_NOTICE = "Ya se lo pasé a alguien del comercio y te contesta por este mismo chat 🙌";
+const THANKS = ["¡Gracias! 💚", "🙌", "¡Gracias por estar! 💚", "¡Qué lindo! Gracias 🙌"];
+const MENTION_THANKS = "¡Gracias por la mención! 💚";
+const sleep = (n) => new Promise((r) => setTimeout(r, n));
+
+const chCfgOf = (cfg, chId) => ((cfg && cfg.channels) || {})[chId] || {};
+const secretOf = (secrets, chId) => ((secrets && secrets.channels) || {})[chId] || {};
+/** ¿Atiende Conecta este canal del comercio? (habilitado por Ventra o pago, canal conectado y con token) */
+const active = (cfg, chId, secret) => !!(cfg && cfg.allowed && chCfgOf(cfg, chId).connected && secret && secret.token);
+
+// ─── Webhook ───
+
+/** Evento normalizado de un canal → documento de la bandeja de entrada. create() falla si ya estaba: nada se procesa dos veces. */
+function toInbox(db, storeId, chId, account, ev) {
+  const id = ev.kind === "comment" ? `${chId}c_${storeId}_${ev.commentId}` : `${chId}m_${D.hash(ev.mid)}`;
+  return db.collection(D.INBOX).doc(id).create({
+    ...ev, storeId, ch: chId, account: String(account),
+    at: TS().fromMillis(ev.at || Date.now()),
+    createdAt: FV().serverTimestamp(),
+  });
+}
+
+/**
+ * Entrada de un webhook: si la cuenta es de un comercio conectado a Conecta, devuelve las escrituras a la
+ * bandeja de entrada; si no, null (sigue como antes, por ejemplo al bot de Ventra).
+ */
+async function route(db, chId, entry) {
+  const ch = CHANNELS[chId];
+  if (!ch) return null;
+  const storeId = await D.storeOfAccount(db, chId, String(entry.id || ""));
+  if (!storeId) return null;
+  const { account, events } = ch.parseEntry(entry);
+  return events
+    .filter((ev) => !(ev.kind === "comment" && ev.fromId === account))
+    .map((ev) => toInbox(db, storeId, chId, account, ev));
+}
+
+// ─── Procesar lo que entró ───
+
+/** Se ejecuta por cada documento nuevo de ventra_conecta_inbox. notify(ownerUid, { title, body, storeId }) avisa al dueño. */
+async function processInbox(db, snap, { apiKey, notify = null }) {
+  const item = snap.data();
+  const done = (status, extra = {}) => snap.ref.set({ status, ...extra, processedAt: FV().serverTimestamp() }, { merge: true });
+  const ch = CHANNELS[item.ch];
+  if (!ch) return done("ignorado", { why: "canal desconocido" });
+  const [c, p] = await Promise.all([D.root(db, item.storeId).get(), D.priv(db, item.storeId).get()]);
+  const cfg = c.data() || {};
+  const secret = secretOf(p.data(), item.ch);
+  if (!active(cfg, item.ch, secret)) return done("off", { why: !cfg.allowed ? "Conecta no habilitado" : `${ch.label} sin conectar` });
+  const ctx = { db, item, cfg, ch, chCfg: chCfgOf(cfg, item.ch), secret, storeId: item.storeId, apiKey, notify, done };
+  if (item.kind === "echo") return onEcho(ctx);
+  if (item.kind === "message") return onMessage(ctx);
+  if (item.kind === "comment") return onComment(ctx);
+  return done("ignorado");
+}
+
+/** Campos de la charla que se ponen al crearla (o si faltan). */
+function convBase(item, c) {
+  return {
+    channel: item.ch, account: item.account, peer: item.peer,
+    contactId: c.contactId || D.convIdOf(item.ch, item.peer),
+    ...(c.createdAt ? {} : { createdAt: FV().serverTimestamp(), status: "open" }),
+  };
+}
+/** El contacto de una charla: uno por identidad hasta que se unan (etapa 3). */
+function contactPatch(item, exists) {
+  return {
+    identities: { [item.ch]: item.peer },
+    keys: FV().arrayUnion(`${item.ch}:${item.peer}`),
+    channels: FV().arrayUnion(item.ch),
+    lastActivityAt: item.at,
+    ...(exists ? {} : { createdAt: FV().serverTimestamp(), source: { channel: item.ch } }),
+  };
+}
+const preview = (text) => String(text || "").slice(0, 200);
+
+/** Mensaje que salió de la cuenta: si no lo mandó Conecta, lo escribió el dueño desde el celular y el bot se calla. */
+async function onEcho(ctx) {
+  const { db, item, storeId, done } = ctx;
+  if ((item.attachments || []).includes("template")) return done("bot-echo");
+  if (await D.wasSent(db, storeId, item.text)) return done("bot-echo");
+  const ref = D.convRef(db, storeId, D.convIdOf(item.ch, item.peer));
+  const mRef = ref.collection("messages").doc(`out_${D.hash(item.mid)}`);
+  const r = await db.runTransaction(async (tx) => {
+    const c = (await tx.get(ref)).data() || {};
+    if ((c.botMids || []).includes(item.mid)) return "bot-echo";
+    // Respuesta automática del canal (saludo, respuestas guardadas): sale pegada al mensaje del cliente
+    const auto = !!c.lastInboundAt && Math.abs(ms(item.at) - ms(c.lastInboundAt)) < LIMITS.autoReplyMs;
+    const text = item.text || "(adjunto)";
+    tx.set(mRef, { by: auto ? "auto" : "human", via: "celular", text, attachments: item.attachments || [], mid: item.mid, at: item.at });
+    tx.set(ref, {
+      ...convBase(item, c),
+      last: { by: auto ? "auto" : "human", text: preview(text), at: item.at },
+      ...(auto ? {} : { pausedUntil: TS().fromMillis(Date.now() + LIMITS.humanPauseMs), needsHuman: false, unread: 0 }),
+      updatedAt: FV().serverTimestamp(),
+    }, { merge: true });
+    return auto ? "auto-reply" : "human";
+  });
+  if (r === "human") await D.logActivity(db, storeId, { by: "dueño (celular)", action: "contestó desde el celular", convId: ref.id, channel: item.ch });
+  return done(r);
+}
+
+/** ¿Puede contestar el bot en esta charla? "" o el motivo. Pura. */
+function botCan(chCfg, c, nowMs = Date.now()) {
+  if (!(chCfg.bots || {}).dm) return "bot apagado";
+  if (c.botOff) return "bot apagado en la charla";
+  if (ms(c.pausedUntil) > nowMs) return "en pausa";
+  if (c.day === D.dayKey(nowMs) && (c.repliesToday || 0) >= LIMITS.dmPerThreadDay) return "tope del día";
+  return "";
+}
+
+/** Manda un mensaje del bot en la charla y lo anota. */
+async function botSay(ctx, ref, peer, text, patch = {}) {
+  const { db, ch, secret, storeId } = ctx;
+  const body = ch.clip(text);
+  await D.markSent(db, storeId, body);
+  const r = await ch.send(secret, peer, body);
+  await db.runTransaction(async (tx) => {
+    const c = (await tx.get(ref)).data() || {};
+    const today = D.dayKey();
+    tx.set(ref.collection("messages").doc(r.id ? `bot_${D.hash(r.id)}` : `bot_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`), { by: "bot", text: body, mid: r.id || null, at: TS().now() });
+    tx.set(ref, {
+      last: { by: "bot", text: preview(body), at: TS().now() }, lastBotAt: TS().now(),
+      botMids: (c.botMids || []).concat(r.id ? [r.id] : []).slice(-20),
+      day: today, repliesToday: (c.day === today ? c.repliesToday || 0 : 0) + 1,
+      ...patch,
+      updatedAt: FV().serverTimestamp(),
+    }, { merge: true });
+  });
+  return r;
+}
+
+async function budgetLeft(db, storeId, cfg) {
+  const spent = ((await D.usageRef(db, storeId).get()).data() || {}).costUsd || 0;
+  return spent < (Number((cfg.ai || {}).monthlyBudgetUsd) || LIMITS.monthlyBudgetUsd);
+}
+
+/** Últimos mensajes de la charla (del más viejo al más nuevo) */
+async function recentMessages(ref, n = LIMITS.historyMessages) {
+  const snap = await ref.collection("messages").orderBy("at", "desc").limit(n).get();
+  return snap.docs.map((d) => d.data()).reverse();
+}
+
+async function onMessage(ctx) {
+  const { db, item, cfg, ch, chCfg, storeId, apiKey, done } = ctx;
+  const ref = D.convRef(db, storeId, D.convIdOf(item.ch, item.peer));
+  const cRef = D.contactRef(db, storeId, D.convIdOf(item.ch, item.peer));
+  const media = (item.attachments || []).filter((a) => ch.MEDIA.includes(a));
+  const text = item.text || (media.includes("story_mention") ? "(te mencionó en su historia)" : media.length ? "(mandó un adjunto)" : "");
+  const shown = (item.storyReply ? "(respondió una historia) " : "") + text;
+  const fresh = await db.runTransaction(async (tx) => {
+    const mRef = ref.collection("messages").doc(`in_${D.hash(item.mid)}`);
+    const [cs, ms_, ks] = await tx.getAll(ref, mRef, cRef);
+    if (ms_.exists) return false;
+    const c = cs.data() || {};
+    const newer = ms(item.at) >= ms(c.lastInboundAt);
+    tx.set(mRef, { by: "user", text: shown, attachments: media, mid: item.mid, at: item.at });
+    tx.set(ref, {
+      ...convBase(item, c),
+      status: "open", unread: FV().increment(1),
+      // Si se procesan desordenados, manda el más nuevo: ese es el que se contesta
+      ...(newer ? {
+        last: { by: "user", text: preview(shown), at: item.at },
+        lastInboundAt: item.at, lastInboundMid: item.mid,
+        windowEndsAt: TS().fromMillis(ms(item.at) + ch.windowMs),
+      } : {}),
+      updatedAt: FV().serverTimestamp(),
+    }, { merge: true });
+    tx.set(cRef, contactPatch(item, ks.exists), { merge: true });
+    return true;
+  });
+  if (!fresh) return done("repetido");
+
+  // Espera por si manda varios mensajes seguidos: contesta el último, con todo junto
+  await sleep(LIMITS.burstWaitMs);
+  let c = (await ref.get()).data() || {};
+  if (c.lastInboundMid !== item.mid) return done("junto con el siguiente");
+  const why = botCan(chCfg, c);
+  if (why) return done("sin respuesta", { why });
+
+  // Mención en una historia: se agradece sin IA
+  if (!item.text && media.length === 1 && media[0] === "story_mention") {
+    await botSay(ctx, ref, item.peer, MENTION_THANKS);
+    return done("agradecido");
+  }
+  // Foto, audio o archivo sin texto: lo ve una persona (la etapa 4 suma escuchar audios y leer fotos)
+  if (!item.text && media.length) {
+    await ref.set({ needsHuman: true, needsHumanWhy: "Mandó un adjunto", needsHumanAt: TS().now() }, { merge: true });
+    await alert(ctx, ref, c, `Te mandaron un adjunto por ${ch.label}`);
+    return done("para el dueño", { why: "adjunto" });
+  }
+  if (!(await budgetLeft(db, storeId, cfg))) return done("sin respuesta", { why: "tope de gasto del mes" });
+
+  const history = ai.historyFrom(await recentMessages(ref));
+  if (!history.length) return done("sin respuesta", { why: "sin texto" });
+  const channel = { label: ch.label, account: ch.handle(chCfg), markdown: ch.markdown, comments: ch.comments };
+  const out = await ai.aiReply(apiKey, cfg, channel, "dm", history);
+  await D.addUsage(db, storeId, out.cost, out.action === "reply" ? "dmReplies" : null);
+  if (out.action === "skip") return done("salteado", { topic: out.topic, intent: out.intent });
+  if (out.action === "handoff") {
+    await botSay(ctx, ref, item.peer, out.text || HANDOFF_NOTICE, {
+      needsHuman: true, needsHumanWhy: out.topic || "Consulta", needsHumanAt: TS().now(),
+      pausedUntil: TS().fromMillis(Date.now() + LIMITS.handoffPauseMs),
+      lastIntent: out.intent,
+    });
+    c = (await ref.get()).data() || {};
+    await alert(ctx, ref, c, out.intent === "pedido" ? `Quiere hacer un pedido por ${ch.label}` : out.intent === "reclamo" ? `Un reclamo por ${ch.label}` : `Una consulta por ${ch.label} para vos`);
+    await D.logActivity(db, storeId, { by: "bot", action: "pasó a una persona", convId: ref.id, channel: item.ch, detail: out.topic || null });
+    return done("derivado", { topic: out.topic, intent: out.intent });
+  }
+  await botSay(ctx, ref, item.peer, out.text, { lastIntent: out.intent, lastTopic: out.topic });
+  return done("contestado", { topic: out.topic, intent: out.intent });
+}
+
+/** Aviso al celular del dueño del comercio (uno por charla cada hora). */
+async function alert(ctx, ref, c, title) {
+  const { notify, cfg, storeId } = ctx;
+  if (!notify || !cfg.ownerUid) return;
+  if (Date.now() - ms(c.alertedAt) < 3600e3) return;
+  const last = c.last && c.last.by === "user" ? c.last.text : null;
+  await notify(cfg.ownerUid, { title, body: last ? String(last).slice(0, 200) : "Entrá a ver el chat", storeId, convId: ref.id })
+    .catch((err) => logger.warn("Conecta: aviso", err.message));
+  await ref.set({ alertedAt: TS().now() }, { merge: true });
+}
+
+async function onComment(ctx) {
+  const { db, item, cfg, ch, chCfg, secret, storeId, apiKey, done } = ctx;
+  if (!ch.comments || !(chCfg.bots || {}).comments) return done("sin respuesta", { why: "comentarios apagados" });
+  if (onlyMentions(item.text)) return done("salteado", { why: "etiquetas" });
+  const today = D.dayKey();
+  const usage = D.usageRef(db, storeId);
+  const used = ((await usage.get()).data() || {})[`c_${item.ch}_${today}`] || 0;
+  if (used >= LIMITS.commentsPerDay) return done("sin respuesta", { why: "tope del día" });
+  const count = () => usage.set({ [`c_${item.ch}_${today}`]: FV().increment(1) }, { merge: true });
+
+  if (onlyEmoji(item.text)) {
+    await ch.replyComment(secret, item.replyTo, THANKS[Math.floor(Math.random() * THANKS.length)]);
+    await count();
+    return done("agradecido");
+  }
+  if (!(await budgetLeft(db, storeId, cfg))) return done("sin respuesta", { why: "tope de gasto del mes" });
+  const context = item.caption ? `[publicación: ${String(item.caption).slice(0, 600)}]\n` : "";
+  const channel = { label: ch.label, account: ch.handle(chCfg), markdown: ch.markdown, comments: true };
+  const out = await ai.aiReply(apiKey, cfg, channel, "comment", [{ role: "user", content: `${context}@${item.username || "alguien"} comentó: ${item.text}` }]);
+  await D.addUsage(db, storeId, out.cost, out.action === "skip" ? null : "commentReplies");
+  if (out.action === "skip" || !out.text) return done("salteado", { topic: out.topic, intent: out.intent });
+  await ch.replyComment(secret, item.replyTo, out.text);
+  await count();
+  if (out.dm) {
+    // Respuesta privada al comentario; la charla sigue por privado
+    const dm = ch.clip(out.dm);
+    await D.markSent(db, storeId, dm);
+    const r = await ch.privateReply(secret, item.commentId, dm).catch((err) => { logger.warn("Conecta: no salió el privado", err.message); return null; });
+    if (r && r.peer) {
+      const peerItem = { ...item, peer: r.peer };
+      const ref = D.convRef(db, storeId, D.convIdOf(item.ch, r.peer));
+      const prev = (await ref.get()).data() || {};
+      const batch = db.batch();
+      // La respuesta va siempre después del comentario (aunque el reloj del canal ande adelantado)
+      const botAt = TS().fromMillis(Math.max(Date.now(), ms(item.at) + 1));
+      batch.set(ref.collection("messages").doc(`cm_${D.hash(item.commentId)}`), { by: "user", text: `(comentó en una publicación) ${item.text}`, at: item.at });
+      batch.set(ref.collection("messages").doc(r.id ? `bot_${D.hash(r.id)}` : `bot_cm_${D.hash(item.commentId)}`), { by: "bot", text: dm, mid: r.id || null, at: botAt });
+      batch.set(ref, {
+        ...convBase(peerItem, prev), username: item.username || null, fromComment: true,
+        botMids: (prev.botMids || []).concat(r.id ? [r.id] : []).slice(-20),
+        last: { by: "bot", text: preview(dm), at: botAt },
+        updatedAt: FV().serverTimestamp(),
+      }, { merge: true });
+      batch.set(D.contactRef(db, storeId, D.convIdOf(item.ch, r.peer)), { ...contactPatch(peerItem, false), username: item.username || null }, { merge: true });
+      await batch.commit();
+    }
+  }
+  if (out.action === "handoff") {
+    const ref = D.convRef(db, storeId, D.commentConvId(item.ch, item.commentId));
+    await ref.set({
+      channel: item.ch, comment: true, commentId: item.commentId, username: item.username || null,
+      needsHuman: true, needsHumanWhy: out.topic || "Comentario", needsHumanAt: TS().now(), status: "open",
+      last: { by: "user", text: preview(item.text), at: item.at }, createdAt: FV().serverTimestamp(), updatedAt: FV().serverTimestamp(),
+    }, { merge: true });
+    await ref.collection("messages").doc("comment").set({ by: "user", text: item.text, at: item.at });
+  }
+  return done(out.action === "handoff" ? "derivado" : "contestado", { topic: out.topic, intent: out.intent });
+}
+
+// ─── Cada 5 minutos: tokens y comentarios ───
+
+async function refreshToken(db, storeId, chId, ch, secret) {
+  if (!ch.refresh) return "no hace falta";
+  const now = Date.now();
+  if (ms(secret.expiresAt) - now > ch.refreshBeforeMs) return "vigente";
+  if (now - ms(secret.refreshTriedAt) < DAY) return "esperando";
+  await D.priv(db, storeId).set({ channels: { [chId]: { refreshTriedAt: TS().now() } } }, { merge: true });
+  const r = await ch.refresh(secret);
+  const expiresAt = TS().fromMillis(r.expiresAt);
+  await D.priv(db, storeId).set({ channels: { [chId]: { token: r.token, expiresAt, refreshedAt: TS().now() } } }, { merge: true });
+  await D.root(db, storeId).update({ [`channels.${chId}.expiresAt`]: expiresAt });
+  return "renovado";
+}
+
+async function pollComments(db, storeId, chId, ch, chCfg, secret) {
+  if (!ch.newComments || !(chCfg.bots || {}).comments || !chCfg.accountId) return "apagado";
+  const sinceMs = Math.max(ms(chCfg.commentsSince), Date.now() - LIMITS.commentMaxAgeMs);
+  const { comments, counts } = await ch.newComments(secret, chCfg, { sinceMs, mediaDays: LIMITS.commentMediaDays });
+  let found = 0;
+  for (const ev of comments) {
+    if (ch.ownComment(chCfg, ev)) continue;
+    if (await toInbox(db, storeId, chId, chCfg.accountId, ev).then(() => true, () => false)) found++;
+  }
+  const prev = chCfg.commentCounts || {};
+  const changed = JSON.stringify(Object.entries(counts).sort()) !== JSON.stringify(Object.entries(prev).sort());
+  if (changed || Date.now() - ms(chCfg.commentsCheckedAt) > 3600e3) {
+    await D.root(db, storeId).update({ [`channels.${chId}.commentCounts`]: counts, [`channels.${chId}.commentsCheckedAt`]: TS().now() });
+  }
+  return `${found} nuevos`;
+}
+
+/** Vuelta de todos los comercios con canales conectados. Uno que falla no frena a los demás. Devuelve { canal: { cuenta: resultado } } */
+async function tick(db) {
+  const out = {};
+  for (const [chId, ch] of Object.entries(CHANNELS)) {
+    const snap = await db.collection(D.ROOT).where(`channels.${chId}.connected`, "==", true).get();
+    for (const d of snap.docs) {
+      const cfg = d.data();
+      if (!cfg.allowed) continue;
+      let secret = secretOf((await D.priv(db, d.id).get()).data(), chId);
+      if (!secret.token) continue;
+      const chCfg = chCfgOf(cfg, chId);
+      const errors = [];
+      const fail = (what) => (err) => { errors.push(`${what}: ${err.message}`); return "error"; };
+      const r = {};
+      r.token = await refreshToken(db, d.id, chId, ch, secret).catch(fail("token"));
+      if (r.token === "renovado") secret = secretOf((await D.priv(db, d.id).get()).data(), chId);
+      r.comments = await pollComments(db, d.id, chId, ch, chCfg, secret).catch(fail("comentarios"));
+      const lastError = errors.join(" · ") || null;
+      if ((chCfg.lastError || null) !== lastError) {
+        await d.ref.update({ [`channels.${chId}.lastError`]: lastError, [`channels.${chId}.lastErrorAt`]: lastError ? TS().now() : null });
+      }
+      if (lastError) logger.warn(`Conecta ${chId} ${d.id}: ${lastError}`);
+      (out[chId] = out[chId] || {})[chCfg.username || d.id] = r;
+    }
+  }
+  return out;
+}
+
+module.exports = {
+  LIMITS, HANDOFF_NOTICE, MENTION_THANKS, THANKS,
+  route, toInbox, processInbox, botCan, active, chCfgOf, secretOf, tick, recentMessages,
+};

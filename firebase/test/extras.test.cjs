@@ -130,6 +130,39 @@ function fakeSql(tenants = ["u1"]) {
     assert.strictEqual(out.synced, 2);
   });
 
+  // ── Ventra Conecta (18/12): prueba desde que el dueño la activa; WhatsApp aparte, sin prueba y solo con Conecta ──
+  // Cuenta propia (las pruebas de arriba le dejan extras pegados a `old`)
+  const fresh = () => ({ plan: "full", status: "active", createdAt: ts(LAUNCH - 90 * DAY), paidUntil: ts(LAUNCH + 400 * DAY) });
+  await t("Conecta: sin activar no está prendida ni en prueba", () => {
+    const now = Date.parse("2027-01-10T12:00:00-03:00");
+    assert.deepStrictEqual(X.state(fresh(), "conecta", now), { on: false, why: "available", until: null });
+  });
+  await t("Conecta: la prueba de 7 días empieza al activarla, una sola vez", async () => {
+    const now = Date.parse("2027-01-10T12:00:00-03:00");
+    const db = fakeDb({ ventra_accounts: { u1: { ...fresh(), plan: "agenda" } } });
+    const s = await X.startTrial(db, "u1", "conecta", now);
+    assert.deepStrictEqual(s, { on: true, why: "trial", until: now + 7 * DAY });
+    const again = await X.startTrial(db, "u1", "conecta", now + 3 * DAY);
+    assert.strictEqual(again.until, now + 7 * DAY, "no se reinicia");
+    const acc = (await db.collection("ventra_accounts").doc("u1").get()).data();
+    assert.strictEqual(X.state(acc, "conecta", now + 8 * DAY).why, "expired");
+  });
+  await t("WhatsApp de Conecta: necesita Conecta, no tiene prueba", async () => {
+    const now = Date.parse("2027-01-10T12:00:00-03:00");
+    assert.strictEqual(X.state(fresh(), "conectaWhatsapp", now).why, "needs");
+    assert.match(X.cannotBuy(fresh(), "conectaWhatsapp", now), /Primero sumá Ventra Conecta/);
+    const withConecta = { ...fresh(), extras: { conecta: { manual: "on" } } };
+    assert.strictEqual(X.state(withConecta, "conectaWhatsapp", now).why, "expired");
+    assert.strictEqual(X.cannotBuy(withConecta, "conectaWhatsapp", now), "");
+    await assert.rejects(X.startTrial(fakeDb({ ventra_accounts: { u1: withConecta } }), "u1", "conectaWhatsapp", now), /no tiene prueba/);
+  });
+  await t("Conecta: oculta hasta el lanzamiento (no se lista ni se cobra) y no toca la caja", async () => {
+    assert.ok(!X.listed().includes("conecta") && !X.listed().includes("conectaWhatsapp") && X.listed().includes("voidControl"));
+    await assert.rejects(X.checkout(fakeDb({}), fakeMp(), { uid: "u1", key: "conecta", acc: fresh() }), /todavía no está disponible/);
+    assert.deepStrictEqual(X.settingValues(fresh(), "conecta"), {});
+    assert.ok(X.cannotBuy({ plan: "agenda" }, "conecta") === "" && X.cannotBuy({ plan: "agenda" }, "voidControl") !== "", "Conecta va con cualquier plan; el control de anulaciones solo con la caja");
+  });
+
   console.log(`\n${ok} bien, ${bad} mal`);
   process.exit(bad ? 1 : 0);
 })();

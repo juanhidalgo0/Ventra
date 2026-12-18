@@ -352,3 +352,38 @@ test('gift cards y abonos: solo el dueño del comercio los ve y los vende', asyn
     await assertFails(setDoc(doc(as(uid), 'ventra_stores/owned/agenda_vouchers/BBBB2222'), { kind: 'gift', balance: 99999 }));
   }
 });
+
+// ── Ventra Conecta (18/12) ──
+const conectaSeed = () => env.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await setDoc(doc(db, 'ventra_conecta/owned'), { ownerUid: 'posA', allowed: true, channels: { ig: { connected: true } } });
+  await setDoc(doc(db, 'ventra_conecta/owned/conversations/ig_1'), { channel: 'ig', needsHuman: true });
+  await setDoc(doc(db, 'ventra_conecta/owned/conversations/ig_1/messages/m1'), { by: 'user', text: 'hola' });
+  await setDoc(doc(db, 'ventra_conecta_private/owned'), { channels: { ig: { token: 'secreto' } } });
+  await setDoc(doc(db, 'ventra_conecta_accounts/ig_777'), { storeId: 'owned' });
+  await setDoc(doc(db, 'ventra_conecta_inbox/x'), { storeId: 'owned', text: 'hola' });
+});
+test('Conecta: el comercio lee en vivo su config, charlas y mensajes', async () => {
+  await conectaSeed();
+  await assertSucceeds(getDoc(doc(as('posA'), 'ventra_conecta/owned')));
+  await assertSucceeds(getDocs(query(collection(as('posA'), 'ventra_conecta/owned/conversations'), where('needsHuman', '==', true))));
+  await assertSucceeds(getDoc(doc(as('posA'), 'ventra_conecta/owned/conversations/ig_1/messages/m1')));
+});
+test('Conecta: otro comercio o alguien sin sesión no lee nada', async () => {
+  await conectaSeed();
+  await assertFails(getDoc(doc(as('otro'), 'ventra_conecta/owned')));
+  await assertFails(getDoc(doc(as('otro'), 'ventra_conecta/owned/conversations/ig_1/messages/m1')));
+  await assertFails(getDoc(doc(as(null), 'ventra_conecta/owned/conversations/ig_1')));
+});
+test('Conecta: nadie escribe desde la app (todo pasa por la nube)', async () => {
+  await conectaSeed();
+  await assertFails(setDoc(doc(as('posA'), 'ventra_conecta/owned'), { allowed: true }));
+  await assertFails(updateDoc(doc(as('posA'), 'ventra_conecta/owned/conversations/ig_1'), { needsHuman: false }));
+  await assertFails(addDoc(collection(as('posA'), 'ventra_conecta/owned/conversations/ig_1/messages'), { by: 'human', text: 'x' }));
+});
+test('Conecta: los tokens, las cuentas y la bandeja de entrada no se leen desde la app', async () => {
+  await conectaSeed();
+  await assertFails(getDoc(doc(as('posA'), 'ventra_conecta_private/owned')));
+  await assertFails(getDoc(doc(as('posA'), 'ventra_conecta_accounts/ig_777')));
+  await assertFails(getDoc(doc(as('posA'), 'ventra_conecta_inbox/x')));
+});

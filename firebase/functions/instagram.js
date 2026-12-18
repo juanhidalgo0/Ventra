@@ -520,6 +520,9 @@ async function hook(db, req, res, { appSecret }) {
   const writes = [];
   for (const entry of body.entry || []) {
     const me = String(entry.id || "");
+    // Cuenta de un comercio conectada a Ventra Conecta (conecta/): va a su bandeja, no a la de Ventra
+    const routed = await require("./conecta").route(db, "ig", entry).catch((err) => { logger.warn("Instagram: no se pudo ver de qué comercio es", err.message); return null; });
+    if (routed) { writes.push(...routed); continue; }
     for (const ev of entry.messaging || []) {
       const msg = ev.message;
       if (!msg || !msg.mid || msg.is_deleted) continue;
@@ -1604,4 +1607,4 @@ async function adminAction(db, body, user) {
   throw Object.assign(new Error("Acción desconocida"), { status: 400 });
 }
 
-module.exports = { funnelFor, flow, media, signupStep, signupDone, config, followUps, FOLLOW_UP, phoneIn, HANDOFF_NOTICE, VENTRI_INTRO, VENTRI_COMMENT, VENTRI_PRIVATE, withoutGreeting, AUTOPILOT, STORY_REPEAT, storyRepeat, AUTOPILOT_BY, aiReply, buttonsFor, BUTTONS, hook, processInbox, tick, overview, adminAction, historyFor, mergeLead, onlyEmoji, onlyMentions, plain, clipBytes, containerParams, validSignature, SYSTEM, LIMITS };
+module.exports = { graph, sendMessage, funnelFor, flow, media, signupStep, signupDone, config, followUps, FOLLOW_UP, phoneIn, HANDOFF_NOTICE, VENTRI_INTRO, VENTRI_COMMENT, VENTRI_PRIVATE, withoutGreeting, AUTOPILOT, STORY_REPEAT, storyRepeat, AUTOPILOT_BY, aiReply, buttonsFor, BUTTONS, hook, processInbox, tick, overview, adminAction, historyFor, mergeLead, onlyEmoji, onlyMentions, plain, clipBytes, containerParams, validSignature, SYSTEM, LIMITS };

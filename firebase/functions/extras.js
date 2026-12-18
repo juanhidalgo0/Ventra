@@ -9,8 +9,11 @@
 //   ventra_accounts/{uid}/extra_payments/{authorizedPaymentId}
 //
 // Prendido si: Ventra lo regaló (manual 'on'), está pago (más GRACE_DAYS) o está en la prueba de
-// TRIAL_DAYS (desde que salió el extra para las cuentas de antes, desde el alta para las nuevas).
+// TRIAL_DAYS (desde que salió el extra para las cuentas de antes, desde el alta para las nuevas; o, con
+// trial "activation", desde que el dueño lo prueba por primera vez: startTrial; con trial "none", sin prueba).
 // manual 'off' lo apaga aunque esté en prueba (Kiosco Paulos 6, a pedido del dueño de Ventra).
+// requires: otro extra que tiene que estar prendido (WhatsApp de Conecta necesita Conecta).
+// hidden: todavía no se ofrece (no sale en Mi cuenta ni se puede contratar; Ventra lo puede regalar a mano).
 //
 // La caja se entera por un ajuste del comercio que viaja por la sincronización (store_settings en
 // Neon, escrito como "nube"): `void_control` '1' / '0' y `void_control_info` { why, until, price }
@@ -30,6 +33,8 @@ const REUSE_MS = 3 * DAY;
 const PLANS = "ventra_extra_plans";
 /** Planes que traen la caja: los extras de la caja se pueden sumar solo con ellos */
 const CAJA_PLANS = new Set(["full", "caja", "prueba"]);
+/** Conecta se suma a cualquier plan pago (y será también un plan solo: "conecta") */
+const ANY_PLAN = new Set(["full", "caja", "tienda", "agenda", "agenda_pro", "conecta", "prueba"]);
 
 const EXTRAS = {
   voidControl: {
@@ -40,7 +45,31 @@ const EXTRAS = {
     launch: Date.parse("2026-12-15T00:00:00-03:00"),
     setting: "void_control",
   },
+  // Ventra Conecta (docs/prompt-ventra-conecta.md): Instagram, Facebook, chat web y Telegram en una bandeja con IA.
+  // Oculto hasta el lanzamiento (etapa 8). Decidido 18/12: $24.900 y WhatsApp aparte por $15.000.
+  conecta: {
+    name: "Ventra Conecta",
+    pitch: "Instagram, Facebook y el chat de tu tienda en una sola bandeja, con una IA que contesta sola, arma pedidos y te avisa cuando hace falta una persona.",
+    price: 24900,
+    plans: ANY_PLAN,
+    trial: "activation",
+    launch: Date.parse("2026-12-18T00:00:00-03:00"),
+    hidden: true,
+  },
+  // El número de WhatsApp sale por Kapso (~$21.500 por mes por número): sin prueba gratis, el primer mes se cobra al sumarlo.
+  conectaWhatsapp: {
+    name: "WhatsApp en Ventra Conecta",
+    pitch: "Tu WhatsApp en la misma bandeja: la IA contesta, y vos seguís usando WhatsApp en tu celular.",
+    price: 15000,
+    plans: ANY_PLAN,
+    requires: "conecta",
+    trial: "none",
+    launch: Date.parse("2026-12-18T00:00:00-03:00"),
+    hidden: true,
+  },
 };
+/** Los que se muestran y se pueden contratar */
+const listed = () => Object.keys(EXTRAS).filter((k) => !EXTRAS[k].hidden);
 
 const ms = (t) => (t && typeof t.toMillis === "function" ? t.toMillis() : t ? Number(t) || Date.parse(t) || 0 : 0);
 const err = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -53,25 +82,50 @@ const extraOf = (key) => {
 /** ¿Está pago (o en los días de gracia)? Pura. */
 const paidNow = (cfg, now = Date.now()) => ms(((cfg && cfg.billing) || {}).paidUntil) + GRACE_DAYS * DAY > now;
 
-/** Fin de la prueba del extra para esta cuenta. Pura. */
+/** Fin de la prueba del extra para esta cuenta (0 si no tiene). Pura. */
 function trialEnd(acc, key) {
   const ex = extraOf(key);
+  if (ex.trial === "none") return 0;
+  if (ex.trial === "activation") {
+    const started = ms(((((acc || {}).extras) || {})[key] || {}).trialStartedAt);
+    return started ? started + TRIAL_DAYS * DAY : 0;
+  }
   const created = ms((acc || {}).createdAt);
   return Math.max(created || ex.launch, ex.launch) + TRIAL_DAYS * DAY;
 }
 
 /**
  * ¿Lo tiene prendido? Pura.
- * why: 'gift' (regalado) | 'off' (apagado a mano) | 'paid' | 'trial' | 'expired'; until: hasta cuándo (ms) o null.
+ * why: 'gift' (regalado) | 'off' (apagado a mano) | 'needs' (falta el extra que requiere) | 'paid' | 'trial'
+ *      | 'available' (prueba sin empezar) | 'expired'; until: hasta cuándo (ms) o null.
  */
 function state(acc, key, now = Date.now()) {
+  const ex = extraOf(key);
   const cfg = (((acc || {}).extras) || {})[key] || {};
   if (cfg.manual === "on") return { on: true, why: "gift", until: null };
   if (cfg.manual === "off") return { on: false, why: "off", until: null };
+  if (ex.requires && !state(acc, ex.requires, now).on) return { on: false, why: "needs", until: null };
   if (paidNow(cfg, now)) return { on: true, why: "paid", until: ms(cfg.billing.paidUntil) };
   const end = trialEnd(acc, key);
   if (now < end) return { on: true, why: "trial", until: end };
+  if (ex.trial === "activation" && !cfg.trialStartedAt) return { on: false, why: "available", until: null };
   return { on: false, why: "expired", until: null };
+}
+
+/** Empieza la prueba de un extra con trial "activation" (una sola vez por cuenta). Devuelve el estado. */
+async function startTrial(db, uid, key, now = Date.now()) {
+  const ex = extraOf(key);
+  if (ex.trial !== "activation") throw err("Esta función no tiene prueba gratis", 409);
+  const ref = db.collection("ventra_accounts").doc(uid);
+  const acc = (await ref.get()).data();
+  if (!acc) throw err("No encontramos tu cuenta de Ventra", 404);
+  const why = cannotBuy(acc, key, now);
+  if (why && why !== "Ya la tenés sumada.") throw err(why, 409);
+  if (!((acc.extras || {})[key] || {}).trialStartedAt) {
+    await ref.set({ extras: { [key]: { trialStartedAt: now } } }, { merge: true });
+    acc.extras = { ...(acc.extras || {}), [key]: { ...((acc.extras || {})[key] || {}), trialStartedAt: now } };
+  }
+  return state(acc, key, now);
 }
 
 /** Lo que ve el dueño (Mi cuenta y la app). Pura. */
@@ -94,7 +148,9 @@ function cannotBuy(acc, key, now = Date.now()) {
   extraOf(key);
   const a = acc || {};
   const cfg = ((a.extras || {})[key]) || {};
-  if (!a.freeAccess && !CAJA_PLANS.has(a.plan)) return "Esta función es para la caja: viene con Ventra Full.";
+  const ex = EXTRAS[key];
+  if (!a.freeAccess && !(ex.plans || CAJA_PLANS).has(a.plan)) return ex.plans ? "Necesitás un plan de Ventra activo para sumarla." : "Esta función es para la caja: viene con Ventra Full.";
+  if (ex.requires && !state(a, ex.requires, now).on) return `Primero sumá ${EXTRAS[ex.requires].name}.`;
   if (paidNow(cfg, now) && (cfg.billing || {}).subStatus === "authorized") return "Ya la tenés sumada.";
   return "";
 }
@@ -105,6 +161,7 @@ function cannotBuy(acc, key, now = Date.now()) {
  */
 async function checkout(db, mp, { uid, key, acc, businessName, now = Date.now() }) {
   const ex = extraOf(key);
+  if (ex.hidden) throw err("Esta función todavía no está disponible", 409);
   const why = cannotBuy(acc, key, now);
   if (why) throw err(why, 409);
   const cfg = ((acc.extras || {})[key]) || {};
@@ -199,6 +256,7 @@ const run = (sql, text, params) => (typeof sql.query === "function" ? sql.query(
 /** Valores de store_settings para un extra. Pura. */
 function settingValues(acc, key, now = Date.now()) {
   const ex = extraOf(key);
+  if (!ex.setting) return {}; // Conecta vive en la nube: no hay ajuste que mandar a la caja
   const s = state(acc, key, now);
   return {
     [ex.setting]: s.on ? "1" : "0",
@@ -268,7 +326,7 @@ async function hourly(db, io, now = Date.now()) {
 }
 
 module.exports = {
-  EXTRAS, GRACE_DAYS, TRIAL_DAYS, PLANS, CAJA_PLANS,
-  paidNow, trialEnd, state, view, cannotBuy, checkout, planOfSub, applySub, creditPayment,
+  EXTRAS, GRACE_DAYS, TRIAL_DAYS, PLANS, CAJA_PLANS, ANY_PLAN, listed,
+  paidNow, trialEnd, state, startTrial, view, cannotBuy, checkout, planOfSub, applySub, creditPayment,
   settingValues, pushSettings, syncAccount, hourly,
 };

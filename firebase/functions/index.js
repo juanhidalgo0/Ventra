@@ -3096,7 +3096,7 @@ exports.ventraExtras = onRequest({ cors: VENTRA_ORIGINS, secrets: [VENTRA_MP_ACC
       acc = (await ref.get()).data() || {};
     }
     await extras.syncAccount(cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()), user.uid, acc).catch((e) => logger.warn(`Premium: no se pudo actualizar la nube de ${user.uid}`, e.message));
-    return res.status(200).json({ extras: Object.keys(extras.EXTRAS).map((k) => extras.view(acc, k)) });
+    return res.status(200).json({ extras: extras.listed().map((k) => extras.view(acc, k)) });
   } catch (e) {
     if (e && e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: e.message });
     logger.error("Premium: error", e);
@@ -3789,6 +3789,18 @@ exports.ventraIgInbox = onDocumentCreated({
     .catch((err) => logger.error("Instagram: error procesando", event.params.itemId, err));
 });
 
+// Ventra Conecta (conecta/): lo que entró de los canales de cada comercio. Avisa al celular del dueño del comercio.
+const conecta = require("./conecta");
+exports.ventraConectaInbox = onDocumentCreated({
+  document: "ventra_conecta_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY], memory: "512MiB", timeoutSeconds: 180, maxInstances: 10,
+}, async (event) => {
+  if (!event.data) return;
+  await conecta.processInbox(db, event.data, {
+    apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
+    notify: (uid, msg) => notify.sendToAccount(db, uid, "conecta", { title: msg.title, body: msg.body, url: "/#/inicio", tag: `conecta-${msg.convId || "x"}` }),
+  }).catch((err) => logger.error("Conecta: error procesando", event.params.itemId, err));
+});
+
 // Cada mañana, los interesados del día anterior al WhatsApp del dueño (ver ig-digest.js)
 exports.ventraIgMorning = onSchedule({
   schedule: "30 8 * * *", timeZone: "America/Argentina/Buenos_Aires", memory: "256MiB", timeoutSeconds: 120, maxInstances: 1, secrets: [VENTRA_WA_TOKEN, VENTRA_RESEND_KEY],
@@ -3810,6 +3822,9 @@ exports.ventraIgTick = onSchedule({
   await social.prepareDue(db, { bucket: admin.storage().bucket() }).catch((err) => logger.warn("Redes: preparar reels", err.message));
   const r = await instagram.tick(db, { notify: adminNotify });
   if (!r.skipped) logger.info("Instagram: vuelta", r);
+  // Conecta de los comercios (tokens y comentarios de cada uno): si falla, lo de Ventra ya pasó
+  const stores = await conecta.tick(db).catch((err) => { logger.warn("Conecta: vuelta", err.message); return "error"; });
+  if (stores && Object.keys(stores).length) logger.info("Conecta: vuelta", stores);
   // Facebook y Threads van aparte: si fallan, Instagram sigue igual (y al revés)
   const cross = await social.crossPost(db, { notify: adminNotify }).catch((err) => { logger.warn("Redes: Facebook/Threads", err.message); return "error"; });
   if (cross !== "nada") logger.info("Redes: Facebook/Threads", cross);
@@ -3852,7 +3867,9 @@ exports.ventraInstagram = onRequest({ cors: VENTRA_ORIGINS, memory: "2GiB", time
     }
     if (req.method !== "POST") return res.status(405).end();
     const isSocial = /^social/.test(String((req.body || {}).action || ""));
+    const isStore = /^store/.test(String((req.body || {}).action || ""));
     const out = isSocial ? await social.adminAction(db, req.body || {}, user, socialDeps()).finally(() => require("./promo-images/render").close())
+      : isStore ? await conecta.adminAction(db, req.body || {}, user)
       : await instagram.adminAction(db, req.body || {}, user);
     await db.collection("ventra_admin_log").add({
       admin: user.email, action: `instagram.${(req.body || {}).action}`, id: String((req.body || {}).id || ""), at: admin.firestore.FieldValue.serverTimestamp(),
