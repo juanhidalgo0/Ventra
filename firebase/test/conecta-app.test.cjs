@@ -107,9 +107,14 @@ async function clear() {
 
   console.log("Antes de activar");
   let r = await act({ action: "status" });
-  ok(r.exists === false && r.allowed === false, "status sin Conecta", r);
+  ok(r.exists === false, "sin nada todavía", r);
+  // Ventra lo habilita antes de que el comercio conecte nada
+  await cn.adminAction(db, { action: "storeAllow", uid: UID, allowed: false }, { email: "admin@test" });
+  r = await act({ action: "status" });
+  ok(r.exists === true && r.allowed === false && (await root().get()).data().ownerUid === UID, "Ventra puede habilitarlo sin cuentas conectadas (acá lo deja apagado)", r);
+  ok(r.allowed === false, "status sin Conecta", r);
   let e = await fails(() => act({ action: "reply", id: "x", text: "hola" }));
-  ok(e && e.status === 404, "no deja hacer nada si no está activado");
+  ok(e && [403, 404, 409].includes(e.status), "no deja hacer nada si no está activado", e && e.message);
 
   console.log("Conectar Instagram con un toque");
   r = await act({ action: "connectLink", channel: "ig" });

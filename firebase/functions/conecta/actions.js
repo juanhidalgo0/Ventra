@@ -147,6 +147,21 @@ async function storeAction(db, storeId, body, user, opts = {}) {
     return connectToken(db, storeId, chId, token, { by });
   }
 
+  // Ventra lo habilita aunque el comercio todavía no haya conectado ninguna cuenta (así le aparece Mensajes)
+  if (action === "storeAllow") {
+    if (!opts.admin) throw bad("Eso lo habilita Ventra", 403);
+    const store = (await db.collection("ventra_stores").doc(storeId).get()).data();
+    if (!store || !store.ownerUid) throw bad("No existe ese comercio en la nube", 404);
+    const acc = (await db.collection("ventra_accounts").doc(store.ownerUid).get()).data() || {};
+    const cur = (await ref.get()).data() || {};
+    await ref.set({
+      storeId, ownerUid: store.ownerUid, businessName: cur.businessName || acc.businessName || store.businessName || null,
+      allowed: !!body.allowed, allowedBy: by, allowedAt: TS().now(), ...(cur.channels ? {} : { channels: {} }),
+    }, { merge: true });
+    await D.logActivity(db, storeId, { by, action: body.allowed ? "habilitó Conecta" : "deshabilitó Conecta" });
+    return { allowed: !!body.allowed };
+  }
+
   const cfg = (await ref.get()).data();
   if (!cfg) throw bad("Ese comercio no tiene Conecta todavía", 404);
 
@@ -168,12 +183,6 @@ async function storeAction(db, storeId, body, user, opts = {}) {
     await ref.set({ info, infoAt: TS().now(), updatedAt: FV().serverTimestamp() }, { merge: true });
     await D.logActivity(db, storeId, { by, action: "cambió lo que sabe la IA" });
     return { info };
-  }
-  if (action === "storeAllow") {
-    if (!opts.admin) throw bad("Eso lo habilita Ventra", 403);
-    await ref.set({ allowed: !!body.allowed, allowedBy: by, allowedAt: TS().now() }, { merge: true });
-    await D.logActivity(db, storeId, { by, action: body.allowed ? "habilitó Conecta" : "deshabilitó Conecta" });
-    return { allowed: !!body.allowed };
   }
   // Charlas del comercio: primero las que esperan a una persona, después las más nuevas
   if (action === "storeThreads") {
