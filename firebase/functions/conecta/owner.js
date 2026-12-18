@@ -15,6 +15,7 @@ const actions = require("./actions");
 const ai = require("./ai");
 const posts = require("./posts");
 const premium = require("./premium");
+const budget = require("./budget");
 const profile = require("./profile");
 
 const { ms, TS, FV, bad } = D;
@@ -71,7 +72,9 @@ async function ownerAction(db, storeId, body, io = {}) {
 
   if (action === "status") {
     const c = (await ref.get()).data();
-    return { ...statusOf(storeId, c), premium: c ? await premium.of(db, c) : null };
+    // aiMonth: cuánto usó la IA del cupo del mes (budget.js), para que el dueño sepa por qué le llegan los mensajes
+    const b = c ? await budget.state(db, storeId, c) : null;
+    return { ...statusOf(storeId, c), premium: c ? await premium.of(db, c) : null, aiMonth: b ? { pct: Math.min(100, Math.round(b.pct * 100)), full: b.left <= 0 } : null };
   }
 
   const cfg = (await ref.get()).data();
@@ -89,6 +92,10 @@ async function ownerAction(db, storeId, body, io = {}) {
     ownerOnly();
     return { url: await actions.connectLink(db, storeId, String(body.channel || "ig")) };
   }
+  // La IA ya usó todo el cupo del mes (budget.js): ni ensayo ni sugerencias hasta el mes que viene
+  const needsBudget = async () => {
+    if (!(await budget.left(db, storeId, cfg))) throw bad("La IA ya usó todo lo de este mes. El mes que viene vuelve a andar.", 429);
+  };
   const convRef = (id) => ref.collection("conversations").doc(str(id, 200) || "-");
   const getConv = async (id) => {
     const r = convRef(id);
@@ -189,9 +196,10 @@ async function ownerAction(db, storeId, body, io = {}) {
       const ch = channel(chId);
       const history = ai.historyFrom((Array.isArray(body.messages) ? body.messages : []).slice(-20).map((m) => ({ by: m.by === "user" ? "user" : "bot", text: str(m.text, 1000), at: Date.now() })));
       if (!history.length) throw bad("Escribí un mensaje de prueba");
+      await needsBudget();
       const out = await ai.aiReply(io.apiKey, cfg, { label: ch.label, account: ch.handle(engine.chCfgOf(cfg, chId)), markdown: ch.markdown, comments: ch.comments }, "dm", history,
         { searchProducts: require("./catalog").searcher(db, storeId, cfg, { getSql: io.sql || null }) });
-      await D.addUsage(db, storeId, out.cost, "testReplies");
+      await budget.charge(db, storeId, cfg, out.cost, "testReplies", { notify: io.notify || null });
       return { action: out.action, text: out.action === "handoff" && !out.text ? engine.HANDOFF_NOTICE : out.text, topic: out.topic, intent: out.intent };
     }
     case "suggest": {
@@ -200,8 +208,9 @@ async function ownerAction(db, storeId, body, io = {}) {
       const ch = channel(c.channel);
       const history = ai.historyFrom(await engine.recentMessages(r));
       if (!history.length) throw bad("Todavía no hay nada que contestar");
+      await needsBudget();
       const out = await ai.suggest(io.apiKey, cfg, { label: ch.label, account: ch.handle(engine.chCfgOf(cfg, c.channel)), markdown: ch.markdown, comments: false }, history);
-      await D.addUsage(db, storeId, out.cost, "suggestions");
+      await budget.charge(db, storeId, cfg, out.cost, "suggestions", { notify: io.notify || null });
       return { text: out.text };
     }
     case "disconnect":

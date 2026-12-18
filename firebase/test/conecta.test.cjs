@@ -254,6 +254,64 @@ async function clear() {
   r = await cn.tick(db);
   ok(r.ig.kiosco_paulos.comments === "0 nuevos", "la vuelta siguiente no repite");
 
+  console.log("Tope de gasto de la IA");
+  {
+    const budget = require(FN + "/conecta/budget");
+    const usageDoc = rootRef().collection("usage").doc(require(FN + "/conecta/db").monthKey());
+    // Cada respuesta simulada cuesta ~US$ 0,000055: arranca justo debajo del 80% del tope (US$ 4 de 5)
+    await usageDoc.set({ costUsd: 3.99997, warnedSoon: admin.firestore.FieldValue.delete(), warnedCap: admin.firestore.FieldValue.delete() }, { merge: true });
+    let n0 = notified.length;
+    await deliver(dmEvent(PAULOS_IG, "cliente8", "mid.b1", "¿Tenés coca?"));
+    let o = await processId(inId("mid.b1"));
+    ok(o.status === "contestado", "debajo del tope contesta", o);
+    ok(notified.length === n0 + 1 && /casi todo el mes/.test(notified[n0].title) && notified[n0].uid === UID, "al 80%: aviso al dueño", notified.slice(n0));
+    await deliver(dmEvent(PAULOS_IG, "cliente8", "mid.b2", "¿Y pepsi?"));
+    await new Promise((res) => setTimeout(res, 20));
+    o = await processId(inId("mid.b2"));
+    ok(notified.length === n0 + 1, "el aviso del 80% sale una sola vez", notified.slice(n0));
+
+    await usageDoc.set({ costUsd: 4.99997 }, { merge: true });
+    n0 = notified.length;
+    await deliver(dmEvent(PAULOS_IG, "cliente9", "mid.b3", "¿Abren mañana?"));
+    o = await processId(inId("mid.b3"));
+    ok(o.status === "contestado" && notified.length === n0 + 1 && /llegó al tope/.test(notified[n0].title), "al llegar al tope: contesta esa y avisa", notified.slice(n0));
+
+    const aiBefore = state.aiCalls.length;
+    n0 = notified.length;
+    await deliver(dmEvent(PAULOS_IG, "cliente10", "mid.b4", "Hola, ¿precio del fernet?"));
+    o = await processId(inId("mid.b4"));
+    const cb = await conv("cliente10");
+    ok(o.status === "para el dueño" && o.why === "tope de gasto del mes", "sin cupo: la charla pasa al dueño", o);
+    ok(state.aiCalls.length === aiBefore, "sin cupo no llama a la IA");
+    ok(sentTo("cliente10").length === 1 && sentTo("cliente10")[0].body.message.text === cn.HANDOFF_NOTICE, "el cliente recibe el aviso fijo (sin IA)");
+    ok(cb.needsHuman && /tope/.test(cb.needsHumanWhy) && cb.pausedUntil.toMillis() > Date.now(), "queda para atender y el bot en pausa", cb);
+    ok(notified.length === n0 + 1 && notified[n0].convId === "ig_cliente10" && /contestá vos/.test(notified[n0].title), "aviso al celular del dueño por esa charla", notified.slice(n0));
+    await deliver(dmEvent(PAULOS_IG, "cliente10", "mid.b5", "¿Hola?"));
+    o = await processId(inId("mid.b5"));
+    ok(o.status === "sin respuesta" && sentTo("cliente10").length === 1, "no repite el aviso en la misma charla", o);
+
+    console.log("Tope por comercio y cuentas del panel");
+    let e2 = await fails(() => budget.setCap(db, SID, 500, "admin@test"));
+    ok(e2 && e2.status === 400, "el tope no puede ser cualquier cosa");
+    let rc = await budget.setCap(db, SID, 10, "admin@test");
+    ok(rc.cap === 10 && rc.custom, "Ventra le sube el tope", rc);
+    let u = (await usageDoc.get()).data();
+    ok(!u.warnedCap, "con más cupo se le vuelve a avisar cuando llegue", u);
+    await deliver(dmEvent(PAULOS_IG, "cliente11", "mid.b6", "¿Tenés hielo?"));
+    o = await processId(inId("mid.b6"));
+    ok(o.status === "contestado", "con el tope nuevo vuelve a contestar", o);
+    await db.collection("ventra_accounts").doc(UID).set({ extras: { conecta: { manual: null, billing: { paidUntil: admin.firestore.Timestamp.fromMillis(Date.now() + 20 * 864e5) } } } }, { merge: true });
+    const rep = await budget.report(db, { dollar: 1500 });
+    const pa = rep.stores.find((x) => x.storeId === SID);
+    ok(pa && pa.paying && pa.income === Math.round(pa.price * 0.92) && pa.cost === Math.round(pa.spentUsd * 1500) && pa.profit === pa.income - pa.cost, "ganancia = lo que paga sin Mercado Pago menos la IA al dólar", pa);
+    ok(pa.capUsd === 10 && pa.customCap && pa.worstProfit === pa.income - 15000 && pa.pct === 50, "muestra el tope y la ganancia si gasta todo", pa);
+    ok(rep.totals.income >= pa.income && rep.month && rep.dollar === 1500, "totales del mes", rep.totals);
+    rc = await budget.setCap(db, SID, null, "admin@test");
+    ok(rc.cap === budget.DEFAULT_CAP_USD && !rc.custom && !((await cfgOf()).ai || {}).monthlyBudgetUsd, "vacío: vuelve al tope de Ventra", rc);
+    await usageDoc.set({ costUsd: 0.01, warnedSoon: admin.firestore.FieldValue.delete(), warnedCap: admin.firestore.FieldValue.delete() }, { merge: true });
+    await db.collection("ventra_accounts").doc(UID).set({ extras: { conecta: { manual: "on" } } }, { merge: true });
+  }
+
   console.log("Token");
   await db.collection("ventra_conecta_private").doc(SID).set({ channels: { ig: { expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 5 * 864e5) } } }, { merge: true });
   r = await cn.tick(db);

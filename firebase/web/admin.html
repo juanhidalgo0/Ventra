@@ -641,12 +641,25 @@
         <div class="sup-list" id="crmStores"></div>
         <div class="crm-detail" id="crmDetail"><div class="panel crm-empty">Elegí un comercio de la lista.</div></div>
       </div>
+      <!-- Cuentas de la IA de Conecta por comercio (functions/conecta/budget.js, por ventraConecta) -->
+      <div class="page-head" style="margin-top:22px">
+        <div><h2 style="margin:0">Cuentas de Conecta</h2><div class="sub" id="ceSub">Cargando…</div></div>
+      </div>
+      <div class="cost-kpis" id="ceKpis"></div>
+      <div class="table-wrap cards" style="margin-top:12px">
+        <table>
+          <thead><tr><th>Comercio</th><th>Paga</th><th class="r">IA del mes</th><th class="r">Tope</th><th class="r">Ganancia</th><th class="r">Si gasta todo el tope</th></tr></thead>
+          <tbody id="ceRows"></tbody>
+        </table>
+      </div>
       <details class="howto"><summary>¿Cómo funciona?</summary>
         <ul>
           <li><b>Conectar:</b> el Instagram del comercio tiene que ser profesional (empresa o creador). Mientras la app de Meta no tenga la revisión aprobada, agregá su cuenta como tester (Roles de la app → Instagram testers), que el comercio acepte la invitación, y generá el token desde el panel de Meta para pegarlo acá.</li>
           <li><b>Habilitado</b> es el interruptor de Ventra (piloto o pagó el extra). Mensajes y comentarios prenden cada parte del bot.</li>
           <li><b>Lo que sabe el bot:</b> horarios, dirección, envíos, medios de pago, promos. Lo que no está acá no lo inventa: le pasa la charla al comercio y le avisa al celular.</li>
           <li>Si el comercio o vos contestan a mano, el bot se calla 12 h en esa charla. Instagram deja escribir hasta 24 h después del último mensaje del cliente.</li>
+          <li><b>Que nunca pierdas plata:</b> cada comercio tiene un tope de IA por mes (US$ 5 si no le ponés otro). Suma todo: mensajes, comentarios, ensayos, sugerencias y los textos de las publicaciones. Al 80% le llega un aviso al dueño; al tope, otro aviso, y hasta fin de mes los mensajes le llegan a él (el cliente recibe “ya se lo pasé a alguien del comercio”, sin IA). “Si gasta todo el tope” es la ganancia en el peor caso: si da negativo, bajale el tope.</li>
+          <li><b>Ganancia:</b> lo que paga por Conecta menos ~8% de Mercado Pago, menos la IA del mes al dólar tarjeta. Prueba gratis y regalo cuestan pero no pagan.</li>
         </ul>
       </details>
     </div>
@@ -2424,8 +2437,68 @@
     }
     function closeCrmNew(){ $('crmModal').classList.add('hidden'); $('scrim').classList.toggle('open', !!openUid); }
 
+    // Cuentas de la IA de Conecta (conecta/budget.js): lo que paga cada comercio, lo que gasta y su tope
+    var CONECTA_URL = 'https://us-central1-ventra-9cba5.cloudfunctions.net/ventraConecta';
+    function conectaAdmin(body){
+      if (DEMO) return Promise.resolve(demoConectaEcon(body));
+      return auth.currentUser.getIdToken().then(function(token){
+        return fetch(CONECTA_URL, { method:'POST', headers:{ 'Authorization':'Bearer ' + token, 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+      }).then(function(r){ return r.json().then(function(d){ if (!r.ok) throw Object.assign(new Error(d.error || 'Error'), { status:r.status }); return d; }); });
+    }
+    var CE_WHY = { paid:'Pagando', trial:'Prueba gratis', gift:'Regalado', available:'Sin empezar', expired:'Venció la prueba', off:'Apagado' };
+    function loadCrmEcon(body){
+      conectaAdmin(body || { action:'adminEconomics' }).then(renderCrmEcon).catch(function(e){ $('ceSub').textContent = 'No se pudieron cargar las cuentas: ' + e.message; });
+    }
+    function renderCrmEcon(r){
+      var peso = function(n){ return (n < 0 ? '-$' : '$') + int(Math.abs(n)); };
+      var t = r.totals;
+      $('ceSub').textContent = 'Mes ' + r.month + ' · dólar tarjeta $' + int(r.dollar) + ' · tope de Ventra US$ ' + r.defaultCapUsd + ' por comercio';
+      var kpi = function(label, value, foot, hero){ return '<div class="kpi' + (hero ? ' hero' : '') + '"><div class="kpi-label">' + esc(label) + '</div><div class="kpi-value num">' + value + '</div><div class="kpi-foot">' + foot + '</div></div>'; };
+      $('ceKpis').innerHTML =
+        kpi('Comercios pagando', int(t.paying), 'de ' + int(t.stores) + ' con Conecta') +
+        kpi('Entra por mes', peso(t.income), 'ya sin la comisión de Mercado Pago') +
+        kpi('IA del mes', peso(t.cost), 'US$ ' + t.spentUsd) +
+        kpi('Ganancia', peso(t.profit), t.income > 0 ? Math.round(t.profit / t.income * 100) + '% de lo que entra' : 'Todavía nadie paga', true);
+      $('ceRows').innerHTML = r.stores.length ? r.stores.map(function(x){
+        var near = x.pct >= 100 ? '<span class="crm-chip bad">Llegó al tope</span>' : x.pct >= 80 ? '<span class="crm-chip warn">' + x.pct + '% del tope</span>' : '<span class="small">' + x.pct + '% del tope</span>';
+        return '<tr><td><div style="font-weight:600">' + esc(x.name) + '</div><div class="small">' + int(x.replies) + ' respuestas · ' + int(x.posts) + ' publicaciones</div></td>' +
+          '<td>' + esc(CE_WHY[x.why] || '—') + (x.paying ? '<div class="small">' + peso(x.price) + ' / mes</div>' : '') + '</td>' +
+          '<td class="r num">' + peso(x.cost) + '<div>' + near + '</div></td>' +
+          '<td class="r"><button class="btn sm" data-cap="' + esc(x.storeId) + '" data-usd="' + x.capUsd + '" type="button">US$ ' + x.capUsd + (x.customCap ? '' : ' (de Ventra)') + '</button></td>' +
+          '<td class="r num" style="color:' + (x.profit < 0 ? '#B4412B' : 'inherit') + '">' + peso(x.profit) + '</td>' +
+          '<td class="r num" style="color:' + (x.worstProfit < 0 ? '#B4412B' : 'inherit') + '">' + peso(x.worstProfit) + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="small">Todavía ningún comercio tiene Conecta.</td></tr>';
+      [].forEach.call($('ceRows').querySelectorAll('[data-cap]'), function(b){
+        b.onclick = function(){
+          var v = prompt('Tope de IA por mes para este comercio, en dólares (vacío = el de Ventra, US$ ' + r.defaultCapUsd + '). Al llegar, los mensajes le llegan al dueño.', b.getAttribute('data-usd'));
+          if (v === null) return;
+          v = String(v).replace(',', '.').trim();
+          if (v !== '' && !(Number(v) >= 0 && Number(v) <= 200)) return toast('Poné un número de 0 a 200', true);
+          loadCrmEcon({ action:'adminCap', storeId:b.getAttribute('data-cap'), usd: v === '' ? null : Number(v) });
+          toast('Tope guardado');
+        };
+      });
+    }
+    var demoCe = null;
+    function demoConectaEcon(body){
+      if (!demoCe) demoCe = { month: new Date().toISOString().slice(0, 7), dollar: 1495, defaultCapUsd: 5, stores: [
+        { storeId:'demoPaulos', name:'Maxikiosco Paulos', why:'gift', paying:false, price:24900, spentUsd:0.42, capUsd:5, customCap:false, replies:168, posts:22 },
+        { storeId:'demoAltos', name:'Altos Tacos', why:'paid', paying:true, price:24900, spentUsd:4.1, capUsd:5, customCap:false, replies:3120, posts:30 },
+        { storeId:'demoDanys', name:"Dany's", why:'trial', paying:false, price:24900, spentUsd:0.08, capUsd:2, customCap:true, replies:31, posts:6 }
+      ] };
+      if (body && body.action === 'adminCap') demoCe.stores.forEach(function(s){ if (s.storeId === body.storeId) { s.capUsd = body.usd > 0 ? body.usd : 5; s.customCap = body.usd > 0; } });
+      var stores = demoCe.stores.map(function(s){
+        var income = s.paying ? Math.round(s.price * 0.92) : 0, cost = Math.round(s.spentUsd * demoCe.dollar);
+        return Object.assign({}, s, { pct: Math.round(s.spentUsd / s.capUsd * 100), income: income, cost: cost, profit: income - cost, worstProfit: income - Math.round(s.capUsd * demoCe.dollar) });
+      });
+      var sum = function(k){ return stores.reduce(function(n, s){ return n + (s[k] || 0); }, 0); };
+      return { month: demoCe.month, dollar: demoCe.dollar, defaultCapUsd: 5, stores: stores,
+        totals: { stores: stores.length, paying: stores.filter(function(s){ return s.paying; }).length, income: sum('income'), cost: sum('cost'), profit: sum('profit'), spentUsd: Math.round(sum('spentUsd') * 100) / 100 } };
+    }
+
     function loadCrm(){
       bindCrm();
+      loadCrmEcon();
       if (crm.busy) return; crm.busy = true;
       crmApi({ action:'storeList' }).then(function(d){
         crm.stores = d.stores || [];
@@ -2439,7 +2512,7 @@
           ['Bots andando', on + ' de ' + crm.stores.length, 'Conectados, habilitados y prendidos'],
           ['Para atender', pending, 'Charlas que el bot pasó a una persona'],
           ['Respuestas del mes', replies.toLocaleString('es-AR'), 'Mensajes y comentarios'],
-          ['Gasto de IA del mes', crmUsd(cost), 'Tope US$ 5 por comercio']
+          ['Gasto de IA del mes', crmUsd(cost), 'Con tope por comercio (abajo)']
         ].map(function(k){ return '<div class="kpi"><div class="kpi-label">' + k[0] + '</div><div class="kpi-value">' + k[1] + '</div><div class="kpi-foot">' + k[2] + '</div></div>'; }).join('');
         $('crmStores').innerHTML = crm.stores.map(function(s){
           var st = crmStatus(s);

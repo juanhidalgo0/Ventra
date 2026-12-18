@@ -37,7 +37,7 @@ const PRODUCTS = [
   { id: "p6", name: "MANAOS 2L", price: "1500", active: "true", image_url: "https://x/6.jpg" },
 ];
 let generated = 0, copies = 0;
-const fakeCopy = async ({ product, type }) => { copies++; return { texts: { etiqueta: "PARA HOY", titulo: product.name, detalle: "", frase: "", accion: "PEDILO" }, caption: type === "story" ? "" : `Llegó ${product.name} #kiosco` }; };
+const fakeCopy = async ({ product, type }) => { copies++; return { texts: { etiqueta: "PARA HOY", titulo: product.name, detalle: "", frase: "", accion: "PEDILO" }, caption: type === "story" ? "" : `Llegó ${product.name} #kiosco`, cost: 0.001 }; };
 const deps = (extra = {}) => ({
   apiKey: "x", sql: null, bucket: null, logger: null,
   brand: { load: async () => ({ name: "Maxikiosco Paulos", needs: [], picks: {} }), styleOrder: () => ["nocturno", "precio", "invitacion"] },
@@ -133,6 +133,21 @@ const deps = (extra = {}) => ({
   ok((r.skipped || r.created === 0) && (r.created === 0 || /logo/.test(cfg.autopost.issue || "")), "sin logo avisa qué falta", { r, issue: cfg.autopost.issue });
   r = await P.planStore(db, SID, { ...cfg, channels: {} }, deps());
   ok(r.skipped === "sin Instagram", "sin Instagram no arma", r);
+
+  console.log("Tope de gasto de la IA");
+  const usageDoc = db.collection("ventra_conecta").doc(SID).collection("usage").doc(require(FN + "/conecta/db").monthKey());
+  let u = (await usageDoc.get()).data() || {};
+  ok(u.postCopies >= 4 && u.costUsd >= 0.004, "los textos de las publicaciones suman al gasto del mes", u);
+  await usageDoc.set({ costUsd: 99 }, { merge: true });
+  const copiesBefore = copies;
+  // Sin piezas armadas, así le falta armar
+  const keep = (await db.collection("ventra_conecta").doc(SID).collection("posts").get()).docs.map((d) => [d.ref, d.data()]);
+  for (const [ref] of keep) await ref.delete();
+  r = await P.planStore(db, SID, cfg, deps());
+  cfg = (await db.collection("ventra_conecta").doc(SID).get()).data();
+  ok(r.skipped === "tope de IA del mes" && copies === copiesBefore && /todo lo de este mes/.test(cfg.autopost.issue || ""), "sin cupo no escribe textos nuevos y lo explica", { r, issue: cfg.autopost.issue });
+  await usageDoc.set({ costUsd: 0 }, { merge: true });
+  for (const [ref, data] of keep) await ref.set(data);
 
   console.log("Aprobar, editar y descartar");
   const docs = (await db.collection("ventra_conecta").doc(SID).collection("posts").orderBy("publishAt").get()).docs;

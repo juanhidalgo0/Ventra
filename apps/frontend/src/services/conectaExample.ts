@@ -139,7 +139,7 @@ export function exampleBackend(): ConectaBackend {
         // Lo que la IA sabe sola (profile.js): en la demo, un kiosco con caja
         case 'profile': case 'profileRefresh': owner(); return { profile: { builtAt: Date.now() - (action === 'profile' ? 2 * 3600e3 : 0), primary: 'caja', modes: { caja: true, tienda: false, agenda: false }, text: 'Nombre: Maxikiosco Demo\nRubro: kiosco\nQué hace: vende en su local (con la caja de Ventra).\nDirección: Av. 7 nro 1234\nHorario de atención: todos los días: las 24 horas\n\nPRECIOS (del local, los primeros 80 de 312):\n- Coca Cola 2,25 L: $3.200 (Bebidas)\n- Fernet Branca 750 ml: $9.800 (Bebidas)\n- Alfajor Jorgito: $900 (Golosinas)\n- Cigarrillos Marlboro 20: $4.100 (Cigarrillos)' } };
         case 'premiumTrial': owner(); demoPremium = { ...demoPremium, on: true, why: 'trial', until: Date.now() + 7 * 864e5 }; log('empezó la prueba gratis de Ventra Conecta'); return { premium: { ...demoPremium } };
-        case 'status': return { ...s.config, premium: { ...demoPremium }, available: { ig: { label: 'Instagram', comments: true, oneTap: true }, fb: { label: 'Facebook', comments: true, oneTap: true } } };
+        case 'status': return { ...s.config, premium: { ...demoPremium }, aiMonth: { pct: 34, full: false }, available: { ig: { label: 'Instagram', comments: true, oneTap: true }, fb: { label: 'Facebook', comments: true, oneTap: true } } };
         case 'reply': {
           const c = conv(body.id);
           if (c.lastInboundAt && now - c.lastInboundAt > 24 * H) throw new Error('Pasaron más de 24 h desde su último mensaje: no deja escribirle hasta que vuelva a escribir');

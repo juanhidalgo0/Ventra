@@ -15,6 +15,7 @@ const { CHANNELS } = require("./channels");
 const ai = require("./ai");
 const premium = require("./premium");
 const catalog = require("./catalog");
+const budget = require("./budget");
 const { onlyEmoji, onlyMentions } = require("./text");
 
 const { ms, TS, FV, DAY } = D;
@@ -31,8 +32,8 @@ const LIMITS = {
   autoReplyMs: 10e3,
   commentMediaDays: 21,
   commentMaxAgeMs: 3 * DAY,
-  /** Tope de gasto de IA por comercio y por mes (US$), si el comercio no tiene otro */
-  monthlyBudgetUsd: 5,
+  /** Tope de gasto de IA por comercio y por mes (US$), si el comercio no tiene otro (budget.js) */
+  monthlyBudgetUsd: budget.DEFAULT_CAP_USD,
 };
 
 const HANDOFF_NOTICE = "Ya se lo pasé a alguien del comercio y te contesta por este mismo chat 🙌";
@@ -170,10 +171,9 @@ async function botSay(ctx, ref, peer, text, patch = {}) {
   return r;
 }
 
-async function budgetLeft(db, storeId, cfg) {
-  const spent = ((await D.usageRef(db, storeId).get()).data() || {}).costUsd || 0;
-  return spent < (Number((cfg.ai || {}).monthlyBudgetUsd) || LIMITS.monthlyBudgetUsd);
-}
+const budgetLeft = (db, storeId, cfg) => budget.left(db, storeId, cfg);
+/** Gasto de la IA: suma al mes y avisa al dueño al 80% y al tope (budget.js) */
+const charge = (ctx, cost, field) => budget.charge(ctx.db, ctx.storeId, ctx.cfg, cost, field, { notify: ctx.notify });
 
 /** Últimos mensajes de la charla (del más viejo al más nuevo) */
 async function recentMessages(ref, n = LIMITS.historyMessages) {
@@ -230,13 +230,22 @@ async function onMessage(ctx) {
     await alert(ctx, ref, c, `Te mandaron un adjunto por ${ch.label}`);
     return done("para el dueño", { why: "adjunto" });
   }
-  if (!(await budgetLeft(db, storeId, cfg))) return done("sin respuesta", { why: "tope de gasto del mes" });
+  // Sin cupo de IA este mes: la charla pasa al dueño (el cliente recibe un aviso fijo, sin IA)
+  if (!(await budgetLeft(db, storeId, cfg))) {
+    await botSay(ctx, ref, item.peer, HANDOFF_NOTICE, {
+      needsHuman: true, needsHumanWhy: "La IA llegó al tope del mes", needsHumanAt: TS().now(),
+      pausedUntil: TS().fromMillis(Date.now() + LIMITS.handoffPauseMs),
+    });
+    c = (await ref.get()).data() || {};
+    await alert(ctx, ref, c, `Te escribieron por ${ch.label}: contestá vos (la IA llegó al tope del mes)`);
+    return done("para el dueño", { why: "tope de gasto del mes" });
+  }
 
   const history = ai.historyFrom(await recentMessages(ref));
   if (!history.length) return done("sin respuesta", { why: "sin texto" });
   const channel = { label: ch.label, account: ch.handle(chCfg), markdown: ch.markdown, comments: ch.comments };
   const out = await ai.aiReply(apiKey, cfg, channel, "dm", history, { searchProducts: ctx.searchProducts });
-  await D.addUsage(db, storeId, out.cost, out.action === "reply" ? "dmReplies" : null);
+  await charge(ctx, out.cost, out.action === "reply" ? "dmReplies" : null);
   if (out.action === "skip") return done("salteado", { topic: out.topic, intent: out.intent });
   if (out.action === "handoff") {
     await botSay(ctx, ref, item.peer, out.text || HANDOFF_NOTICE, {
@@ -344,7 +353,7 @@ async function onComment(ctx) {
   const context = item.caption ? `[publicación: ${String(item.caption).slice(0, 600)}]\n` : "";
   const channel = { label: ch.label, account: ch.handle(chCfg), markdown: ch.markdown, comments: true };
   const out = await ai.aiReply(apiKey, cfg, channel, "comment", [{ role: "user", content: `${context}@${item.username || "alguien"} comentó: ${item.text}` }], { searchProducts: ctx.searchProducts });
-  await D.addUsage(db, storeId, out.cost, out.action === "skip" ? null : "commentReplies");
+  await charge(ctx, out.cost, out.action === "skip" ? null : "commentReplies");
   if (out.action === "skip" || !out.text) return done("salteado", { topic: out.topic, intent: out.intent });
   await ch.replyComment(secret, item.replyTo, out.text);
   await count();

@@ -24,6 +24,8 @@ const D = require("./db");
 const { MODEL } = require("./ai");
 const premiumOf = require("./premium");
 const profileOf = require("./profile");
+const budget = require("./budget");
+const chat = require("../chat");
 
 const { ms, TS, bad } = D;
 const DAY = 864e5;
@@ -177,7 +179,7 @@ const COPY_SCHEMA = {
   additionalProperties: false,
 };
 
-/** La IA escribe los textos de la imagen y el epígrafe. Devuelve { texts, caption }. */
+/** La IA escribe los textos de la imagen y el epígrafe. Devuelve { texts, caption, cost } (cost en US$). */
 async function writeCopy(apiKey, { store, product, type, focus, withPrice, via = "caja" }) {
   const how = VIA[via] || VIA.caja;
   const SDK = require("@anthropic-ai/sdk");
@@ -204,6 +206,7 @@ async function writeCopy(apiKey, { store, product, type, focus, withPrice, via =
   return {
     texts: { etiqueta: t("etiqueta", 40), titulo: t("titulo", 60), detalle: t("detalle", 80), frase: t("frase", 90), accion: t("accion", 30) },
     caption: t("caption", 2000),
+    cost: chat.costOf(res.usage || {}),
   };
 }
 
@@ -257,6 +260,11 @@ async function planStore(db, sid, cfg, deps) {
     await note({ issue: why, lastRunAt: now, planRequestedAt: null });
     return { skipped: "sin productos" };
   }
+  // Los textos los escribe la IA: suman al mismo cupo del mes que las respuestas (budget.js)
+  if (!(await budget.left(db, sid, cfg))) {
+    await note({ issue: "La IA de Conecta ya usó todo lo de este mes: el mes que viene siguen saliendo solas", lastRunAt: now, planRequestedAt: null });
+    return { skipped: "tope de IA del mes" };
+  }
   if (!(await deps.promo.allow(db, cfg.ownerUid, chosen.length, now))) {
     await note({ issue: "Hoy ya se armaron muchas imágenes: mañana sigue sola", lastRunAt: now, planRequestedAt: null });
     return { skipped: "tope diario" };
@@ -277,6 +285,7 @@ async function planStore(db, sid, cfg, deps) {
     const slot = todo[i], product = chosen[i];
     try {
       const copy = await (deps.writeCopy || writeCopy)(deps.apiKey, { store, product, type: slot.type, focus: s.focus, withPrice: s.withPrice, via });
+      await budget.charge(db, sid, cfg, Number(copy.cost) || 0, "postCopies", { notify: deps.notify || null });
       const price = s.withPrice ? Number(product.price) || null : null;
       const plan = {
         products: [{ id: product.id, name: product.name, barcode: product.barcode || null, hasImage: !!product.image_url, price: Number(product.price) || 0, ownPhoto: null, photoUrl: product.photoUrl || null }],

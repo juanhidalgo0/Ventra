@@ -3791,13 +3791,15 @@ exports.ventraIgInbox = onDocumentCreated({
 
 // Ventra Conecta (conecta/): lo que entró de los canales de cada comercio. Avisa al celular del dueño del comercio.
 const conecta = require("./conecta");
+/** Aviso al celular del dueño de un comercio con Conecta */
+const conectaNotify = (uid, msg) => notify.sendToAccount(db, uid, "conecta", { title: msg.title, body: msg.body, url: "/#/inicio", tag: `conecta-${msg.convId || "x"}` });
 exports.ventraConectaInbox = onDocumentCreated({
   document: "ventra_conecta_inbox/{itemId}", secrets: [VENTRA_ANTHROPIC_KEY, NEON_DATABASE_URL], memory: "512MiB", timeoutSeconds: 180, maxInstances: 10,
 }, async (event) => {
   if (!event.data) return;
   await conecta.processInbox(db, event.data, {
     apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
-    notify: (uid, msg) => notify.sendToAccount(db, uid, "conecta", { title: msg.title, body: msg.body, url: "/#/inicio", tag: `conecta-${msg.convId || "x"}` }),
+    notify: conectaNotify,
     // La IA busca en todos los productos de la caja (conecta/catalog.js)
     getSql: () => cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
   }).catch((err) => logger.error("Conecta: error procesando", event.params.itemId, err));
@@ -3840,6 +3842,15 @@ exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances:
     const m = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
     if (!m) return res.status(401).json({ error: "Falta la sesión" });
     const tok = await admin.auth().verifyIdToken(m[1]);
+    // Panel de Ventra: cuentas de la IA por comercio y tope de cada uno (conecta/budget.js)
+    const adminAct = String((req.body || {}).action || "");
+    if (adminAct === "adminEconomics" || adminAct === "adminCap") {
+      if (!isAdmin(tok)) return res.status(403).json({ error: "Sin acceso" });
+      const budget = require("./conecta/budget");
+      if (adminAct === "adminCap") await budget.setCap(db, String(req.body.storeId || ""), req.body.usd, tok.email);
+      const fx = await require("./usage").fetchDollar().catch(() => null);
+      return res.status(200).json(await budget.report(db, { dollar: (fx && fx.tarjeta) || 2150 }));
+    }
     const storeId = String((req.body || {}).storeId || "");
     const only = () => res.status(403).json({ error: "Esta cuenta no puede ver los mensajes de ese comercio" });
     if (tok.vStaff || tok.vDesk || !storeId || storeId.includes("/")) return only();
@@ -3849,6 +3860,8 @@ exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances:
       apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
       // Lo que la IA sabe del comercio (conecta/profile.js): los precios de la caja salen de Neon
       sql: () => cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
+      // Aviso al dueño cuando la IA llega al 80% o al tope del mes (conecta/budget.js)
+      notify: conectaNotify,
     });
     return res.status(200).json(out);
   } catch (err) {
@@ -3879,6 +3892,7 @@ exports.ventraConectaPosts = onSchedule({
     promo: require("./promo-images"),
     brand: require("./promo-images/brand"),
     logger,
+    notify: conectaNotify,
   }).finally(() => require("./promo-images/render").close());
   if (Object.keys(r).length) logger.info("Conecta: publicaciones armadas", r);
 });

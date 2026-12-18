@@ -15,6 +15,7 @@ export default function ConectaSettings({ b, storeId, config }: { b: ConectaBack
     <div className="h-full overflow-y-auto bg-[#F6F8F7] dark:bg-slate-950">
       <div className="max-w-5xl mx-auto p-3 sm:p-6 grid lg:grid-cols-2 gap-4 items-start pb-24">
         <div className="space-y-4">
+          <AiMonth b={b} storeId={storeId} />
           <Channels b={b} storeId={storeId} config={config} />
           <AutoKnowledge b={b} storeId={storeId} />
           <Knowledge b={b} storeId={storeId} config={config} />
@@ -118,6 +119,29 @@ function Channels({ b, storeId, config }: { b: ConectaBackend; storeId: string; 
 interface AutoProfile { text: string; modes: { caja: boolean; tienda: boolean; agenda: boolean }; primary: 'caja' | 'tienda' | 'agenda' | null; builtAt: number }
 
 /** Lo que la IA sabe sola (firebase/functions/conecta/profile.js): sale de la caja, la tienda online y la agenda */
+/** Cuánto usó la IA del cupo del mes (conecta/budget.js). Aparece recién desde la mitad, para no molestar. */
+function AiMonth({ b, storeId }: { b: ConectaBackend; storeId: string }) {
+  const [m, setM] = useState<{ pct: number; full: boolean } | null>(null);
+  useEffect(() => {
+    b.call<{ aiMonth?: { pct: number; full: boolean } | null }>(storeId, 'status').then((r) => setM(r?.aiMonth || null)).catch(() => setM(null));
+  }, [b, storeId]);
+  if (!m || (m.pct < 50 && !m.full)) return null;
+  const warn = m.full || m.pct >= 80;
+  return (
+    <section className={`rounded-2xl border p-4 ${warn ? 'bg-amber-50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-900' : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800'}`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-bold text-[14.5px] text-slate-900 dark:text-white">Uso de la IA este mes</h2>
+        <span className={`text-[13px] font-bold ${warn ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'}`}>{m.full ? 'Completo' : `${m.pct}%`}</span>
+      </div>
+      <div className="mt-2 h-2 rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden"><div className={`h-full rounded-full ${warn ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${m.full ? 100 : m.pct}%` }} /></div>
+      <p className="mt-2 text-[12.5px] text-slate-600 dark:text-slate-300">
+        {m.full ? 'Llegó al tope de este mes: hasta fin de mes los mensajes te llegan a vos para que los contestes. El mes que viene vuelve a contestar sola.'
+          : 'Cuando llegue al tope, los mensajes te llegan a vos para que los contestes. El mes que viene arranca de cero.'}
+      </p>
+    </section>
+  );
+}
+
 function AutoKnowledge({ b, storeId }: { b: ConectaBackend; storeId: string }) {
   const { busy, call } = useCall(b, storeId);
   const [p, setP] = useState<AutoProfile | null | undefined>(undefined);
