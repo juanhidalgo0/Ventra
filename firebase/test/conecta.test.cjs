@@ -112,8 +112,8 @@ async function clear() {
 (async () => {
   await clear();
   await db.collection("ventra_private").doc("instagram").set({ token: TOK("VENTRATOKEN"), userId: VENTRA_IG, username: "ventra.ok", bots: { dm: false, comments: false } });
-  await db.collection("ventra_accounts").doc(UID).set({ businessName: "Maxikiosco Paulos" });
-  await db.collection("ventra_accounts").doc(UID2).set({ businessName: "Otro" });
+  await db.collection("ventra_accounts").doc(UID).set({ businessName: "Maxikiosco Paulos", plan: "full", extras: { conecta: { manual: "on" } } });
+  await db.collection("ventra_accounts").doc(UID2).set({ businessName: "Otro", plan: "full", extras: { conecta: { manual: "on" } } });
   // Paulos tiene dos tiendas: una vacía (más nueva) y la configurada → Conecta va a la configurada
   await db.collection("ventra_stores").doc(SID).set({ ownerUid: UID, subdomain: "paulos", claimed: true, updatedAt: admin.firestore.Timestamp.fromMillis(Date.now() - 864e5) });
   await db.collection("ventra_stores").doc("store_paulos_vacia").set({ ownerUid: UID, claimed: true, updatedAt: admin.firestore.Timestamp.now() });

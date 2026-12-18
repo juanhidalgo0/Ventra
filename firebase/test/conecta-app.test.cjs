@@ -102,7 +102,7 @@ async function clear() {
   await clear();
   await db.collection("ventra_private").doc("instagram").set({ token: TOK("VENTRATOKEN"), userId: "17841400000000001", appSecret: "ig-app-secret", bots: { dm: false, comments: false } });
   await db.collection("ventra_private").doc("conecta").set({ fbAppSecret: FB_APP_SECRET });
-  await db.collection("ventra_accounts").doc(UID).set({ businessName: "Maxikiosco Paulos" });
+  await db.collection("ventra_accounts").doc(UID).set({ businessName: "Maxikiosco Paulos", plan: "full", extras: { conecta: { manual: "on" } } });
   await db.collection("ventra_stores").doc(SID).set({ ownerUid: UID, subdomain: "paulos", claimed: true });
 
   console.log("Antes de activar");

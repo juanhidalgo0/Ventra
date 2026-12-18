@@ -12,10 +12,18 @@
 //
 // Datos: ventra_conecta/{storeId}.autopost (ajustes, los lee la app) y ventra_conecta/{storeId}/posts/{id}.
 // Estados: draft (espera aprobación) → approved → processing → published | failed; discarded si la descarta.
+//
+// Es parte de la premium de Conecta (premium.js): sin ella no se arma ni se publica nada.
+//
+// Qué muestra depende de lo que usa el comercio (profile.js): si toma turnos, sus servicios ("reservá tu turno");
+// si tiene tienda online, los productos de la tienda con su foto ("pedilo online, link en la bio"); si solo usa la
+// caja, los productos de la caja ("pasá por el local").
 // ═══════════════════════════════════════════════════
 const crypto = require("crypto");
 const D = require("./db");
 const { MODEL } = require("./ai");
+const premiumOf = require("./premium");
+const profileOf = require("./profile");
 
 const { ms, TS, bad } = D;
 const DAY = 864e5;
@@ -26,6 +34,8 @@ const PER_RUN = 4; // piezas por comercio en cada vuelta (cada una tarda unos se
 const MAX_POSTS_WEEK = 7;
 const MAX_STORIES_DAY = 3;
 const STATUSES = ["draft", "approved", "processing", "published", "failed", "discarded"];
+
+const premium = (db, cfg, now) => premiumOf.of(db, cfg, now);
 
 const DEFAULTS = Object.freeze({
   on: false,
@@ -109,6 +119,54 @@ function pickProducts(products, recentIds, n, seed = Date.now()) {
   return sorted.slice(0, n);
 }
 
+/** Un servicio de la agenda para cada turno, rotando, con una foto de la galería o de quien atiende. Pura. */
+function pickServices(store, recentIds, n, seed = Date.now()) {
+  const a = (store && store.agenda) || {};
+  const sv = (a.services || []).filter((x) => x && x.active !== false && String(x.name || "").trim().length > 1);
+  if (!sv.length) return [];
+  const pics = [...(a.gallery || []).filter((u) => typeof u === "string" && /^https:/.test(u)),
+    ...(a.staff || []).filter((x) => x && x.active !== false && x.photoUrl).map((x) => x.photoUrl),
+    ...(store.bannerUrl ? [store.bannerUrl] : [])];
+  const recent = new Set(recentIds.map(String));
+  const h = (id) => crypto.createHash("sha1").update(`${seed}:${id}`).digest().readUInt32BE(0);
+  const sorted = [...sv].sort((x, y) => (recent.has(`svc:${x.id}`) - recent.has(`svc:${y.id}`)) || h(x.id) - h(y.id));
+  const out = [];
+  for (let i = 0; i < n && sorted.length; i++) {
+    const x = sorted[i % sorted.length];
+    out.push({ id: `svc:${x.id}`, name: x.name, price: Number(x.price) || 0, durationMin: Number(x.durationMin) || null, kind: "service", photoUrl: pics.length ? pics[(h(x.id) + i) % pics.length] : null });
+  }
+  return out;
+}
+
+/** Productos de la tienda online: con stock, precio y foto primero, sin repetir lo reciente. Pura. */
+function pickStoreItems(items, recentIds, n, seed = Date.now()) {
+  const ok = (items || []).filter((x) => x && x.inStock !== false && Number(x.price) > 0 && String(x.name || "").trim().length > 2 && x.productId);
+  const recent = new Set(recentIds.map(String));
+  const score = (x) => (x.imageUrl ? 0 : 1) + (recent.has(`web:${x.productId}`) ? 2 : 0);
+  const h = (id) => crypto.createHash("sha1").update(`${seed}:${id}`).digest().readUInt32BE(0);
+  return [...ok].sort((a, b) => score(a) - score(b) || h(a.productId) - h(b.productId)).slice(0, n)
+    .map((x) => ({ id: `web:${x.productId}`, name: x.name, price: Number(x.price) || 0, kind: "product", photoUrl: x.imageUrl || null, category: x.category || null }));
+}
+
+/** Qué se ve en cada pieza según lo que usa el comercio. Devuelve { via: 'agenda'|'tienda'|'caja', items }. Pura. */
+function pickSubjects(prof, recentIds, n, seed = Date.now()) {
+  const order = [prof.primary, "agenda", "tienda", "caja"].filter((x, i, a) => x && a.indexOf(x) === i && prof.modes[x]);
+  for (const via of order) {
+    const items = via === "agenda" ? pickServices(prof.store, recentIds, n, seed)
+      : via === "tienda" ? pickStoreItems(prof.tiendaItems, recentIds, n, seed)
+        : pickProducts(prof.cajaItems || [], recentIds, n, seed).map((x) => ({ ...x, kind: "product" }));
+    if (items.length) return { via, items };
+  }
+  return { via: null, items: [] };
+}
+
+/** Lo que se le pide a la IA en cada caso. Pura. */
+const VIA = {
+  agenda: { what: "este servicio", cta: "RESERVÁ TU TURNO", caption: "2 o 3 líneas que inviten a reservar el turno online con el link de la bio (o por mensaje directo)" },
+  tienda: { what: "este producto", cta: "PEDILO ONLINE", caption: "2 o 3 líneas que inviten a pedir por la tienda online con el link de la bio" },
+  caja: { what: "este producto", cta: "PASÁ A BUSCARLO", caption: "2 o 3 líneas que inviten a pasar por el local o a consultar por mensaje directo" },
+};
+
 const COPY_SCHEMA = {
   type: "object",
   properties: {
@@ -120,7 +178,8 @@ const COPY_SCHEMA = {
 };
 
 /** La IA escribe los textos de la imagen y el epígrafe. Devuelve { texts, caption }. */
-async function writeCopy(apiKey, { store, product, type, focus, withPrice }) {
+async function writeCopy(apiKey, { store, product, type, focus, withPrice, via = "caja" }) {
+  const how = VIA[via] || VIA.caja;
   const SDK = require("@anthropic-ai/sdk");
   const client = new (SDK.default || SDK)({ apiKey, maxRetries: 2, timeout: 45e3 });
   const price = withPrice && product.price ? `$${Math.round(Number(product.price)).toLocaleString("es-AR")}` : "sin precio";
@@ -128,16 +187,16 @@ async function writeCopy(apiKey, { store, product, type, focus, withPrice }) {
     model: MODEL,
     max_tokens: 800,
     output_config: { effort: "low", format: { type: "json_schema", schema: COPY_SCHEMA } },
-    system: `Sos el community manager de "${store.name}", un comercio argentino (rubro: ${store.rubro || "comercio"}). Escribís en español rioplatense, con onda, corto y sin errores. Nunca inventás promociones, descuentos, fechas ni condiciones que no te dieron. No pongas el precio en los textos de la imagen (lo pone el diseño).${focus ? `\nLo que el dueño quiere que se note: ${focus}` : ""}`,
+    system: `Sos el community manager de "${store.name}", un comercio argentino (rubro: ${store.rubro || "comercio"}). Escribís en español rioplatense, con onda, corto y sin errores. Nunca inventás promociones, descuentos, fechas ni condiciones que no te dieron. No pongas el precio en los textos de la imagen (lo pone el diseño).${store.about ? `\nSobre el comercio: ${store.about}` : ""}${focus ? `\nLo que el dueño quiere que se note: ${focus}` : ""}`,
     messages: [{
       role: "user",
-      content: `Armá una ${type === "story" ? "historia" : "publicación"} de Instagram para este producto: ${product.name} (precio: ${price}).
-- etiqueta: gancho de 2 a 4 palabras (ej. PARA LA PREVIA, EL DE SIEMPRE).
-- titulo: el nombre limpio del producto (ej. Fernet Branca, no FERNET BRANCA 750ML).
-- detalle: tamaño o qué es, corto.
+      content: `Armá una ${type === "story" ? "historia" : "publicación"} de Instagram para ${how.what}: ${product.name} (precio: ${price}${product.durationMin ? `, dura ${product.durationMin} minutos` : ""}).
+- etiqueta: gancho de 2 a 4 palabras (ej. ${via === "agenda" ? "TU MOMENTO, RENOVÁ TU LOOK" : "PARA LA PREVIA, EL DE SIEMPRE"}).
+- titulo: el nombre limpio del ${via === "agenda" ? "servicio" : "producto (ej. Fernet Branca, no FERNET BRANCA 750ML)"}.
+- detalle: ${via === "agenda" ? "qué incluye o cuánto dura, corto" : "tamaño o qué es, corto"}.
 - frase: una línea con onda.
-- accion: el botón (ej. PEDILO YA, PASÁ A BUSCARLO).
-- caption: ${type === "story" ? "una línea corta" : "2 o 3 líneas que inviten a pedir por mensaje directo, más 3 a 5 hashtags útiles del rubro y de la zona"}${withPrice && product.price ? ", podés mencionar el precio exacto" : ""}.`,
+- accion: el botón (ej. ${how.cta}).
+- caption: ${type === "story" ? "una línea corta" : `${how.caption}, más 3 a 5 hashtags útiles del rubro y de la zona`}${withPrice && product.price ? ", podés mencionar el precio exacto" : ""}.`,
     }],
   });
   const out = JSON.parse((res.content || []).filter((b) => b.type === "text").map((b) => b.text).join("") || "{}");
@@ -177,6 +236,7 @@ async function planStore(db, sid, cfg, deps) {
   const note = (patch) => ref.set({ autopost: patch }, { merge: true });
   if (!s.on) return { skipped: "apagado" };
   if (!cfg.allowed) return { skipped: "Conecta no habilitado" };
+  if (!(await premium(db, cfg, now)).on) { await note({ issue: null, lastRunAt: now, planRequestedAt: null }); return { skipped: "sin la función premium" }; }
   if (!((cfg.channels || {}).ig || {}).connected) { await note({ issue: "Conectá tu Instagram en Ajustes para que salgan las publicaciones", lastRunAt: now }); return { skipped: "sin Instagram" }; }
 
   const existing = (await postsCol(db, sid).where("publishAt", ">=", TS().fromMillis(now - REPEAT_DAYS * DAY)).get()).docs.map((d) => ({ ...d.data(), at: ms(d.data().publishAt) }));
@@ -189,11 +249,12 @@ async function planStore(db, sid, cfg, deps) {
     await note({ issue: `Falta ${what}: cargalo en Ventra (Configuración → Comercio) para que las imágenes salgan con tu marca`, lastRunAt: now, planRequestedAt: null });
     return { skipped: `falta ${what}` };
   }
-  const products = await deps.promo.listProducts(deps.sql, cfg.ownerUid);
+  const prof = await profileOf.build(db, sid, cfg, { sql: deps.sql, listProducts: deps.promo.listProducts });
   const recentIds = existing.flatMap((p) => (p.products || []).map((x) => x.id));
-  const chosen = pickProducts(products, recentIds, todo.length, now);
+  const { via, items: chosen } = pickSubjects(prof, recentIds, todo.length, now);
   if (!chosen.length) {
-    await note({ issue: "No encontré productos con precio en tu caja para mostrar", lastRunAt: now, planRequestedAt: null });
+    const why = prof.modes.agenda ? "No encontré servicios activos en tu agenda para mostrar" : prof.modes.tienda ? "No encontré productos con precio en tu tienda online para mostrar" : "No encontré productos con precio en tu caja para mostrar";
+    await note({ issue: why, lastRunAt: now, planRequestedAt: null });
     return { skipped: "sin productos" };
   }
   if (!(await deps.promo.allow(db, cfg.ownerUid, chosen.length, now))) {
@@ -201,25 +262,33 @@ async function planStore(db, sid, cfg, deps) {
     return { skipped: "tope diario" };
   }
 
-  const store = { name: kit.name, rubro: cfg.rubro || null };
+  const st = prof.store || {};
+  const store = { name: kit.name, rubro: (st.agenda && st.agenda.enabled && st.agenda.kind) || st.rubro || cfg.rubro || null, about: String(st.description || "").slice(0, 300) };
+  const photoImpl = deps.photoImpl || (async (p) => {
+    if (p.photoUrl) {
+      const r = await fetch(p.photoUrl);
+      if (r.ok) return { buf: Buffer.from(await r.arrayBuffer()), source: "url" };
+    }
+    return require("../promo-images/photos").productPhoto({ bucket: deps.bucket, uid: cfg.ownerUid }, p);
+  });
   let created = 0;
   const problems = [];
   for (let i = 0; i < chosen.length; i++) {
     const slot = todo[i], product = chosen[i];
     try {
-      const copy = await (deps.writeCopy || writeCopy)(deps.apiKey, { store, product, type: slot.type, focus: s.focus, withPrice: s.withPrice });
+      const copy = await (deps.writeCopy || writeCopy)(deps.apiKey, { store, product, type: slot.type, focus: s.focus, withPrice: s.withPrice, via });
       const price = s.withPrice ? Number(product.price) || null : null;
       const plan = {
-        products: [{ id: product.id, name: product.name, barcode: product.barcode || null, hasImage: !!product.image_url, price: Number(product.price) || 0, ownPhoto: null }],
+        products: [{ id: product.id, name: product.name, barcode: product.barcode || null, hasImage: !!product.image_url, price: Number(product.price) || 0, ownPhoto: null, photoUrl: product.photoUrl || null }],
         price, oldPrice: null, texts: copy.texts, style: deps.brand.styleOrder(kit)[0], format: slot.type === "story" ? "story" : "post", scene: null,
       };
-      const r = await deps.promo.generate({ db, bucket: deps.bucket, uid: cfg.ownerUid, kit, logger: deps.logger }, plan, { from: "conecta", now });
+      const r = await deps.promo.generate({ db, bucket: deps.bucket, uid: cfg.ownerUid, kit, logger: deps.logger, photoImpl }, plan, { from: "conecta", now });
       if (r.missing) { problems.push(`${product.name}: sin foto`); continue; }
       const v = r.variants[0];
       await postsCol(db, sid).add({
         type: slot.type, status: s.approve ? "draft" : "approved", publishAt: TS().fromMillis(slot.at),
         caption: slot.type === "story" ? "" : copy.caption, media: [{ url: v.url, kind: "image", path: v.path }],
-        products: [{ id: product.id, name: product.name, price: Number(product.price) || 0 }], style: v.style, jobId: r.id,
+        products: [{ id: product.id, name: product.name, price: Number(product.price) || 0 }], via, style: v.style, jobId: r.id,
         auto: true, createdAt: TS().now(), updatedAt: TS().now(),
       });
       created++;
@@ -248,6 +317,25 @@ async function plan(db, deps) {
   return out;
 }
 
+/** Deja al día lo que la IA sabe de cada comercio con Conecta (cada 6 h). deps: { sql, promo, logger, now }. */
+async function refreshProfiles(db, deps = {}) {
+  const now = deps.now || Date.now();
+  const snap = await db.collection(D.ROOT).where("allowed", "==", true).get();
+  const out = {};
+  for (const d of snap.docs) {
+    const cfg = d.data();
+    if (!profileOf.stale(cfg, now)) continue;
+    if (!(await premium(db, cfg, now)).on) continue;
+    try {
+      const p = await profileOf.refresh(db, d.id, cfg, { sql: deps.sql, listProducts: deps.promo && deps.promo.listProducts });
+      out[cfg.businessName || d.id] = p.primary || "sin datos";
+    } catch (err) {
+      if (deps.logger) deps.logger.warn(`Conecta perfil ${d.id}`, err.message);
+    }
+  }
+  return out;
+}
+
 /** Publica lo aprobado que ya llegó a su hora. advance = instagram.advance (se inyecta para las pruebas). */
 async function publishDue(db, { advance, logger } = {}) {
   const now = Date.now();
@@ -256,6 +344,7 @@ async function publishDue(db, { advance, logger } = {}) {
   for (const sd of stores.docs) {
     const cfg = sd.data();
     if (!cfg.allowed) continue;
+    if (!(await premium(db, cfg, now)).on) continue;
     const snap = await postsCol(db, sd.id).where("status", "in", ["approved", "processing"]).get();
     const due = snap.docs.filter((d) => d.data().status === "processing" || ms(d.data().publishAt) <= now);
     if (!due.length) continue;
@@ -345,4 +434,4 @@ async function ownerAction(db, sid, cfg, action, body, by) {
 
 const ACTIONS = ["posts", "postsSettings", "postsPlanNow", "postApprove", "postNow", "postEdit", "postDiscard"];
 
-module.exports = { DEFAULTS, STATUSES, ACTIONS, cleanSettings, slots, missing, pickProducts, writeCopy, postView, planStore, plan, publishDue, ownerAction };
+module.exports = { DEFAULTS, STATUSES, ACTIONS, pickServices, pickStoreItems, pickSubjects, refreshProfiles, cleanSettings, slots, missing, pickProducts, writeCopy, postView, planStore, plan, publishDue, ownerAction };

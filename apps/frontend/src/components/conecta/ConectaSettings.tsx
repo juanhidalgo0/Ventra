@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Bot, History, KeyRound, Loader2, Plus, Save, Send, Trash2, Zap, Link2, Unplug, RotateCcw, Sparkles } from 'lucide-react';
+import { Bot, History, KeyRound, Loader2, Plus, Save, Send, Trash2, Zap, Link2, Unplug, RotateCcw, Sparkles, Brain, RefreshCw, Store, CalendarDays, ShoppingBag, ChevronDown } from 'lucide-react';
 import { openExternal } from '../../utils/externalLinks';
 import type { Activity, ChannelId, ConectaBackend, ConectaConfig, Keyword, QuickReply } from '../../services/conecta';
 import { CHANNEL_LABEL } from '../../services/conecta';
@@ -16,6 +16,7 @@ export default function ConectaSettings({ b, storeId, config }: { b: ConectaBack
       <div className="max-w-5xl mx-auto p-3 sm:p-6 grid lg:grid-cols-2 gap-4 items-start pb-24">
         <div className="space-y-4">
           <Channels b={b} storeId={storeId} config={config} />
+          <AutoKnowledge b={b} storeId={storeId} />
           <Knowledge b={b} storeId={storeId} config={config} />
           <Keywords b={b} storeId={storeId} config={config} />
         </div>
@@ -114,6 +115,53 @@ function Channels({ b, storeId, config }: { b: ConectaBackend; storeId: string; 
   );
 }
 
+interface AutoProfile { text: string; modes: { caja: boolean; tienda: boolean; agenda: boolean }; primary: 'caja' | 'tienda' | 'agenda' | null; builtAt: number }
+
+/** Lo que la IA sabe sola (firebase/functions/conecta/profile.js): sale de la caja, la tienda online y la agenda */
+function AutoKnowledge({ b, storeId }: { b: ConectaBackend; storeId: string }) {
+  const { busy, call } = useCall(b, storeId);
+  const [p, setP] = useState<AutoProfile | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    (async () => {
+      const r = await b.call<{ profile: AutoProfile | null }>(storeId, 'profile').catch(() => null);
+      if (r?.profile) { setP(r.profile); return; }
+      // La primera vez se arma enseguida
+      const n = await b.call<{ profile: AutoProfile }>(storeId, 'profileRefresh').catch(() => null);
+      setP(n?.profile || null);
+    })();
+  }, [b, storeId]);
+  const refresh = async () => { const r = await call('p', 'profileRefresh', {}, 'Listo: la IA ya sabe lo último'); if (r?.profile) setP(r.profile); };
+  const chips = p ? ([
+    p.modes.caja && { icon: Store, label: 'Caja del local' },
+    p.modes.tienda && { icon: ShoppingBag, label: 'Tienda online' },
+    p.modes.agenda && { icon: CalendarDays, label: 'Turnos online' },
+  ].filter(Boolean) as { icon: any; label: string }[]) : [];
+  const how = p?.modes.agenda ? 'Si te piden un turno, les pasa el link para reservar y nunca promete un horario.'
+    : p?.modes.tienda ? 'Si quieren comprar, les pasa el link de tu tienda online para que hagan el pedido.'
+      : p?.modes.caja ? 'Contesta precios del local e invita a pasar; si quieren encargar, te lo pasa.' : '';
+  return (
+    <Card icon={Brain} title="Lo que la IA ya sabe sola" hint="Lo toma de Ventra y se actualiza solo: tus productos y precios, tu tienda, tu agenda, horarios y dirección."
+      right={<button onClick={refresh} disabled={!!busy || p === undefined} title="Actualizar" className="h-9 px-3 rounded-xl text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${busy === 'p' ? 'animate-spin' : ''}`} /> Actualizar</button>}>
+      {p === undefined ? <div className="py-6 grid place-items-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin" /></div>
+        : !p || !p.text ? <p className="text-[13.5px] text-slate-500">Todavía no encontré datos de tu comercio en Ventra. Cargá tus productos, tu tienda o tu agenda, o contale abajo.</p>
+          : (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {chips.map((c) => <span key={c.label} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[12.5px] font-semibold"><c.icon className="w-3.5 h-3.5" /> {c.label}</span>)}
+              </div>
+              {how && <p className="mt-2.5 text-[13px] text-slate-600 dark:text-slate-300">{how}</p>}
+              <button onClick={() => setOpen((v) => !v)} className="mt-3 text-[12.5px] font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} /> {open ? 'Ocultar' : 'Ver todo lo que sabe'}
+              </button>
+              {open && <pre className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 text-[12.5px] leading-relaxed text-slate-700 dark:text-slate-200 font-sans">{p.text}</pre>}
+              <p className="mt-2 text-[11.5px] text-slate-400">Actualizado {when(p.builtAt)}</p>
+            </>
+          )}
+    </Card>
+  );
+}
+
 function Knowledge({ b, storeId, config }: { b: ConectaBackend; storeId: string; config: ConectaConfig }) {
   const { busy, call } = useCall(b, storeId);
   const [info, setInfo] = useState(config.info || '');
@@ -121,7 +169,7 @@ function Knowledge({ b, storeId, config }: { b: ConectaBackend; storeId: string;
   const [seeAll, setSeeAll] = useState(config.team?.seeAll !== false);
   const dirty = info !== (config.info || '') || name !== (config.ai?.name || '');
   return (
-    <Card icon={Bot} title="Lo que sabe la IA" hint="Escribí como se lo contarías a un empleado nuevo: horarios, precios, envíos, formas de pago, qué no hacés.">
+    <Card icon={Bot} title="Lo que le contás vos" hint="Lo que no está en Ventra, como se lo contarías a un empleado nuevo. Si dice otra cosa que lo automático, vale esto.">
       <textarea value={info} onChange={(e) => setInfo(e.target.value)} rows={8} maxLength={6000}
         placeholder={'Horario: lunes a sábado de 8 a 22.\nEnvíos: por GO, a todo el barrio.\nPagos: efectivo, transferencia (alias …) y Mercado Pago.'}
         className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-[14px] leading-relaxed outline-none focus:ring-2 focus:ring-emerald-500/30" />

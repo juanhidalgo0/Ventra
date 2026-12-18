@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bot, ChevronDown, Inbox, Loader2, SlidersHorizontal, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2, CalendarDays } from 'lucide-react';
+import { Bot, ChevronDown, Inbox, Loader2, SlidersHorizontal, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2, CalendarDays, Crown, Megaphone } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { PREMIUM_URL } from '../../utils/voidControl';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
@@ -58,6 +60,21 @@ export default function ConectaScreen() {
   const [storeId, setStoreId] = useState('');
   const [config, setConfig] = useState<ConectaConfig | null | undefined>(undefined);
   const [error, setError] = useState('');
+  // Todo Conecta es premium (firebase/functions/conecta/premium.js). null: la nube no lo informa (se deja usar)
+  const [prem, setPrem] = useState<ConectaPremium | null | undefined>(undefined);
+  const [trialBusy, setTrialBusy] = useState(false);
+  const allowed = !!config?.allowed;
+  useEffect(() => {
+    if (!b || !storeId || !allowed) return;
+    b.call<{ premium?: ConectaPremium | null }>(storeId, 'status').then((r) => setPrem(r?.premium ?? null)).catch(() => setPrem(null));
+  }, [b, storeId, allowed]);
+  const startTrial = async () => {
+    if (!b) return;
+    setTrialBusy(true);
+    try { const r = await b.call<{ premium: ConectaPremium }>(storeId, 'premiumTrial'); setPrem(r.premium); toast.success('¡Listo! Tenés 7 días gratis'); }
+    catch (e: any) { toast.error(e?.message || 'No se pudo'); }
+    finally { setTrialBusy(false); }
+  };
 
   useEffect(() => {
     let off = () => {};
@@ -72,11 +89,14 @@ export default function ConectaScreen() {
 
   if (config === undefined) return <div className="h-full grid place-items-center text-slate-400"><Loader2 className="w-7 h-7 animate-spin" /></div>;
   if (!b || !config || !config.allowed) return <Locked error={error} />;
+  if (prem === undefined) return <div className="h-full grid place-items-center text-slate-400"><Loader2 className="w-7 h-7 animate-spin" /></div>;
+  if (prem && !prem.on) return <PremiumLocked premium={prem} owner={owner} busy={trialBusy} onTrial={startTrial} />;
+  const trialUntil = prem?.why === 'trial' ? prem.until : null;
 
   const me: Assignee = { id: currentActor().id, name: currentActor().name };
   const Tabs = (
     <div className="flex items-center gap-1 sm:gap-2 px-3 sm:px-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 overflow-x-auto [scrollbar-width:none]">
-      <h1 className="text-[18px] font-bold text-slate-900 dark:text-white mr-2 sm:mr-4 flex items-center gap-2 py-3 shrink-0"><span className="w-8 h-8 rounded-xl bg-emerald-600 text-white grid place-items-center"><MessagesSquare className="w-[18px] h-[18px]" /></span> <span className="hidden sm:inline">Mensajes</span></h1>
+      <h1 className="text-[18px] font-bold text-slate-900 dark:text-white mr-2 sm:mr-4 flex items-center gap-2 py-3 shrink-0"><span className="w-8 h-8 rounded-xl bg-emerald-600 text-white grid place-items-center"><MessagesSquare className="w-[18px] h-[18px]" /></span> <span className="hidden sm:inline">Ventra Conecta</span></h1>
       {[
         { id: 'charlas', label: 'Charlas', icon: Inbox, path: '/mensajes' },
         { id: 'contactos', label: 'Contactos', icon: Users, path: '/mensajes/contactos' },
@@ -94,6 +114,13 @@ export default function ConectaScreen() {
   return (
     <div className="flex flex-col h-full min-h-0 w-full">
       {Tabs}
+      {trialUntil && owner && (
+        <div className="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-amber-200 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-900">
+          <Crown className="w-4 h-4 text-amber-600 shrink-0" />
+          <p className="flex-1 min-w-[220px] text-[13px] text-amber-900 dark:text-amber-200"><b>Función premium.</b> La tenés gratis hasta el {fday(trialUntil)}. Para seguir usándola, sumala por {pesos(prem!.price)} por mes.</p>
+          <button onClick={() => openExternal(PREMIUM_URL)} className="h-8 px-3.5 rounded-xl bg-slate-900 text-white text-[12.5px] font-semibold">Sumarla</button>
+        </div>
+      )}
       <div className="flex-1 min-h-0">
         {tab === 'charlas' && <Inbox_ b={b} storeId={storeId} config={config} me={me} owner={owner} userRole={user?.role} />}
         <Suspense fallback={<div className="h-full grid place-items-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>}>
@@ -286,6 +313,57 @@ function NoneOpen({ config, pending }: { config: ConectaConfig; pending: number 
           {on.length ? `Conectado: ${on.map((k) => CHANNEL_LABEL[k]).join(' y ')}. ` : 'No hay ninguna cuenta conectada: andá a Ajustes. '}
           La IA contesta sola lo que sabe y te pasa el resto.
         </p>
+      </div>
+    </div>
+  );
+}
+
+interface ConectaPremium { on: boolean; why: string | null; until: number | null; price: number; name: string }
+const fday = (t: number) => new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
+
+/** Habilitado por Ventra pero sin la premium: qué trae, la prueba gratis o el botón para sumarla (igual que Control de anulaciones) */
+function PremiumLocked({ premium, owner, busy, onTrial }: { premium: ConectaPremium; owner: boolean; busy: boolean; onTrial: () => void }) {
+  const points = [
+    { icon: Inbox, t: 'Todos tus mensajes juntos', d: 'Instagram y Facebook (y pronto WhatsApp) en una sola bandeja, desde la PC o el celular.' },
+    { icon: Sparkles, t: 'La IA contesta sola', d: 'Precios, horarios y envíos al instante, a cualquier hora. Lo difícil te lo pasa.' },
+    { icon: Megaphone, t: 'Publicaciones automáticas', d: 'Arma y publica sola las publicaciones y las historias de tu Instagram.' },
+    { icon: Users, t: 'Con tu equipo', d: 'Asigná charlas, dejá notas internas y usá respuestas rápidas.' },
+  ];
+  const trial = premium.why === 'available';
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="p-4 sm:p-6 max-w-2xl w-full mx-auto pb-24">
+        <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/30 dark:to-slate-900 dark:border-amber-900 p-6 sm:p-8">
+          <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-gradient-to-br from-[#F6D77A] to-[#E0A93B] text-[#4A3305] text-[12px] font-extrabold uppercase tracking-wide"><Crown className="w-3.5 h-3.5" /> Premium</span>
+          <h1 className="mt-3 text-titulo font-bold text-slate-900 dark:text-white tracking-tight">{premium.name || 'Ventra Conecta'}</h1>
+          <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-300">
+            {premium.why === 'expired' ? 'Terminó tu prueba gratis. ' : premium.why === 'off' ? 'Está apagado en este comercio. ' : ''}Tus clientes te escriben a toda hora: Conecta les contesta al toque, te deja a vos lo que necesita una persona y te mantiene el Instagram al día.
+          </p>
+          <div className="mt-5 grid sm:grid-cols-2 gap-3">
+            {points.map((p) => (
+              <div key={p.t} className="flex gap-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5">
+                <p.icon className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div><p className="text-[13.5px] font-bold text-slate-900 dark:text-white">{p.t}</p><p className="text-[12.5px] text-slate-500 dark:text-slate-400">{p.d}</p></div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            {!owner ? (
+              <p className="text-[13.5px] text-slate-600 dark:text-slate-300">Pedíle al dueño del comercio que lo active.</p>
+            ) : trial ? (
+              <>
+                <button disabled={busy} onClick={onTrial} className="h-12 px-6 rounded-2xl bg-slate-900 text-white text-[15px] font-bold hover:bg-slate-800 disabled:opacity-60 inline-flex items-center gap-2">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Probarlo gratis 7 días</button>
+                <p className="text-[12.5px] text-slate-500 dark:text-slate-400">Después sale {pesos(premium.price)} por mes, aparte del plan. No se cobra nada si no lo sumás.</p>
+              </>
+            ) : premium.why !== 'off' ? (
+              <>
+                <button onClick={() => openExternal(PREMIUM_URL)} className="h-12 px-6 rounded-2xl bg-slate-900 text-white text-[15px] font-bold hover:bg-slate-800">Sumarlo por {pesos(premium.price)} / mes</button>
+                <p className="text-[12.5px] text-slate-500 dark:text-slate-400">Se paga aparte con Mercado Pago, en Mi cuenta. Lo das de baja cuando quieras.</p>
+              </>
+            ) : null}
+          </div>
+        </div>
       </div>
     </div>
   );

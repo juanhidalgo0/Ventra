@@ -45,7 +45,8 @@ const EXTRAS = {
     launch: Date.parse("2026-12-15T00:00:00-03:00"),
     setting: "void_control",
   },
-  // Ventra Conecta (docs/prompt-ventra-conecta.md): Instagram, Facebook, chat web y Telegram en una bandeja con IA.
+  // Ventra Conecta (docs/prompt-ventra-conecta.md): Instagram, Facebook, chat web y Telegram en una bandeja con IA,
+  // y las publicaciones automáticas. Todo Conecta es esta premium (conecta/premium.js).
   // Oculto hasta el lanzamiento (etapa 8). Decidido 18/12: $24.900 y WhatsApp aparte por $15.000.
   conecta: {
     name: "Ventra Conecta",

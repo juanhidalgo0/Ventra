@@ -27,7 +27,24 @@ function storeFacts(cfg) {
   const name = String(cfg.businessName || "el comercio").slice(0, 80);
   const info = String(cfg.info || "").trim().slice(0, 6000);
   const assistant = String((cfg.ai || {}).name || "").trim().slice(0, 30);
-  return { name, info, assistant };
+  const profile = (cfg.profile && typeof cfg.profile.text === "string") ? cfg.profile : null; // profile.js: lo que Ventra sabe solo
+  return { name, info, assistant, profile };
+}
+
+/** Cómo vende el comercio, según lo que usa en Ventra (profile.modes). Pura. */
+function salesRules(profile) {
+  const m = (profile && profile.modes) || {};
+  const links = (profile && profile.links) || {};
+  const out = [];
+  if (m.agenda) out.push(`- Turnos: si quiere sacar un turno, pasale el link de turnos${links.turnos ? ` (${links.turnos})` : ""} para que elija el servicio, el día y el horario libre. Vos no ves los horarios libres ni confirmás turnos: no prometas un horario. Para cambiar o cancelar un turno, se hace desde el link que le llegó al reservar.`);
+  if (m.tienda) out.push(`- Pedidos: si quiere comprar o encargar, pasale el link de la tienda online${links.tienda ? ` (${links.tienda})` : ""}: ahí elige, ve el total y elige cómo recibirlo y pagar. Si pide algo raro o que no está en la tienda, "handoff".`);
+  if (m.caja && !m.tienda) out.push("- Compras: el comercio vende en su local. Si pregunta si hay algo o cuánto sale, contestá con la lista de precios e invitalo a pasar. Si quiere encargar, reservar o que se lo lleven, \"handoff\".");
+  if (!out.length) return "";
+  return `
+
+Cómo vende este comercio:
+${out.join("\n")}
+- Los precios de la lista son los cargados en Ventra: podés decirlos tal cual. Si algo no está en la lista, no lo sabés. Si lo que cargó el dueño dice otra cosa, vale lo del dueño.`;
 }
 
 /**
@@ -35,7 +52,7 @@ function storeFacts(cfg) {
  * channel: { label: "Instagram", account: "@kiosco_paulos" | null, markdown: false, comments: true }
  */
 function systemFor(cfg, channel) {
-  const { name, info, assistant } = storeFacts(cfg);
+  const { name, info, assistant, profile } = storeFacts(cfg);
   const who = assistant ? `Sos ${assistant}, la asistente virtual del comercio` : "Sos la asistente virtual del comercio";
   const comments = channel.comments ? `
 
@@ -60,13 +77,13 @@ Cómo responder:
 
 Mensaje privado (canal "dm"): 1 o 2 oraciones, menos de 300 caracteres. Contestá exactamente lo que preguntó.
 - "handoff" cuando: quiere hacer un pedido o reservar algo y la información no dice cómo; es un reclamo o un problema; pide hablar con una persona; es una propuesta comercial o de proveedor; o preguntan algo que la información no responde. En "text" avisá en una oración que se lo pasás a alguien del comercio y que le contestan por este chat (si podés adelantar algo útil, adelantalo). No prometas horario.
-- "skip" para spam, ofertas de seguidores o servicios, o un "ok"/emoji suelto después de que ya le contestaste ("text" vacío).${comments}
+- "skip" para spam, ofertas de seguidores o servicios, o un "ok"/emoji suelto después de que ya le contestaste ("text" vacío).${comments}${salesRules(profile)}
 
 Clasificá el último mensaje: "topic" (1 a 3 palabras en minúscula, por ejemplo "precio", "horario", "envío", "elogio") e "intent": "pedido" si quiere comprar o encargar algo; "consulta" para preguntas; "reclamo" para quejas; "elogio"; "ninguna"; "spam".
 
 Información del comercio:
-Nombre: ${name}
-${info || "(El comercio todavía no cargó información: para casi todo vas a tener que pasarlo a alguien del comercio.)"}`;
+${profile && profile.text ? profile.text : `Nombre: ${name}`}
+${info ? `\nLo que cargó el dueño (vale por encima de todo lo anterior):\n${info}` : profile && profile.text ? "" : "(El comercio todavía no cargó información: para casi todo vas a tener que pasarlo a alguien del comercio.)"}`;
 }
 
 /** Charla → mensajes para Claude (los del cliente como user, el resto como assistant; empieza y termina en user). */
@@ -133,4 +150,4 @@ AHORA NO CONTESTÁS VOS: le sugerís a una persona del comercio qué responderle
   return { text: plain(text).slice(0, 1000), cost };
 }
 
-module.exports = { MODEL, REPLY_SCHEMA, INTENTS, systemFor, historyFrom, aiReply, suggest, storeFacts };
+module.exports = { MODEL, REPLY_SCHEMA, INTENTS, systemFor, salesRules, historyFrom, aiReply, suggest, storeFacts };

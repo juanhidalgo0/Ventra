@@ -3832,7 +3832,7 @@ exports.ventraIgTick = onSchedule({
 
 // Conecta: lo que hace el comercio desde su app (contestar, notas, asignar, ajustes, ensayo). POST { storeId, action, actor, ... }
 // Solo la cuenta del dueño del comercio (todos sus equipos entran con ella); actor = quién usa la caja (ver conecta/owner.js).
-exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances: 10, memory: "512MiB", timeoutSeconds: 120, secrets: [VENTRA_ANTHROPIC_KEY] }, async (req, res) => {
+exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances: 10, memory: "512MiB", timeoutSeconds: 120, secrets: [VENTRA_ANTHROPIC_KEY, NEON_DATABASE_URL] }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
   try {
     const m = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
@@ -3843,7 +3843,11 @@ exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances:
     if (tok.vStaff || tok.vDesk || !storeId || storeId.includes("/")) return only();
     const store = (await db.collection("ventra_stores").doc(storeId).get()).data();
     if (!store || store.ownerUid !== tok.uid) return only();
-    const out = await require("./conecta/owner").ownerAction(db, storeId, req.body || {}, { apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim() });
+    const out = await require("./conecta/owner").ownerAction(db, storeId, req.body || {}, {
+      apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
+      // Lo que la IA sabe del comercio (conecta/profile.js): los precios de la caja salen de Neon
+      sql: () => cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
+    });
     return res.status(200).json(out);
   } catch (err) {
     if (err && err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.message });
@@ -3862,9 +3866,13 @@ exports.ventraConectaPosts = onSchedule({
   const posts = require("./conecta/posts");
   const pub = await posts.publishDue(db, { advance: instagram.advance, logger }).catch((err) => { logger.warn("Conecta: publicar", err.message); return "error"; });
   if (pub !== "nada") logger.info("Conecta: publicaciones", pub);
+  const sql = cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim());
+  // Lo que la IA sabe de cada comercio (caja, tienda online, agenda), al día cada 6 h (conecta/profile.js)
+  const prof = await posts.refreshProfiles(db, { sql, promo: require("./promo-images"), logger }).catch((err) => { logger.warn("Conecta: perfiles", err.message); return {}; });
+  if (Object.keys(prof).length) logger.info("Conecta: perfiles al día", prof);
   const r = await posts.plan(db, {
     apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
-    sql: cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
+    sql,
     bucket: admin.storage().bucket(),
     promo: require("./promo-images"),
     brand: require("./promo-images/brand"),

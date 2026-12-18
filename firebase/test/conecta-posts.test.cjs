@@ -23,7 +23,7 @@ async function wipe(ref) {
   for (const c of await ref.listCollections()) for (const d of (await c.get()).docs) { await wipe(d.ref); await d.ref.delete(); }
 }
 async function clear() {
-  for (const col of ["ventra_conecta", "ventra_conecta_private", "ventra_stores", "ventra_promo_usage", "ventra_promo_images"]) {
+  for (const col of ["ventra_conecta", "ventra_conecta_private", "ventra_stores", "ventra_promo_usage", "ventra_promo_images", "ventra_accounts"]) {
     for (const d of (await db.collection(col).get()).docs) { await wipe(d.ref); await d.ref.delete(); }
   }
 }
@@ -82,8 +82,20 @@ const deps = (extra = {}) => ({
   await db.collection("ventra_conecta").doc(SID).set({ storeId: SID, ownerUid: UID, allowed: true, channels: { ig: { connected: true, accountId: "IGPAULOS", username: "paulos" } } });
   await db.collection("ventra_conecta_private").doc(SID).set({ channels: { ig: { token: "TOK" } } });
 
+  await db.collection("ventra_accounts").doc(UID).set({ plan: "full", businessName: "Maxikiosco Paulos" });
+
+  console.log("Premium");
+  let r0 = await act("status");
+  ok(r0.premium && r0.premium.on === false && r0.premium.why === "available" && r0.premium.price > 0, "sin la prueba se ve bloqueado, con precio", r0.premium);
+  let e = await fails(() => act("postsSettings", { settings: { on: true } }));
+  ok(e && e.status === 402, "sin la premium de Conecta no se puede prender", e && e.message);
+  e = await fails(() => act("premiumTrial", {}, CASHIER));
+  ok(e && e.status === 403, "una cajera no empieza la prueba");
+  r0 = await act("premiumTrial");
+  ok(r0.premium.on && r0.premium.why === "trial" && r0.premium.until > Date.now() + 6 * 864e5, "el dueño empieza la prueba de 7 días", r0.premium);
+
   console.log("Desde la app");
-  let e = await fails(() => act("postsSettings", { settings: { on: true } }, CASHIER));
+  e = await fails(() => act("postsSettings", { settings: { on: true } }, CASHIER));
   ok(e && e.status === 403, "una cajera no cambia las publicaciones");
   e = await fails(() => act("postsPlanNow"));
   ok(e && /prendé/.test(e.message), "armar ahora pide prenderlo primero", e && e.message);
@@ -162,6 +174,16 @@ const deps = (extra = {}) => ({
   calls.length = 0;
   await P.publishDue(db, { advance });
   ok(calls.length === 0, "con Conecta pausado no publica nada");
+  await db.collection("ventra_conecta").doc(SID).update({ allowed: true });
+  await db.collection("ventra_accounts").doc(UID).set({ extras: { conecta: { manual: "off" } } }, { merge: true });
+  await act("postNow", { id: a.id }).catch(() => {});
+  await P.publishDue(db, { advance });
+  ok(calls.length === 0, "sin la premium no publica nada");
+  cfg = (await db.collection("ventra_conecta").doc(SID).get()).data();
+  r = await P.planStore(db, SID, cfg, deps());
+  ok(r.skipped === "sin la función premium", "ni arma piezas nuevas", r);
+  e = await fails(() => act("postApprove", { id: a.id }));
+  ok(e && e.status === 402, "ni deja aprobar desde la app");
 
   console.log(`\n${passed} bien, ${failed} mal`);
   process.exit(failed ? 1 : 0);

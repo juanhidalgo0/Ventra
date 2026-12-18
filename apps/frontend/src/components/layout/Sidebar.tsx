@@ -232,8 +232,6 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
     {
       title: 'Pedidos y turnos',
       items: [
-        // Ventra Conecta (extra aparte): solo si Ventra se lo activó al comercio
-        ...(conectaOn ? [{ label: 'Mensajes', icon: MessagesSquare, path: '/mensajes', badge: conectaPending }] : []),
         ...((ordersVisible || !used.caja) && used.tienda && user?.role === 'ADMIN' ? [{ label: 'Pedidos online', icon: ShoppingCart, path: '/pedidos', badge: newOrders }] : []),
         // Con la caja: la agenda y lo suyo en un submenú (como Productos), para que el menú entre sin scroll
         ...(user?.role === 'ADMIN' && !agendaOnly ? [used.agenda ? {
@@ -252,6 +250,14 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
           { label: agendaOnly || consultorio ? 'Cobros' : 'Cobros de turnos', icon: Banknote, path: '/agenda/cobros' },
           ...(consultorio ? [] : [{ label: 'Gift cards y abonos', icon: Gift, path: '/agenda/regalos' }]),
         ] : []),
+      ]
+    },
+    {
+      // Ventra Conecta (función premium): mensajes de Instagram y Facebook con IA y publicaciones automáticas.
+      // Solo si Ventra se lo activó al comercio
+      title: 'Redes sociales',
+      items: [
+        ...(conectaOn ? [{ label: 'Conecta', icon: MessagesSquare, path: '/mensajes', badge: conectaPending, ...(conectaPending ? {} : { badgeText: 'Premium' }) }] : []),
       ]
     },
     {

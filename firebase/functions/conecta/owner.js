@@ -14,6 +14,8 @@ const engine = require("./engine");
 const actions = require("./actions");
 const ai = require("./ai");
 const posts = require("./posts");
+const premium = require("./premium");
+const profile = require("./profile");
 
 const { ms, TS, FV, bad } = D;
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
@@ -67,14 +69,26 @@ async function ownerAction(db, storeId, body, io = {}) {
   const ownerOnly = () => { if (!actor.owner) throw bad("Eso lo hace el dueño", 403); };
   const user = { email: by };
 
-  if (action === "status") return statusOf(storeId, (await ref.get()).data());
-  if (action === "connectLink") {
-    ownerOnly();
-    return { url: await actions.connectLink(db, storeId, String(body.channel || "ig")) };
+  if (action === "status") {
+    const c = (await ref.get()).data();
+    return { ...statusOf(storeId, c), premium: c ? await premium.of(db, c) : null };
   }
 
   const cfg = (await ref.get()).data();
   if (!cfg) throw bad("Conecta todavía no está activado en tu comercio", 404);
+  // Todo Conecta es premium (premium.js): sin la prueba, el pago o el regalo de Ventra solo se puede empezar la prueba
+  if (action === "premiumTrial") {
+    ownerOnly();
+    const p = await premium.startTrial(db, cfg);
+    await D.logActivity(db, storeId, { by, action: "empezó la prueba gratis de Ventra Conecta" });
+    return { premium: p };
+  }
+  const prem = await premium.of(db, cfg);
+  if (!prem.on) throw bad(premium.lockedMessage(prem), 402);
+  if (action === "connectLink") {
+    ownerOnly();
+    return { url: await actions.connectLink(db, storeId, String(body.channel || "ig")) };
+  }
   const convRef = (id) => ref.collection("conversations").doc(str(id, 200) || "-");
   const getConv = async (id) => {
     const r = convRef(id);
@@ -90,6 +104,15 @@ async function ownerAction(db, storeId, body, io = {}) {
   }
 
   switch (action) {
+    // Lo que la IA sabe sola del comercio (profile.js): se ve en Ajustes y el dueño lo puede actualizar
+    case "profile":
+      ownerOnly();
+      return { profile: cfg.profile || null };
+    case "profileRefresh": {
+      ownerOnly();
+      const p = await profile.refresh(db, storeId, cfg, { sql: io.sql ? io.sql() : null, listProducts: require("../promo-images").listProducts });
+      return { profile: p.saved };
+    }
     case "reply":
       if (!cfg.allowed) throw bad("Conecta está pausado en tu comercio", 409);
       return actions.storeAction(db, storeId, { action: "storeReply", id: body.id, text: body.text }, user);

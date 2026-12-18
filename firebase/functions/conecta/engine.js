@@ -13,6 +13,7 @@ const logger = require("firebase-functions/logger");
 const D = require("./db");
 const { CHANNELS } = require("./channels");
 const ai = require("./ai");
+const premium = require("./premium");
 const { onlyEmoji, onlyMentions } = require("./text");
 
 const { ms, TS, FV, DAY } = D;
@@ -82,6 +83,7 @@ async function processInbox(db, snap, { apiKey, notify = null }) {
   const cfg = c.data() || {};
   const secret = secretOf(p.data(), item.ch);
   if (!active(cfg, item.ch, secret)) return done("off", { why: !cfg.allowed ? "Conecta no habilitado" : `${ch.label} sin conectar` });
+  if (!(await premium.of(db, cfg)).on) return done("off", { why: "sin la premium de Conecta" });
   const ctx = { db, item, cfg, ch, chCfg: chCfgOf(cfg, item.ch), secret, storeId: item.storeId, apiKey, notify, done };
   if (item.kind === "echo") return onEcho(ctx);
   if (item.kind === "message") return onMessage(ctx);
@@ -408,6 +410,7 @@ async function tick(db) {
     for (const d of snap.docs) {
       const cfg = d.data();
       if (!cfg.allowed) continue;
+      if (!(await premium.of(db, cfg)).on) continue;
       let secret = secretOf((await D.priv(db, d.id).get()).data(), chId);
       if (!secret.token) continue;
       const chCfg = chCfgOf(cfg, chId);
