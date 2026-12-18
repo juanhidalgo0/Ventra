@@ -11,7 +11,8 @@ admin.initializeApp({ projectId: "demo-conecta" });
 const db = admin.firestore();
 const ig = require(FN + "/instagram.js");
 const cn = require(FN + "/conecta");
-cn.LIMITS.burstWaitMs = 200;
+// En producción son 8 s; acá alcanza con que el emulador termine de guardar el mensaje que llega al mismo tiempo
+cn.LIMITS.burstWaitMs = 1500;
 
 const APP_SECRET = "meta-app-secret";
 const VENTRA_IG = "17841400000000001";
@@ -56,6 +57,7 @@ global.fetch = async (input, opts = {}) => {
   if (key === "POST me/subscribed_apps") return json({ success: true });
   if (key === "POST me/messages") return json({ recipient_id: body.recipient.id || "igsid_from_comment", message_id: "mid.bot." + (++state.n) });
   if (key === `GET ${PAULOS_IG}/media`) return json({ data: state.media });
+  if (key === "GET cliente1") return json({ name: "Ana Gómez", username: "anita.g", profile_pic: "https://x/p.jpg" });
   if (method === "GET" && p.endsWith("/comments")) return json({ data: state.comments[p.split("/")[0]] || [] });
   if (method === "POST" && p.endsWith("/replies")) return json({ id: "reply" + (++state.n) });
   throw new Error("Llamada no simulada: " + key);
@@ -165,8 +167,10 @@ async function clear() {
   let m = await msgs("cliente1");
   ok(m.length === 2 && m[0].by === "user" && m[1].by === "bot" && c.repliesToday === 1 && c.last.by === "bot", "la charla queda con sus mensajes", m);
   ok(c.channel === "ig" && c.peer === "cliente1" && c.contactId === "ig_cliente1" && c.windowEndsAt && c.unread === 1, "la charla sabe su canal, contacto y ventana", c);
+  ok(c.name === "Ana Gómez" && c.username === "anita.g" && c.pic, "busca el nombre y la foto del cliente la primera vez", c);
   const contact = (await rootRef().collection("contacts").doc("ig_cliente1").get()).data() || {};
-  ok(contact.identities && contact.identities.ig === "cliente1" && contact.keys.includes("ig:cliente1"), "se crea el contacto con su identidad", contact);
+  ok(contact.identities && contact.identities.ig === "cliente1" && contact.keys.includes("ig:cliente1") && contact.name === "Ana Gómez", "se crea el contacto con su identidad y nombre", contact);
+  ok(calls.filter((x) => x.p === "cliente1").length === 1, "el perfil se pide una sola vez");
   const usage = (await rootRef().collection("usage").get()).docs[0].data();
   ok(usage.costUsd > 0 && usage.dmReplies === 1, "suma el gasto del comercio", usage);
 

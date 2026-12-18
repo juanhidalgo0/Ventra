@@ -205,6 +205,7 @@ async function onMessage(ctx) {
     return true;
   });
   if (!fresh) return done("repetido");
+  await fillProfile(ctx, ref, cRef);
 
   // Espera por si manda varios mensajes seguidos: contesta el último, con todo junto
   await sleep(LIMITS.burstWaitMs);
@@ -247,6 +248,19 @@ async function onMessage(ctx) {
   return done("contestado", { topic: out.topic, intent: out.intent });
 }
 
+/** La primera vez que escribe: nombre, usuario y foto del cliente para la bandeja (una sola vez; si falla, sigue sin nombre). */
+async function fillProfile(ctx, ref, cRef) {
+  const { ch, secret } = ctx;
+  if (!ch.profile) return;
+  const c = (await ref.get()).data() || {};
+  if (c.profileTried) return;
+  await ref.set({ profileTried: true }, { merge: true });
+  const p = await ch.profile(secret, ctx.item.peer).catch(() => null);
+  if (!p || (!p.name && !p.username)) return;
+  const who = { name: p.name || null, username: p.username || c.username || null, pic: p.pic || null };
+  await Promise.all([ref.set(who, { merge: true }), cRef.set(who, { merge: true })]);
+}
+
 /** Aviso al celular del dueño del comercio (uno por charla cada hora). */
 async function alert(ctx, ref, c, title) {
   const { notify, cfg, storeId } = ctx;
@@ -258,8 +272,56 @@ async function alert(ctx, ref, c, title) {
   await ref.set({ alertedAt: TS().now() }, { merge: true });
 }
 
+/** La charla privada que nace de un comentario: queda con el comentario y la respuesta del bot. */
+async function saveCommentDm(ctx, r, dm) {
+  const { db, item, storeId } = ctx;
+  const peerItem = { ...item, peer: r.peer };
+  const ref = D.convRef(db, storeId, D.convIdOf(item.ch, r.peer));
+  const prev = (await ref.get()).data() || {};
+  const batch = db.batch();
+  // La respuesta va siempre después del comentario (aunque el reloj del canal ande adelantado)
+  const botAt = TS().fromMillis(Math.max(Date.now(), ms(item.at) + 1));
+  batch.set(ref.collection("messages").doc(`cm_${D.hash(item.commentId)}`), { by: "user", text: `(comentó en una publicación) ${item.text}`, at: item.at });
+  batch.set(ref.collection("messages").doc(r.id ? `bot_${D.hash(r.id)}` : `bot_cm_${D.hash(item.commentId)}`), { by: "bot", text: dm, mid: r.id || null, at: botAt });
+  batch.set(ref, {
+    ...convBase(peerItem, prev), username: item.username || null, fromComment: true, status: "open",
+    botMids: (prev.botMids || []).concat(r.id ? [r.id] : []).slice(-20),
+    last: { by: "bot", text: preview(dm), at: botAt },
+    updatedAt: FV().serverTimestamp(),
+  }, { merge: true });
+  batch.set(D.contactRef(db, storeId, D.convIdOf(item.ch, r.peer)), { ...contactPatch(peerItem, false), username: item.username || null }, { merge: true });
+  await batch.commit();
+}
+
+/** Sin tildes ni mayúsculas, para comparar palabras. Pura. */
+const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** La palabra clave que comentaron (la primera que aparezca como palabra suelta), o null. Pura. */
+function keywordFor(keywords, text) {
+  const t = ` ${fold(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  return (keywords || []).find((k) => k && k.on !== false && k.word && k.dm && t.includes(` ${fold(k.word).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `)) || null;
+}
+
+/** Comentaron una palabra clave: respuesta pública corta + mensaje privado con lo que cargó el dueño. Sin IA. */
+async function onKeyword(ctx, kw) {
+  const { db, item, ch, secret, storeId, done } = ctx;
+  const today = D.dayKey();
+  const usage = D.usageRef(db, storeId);
+  const used = ((await usage.get()).data() || {})[`c_${item.ch}_${today}`] || 0;
+  if (used >= LIMITS.commentsPerDay) return done("sin respuesta", { why: "tope del día" });
+  if (kw.reply) await ch.replyComment(secret, item.replyTo, kw.reply).catch((err) => logger.warn("Conecta: respuesta a la palabra clave", err.message));
+  const dm = ch.clip(kw.dm);
+  await D.markSent(db, storeId, dm);
+  const r = await ch.privateReply(secret, item.commentId, dm).catch((err) => { logger.warn("Conecta: privado de la palabra clave", err.message); return null; });
+  if (r && r.peer) await saveCommentDm(ctx, r, dm);
+  await usage.set({ [`c_${item.ch}_${today}`]: FV().increment(1), keywordReplies: FV().increment(1) }, { merge: true });
+  return done(r && r.peer ? "palabra clave" : "palabra clave sin privado", { word: kw.word });
+}
+
 async function onComment(ctx) {
   const { db, item, cfg, ch, chCfg, secret, storeId, apiKey, done } = ctx;
+  // Palabra clave ("comentá PRECIO"): anda aunque la IA no conteste comentarios
+  const kw = ch.comments ? keywordFor(cfg.keywords, item.text) : null;
+  if (kw) return onKeyword(ctx, kw);
   if (!ch.comments || !(chCfg.bots || {}).comments) return done("sin respuesta", { why: "comentarios apagados" });
   if (onlyMentions(item.text)) return done("salteado", { why: "etiquetas" });
   const today = D.dayKey();
@@ -286,24 +348,7 @@ async function onComment(ctx) {
     const dm = ch.clip(out.dm);
     await D.markSent(db, storeId, dm);
     const r = await ch.privateReply(secret, item.commentId, dm).catch((err) => { logger.warn("Conecta: no salió el privado", err.message); return null; });
-    if (r && r.peer) {
-      const peerItem = { ...item, peer: r.peer };
-      const ref = D.convRef(db, storeId, D.convIdOf(item.ch, r.peer));
-      const prev = (await ref.get()).data() || {};
-      const batch = db.batch();
-      // La respuesta va siempre después del comentario (aunque el reloj del canal ande adelantado)
-      const botAt = TS().fromMillis(Math.max(Date.now(), ms(item.at) + 1));
-      batch.set(ref.collection("messages").doc(`cm_${D.hash(item.commentId)}`), { by: "user", text: `(comentó en una publicación) ${item.text}`, at: item.at });
-      batch.set(ref.collection("messages").doc(r.id ? `bot_${D.hash(r.id)}` : `bot_cm_${D.hash(item.commentId)}`), { by: "bot", text: dm, mid: r.id || null, at: botAt });
-      batch.set(ref, {
-        ...convBase(peerItem, prev), username: item.username || null, fromComment: true,
-        botMids: (prev.botMids || []).concat(r.id ? [r.id] : []).slice(-20),
-        last: { by: "bot", text: preview(dm), at: botAt },
-        updatedAt: FV().serverTimestamp(),
-      }, { merge: true });
-      batch.set(D.contactRef(db, storeId, D.convIdOf(item.ch, r.peer)), { ...contactPatch(peerItem, false), username: item.username || null }, { merge: true });
-      await batch.commit();
-    }
+    if (r && r.peer) await saveCommentDm(ctx, r, dm);
   }
   if (out.action === "handoff") {
     const ref = D.convRef(db, storeId, D.commentConvId(item.ch, item.commentId));
@@ -332,9 +377,15 @@ async function refreshToken(db, storeId, chId, ch, secret) {
   return "renovado";
 }
 
-async function pollComments(db, storeId, chId, ch, chCfg, secret) {
-  if (!ch.newComments || !(chCfg.bots || {}).comments || !chCfg.accountId) return "apagado";
-  const sinceMs = Math.max(ms(chCfg.commentsSince), Date.now() - LIMITS.commentMaxAgeMs);
+const activeKeywords = (cfg) => (cfg.keywords || []).some((k) => k && k.on !== false && k.word && k.dm);
+
+async function pollComments(db, storeId, chId, ch, cfg, secret) {
+  const chCfg = chCfgOf(cfg, chId);
+  const ai = !!(chCfg.bots || {}).comments;
+  if (!ch.newComments || !chCfg.accountId || (!ai && !activeKeywords(cfg))) return "apagado";
+  // Desde que se prendió la IA de comentarios o se cargaron palabras clave: los comentarios viejos no se contestan
+  const from = ai ? ms(chCfg.commentsSince) : ms(cfg.keywordsSince);
+  const sinceMs = Math.max(from, Date.now() - LIMITS.commentMaxAgeMs);
   const { comments, counts } = await ch.newComments(secret, chCfg, { sinceMs, mediaDays: LIMITS.commentMediaDays });
   let found = 0;
   for (const ev of comments) {
@@ -365,7 +416,7 @@ async function tick(db) {
       const r = {};
       r.token = await refreshToken(db, d.id, chId, ch, secret).catch(fail("token"));
       if (r.token === "renovado") secret = secretOf((await D.priv(db, d.id).get()).data(), chId);
-      r.comments = await pollComments(db, d.id, chId, ch, chCfg, secret).catch(fail("comentarios"));
+      r.comments = await pollComments(db, d.id, chId, ch, cfg, secret).catch(fail("comentarios"));
       const lastError = errors.join(" · ") || null;
       if ((chCfg.lastError || null) !== lastError) {
         await d.ref.update({ [`channels.${chId}.lastError`]: lastError, [`channels.${chId}.lastErrorAt`]: lastError ? TS().now() : null });
@@ -379,5 +430,5 @@ async function tick(db) {
 
 module.exports = {
   LIMITS, HANDOFF_NOTICE, MENTION_THANKS, THANKS,
-  route, toInbox, processInbox, botCan, active, chCfgOf, secretOf, tick, recentMessages,
+  route, toInbox, processInbox, botCan, keywordFor, active, chCfgOf, secretOf, tick, recentMessages,
 };

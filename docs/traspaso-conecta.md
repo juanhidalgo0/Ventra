@@ -102,16 +102,50 @@ Pruebas (desde `firebase/`, con el emulador en 8095 y projectId propio):
 Para publicar (cuando el dueño lo pida, desde un worktree limpio): reglas de Firestore + funciones `ventraConectaInbox`,
 `ventraIgHook`, `ventraIgTick`, `ventraInstagram`, `ventraExtras`. No cambia nada para los clientes hasta que Ventra habilite un comercio.
 
-### Etapa 1 — próxima (espera OK)
+### Etapa 1 — Bandeja en la app + Facebook: HECHA el 18/12 (commit en rediseno-ui, sin publicar)
 
-Pantallas Mensajes y Contactos en la app (PC y celular), conectar Instagram con un toque (falta la función `ventraIgConnect` y cargar
-la dirección de vuelta en Meta), Facebook, respuestas rápidas, notas internas, asignar, cerrar, chat de ensayo, sugerir respuesta,
-comentario → privado por palabra clave, **sesión por empleado** (`vStore` + usuario en el token) para "ver solo lo mío".
+**Nube** (`firebase/functions`):
+- `conecta/owner.js`: lo que hace el comercio desde su app. Acciones: status, connectLink, reply, note, assign, close/reopen,
+  read, state (atendida / devolver a la IA / apagar IA), quickSave/quickDelete, settings (info, nombre de la asistente,
+  palabras clave, equipo ve todo o solo lo suyo, IA en mensajes/comentarios por canal), testChat (chat de ensayo, no manda nada),
+  suggest (copiloto: `ai.suggest`), disconnect, activity. Lo del dueño (ajustes, conectar, respuestas rápidas, registro) se
+  frena si el usuario de la caja no es ADMIN.
+- `index.js`: `ventraConecta` (POST con el token de la sesión del comercio; rechaza vStaff/vDesk y exige ownerUid),
+  `ventraIgConnect` y `ventraFbConnect` (vuelta de "conectar con un toque", página en `conecta/connect-page.js`).
+- `conecta/channels/facebook.js`: Messenger + comentarios de la página por el mismo webhook (`object: "page"`), token de página
+  (no vence), inicio de sesión de Facebook con elección de página si tiene varias. La app de Meta va en
+  `ventra_private/conecta { fbAppId, fbAppSecret }`; `instagram.js` acepta ese secreto para la firma de los eventos de páginas.
+- Palabras clave en comentarios (`engine.keywordFor`/`onKeyword`): respuesta pública + privado, sin IA, aunque la IA de
+  comentarios esté apagada; tope de 80 por día; solo comentarios nuevos desde que se cargan (`keywordsSince`).
+- Nombre, usuario y foto del cliente la primera vez que escribe (`profile` de cada canal; una sola vez por charla).
+
+**App** (`apps/frontend`):
+- Ruta `/mensajes` (Charlas, Contactos, Ajustes solo el dueño). Componentes en `components/conecta/`, datos en
+  `services/conecta.ts` (lee Firestore en vivo, cambia por `ventraConecta`) y `services/conectaExample.ts` (charlas de ejemplo para
+  la demo y la vista previa).
+- Menú: "Mensajes" en Pedidos y turnos (PC, con número de charlas por contestar) y en Más (celular), solo si Ventra le activó
+  Conecta al comercio (`conecta_on`, se revisa una vez por sesión).
+- Vista previa sin backend: `conecta-preview.html` (`?rol=cajera`, `?sin=1`).
+
+**Pruebas**: `conecta.test.cjs` 60, `conecta-app.test.cjs` 55 (nuevo), extras 15, reglas 42: todo bien.
+
+**Ojo / pendiente**:
+- "Ver solo lo mío" y lo que es del dueño se controla con el usuario de la caja que manda la app (todos los equipos entran a la
+  nube con la cuenta del dueño). Un candado por empleado en la nube queda para más adelante.
+- Para usarlo de verdad: cargar en Meta las direcciones de vuelta (`.../ventraIgConnect` en la app de Instagram y
+  `.../ventraFbConnect` en la de Facebook), los permisos de páginas, Paulos como tester, y `ventra_private/conecta` con el secreto.
+- Publicar (con OK): funciones `ventraConecta,ventraIgConnect,ventraFbConnect,ventraConectaInbox,ventraIgTick,ventraIgHook`,
+  reglas, caja web y versión de PC. Recién ahí: novedades.ts, ventra-kb.md y ventra-ayuda.md.
+
+### Etapa 2 — próxima
+
+WhatsApp por Kapso (extra $15.000), etiquetas y embudo de ventas (tablero), ficha del cliente unida con Clientes de Ventra.
 
 ## Tabla 1.5 (Kommo vs Conecta)
 
-- Registro de actividad (base): hecho en la etapa 0 (falta la pantalla).
-- Lo demás: desde la etapa 1.
+- Hecho: bandeja única IG + FB, IA que contesta y deriva, asignar, notas internas, respuestas rápidas, sugerir respuesta,
+  palabras clave en comentarios, contactos, registro de actividad, chat de ensayo.
+- Falta: WhatsApp, embudo, etiquetas, campos propios, difusión (solo WhatsApp con plantillas), métricas.
 
 ## Ideas para después
 

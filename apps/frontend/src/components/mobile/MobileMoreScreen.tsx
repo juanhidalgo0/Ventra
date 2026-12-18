@@ -5,7 +5,8 @@ import {
   Wallet, Receipt, Users, BarChart3, Truck, ShoppingBag, Tag, ClipboardCheck,
   Landmark, FileText, Settings, LogOut, ChevronRight, Store, Bell, CalendarDays, Banknote, ClipboardList,
   Printer, ShieldAlert, Beef,
-  Gift, ChefHat, UtensilsCrossed , TrendingUp } from 'lucide-react';
+  Gift, ChefHat, UtensilsCrossed , TrendingUp, MessagesSquare } from 'lucide-react';
+import { useConectaOn } from '../../services/conecta';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
@@ -55,6 +56,7 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
       { path: '/pacientes/obras-sociales', label: 'Obras sociales', hint: 'Consultas del mes', icon: FileText, tint: 'bg-sky-50 text-sky-700' },
       { path: '/reports', label: 'Reportes', hint: 'Análisis', icon: BarChart3, tint: 'bg-sky-50 text-sky-700' },
       { path: '/fiscal', label: 'Facturación', hint: 'ARCA', icon: FileText, tint: 'bg-slate-100 text-slate-700' },
+      { path: '/mensajes', label: 'Mensajes', hint: 'Instagram y Facebook', icon: MessagesSquare, tint: 'bg-pink-50 text-pink-700' },
       { path: '/online-store', label: 'Tienda online', hint: 'Tu catálogo web', icon: Store, tint: 'bg-emerald-50 text-emerald-700' },
       { path: '/agenda', label: 'Agenda', hint: 'Turnos online', icon: CalendarDays, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/clientes', label: 'Clientes', hint: 'De la agenda', icon: Users, tint: 'bg-sky-50 text-sky-700' },
@@ -75,6 +77,7 @@ export default function MobileMoreScreen() {
   const { user, logout } = useAuthStore();
   const owner = useOwnerAccess();
   const kitchenOn = useGastroConfig((s) => s.config.kitchenScreen);
+  const conectaOn = useConectaOn();
   const [owed, setOwed] = useState<number | null>(null);
   const planFeatures = usePlanStore((s) => s.features);
   const intents = useBusinessStore((s) => s.intents);
@@ -88,6 +91,7 @@ export default function MobileMoreScreen() {
       && (i.path !== '/encargos' || hasFeature('workorders'))
       && (i.path !== '/desposte' || (hasFeature('desposte') && owner))
       && ((i.path !== '/anulaciones' && i.path !== '/earnings-division') || owner)
+      && (i.path !== '/mensajes' || conectaOn)
       && (i.path !== '/pacientes/obras-sociales' || consultorio)
       // Solo turnos (o consultorio): agenda, clientes y cobros ya son pestañas
       && !((isAgendaOnly(planFeatures) || consultorio) && ['/agenda', '/agenda/clientes', '/agenda/cobros'].includes(i.path))

@@ -5,7 +5,8 @@ import { useProductReviews } from '../products/ProductReviews';
 import { MessageCircle, ChefHat, UtensilsCrossed , TrendingUp } from 'lucide-react';
 import { openAskBusiness } from '../common/AskBusiness';
 import { useOwnerAccess, useManagerAccess } from '../../utils/managerAccess';
-import { Gift, ShoppingCart, ClipboardList, Sun, Printer, Stethoscope, ShieldAlert } from 'lucide-react';
+import { Gift, ShoppingCart, ClipboardList, Sun, Printer, Stethoscope, ShieldAlert, MessagesSquare } from 'lucide-react';
+import { useConectaOn, useConectaPending } from '../../services/conecta';
 import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/onlineStoreOrders';
 import { useAuthStore } from '../../stores/authStore';
 import { 
@@ -180,6 +181,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
       : { path: '/tienda', label: 'Mi tienda', icon: Globe, subtitle: 'Tienda online' };
 
   // Secciones con título (2026-11-12): el orden de siempre, sin mover nada, solo agrupado para leerlo mejor
+  const conectaOn = useConectaOn();
+  const conectaPending = useConectaPending(conectaOn);
   const limited = isStaffLimited();
   const menuGroupsAll = [
     {
@@ -229,6 +232,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
     {
       title: 'Pedidos y turnos',
       items: [
+        // Ventra Conecta (extra aparte): solo si Ventra se lo activó al comercio
+        ...(conectaOn ? [{ label: 'Mensajes', icon: MessagesSquare, path: '/mensajes', badge: conectaPending }] : []),
         ...((ordersVisible || !used.caja) && used.tienda && user?.role === 'ADMIN' ? [{ label: 'Pedidos online', icon: ShoppingCart, path: '/pedidos', badge: newOrders }] : []),
         // Con la caja: la agenda y lo suyo en un submenú (como Productos), para que el menú entre sin scroll
         ...(user?.role === 'ADMIN' && !agendaOnly ? [used.agenda ? {

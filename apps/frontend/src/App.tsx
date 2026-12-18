@@ -75,6 +75,7 @@ const DashboardScreen = lazy(() => import('./components/dashboard/DashboardScree
 const ReportsScreen = lazy(() => import('./components/dashboard/ReportsScreen'));
 const EmployeeConsumptionScreen = lazy(() => import('./components/reports/EmployeeConsumptionScreen'));
 const VoidControlScreen = lazy(() => import('./components/reports/VoidControlScreen'));
+const ConectaScreen = lazy(() => import('./components/conecta/ConectaScreen'));
 const DesposteScreen = lazy(() => import('./components/carniceria/DesposteScreen'));
 const FiscalScreen = lazy(() => import('./components/dashboard/FiscalScreen'));
 const PurchasesScreen = lazy(() => import('./components/products/PurchasesScreen'));
@@ -793,6 +794,8 @@ export default function App() {
                     <Route path="/reports" element={<OwnerMobileOr mobile={<MobileReportsScreen />}><ReportsScreen /></OwnerMobileOr>} />
                     <Route path="/employee-consumption" element={<EmployeeConsumptionScreen />} />
                     <Route path="/anulaciones" element={<OwnerOnlyRoute><VoidControlScreen /></OwnerOnlyRoute>} />
+                    {/* Ventra Conecta: mensajes de Instagram y Facebook con IA (todos los del equipo; Ajustes solo el dueño) */}
+                    <Route path="/mensajes/*" element={<ConectaScreen />} />
                     
                     <Route path="/inventory" element={<ProductsScreen />} />
                     <Route path="/promos" element={<OwnerMobileOr mobile={<MobilePromosScreen />}><PromosScreen /></OwnerMobileOr>} />

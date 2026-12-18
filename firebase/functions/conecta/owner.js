@@ -1,0 +1,188 @@
+// ═══════════════════════════════════════════════════
+// Conecta · lo que hace el comercio desde su app (función ventraConecta).
+//
+// La app lee en vivo su bandeja de Firestore (las reglas la dejan leer) y todo lo que cambia pasa por acá:
+// así queda el registro de actividad, se respetan las ventanas de Meta y los tokens nunca salen de la nube.
+//
+// Quién: la sesión de la nube es la del dueño (todos los equipos del comercio entran con su cuenta); la app manda
+// además quién está usando la caja (actor: id, nombre y rol de su usuario de Ventra). Eso decide los permisos de
+// pantalla y queda en el registro. Lo que solo puede el dueño (conectar, ajustes, ensayo) pide rol ADMIN.
+// ═══════════════════════════════════════════════════
+const D = require("./db");
+const { channel, CHANNELS } = require("./channels");
+const engine = require("./engine");
+const actions = require("./actions");
+const ai = require("./ai");
+
+const { ms, TS, FV, bad } = D;
+const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
+
+/** Quién está usando la app (lo manda la caja). Pura. */
+function actorOf(body) {
+  const a = (body && body.actor) || {};
+  const role = ["ADMIN", "SUPERVISOR", "CASHIER", "OWNER"].includes(a.role) ? a.role : "CASHIER";
+  return { id: str(a.id, 60) || "dueño", name: str(a.name, 60) || "Alguien del comercio", role, owner: role === "ADMIN" || role === "OWNER" };
+}
+
+/** Respuestas rápidas: atajo (sin barra) y texto. Pura. */
+function cleanQuick(q) {
+  const shortcut = str(q.shortcut, 24).toLowerCase().replace(/^\//, "").replace(/[^a-z0-9ñáéíóúü_-]/g, "");
+  const text = str(q.text, 1000);
+  if (!shortcut || !text) throw bad("Poné un atajo y el texto");
+  return { shortcut, text };
+}
+
+/** Palabras clave de comentarios: comentan la palabra → respuesta pública corta + mensaje privado. Pura. */
+function cleanKeywords(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 20).map((k) => ({
+    word: str(k.word, 30).replace(/\s+/g, " "),
+    reply: str(k.reply, 300),
+    dm: str(k.dm, 900),
+    on: k.on !== false,
+  })).filter((k) => k.word && k.dm);
+}
+
+/** Lo que ve la app del comercio: estado de Conecta y de cada canal (sin tokens). */
+function statusOf(storeId, cfg) {
+  if (!cfg) return { exists: false, allowed: false, channels: {} };
+  const v = actions.view(storeId, cfg);
+  return {
+    exists: true, allowed: v.allowed, businessName: v.businessName, info: v.info, channels: v.channels,
+    ai: cfg.ai || {}, keywords: cfg.keywords || [], team: cfg.team || { seeAll: true },
+    available: Object.fromEntries(Object.entries(CHANNELS).map(([id, ch]) => [id, { label: ch.label, comments: !!ch.comments, oneTap: !!ch.connectLink }])),
+  };
+}
+
+/**
+ * Acción de la app del comercio sobre su Conecta. auth = { uid } (ya verificado: dueño del storeId).
+ * io = { apiKey } para la IA.
+ */
+async function ownerAction(db, storeId, body, io = {}) {
+  const action = String((body || {}).action || "");
+  const actor = actorOf(body);
+  const by = actor.name;
+  const ref = D.root(db, storeId);
+  const ownerOnly = () => { if (!actor.owner) throw bad("Eso lo hace el dueño", 403); };
+  const user = { email: by };
+
+  if (action === "status") return statusOf(storeId, (await ref.get()).data());
+  if (action === "connectLink") {
+    ownerOnly();
+    return { url: await actions.connectLink(db, storeId, String(body.channel || "ig")) };
+  }
+
+  const cfg = (await ref.get()).data();
+  if (!cfg) throw bad("Conecta todavía no está activado en tu comercio", 404);
+  const convRef = (id) => ref.collection("conversations").doc(str(id, 200) || "-");
+  const getConv = async (id) => {
+    const r = convRef(id);
+    const c = (await r.get()).data();
+    if (!c) throw bad("No está esa charla", 404);
+    return { r, c };
+  };
+
+  switch (action) {
+    case "reply":
+      if (!cfg.allowed) throw bad("Conecta está pausado en tu comercio", 409);
+      return actions.storeAction(db, storeId, { action: "storeReply", id: body.id, text: body.text }, user);
+    case "note": {
+      const { r } = await getConv(body.id);
+      const text = str(body.text, 2000);
+      if (!text) throw bad("Escribí la nota");
+      await r.collection("messages").add({ by: "note", who: by, whoId: actor.id, text, at: TS().now() });
+      await r.set({ lastNoteAt: TS().now() }, { merge: true });
+      await D.logActivity(db, storeId, { by, action: "dejó una nota", convId: r.id });
+      return { ok: true };
+    }
+    case "assign": {
+      const { r } = await getConv(body.id);
+      const to = body.to && body.to.id ? { id: str(body.to.id, 60), name: str(body.to.name, 60) || "Alguien" } : null;
+      await r.set({ assignee: to, assignedAt: TS().now(), updatedAt: FV().serverTimestamp() }, { merge: true });
+      await D.logActivity(db, storeId, { by, action: to ? `le asignó la charla a ${to.name}` : "dejó la charla sin asignar", convId: r.id });
+      return { assignee: to };
+    }
+    case "close":
+    case "reopen": {
+      const { r } = await getConv(body.id);
+      const closed = action === "close";
+      // Cerrada: sale de "sin contestar". Si el cliente vuelve a escribir, se abre sola (engine.onMessage)
+      await r.set(closed ? { status: "closed", needsHuman: false, unread: 0, closedAt: TS().now() } : { status: "open", closedAt: null }, { merge: true });
+      await D.logActivity(db, storeId, { by, action: closed ? "cerró la charla" : "volvió a abrir la charla", convId: r.id });
+      return { status: closed ? "closed" : "open" };
+    }
+    case "read": {
+      const { r } = await getConv(body.id);
+      await r.set({ unread: 0 }, { merge: true });
+      return { ok: true };
+    }
+    case "state":
+      return actions.storeAction(db, storeId, { action: "storeThreadState", id: body.id, done: !!body.done, toBot: !!body.toBot, botOff: !!body.botOff }, user);
+    case "quickSave": {
+      ownerOnly();
+      const q = cleanQuick(body);
+      const col = ref.collection("quickReplies");
+      const dup = await col.where("shortcut", "==", q.shortcut).limit(2).get();
+      const id = str(body.id, 60);
+      if (dup.docs.some((d) => d.id !== id)) throw bad(`Ya hay una respuesta con el atajo /${q.shortcut}`, 409);
+      const doc = id ? col.doc(id) : col.doc();
+      await doc.set({ ...q, updatedAt: TS().now(), by }, { merge: true });
+      return { id: doc.id, ...q };
+    }
+    case "quickDelete":
+      ownerOnly();
+      await ref.collection("quickReplies").doc(str(body.id, 60) || "-").delete();
+      return { ok: true };
+    case "settings": {
+      ownerOnly();
+      const patch = { updatedAt: FV().serverTimestamp() };
+      const what = [];
+      if (body.info != null) { patch.info = str(body.info, 6000); patch.infoAt = TS().now(); what.push("lo que sabe la IA"); }
+      if (body.ai) { patch.ai = { ...(cfg.ai || {}), name: str(body.ai.name, 30) }; what.push("el nombre de la asistente"); }
+      if (body.keywords) {
+        patch.keywords = cleanKeywords(body.keywords);
+        // Recién cargadas: se contestan los comentarios desde ahora, no los de antes
+        const had = (cfg.keywords || []).some((k) => k.on !== false);
+        if (!had && patch.keywords.some((k) => k.on)) patch.keywordsSince = TS().now();
+        what.push("las palabras clave");
+      }
+      if (body.team) { patch.team = { seeAll: body.team.seeAll !== false }; what.push("lo que ve el equipo"); }
+      await ref.set(patch, { merge: true });
+      if (body.bots) await actions.storeAction(db, storeId, { action: "storeBots", channel: body.channel || "ig", dm: !!body.bots.dm, comments: !!body.bots.comments }, user);
+      if (what.length) await D.logActivity(db, storeId, { by, action: `cambió ${what.join(", ")}` });
+      return statusOf(storeId, (await ref.get()).data());
+    }
+    // Chat de ensayo: el dueño le escribe como si fuera un cliente. No sale nada ni se guarda la charla.
+    case "testChat": {
+      ownerOnly();
+      const chId = String(body.channel || "ig");
+      const ch = channel(chId);
+      const history = ai.historyFrom((Array.isArray(body.messages) ? body.messages : []).slice(-20).map((m) => ({ by: m.by === "user" ? "user" : "bot", text: str(m.text, 1000), at: Date.now() })));
+      if (!history.length) throw bad("Escribí un mensaje de prueba");
+      const out = await ai.aiReply(io.apiKey, cfg, { label: ch.label, account: ch.handle(engine.chCfgOf(cfg, chId)), markdown: ch.markdown, comments: ch.comments }, "dm", history);
+      await D.addUsage(db, storeId, out.cost, "testReplies");
+      return { action: out.action, text: out.action === "handoff" && !out.text ? engine.HANDOFF_NOTICE : out.text, topic: out.topic, intent: out.intent };
+    }
+    case "suggest": {
+      const { r, c } = await getConv(body.id);
+      if (c.comment) throw bad("Los comentarios se contestan desde la publicación");
+      const ch = channel(c.channel);
+      const history = ai.historyFrom(await engine.recentMessages(r));
+      if (!history.length) throw bad("Todavía no hay nada que contestar");
+      const out = await ai.suggest(io.apiKey, cfg, { label: ch.label, account: ch.handle(engine.chCfgOf(cfg, c.channel)), markdown: ch.markdown, comments: false }, history);
+      await D.addUsage(db, storeId, out.cost, "suggestions");
+      return { text: out.text };
+    }
+    case "disconnect":
+      ownerOnly();
+      return actions.storeAction(db, storeId, { action: "storeDisconnect", channel: body.channel || "ig" }, user);
+    case "activity": {
+      ownerOnly();
+      return actions.storeAction(db, storeId, { action: "storeActivity", limit: body.limit }, user);
+    }
+    default:
+      throw bad("Acción desconocida");
+  }
+}
+
+module.exports = { ownerAction, actorOf, cleanKeywords, cleanQuick, statusOf };

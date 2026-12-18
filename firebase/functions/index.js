@@ -3830,6 +3830,44 @@ exports.ventraIgTick = onSchedule({
   if (cross !== "nada") logger.info("Redes: Facebook/Threads", cross);
 });
 
+// Conecta: lo que hace el comercio desde su app (contestar, notas, asignar, ajustes, ensayo). POST { storeId, action, actor, ... }
+// Solo la cuenta del dueño del comercio (todos sus equipos entran con ella); actor = quién usa la caja (ver conecta/owner.js).
+exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances: 10, memory: "512MiB", timeoutSeconds: 120, secrets: [VENTRA_ANTHROPIC_KEY] }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+  try {
+    const m = String(req.headers.authorization || "").match(/^Bearer (.+)$/);
+    if (!m) return res.status(401).json({ error: "Falta la sesión" });
+    const tok = await admin.auth().verifyIdToken(m[1]);
+    const storeId = String((req.body || {}).storeId || "");
+    const only = () => res.status(403).json({ error: "Esta cuenta no puede ver los mensajes de ese comercio" });
+    if (tok.vStaff || tok.vDesk || !storeId || storeId.includes("/")) return only();
+    const store = (await db.collection("ventra_stores").doc(storeId).get()).data();
+    if (!store || store.ownerUid !== tok.uid) return only();
+    const out = await require("./conecta/owner").ownerAction(db, storeId, req.body || {}, { apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim() });
+    return res.status(200).json(out);
+  } catch (err) {
+    if (err && err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.message });
+    logger.error("Conecta: error en la app", err);
+    return res.status(err && err.status ? err.status : 500).json({ error: err && err.status ? err.message : "No se pudo completar. Probá de nuevo." });
+  }
+});
+
+// Conecta: vuelta del "Conectar con un toque" de Instagram y de Facebook (la dirección tiene que estar cargada en Meta)
+const conectaConnect = (chId, label) => onRequest({ maxInstances: 5, memory: "256MiB" }, async (req, res) => {
+  const pagina = require("./conecta/connect-page");
+  res.set("Cache-Control", "no-store");
+  try {
+    if (req.query.error) throw Object.assign(new Error(`No diste permiso en ${label}. Si fue sin querer, volvé a tocar Conectar desde Ventra.`), { status: 400 });
+    const r = await conecta.connectCallback(db, chId, req.query || {});
+    return res.status(200).send(pagina.result(label, r));
+  } catch (err) {
+    if (!(err && err.status && err.status < 500)) logger.error(`Conecta: no se pudo conectar ${label}`, err);
+    return res.status(200).send(pagina.failure(label, err));
+  }
+});
+exports.ventraIgConnect = conectaConnect("ig", "Instagram");
+exports.ventraFbConnect = conectaConnect("fb", "Facebook");
+
 // ─── Plan semanal de redes (ver social.js) ───
 // Todos los días a las 9: si pasaron 6,5 días del último plan, Claude arma la semana (carruseles con
 // capturas reales y el reel que mejor funcionó) para IG, Facebook y Threads. Si falla, queda el plan

@@ -33,7 +33,8 @@ async function connectToken(db, storeId, chId, token, { by = null, expiresIn = 5
   // Si antes tenía otra cuenta en este canal, esa deja de apuntar a este comercio
   if (prev.accountId && prev.accountId !== me.accountId) { await D.accountRef(db, chId, prev.accountId).delete(); D.forgetAccount(chId, prev.accountId); }
   const acc = (await db.collection("ventra_accounts").doc(ownerUid).get()).data() || {};
-  const expiresAt = TS().fromMillis(Date.now() + (Number(expiresIn) || 59 * 86400) * 1000);
+  // Los tokens que no vencen (páginas de Facebook) no tienen vencimiento ni se renuevan
+  const expiresAt = ch.refresh ? TS().fromMillis(Date.now() + (Number(expiresIn) || 59 * 86400) * 1000) : null;
   await ref.set({
     storeId, ownerUid,
     businessName: cur.businessName || acc.businessName || acc.storeName || store.data().businessName || null,
@@ -61,9 +62,29 @@ async function connectToken(db, storeId, chId, token, { by = null, expiresIn = 5
 /** Link para que el dueño conecte su cuenta con un toque (inicio de sesión del canal). */
 const connectLink = (db, storeId, chId) => channel(chId).connectLink(db, storeId);
 
-/** Vuelta del inicio de sesión del canal: conecta la cuenta. Devuelve { username } o tira error. */
+/**
+ * Vuelta del inicio de sesión del canal: conecta la cuenta. Devuelve { username } o tira error.
+ * Facebook: si el dueño tiene varias páginas devuelve { choose: [{ id, name }], state } para que elija una
+ * (la lista queda guardada aparte 30 min y se vuelve con query.pick).
+ */
 async function connectCallback(db, chId, query) {
-  const r = await channel(chId).exchangeCode(db, query);
+  const ch = channel(chId);
+  if (chId === "fb") {
+    if (query.pick) {
+      const storeId = await ch.checkState(db, query.state);
+      const pend = ((await D.priv(db, storeId).get()).data() || {}).pendingFb || {};
+      if (!pend.pages || Date.now() - ms(pend.at) > 30 * 60e3) throw bad("Pasó mucho tiempo. Volvé a tocar Conectar desde Ventra.");
+      const page = pend.pages.find((p) => p.id === String(query.pick));
+      if (!page) throw bad("Esa página no está en la lista. Volvé a tocar Conectar desde Ventra.");
+      await D.priv(db, storeId).set({ pendingFb: FV().delete() }, { merge: true });
+      return connectToken(db, storeId, "fb", page.token, { by: "dueño" });
+    }
+    const r = await ch.exchangeCode(db, query);
+    if (r.pages.length === 1) return connectToken(db, r.storeId, "fb", r.pages[0].token, { by: "dueño" });
+    await D.priv(db, r.storeId).set({ pendingFb: { pages: r.pages, at: TS().now() } }, { merge: true });
+    return { choose: r.pages.map((p) => ({ id: p.id, name: p.name })), state: String(query.state) };
+  }
+  const r = await ch.exchangeCode(db, query);
   return connectToken(db, r.storeId, chId, r.token, { by: "dueño", expiresIn: r.expiresIn });
 }
 
@@ -161,7 +182,7 @@ async function storeAction(db, storeId, body, user, opts = {}) {
       const c = d.data();
       const last = c.last || {};
       return {
-        id: d.id, channel: c.channel || null, comment: !!c.comment, username: c.username || null, needsHuman: !!c.needsHuman, why: c.needsHumanWhy || null,
+        id: d.id, channel: c.channel || null, comment: !!c.comment, name: c.name || null, username: c.username || null, needsHuman: !!c.needsHuman, why: c.needsHumanWhy || null,
         paused: ms(c.pausedUntil) > Date.now(), botOff: !!c.botOff, intent: c.lastIntent || null, unread: c.unread || 0,
         last: String(last.text || "").slice(0, 140), lastBy: last.by || null, at: ms(c.updatedAt) || ms(last.at) || null,
       };

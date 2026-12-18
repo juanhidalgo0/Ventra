@@ -79,6 +79,11 @@ module.exports = {
   /** Respuesta pública a un comentario */
   replyComment: (secret, replyTo, text) => ig().graph(secret.token, "POST", `${replyTo}/replies`, { message: ig().clipBytes(text, 2000) }),
   clip: (text) => ig().clipBytes(text),
+  /** Nombre, usuario y foto del cliente (API de perfil de Instagram). */
+  async profile(secret, peer) {
+    const p = await ig().graph(secret.token, "GET", String(peer), { fields: "name,username,profile_pic" });
+    return { name: p.name || null, username: p.username || null, pic: p.profile_pic || null };
+  },
 
   // ─── Cuenta ───
   /** Datos de la cuenta del token. Tira 400 si Instagram no lo acepta. */

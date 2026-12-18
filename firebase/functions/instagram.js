@@ -512,7 +512,9 @@ async function hook(db, req, res, { appSecret }) {
     return ok ? res.status(200).send(String(req.query["hub.challenge"] || "")) : res.status(403).send("No");
   }
   if (req.method !== "POST") return res.status(405).end();
-  if (!validSignature(req, [appSecret, cfg.appSecret])) {
+  // Las páginas de Facebook de los comercios (Conecta) firman con el secreto de la app de Meta
+  const fbSecret = (req.body || {}).object === "page" ? ((await db.collection("ventra_private").doc("conecta").get()).data() || {}).fbAppSecret : null;
+  if (!validSignature(req, [appSecret, cfg.appSecret, fbSecret])) {
     logger.warn("Instagram: webhook con firma inválida");
     return res.status(401).end();
   }
@@ -521,7 +523,7 @@ async function hook(db, req, res, { appSecret }) {
   for (const entry of body.entry || []) {
     const me = String(entry.id || "");
     // Cuenta de un comercio conectada a Ventra Conecta (conecta/): va a su bandeja, no a la de Ventra
-    const routed = await require("./conecta").route(db, "ig", entry).catch((err) => { logger.warn("Instagram: no se pudo ver de qué comercio es", err.message); return null; });
+    const routed = await require("./conecta").route(db, body.object === "page" ? "fb" : "ig", entry).catch((err) => { logger.warn("Instagram: no se pudo ver de qué comercio es", err.message); return null; });
     if (routed) { writes.push(...routed); continue; }
     for (const ev of entry.messaging || []) {
       const msg = ev.message;

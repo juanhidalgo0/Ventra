@@ -3,9 +3,10 @@
 //   parseEntry(entry) → { account, events }   eventos: message | echo | comment
 //   send(secret, peer, text) → { id }          privateReply / replyComment si tiene comentarios
 //   identify(token), refuse(db, id), subscribe(token), refresh(secret), newComments(...)
-// Etapa 0: Instagram. Después: Facebook (fb), WhatsApp por Kapso (wa), chat web (web), Telegram (tg).
+// Etapa 0: Instagram. Etapa 1: Facebook. Después: WhatsApp por Kapso (wa), chat web (web), Telegram (tg).
 const CHANNELS = {
   ig: require("./instagram"),
+  fb: require("./facebook"),
 };
 
 function channel(id) {

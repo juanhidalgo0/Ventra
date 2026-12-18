@@ -110,4 +110,27 @@ async function aiReply(apiKey, cfg, channel, kind, messages) {
   };
 }
 
-module.exports = { MODEL, REPLY_SCHEMA, INTENTS, systemFor, historyFrom, aiReply, storeFacts };
+const SUGGEST_SCHEMA = { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false };
+
+/**
+ * Copiloto: sugiere qué contestarle al cliente para que una persona del comercio lo mande (o lo edite).
+ * No manda nada. Devuelve { text, cost }.
+ */
+async function suggest(apiKey, cfg, channel, messages) {
+  const client = anthropicClient({ apiKey, maxRetries: 2, timeout: 45e3 });
+  const res = await client.messages.create({
+    model: MODEL,
+    max_tokens: 1200,
+    output_config: { effort: "low", format: { type: "json_schema", schema: SUGGEST_SCHEMA } },
+    system: [{ type: "text", text: `${systemFor(cfg, channel)}
+
+AHORA NO CONTESTÁS VOS: le sugerís a una persona del comercio qué responderle al cliente. En "text" escribí la respuesta lista para mandar, como si la escribiera alguien del comercio (no te presentes como asistente virtual). 1 a 3 oraciones. Si falta un dato que no está en la información (un precio, un horario), dejalo entre corchetes para que lo complete, por ejemplo [precio].`, cache_control: { type: "ephemeral" } }],
+    messages,
+  });
+  const cost = chat.costOf(res.usage || {});
+  let text = "";
+  try { text = JSON.parse((res.content || []).filter((b) => b.type === "text").map((b) => b.text).join("")).text || ""; } catch { text = ""; }
+  return { text: plain(text).slice(0, 1000), cost };
+}
+
+module.exports = { MODEL, REPLY_SCHEMA, INTENTS, systemFor, historyFrom, aiReply, suggest, storeFacts };
