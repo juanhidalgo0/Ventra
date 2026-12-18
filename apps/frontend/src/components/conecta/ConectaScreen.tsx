@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bot, ChevronDown, Inbox, Loader2, SlidersHorizontal, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Bot, ChevronDown, Inbox, Loader2, SlidersHorizontal, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2, CalendarDays } from 'lucide-react';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
@@ -12,6 +12,7 @@ import ConectaThread, { ContactCard } from './ConectaThread';
 
 const ConectaSettings = lazy(() => import('./ConectaSettings'));
 const ConectaContacts = lazy(() => import('./ConectaContacts'));
+const ConectaPosts = lazy(() => import('./ConectaPosts'));
 
 type Status = 'contestar' | 'abiertas' | 'cerradas';
 type Who = 'todas' | 'mias' | 'sinasignar' | 'persona' | 'ia';
@@ -51,7 +52,7 @@ export default function ConectaScreen() {
   const navigate = useNavigate();
   const owner = useOwnerAccess();
   const user = useAuthStore((s) => s.user);
-  const tab: 'charlas' | 'contactos' | 'ajustes' = pathname.startsWith('/mensajes/contactos') ? 'contactos' : pathname.startsWith('/mensajes/ajustes') && owner ? 'ajustes' : 'charlas';
+  const tab: 'charlas' | 'contactos' | 'publicaciones' | 'ajustes' = pathname.startsWith('/mensajes/contactos') ? 'contactos' : pathname.startsWith('/mensajes/publicaciones') && owner ? 'publicaciones' : pathname.startsWith('/mensajes/ajustes') && owner ? 'ajustes' : 'charlas';
 
   const [b, setB] = useState<ConectaBackend | null>(null);
   const [storeId, setStoreId] = useState('');
@@ -74,15 +75,15 @@ export default function ConectaScreen() {
 
   const me: Assignee = { id: currentActor().id, name: currentActor().name };
   const Tabs = (
-    <div className="flex items-center gap-1 sm:gap-2 px-3 sm:px-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-      <h1 className="text-[18px] font-bold text-slate-900 dark:text-white mr-2 sm:mr-4 flex items-center gap-2 py-3"><span className="w-8 h-8 rounded-xl bg-emerald-600 text-white grid place-items-center"><MessagesSquare className="w-[18px] h-[18px]" /></span> <span className="hidden sm:inline">Mensajes</span></h1>
+    <div className="flex items-center gap-1 sm:gap-2 px-3 sm:px-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 overflow-x-auto [scrollbar-width:none]">
+      <h1 className="text-[18px] font-bold text-slate-900 dark:text-white mr-2 sm:mr-4 flex items-center gap-2 py-3 shrink-0"><span className="w-8 h-8 rounded-xl bg-emerald-600 text-white grid place-items-center"><MessagesSquare className="w-[18px] h-[18px]" /></span> <span className="hidden sm:inline">Mensajes</span></h1>
       {[
         { id: 'charlas', label: 'Charlas', icon: Inbox, path: '/mensajes' },
         { id: 'contactos', label: 'Contactos', icon: Users, path: '/mensajes/contactos' },
-        ...(owner ? [{ id: 'ajustes', label: 'Ajustes', icon: Settings2, path: '/mensajes/ajustes' }] : []),
+        ...(owner ? [{ id: 'publicaciones', label: 'Publicaciones', icon: CalendarDays, path: '/mensajes/publicaciones' }, { id: 'ajustes', label: 'Ajustes', icon: Settings2, path: '/mensajes/ajustes' }] : []),
       ].map((t) => (
         <button key={t.id} onClick={() => navigate(t.path)}
-          className={`relative h-14 px-2.5 sm:px-3 text-[14px] font-semibold flex items-center gap-1.5 transition-colors ${tab === t.id ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}>
+          className={`relative h-14 px-2.5 sm:px-3 text-[14px] font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${tab === t.id ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}>
           <t.icon className="w-4 h-4 hidden sm:block" /> {t.label}
           {tab === t.id && <span className="absolute left-2 right-2 bottom-0 h-[3px] rounded-t-full bg-emerald-600" />}
         </button>
@@ -97,6 +98,7 @@ export default function ConectaScreen() {
         {tab === 'charlas' && <Inbox_ b={b} storeId={storeId} config={config} me={me} owner={owner} userRole={user?.role} />}
         <Suspense fallback={<div className="h-full grid place-items-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>}>
           {tab === 'contactos' && <ConectaContacts b={b} storeId={storeId} onOpen={(id) => navigate(`/mensajes?c=${encodeURIComponent(id)}`)} />}
+          {tab === 'publicaciones' && <ConectaPosts b={b} storeId={storeId} config={config} />}
           {tab === 'ajustes' && <ConectaSettings b={b} storeId={storeId} config={config} />}
         </Suspense>
       </div>

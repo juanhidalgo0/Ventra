@@ -364,4 +364,4 @@ async function savePhoto(bucket, uid, buf, now = Date.now()) {
   return path;
 }
 
-module.exports = { TOOLS, session, prepare, generate, pick, saveLogo, savePhoto, allow, display, JOBS, USAGE, DAILY_LIMIT, STYLE_NAMES };
+module.exports = { TOOLS, session, prepare, generate, listProducts, pick, saveLogo, savePhoto, allow, display, JOBS, USAGE, DAILY_LIMIT, STYLE_NAMES };

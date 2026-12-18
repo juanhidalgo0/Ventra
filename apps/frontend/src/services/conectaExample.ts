@@ -111,6 +111,14 @@ export function exampleBackend(): ConectaBackend {
   const owner = () => { const r = currentActor().role; if (r !== 'ADMIN' && r !== 'OWNER') throw new Error('Eso lo hace el dueño'); };
   const wait = (n = 250) => new Promise((r) => setTimeout(r, n));
 
+  // Publicaciones automáticas de muestra
+  const posts = demoPosts();
+  const post = (id: unknown) => { const x = posts.list.find((y) => y.id === String(id)); if (!x) throw new Error('No está esa publicación'); return x; };
+  const planDemo = () => {
+    posts.planning = true;
+    setTimeout(() => { posts.list.push(...demoBatch(Date.now(), posts.settings.approve ? 'draft' : 'approved')); posts.planning = false; posts.lastRunAt = Date.now(); }, 3500);
+  };
+
   return {
     async storeId() { return 'ejemplo'; },
     config(_id, on) { return listen(() => on({ ...s.config })); },
@@ -193,8 +201,68 @@ export function exampleBackend(): ConectaBackend {
           emit(); return { connected: false };
         }
         case 'activity': owner(); return { activity: s.activity.slice(0, 50) };
+        // Publicaciones automáticas (ConectaPosts): piezas de muestra, no sale nada
+        case 'posts': return { settings: { ...posts.settings }, issue: null, lastRunAt: posts.lastRunAt, planning: posts.planning, posts: posts.list.filter((x) => x.status !== 'discarded').map((x) => ({ ...x })) };
+        case 'postsSettings': {
+          owner();
+          const turnedOn = !!body.settings?.on && !posts.settings.on;
+          posts.settings = { ...posts.settings, ...(body.settings || {}) };
+          if (turnedOn) planDemo();
+          log(turnedOn ? 'prendió las publicaciones automáticas' : 'cambió las publicaciones automáticas');
+          return { settings: posts.settings };
+        }
+        case 'postsPlanNow': owner(); if (!posts.settings.on) throw new Error('Primero prendé las publicaciones automáticas'); planDemo(); return { ok: true };
+        case 'postApprove': { owner(); const x = post(body.id); x.status = 'approved'; x.error = null; return { ok: true }; }
+        case 'postNow': {
+          owner(); const x = post(body.id); Object.assign(x, { status: 'processing', publishAt: now });
+          setTimeout(() => Object.assign(x, { status: 'published', publishedAt: Date.now(), permalink: 'https://www.instagram.com/' }), 4000);
+          return { ok: true };
+        }
+        case 'postEdit': {
+          owner(); const x = post(body.id);
+          if (body.publishAt !== undefined && !(Number(body.publishAt) > now + 60e3)) throw new Error('Elegí un horario que todavía no pasó');
+          if (body.caption !== undefined) x.caption = String(body.caption);
+          if (body.publishAt !== undefined) x.publishAt = Number(body.publishAt);
+          return { ok: true };
+        }
+        case 'postDiscard': { owner(); post(body.id).status = 'discarded'; return { ok: true }; }
         default: throw new Error('Acción desconocida');
       }
     }) as ConectaBackend['call'],
+  };
+}
+
+// ─── Publicaciones automáticas de muestra ───
+const DEMO_PRODUCTS: [string, number, string, string][] = [
+  ['Fernet Branca 750', 9800, '#1f2937', '#f59e0b'], ['Coca-Cola 2,25 L', 3200, '#b91c1c', '#ffffff'], ['Alfajor Jorgito', 900, '#78350f', '#fde68a'],
+  ['Manaos Cola 2 L', 1500, '#0f766e', '#ecfeff'], ['Quilmes 1 L', 2900, '#1e3a8a', '#e0f2fe'], ['Combo Mate', 6500, '#14532d', '#dcfce7'],
+];
+function demoImage(name: string, price: number, bg: string, fg: string, story: boolean): string {
+  const h = story ? 1920 : 1080;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${h}" viewBox="0 0 1080 ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#000"/></linearGradient></defs><rect width="1080" height="${h}" fill="url(#g)"/><text x="540" y="${h * 0.22}" font-family="Arial" font-weight="900" font-size="64" fill="${fg}" text-anchor="middle" letter-spacing="6">PARA HOY</text><circle cx="540" cy="${h * 0.48}" r="230" fill="${fg}" opacity=".12"/><text x="540" y="${h * 0.5}" font-family="Arial" font-weight="900" font-size="92" fill="#fff" text-anchor="middle">${name}</text><rect x="300" y="${h * 0.66}" width="480" height="150" rx="75" fill="${fg}"/><text x="540" y="${h * 0.66 + 102}" font-family="Arial" font-weight="900" font-size="88" fill="${bg}" text-anchor="middle">$${price.toLocaleString('es-AR')}</text><text x="540" y="${h * 0.9}" font-family="Arial" font-weight="700" font-size="44" fill="#fff" text-anchor="middle" opacity=".85">MAXIKIOSCO PAULOS</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+let demoSeq = 0;
+function demoBatch(from: number, status: 'draft' | 'approved') {
+  const out: any[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [name, price, bg, fg] = DEMO_PRODUCTS[(demoSeq + i) % DEMO_PRODUCTS.length];
+    const story = i % 2 === 1;
+    const d = new Date(from + (Math.floor(i / 2) + 1) * 864e5); d.setHours(story ? 11 : 19, 0, 0, 0);
+    out.push({
+      id: `demo${++demoSeq}`, type: story ? 'story' : 'post', status, publishAt: d.getTime(), publishedAt: null,
+      caption: story ? '' : `${name} bien frío te espera 🧊\nPedilo por mensaje directo y te lo tenemos listo.\n#kiosco #barrio #previa`,
+      image: demoImage(name, price, bg, fg, story), products: [{ name, price }], permalink: null, error: null, auto: true,
+    });
+  }
+  return out;
+}
+function demoPosts() {
+  const now = Date.now();
+  const published = demoBatch(now - 4 * 864e5, 'approved').slice(0, 2).map((x) => ({ ...x, status: 'published', publishedAt: x.publishAt, permalink: 'https://www.instagram.com/' }));
+  return {
+    settings: { on: true, postsPerWeek: 3, postDays: [1, 3, 5], postHour: '19:00', storiesPerDay: 1, storyHour: '11:00', approve: true, withPrice: true, focus: 'Somos el kiosco 24 h del barrio y hacemos envíos.' },
+    lastRunAt: now - 2 * 3600e3, planning: false,
+    list: [...published, ...demoBatch(now, 'draft')] as any[],
   };
 }

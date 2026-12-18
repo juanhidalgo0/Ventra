@@ -13,6 +13,7 @@ const { channel, CHANNELS } = require("./channels");
 const engine = require("./engine");
 const actions = require("./actions");
 const ai = require("./ai");
+const posts = require("./posts");
 
 const { ms, TS, FV, bad } = D;
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
@@ -81,6 +82,12 @@ async function ownerAction(db, storeId, body, io = {}) {
     if (!c) throw bad("No está esa charla", 404);
     return { r, c };
   };
+
+  // Publicaciones e historias automáticas (posts.js): solo el dueño
+  if (posts.ACTIONS.includes(action)) {
+    ownerOnly();
+    return posts.ownerAction(db, storeId, cfg, action, body, by);
+  }
 
   switch (action) {
     case "reply":

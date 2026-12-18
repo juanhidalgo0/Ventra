@@ -3852,6 +3852,27 @@ exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances:
   }
 });
 
+// Conecta: publicaciones e historias automáticas de los comercios (conecta/posts.js).
+// Cada 5 min: primero publica lo aprobado que ya llegó a su hora; después arma lo que falta a quien pidió
+// "Armar ahora" o lleva 6 h sin vuelta. 2 GiB porque las imágenes se dibujan con Chromium.
+exports.ventraConectaPosts = onSchedule({
+  schedule: "every 5 minutes", timeZone: "America/Argentina/Buenos_Aires", memory: "2GiB", timeoutSeconds: 540, maxInstances: 1,
+  secrets: [VENTRA_ANTHROPIC_KEY, NEON_DATABASE_URL],
+}, async () => {
+  const posts = require("./conecta/posts");
+  const pub = await posts.publishDue(db, { advance: instagram.advance, logger }).catch((err) => { logger.warn("Conecta: publicar", err.message); return "error"; });
+  if (pub !== "nada") logger.info("Conecta: publicaciones", pub);
+  const r = await posts.plan(db, {
+    apiKey: String(VENTRA_ANTHROPIC_KEY.value() || "").trim(),
+    sql: cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
+    bucket: admin.storage().bucket(),
+    promo: require("./promo-images"),
+    brand: require("./promo-images/brand"),
+    logger,
+  }).finally(() => require("./promo-images/render").close());
+  if (Object.keys(r).length) logger.info("Conecta: publicaciones armadas", r);
+});
+
 // Conecta: vuelta del "Conectar con un toque" de Instagram y de Facebook (la dirección tiene que estar cargada en Meta)
 const conectaConnect = (chId, label) => onRequest({ maxInstances: 5, memory: "256MiB" }, async (req, res) => {
   const pagina = require("./conecta/connect-page");

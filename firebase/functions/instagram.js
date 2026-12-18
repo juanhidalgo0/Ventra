@@ -1609,4 +1609,4 @@ async function adminAction(db, body, user) {
   throw Object.assign(new Error("Acción desconocida"), { status: 400 });
 }
 
-module.exports = { graph, sendMessage, funnelFor, flow, media, signupStep, signupDone, config, followUps, FOLLOW_UP, phoneIn, HANDOFF_NOTICE, VENTRI_INTRO, VENTRI_COMMENT, VENTRI_PRIVATE, withoutGreeting, AUTOPILOT, STORY_REPEAT, storyRepeat, AUTOPILOT_BY, aiReply, buttonsFor, BUTTONS, hook, processInbox, tick, overview, adminAction, historyFor, mergeLead, onlyEmoji, onlyMentions, plain, clipBytes, containerParams, validSignature, SYSTEM, LIMITS };
+module.exports = { graph, sendMessage, funnelFor, flow, media, signupStep, signupDone, config, followUps, FOLLOW_UP, phoneIn, HANDOFF_NOTICE, VENTRI_INTRO, VENTRI_COMMENT, VENTRI_PRIVATE, withoutGreeting, AUTOPILOT, STORY_REPEAT, storyRepeat, AUTOPILOT_BY, aiReply, buttonsFor, BUTTONS, hook, processInbox, tick, overview, adminAction, historyFor, mergeLead, onlyEmoji, onlyMentions, plain, clipBytes, containerParams, advance, validSignature, SYSTEM, LIMITS };
