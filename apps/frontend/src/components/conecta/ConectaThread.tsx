@@ -1,30 +1,49 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Bot, Check, CheckCheck, Clock, Loader2, Lock, MessageSquareQuote, RotateCcw, Send, Sparkles, StickyNote, UserRound, XCircle, BotOff, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Bot, Check, CheckCheck, Clock, Loader2, Lock, MessageSquareQuote, RotateCcw, Send, Sparkles, StickyNote, UserRound, XCircle, BotOff, AlertTriangle, GraduationCap, X } from 'lucide-react';
 import type { ConectaBackend, ConectaConv, ConectaMsg, QuickReply, Assignee } from '../../services/conecta';
 import { CHANNEL_LABEL, displayName, windowLeft } from '../../services/conecta';
 import { Avatar, ChannelBadge, left, when } from './common';
 
 interface Props {
   b: ConectaBackend; storeId: string; conv: ConectaConv; quick: QuickReply[]; team: Assignee[];
-  me: Assignee; onBack?: () => void; onToggleContact: () => void;
+  me: Assignee; owner?: boolean; onBack?: () => void; onToggleContact: () => void;
 }
+
+/** Lo que preguntó el cliente antes del mensaje idx (sus mensajes seguidos, sin los avisos de adjuntos). */
+function questionBefore(msgs: ConectaMsg[], idx: number): string {
+  const out: string[] = [];
+  let i = idx - 1;
+  while (i >= 0 && msgs[i].by !== 'user') i--;
+  for (; i >= 0 && (msgs[i].by === 'user' || msgs[i].by === 'note'); i--) {
+    if (msgs[i].by !== 'user') continue;
+    const t = msgs[i].text.replace(/^\((respondió una historia|comentó en una publicación)\)\s*/, '').replace(/^\(mandó (una foto|fotos|un adjunto)\)$/, '').trim();
+    if (t) out.unshift(t);
+  }
+  return out.join(' ').slice(0, 300);
+}
+/** Saca el saludo con nombre del principio ("¡Hola Lucía! ", "Buenas Marcelo, "): lo aprendido es para todos. */
+const noGreeting = (t: string) => t.replace(/^\s*¡?\s*(hola|buenas( tardes| noches| días)?|buen día)\b[^!.,\n]{0,30}[!.,]+\s*/i, '').replace(/^./, (c) => c.toUpperCase()).trim() || t;
+const MEDIA_LABEL: Record<string, string> = { image: 'una foto', video: 'un video', audio: 'un audio', file: 'un archivo', sticker: 'un sticker', share: 'una publicación', reel: 'un reel', ig_reel: 'un reel', story_mention: 'una mención en su historia', fallback: 'un adjunto' };
 
 const BOT_PAUSED = (c: ConectaConv) => c.botOff || (c.pausedUntil != null && c.pausedUntil > Date.now());
 
 /** Una charla: los mensajes, quién la atiende y la caja para contestar (o dejar una nota interna). */
-export default function ConectaThread({ b, storeId, conv, quick, team, me, onBack, onToggleContact }: Props) {
+export default function ConectaThread({ b, storeId, conv, quick, team, me, owner = false, onBack, onToggleContact }: Props) {
   const [msgs, setMsgs] = useState<ConectaMsg[] | null>(null);
   const [text, setText] = useState('');
   const [mode, setMode] = useState<'reply' | 'note'>('reply');
   const [busy, setBusy] = useState<string | null>(null);
   const [pickIdx, setPickIdx] = useState(0);
+  // "Enseñáselo a la IA": la barra que aparece después de contestar algo que la IA no sabía, y el editor
+  const [offer, setOffer] = useState<{ q: string; a: string } | null>(null);
+  const [lesson, setLesson] = useState<{ q: string; a: string } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const name = displayName(conv);
 
   useEffect(() => {
-    setMsgs(null); setText(''); setMode('reply');
+    setMsgs(null); setText(''); setMode('reply'); setOffer(null); setLesson(null);
     const off = b.messages(storeId, conv.id, setMsgs);
     return off;
   }, [b, storeId, conv.id]);
@@ -73,7 +92,17 @@ export default function ConectaThread({ b, storeId, conv, quick, team, me, onBac
       return;
     }
     if (!canReply) return;
-    if (await run('send', 'reply', { text: t })) setText('');
+    const waiting = conv.needsHuman;
+    if (await run('send', 'reply', { text: t })) {
+      setText('');
+      // La IA no lo sabía: que el dueño se lo enseñe con un toque
+      const q = msgs ? questionBefore(msgs, msgs.length) : '';
+      if (owner && waiting && q) setOffer({ q: noGreeting(q), a: noGreeting(t) });
+    }
+  };
+  const teachFrom = (idx: number) => {
+    if (!msgs) return;
+    setLesson({ q: noGreeting(questionBefore(msgs, idx)), a: noGreeting(msgs[idx].text) });
   };
 
   const suggest = async () => {
@@ -148,11 +177,21 @@ export default function ConectaThread({ b, storeId, conv, quick, team, me, onBac
           return (
             <div key={m.id}>
               {gap && <p className="text-center text-[11.5px] text-slate-400 my-3">{new Date(m.at).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
-              <Bubble m={m} />
+              <Bubble m={m} onTeach={owner && m.by === 'human' && m.text ? () => teachFrom(i) : undefined} />
             </div>
           );
         })}
       </div>
+
+      {offer && (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-violet-50 dark:bg-violet-950/40 border-t border-violet-200 dark:border-violet-900 text-[13px] text-violet-950 dark:text-violet-100">
+          <GraduationCap className="w-4 h-4 shrink-0 text-violet-600" />
+          <span className="flex-1 min-w-[200px]">La IA no sabía esto. <b>¿Que lo conteste sola la próxima vez?</b></span>
+          <button onClick={() => { setLesson(offer); setOffer(null); }} className="h-8 px-3 rounded-lg bg-violet-600 text-white font-semibold hover:bg-violet-700">Enseñáselo</button>
+          <button onClick={() => setOffer(null)} aria-label="Ahora no" className="h-8 w-8 grid place-items-center rounded-lg hover:bg-violet-100 dark:hover:bg-violet-900/50"><X className="w-4 h-4" /></button>
+        </div>
+      )}
+      {lesson && <TeachModal b={b} storeId={storeId} initial={lesson} onClose={() => setLesson(null)} />}
 
       {/* Para contestar */}
       <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 pt-2 pb-3">
@@ -204,7 +243,54 @@ export default function ConectaThread({ b, storeId, conv, quick, team, me, onBac
   );
 }
 
-function Bubble({ m }: { m: ConectaMsg }) {
+/** Editor de "Enseñáselo a la IA": la pregunta del cliente y la respuesta del comercio, editables antes de guardar. */
+function TeachModal({ b, storeId, initial, onClose }: { b: ConectaBackend; storeId: string; initial: { q: string; a: string }; onClose: () => void }) {
+  const [q, setQ] = useState(initial.q);
+  const [a, setA] = useState(initial.a);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await b.call(storeId, 'teach', { q, a });
+      toast.success('Listo: la próxima la contesta la IA');
+      onClose();
+    } catch (e: any) { toast.error(e?.message || 'No se pudo'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4 bg-slate-900/40" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <span className="w-10 h-10 rounded-2xl bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 grid place-items-center shrink-0"><GraduationCap className="w-5 h-5" /></span>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-bold text-[17px] text-slate-900 dark:text-white">Enseñáselo a la IA</h2>
+            <p className="text-[13px] text-slate-500">Si otro cliente pregunta lo mismo, contesta así sola. Lo podés borrar en Ajustes.</p>
+          </div>
+          <button onClick={onClose} aria-label="Cerrar" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="w-4 h-4" /></button>
+        </div>
+        <label className="block mt-4">
+          <span className="text-[12.5px] font-semibold text-slate-600 dark:text-slate-300">Cuando pregunten</span>
+          <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={2} maxLength={300} placeholder="¿Tienen cargador de iPhone?"
+            className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-[14px] outline-none focus:ring-2 focus:ring-violet-500/30" />
+        </label>
+        <label className="block mt-3">
+          <span className="text-[12.5px] font-semibold text-slate-600 dark:text-slate-300">Que conteste</span>
+          <textarea value={a} onChange={(e) => setA(e.target.value)} rows={3} maxLength={800}
+            className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-[14px] outline-none focus:ring-2 focus:ring-violet-500/30" />
+          <span className="block mt-1 text-[12px] text-slate-500">Sacá lo que sea solo para este cliente (su nombre, su pedido).</span>
+        </label>
+        <div className="mt-5 flex justify-end gap-2">
+          <button onClick={onClose} className="h-10 px-4 rounded-xl text-[13.5px] font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">Cancelar</button>
+          <button onClick={save} disabled={busy || !q.trim() || !a.trim()} className="h-10 px-5 rounded-xl bg-violet-600 text-white text-[13.5px] font-semibold hover:bg-violet-700 disabled:opacity-40 flex items-center gap-1.5">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <GraduationCap className="w-4 h-4" />} Enseñar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Bubble({ m, onTeach }: { m: ConectaMsg; onTeach?: () => void }) {
   const time = new Date(m.at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
   if (m.by === 'note') {
     return (
@@ -216,15 +302,33 @@ function Bubble({ m }: { m: ConectaMsg }) {
     );
   }
   const mine = m.by !== 'user';
+  const pics = m.images || [];
+  // Lo que no se puede mostrar acá (audios, videos, archivos; las fotos que no se guardaron)
+  const others = (m.attachments || []).filter((a) => !(a === 'image' && pics.length));
   const tag = m.by === 'bot' ? 'IA' : m.by === 'auto' ? 'Automático' : m.by === 'human' ? m.who || (m.via ? `desde ${m.via}` : 'Vos') : null;
   return (
-    <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+    <div className={`group flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+      {onTeach && (
+        <button onClick={onTeach} title="Enseñáselo a la IA: que lo conteste sola la próxima" aria-label="Enseñáselo a la IA"
+          className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity w-8 h-8 rounded-full grid place-items-center text-violet-600 bg-white dark:bg-slate-900 shadow-sm border border-violet-100 dark:border-violet-900 hover:bg-violet-50 shrink-0">
+          <GraduationCap className="w-4 h-4" />
+        </button>
+      )}
       <div className={`max-w-[85%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 text-[14.5px] leading-snug shadow-sm ${mine
         ? m.by === 'bot' ? 'bg-emerald-50 dark:bg-emerald-950/50 text-slate-900 dark:text-emerald-50 border border-emerald-200/70 dark:border-emerald-900 rounded-br-md' : 'bg-emerald-600 text-white rounded-br-md'
         : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-md'}`}>
         {tag && <p className={`flex items-center gap-1 text-[11px] font-bold mb-0.5 ${m.by === 'human' ? 'text-emerald-100' : 'text-emerald-700 dark:text-emerald-300'}`}>{m.by === 'bot' ? <Bot className="w-3 h-3" /> : m.by === 'auto' ? <MessageSquareQuote className="w-3 h-3" /> : null}{tag}</p>}
-        {m.text ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : null}
-        {m.attachments && m.attachments.length > 0 && <p className={`text-[12.5px] italic ${mine ? '' : 'text-slate-500'}`}>📎 Mandó {m.attachments.join(', ')} (miralo en la app del canal)</p>}
+        {pics.length > 0 && (
+          <div className={`grid gap-1.5 mb-1.5 -mx-1 ${pics.length > 1 ? 'grid-cols-2' : ''}`}>
+            {pics.map((u) => (
+              <a key={u} href={u} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-700">
+                <img src={u} alt="Foto que mandó" loading="lazy" className="w-full max-h-64 object-cover hover:opacity-90" />
+              </a>
+            ))}
+          </div>
+        )}
+        {m.text && !(pics.length && /^\(mandó (una foto|fotos)\)$/.test(m.text)) ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : null}
+        {others.length > 0 && <p className={`text-[12.5px] italic ${mine ? '' : 'text-slate-500'}`}>📎 Mandó {others.map((a) => MEDIA_LABEL[a] || 'un adjunto').join(', ')} (miralo en {m.by === 'user' ? 'la app del canal' : 'el canal'})</p>}
         <p className={`text-[10.5px] text-right mt-0.5 ${m.by === 'human' ? 'text-emerald-100/80' : 'text-slate-400'}`}>{time}</p>
       </div>
     </div>

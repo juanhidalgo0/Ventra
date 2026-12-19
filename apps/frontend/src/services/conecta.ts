@@ -14,7 +14,15 @@ import { useAuthStore } from '../stores/authStore';
 
 export type ChannelId = 'ig' | 'fb' | 'wa' | 'web' | 'tg';
 export type MsgBy = 'user' | 'bot' | 'human' | 'auto' | 'note';
-export interface ConectaMsg { id: string; by: MsgBy; text: string; at: number; who?: string | null; via?: string | null; attachments?: string[] }
+export interface ConectaMsg { id: string; by: MsgBy; text: string; at: number; who?: string | null; via?: string | null; attachments?: string[]; images?: string[] }
+/** "Enseñáselo a la IA": lo que contestó el comercio a una pregunta, para que la IA lo conteste sola */
+export interface Lesson { q: string; a: string; at: number | null; by: string | null }
+/** Resumen de la semana (acción "stats") */
+export interface WeekStats {
+  days: { day: string; in: number; ai: number; toYou: number; byYou: number }[];
+  total: { in: number; ai: number; toYou: number; byYou: number; orders: number };
+  savedMin: number; topics: { t: string; n: number }[];
+}
 export interface Assignee { id: string; name: string }
 export interface ConectaConv {
   id: string; channel: ChannelId; peer?: string; name?: string | null; username?: string | null; pic?: string | null;
@@ -28,6 +36,7 @@ export interface Keyword { word: string; reply: string; dm: string; on: boolean 
 export interface ConectaConfig {
   exists: boolean; allowed: boolean; businessName: string | null; info: string; ai: { name?: string };
   keywords: Keyword[]; team: { seeAll: boolean }; channels: Partial<Record<ChannelId, ChannelState>>;
+  learned?: Lesson[];
 }
 export interface QuickReply { id: string; shortcut: string; text: string }
 export interface ConectaContact { id: string; name: string | null; username: string | null; pic: string | null; channels: ChannelId[]; identities: Partial<Record<ChannelId, string>>; lastActivityAt: number; createdAt: number }
@@ -91,7 +100,8 @@ function toConfig(d: any): ConectaConfig {
   for (const [k, v] of Object.entries<any>(d.channels || {})) {
     ch[k as ChannelId] = { connected: !!v.connected, username: v.username || null, bots: v.bots || { dm: false, comments: false }, expiresAt: ms(v.expiresAt) || null, lastError: v.lastError || null };
   }
-  return { exists: true, allowed: !!d.allowed, businessName: d.businessName || null, info: d.info || '', ai: d.ai || {}, keywords: d.keywords || [], team: d.team || { seeAll: true }, channels: ch };
+  const learned = (Array.isArray(d.learned) ? d.learned : []).map((x: any) => ({ q: String(x.q || ''), a: String(x.a || ''), at: ms(x.at) || null, by: x.by || null }));
+  return { exists: true, allowed: !!d.allowed, businessName: d.businessName || null, info: d.info || '', ai: d.ai || {}, keywords: d.keywords || [], team: d.team || { seeAll: true }, channels: ch, learned };
 }
 
 /** La real: Firestore para leer, ventraConecta para cambiar. */
@@ -133,7 +143,7 @@ const cloud: ConectaBackend = {
       const [{ collection, query, orderBy, limit, onSnapshot }, { getVentraDb }] = await Promise.all([import('firebase/firestore'), import('./ventraFirebase')]);
       if (off) return;
       const q = query(collection(getVentraDb(), 'ventra_conecta', storeId, 'conversations', convId, 'messages'), orderBy('at', 'desc'), limit(120));
-      unsub = onSnapshot(q, (s) => on(s.docs.map((d) => { const x = d.data(); return { id: d.id, by: x.by, text: x.text || '', at: ms(x.at), who: x.who || null, via: x.via || null, attachments: x.attachments || [] }; }).reverse()));
+      unsub = onSnapshot(q, (s) => on(s.docs.map((d) => { const x = d.data(); return { id: d.id, by: x.by, text: x.text || '', at: ms(x.at), who: x.who || null, via: x.via || null, attachments: x.attachments || [], images: (x.images || []).map((i: any) => i && i.url).filter(Boolean) }; }).reverse()));
     })();
     return () => { off = true; unsub(); };
   },

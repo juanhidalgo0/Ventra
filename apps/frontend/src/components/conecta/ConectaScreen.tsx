@@ -1,13 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bot, ChevronDown, Inbox, Loader2, SlidersHorizontal, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2, CalendarDays, Crown, Megaphone } from 'lucide-react';
+import { Bot, ChevronDown, Inbox, Loader2, SlidersHorizontal, MessagesSquare, Search, Settings2, Users, UserRound, Instagram, Facebook, MessageCircle, Sparkles, CheckCircle2, CalendarDays, Crown, Megaphone, Clock, ShoppingBag, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PREMIUM_URL } from '../../utils/voidControl';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
 import { openExternal } from '../../utils/externalLinks';
-import type { Assignee, ChannelId, ConectaBackend, ConectaConfig, ConectaConv, QuickReply } from '../../services/conecta';
+import type { Assignee, ChannelId, ConectaBackend, ConectaConfig, ConectaConv, QuickReply, WeekStats } from '../../services/conecta';
 import { getBackend, currentActor, displayName, needsAnswer, rememberConectaOn, CHANNEL_LABEL } from '../../services/conecta';
 import { Avatar, ChannelBadge, CHANNEL_STYLE, when } from './common';
 import ConectaThread, { ContactCard } from './ConectaThread';
@@ -239,8 +239,8 @@ function Inbox_({ b, storeId, config, me, owner }: { b: ConectaBackend; storeId:
       {/* Charla */}
       <div className={`${open ? 'flex' : 'hidden md:flex'} flex-1 min-w-0 min-h-0 flex-col`}>
         {open
-          ? <ConectaThread b={b} storeId={storeId} conv={open} quick={quick} team={team} me={me} onBack={() => setOpenId(null)} onToggleContact={() => { if (window.matchMedia('(min-width: 1536px)').matches) setShowContact((v) => !v); else setPeek((v) => !v); }} />
-          : <NoneOpen config={config} pending={pendingBy(null)} />}
+          ? <ConectaThread b={b} storeId={storeId} conv={open} quick={quick} team={team} me={me} owner={owner} onBack={() => setOpenId(null)} onToggleContact={() => { if (window.matchMedia('(min-width: 1536px)').matches) setShowContact((v) => !v); else setPeek((v) => !v); }} />
+          : <Week b={b} storeId={storeId} config={config} pending={pendingBy(null)} onPending={() => { setStatus('contestar'); setWho('todas'); setChFilter(null); }} />}
       </div>
 
       {/* Ficha del cliente: columna fija en pantallas grandes, encima en las demás */}
@@ -302,18 +302,104 @@ function Empty({ status, any }: { status: Status; any: boolean }) {
   return <p className="px-6 py-14 text-center text-[13.5px] text-slate-500">{any ? 'No hay charlas con este filtro.' : 'Todavía no escribió nadie. Cuando te escriban por Instagram o Facebook, las charlas aparecen acá.'}</p>;
 }
 
-function NoneOpen({ config, pending }: { config: ConectaConfig; pending: number }) {
+const DAY_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+/**
+ * Sin charla abierta: el resumen de la semana. Lo que contestó la IA, lo que te pasó, cuántos querían comprar y el
+ * tiempo que te ahorró (stats/{día} en la nube, ver conecta/engine.js).
+ */
+function Week({ b, storeId, config, pending, onPending }: { b: ConectaBackend; storeId: string; config: ConectaConfig; pending: number; onPending: () => void }) {
+  const [w, setW] = useState<WeekStats | null | undefined>(undefined);
+  useEffect(() => { b.call<WeekStats>(storeId, 'stats').then(setW).catch(() => setW(null)); }, [b, storeId]);
   const on = (Object.keys(config.channels) as ChannelId[]).filter((k) => config.channels[k]?.connected);
+  const t = w?.total;
+  const pct = t && t.in ? Math.round((t.ai / t.in) * 100) : 0;
+  const top = w ? Math.max(1, ...w.days.map((d) => d.in)) : 1;
+  const saved = w ? (w.savedMin >= 90 ? `${(Math.round(w.savedMin / 6) / 10).toLocaleString('es-AR')} horas` : `${w.savedMin} minutos`) : '';
   return (
-    <div className="h-full grid place-items-center p-8 bg-[#F6F8F7] dark:bg-slate-950">
-      <div className="text-center max-w-sm">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-white dark:bg-slate-900 shadow-sm grid place-items-center"><MessagesSquare className="w-8 h-8 text-emerald-600" /></div>
-        <p className="mt-4 font-bold text-[17px] text-slate-900 dark:text-white">{pending ? `${pending} ${pending === 1 ? 'charla espera' : 'charlas esperan'} respuesta` : 'Elegí una charla'}</p>
-        <p className="mt-1 text-[13.5px] text-slate-500">
-          {on.length ? `Conectado: ${on.map((k) => CHANNEL_LABEL[k]).join(' y ')}. ` : 'No hay ninguna cuenta conectada: andá a Ajustes. '}
-          La IA contesta sola lo que sabe y te pasa el resto.
-        </p>
+    <div className="h-full overflow-y-auto bg-[#F6F8F7] dark:bg-slate-950">
+      <div className="max-w-2xl mx-auto p-5 sm:p-8 space-y-4">
+        {pending > 0 ? (
+          <button onClick={onPending} className="w-full flex items-center gap-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 px-4 py-3.5 text-left hover:bg-amber-100/70">
+            <span className="w-10 h-10 rounded-xl bg-amber-400 text-white grid place-items-center shrink-0"><UserRound className="w-5 h-5" /></span>
+            <span className="flex-1"><b className="block text-[15px] text-amber-950 dark:text-amber-100">{pending} {pending === 1 ? 'charla espera' : 'charlas esperan'} tu respuesta</b><span className="text-[12.5px] text-amber-800 dark:text-amber-300">La IA te las pasó porque necesitan a una persona.</span></span>
+            <ArrowRight className="w-5 h-5 text-amber-700" />
+          </button>
+        ) : (
+          <div className="flex items-center gap-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3.5">
+            <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 grid place-items-center shrink-0"><CheckCircle2 className="w-5 h-5" /></span>
+            <span><b className="block text-[15px] text-slate-900 dark:text-white">Está todo contestado</b><span className="text-[12.5px] text-slate-500">{on.length ? `La IA atiende ${on.map((k) => CHANNEL_LABEL[k]).join(' y ')}.` : 'No hay ninguna cuenta conectada: andá a Ajustes.'}</span></span>
+          </div>
+        )}
+
+        <section className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-bold text-[17px] text-slate-900 dark:text-white">Tus últimos 7 días</h2>
+            {t && t.ai > 0 && <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-emerald-700 dark:text-emerald-300"><Clock className="w-3.5 h-3.5" /> Te ahorró ~{saved}</span>}
+          </div>
+          {w === undefined ? (
+            <div className="grid place-items-center py-14 text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : !w || !t || t.in === 0 ? (
+            <p className="py-10 text-center text-[13.5px] text-slate-500">Cuando te empiecen a escribir, acá ves cuántos mensajes contestó la IA, cuántos te pasó y cuántos querían comprar.</p>
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <Kpi icon={MessageCircle} label="Mensajes" value={t.in} tone="slate" />
+                <Kpi icon={Bot} label="Contestó la IA" value={t.ai} sub={`${pct}%`} tone="emerald" />
+                <Kpi icon={UserRound} label="Te pasó a vos" value={t.toYou} tone="amber" />
+                <Kpi icon={ShoppingBag} label="Querían comprar" value={t.orders} tone="sky" />
+              </div>
+              <div className="mt-6 flex items-end gap-2 h-32" aria-label="Mensajes por día">
+                {w.days.map((d) => {
+                  const date = new Date(d.day + 'T12:00:00');
+                  const other = Math.max(0, d.in - d.ai - d.toYou);
+                  return (
+                    <div key={d.day} className="flex-1 h-full flex flex-col items-center gap-1.5" title={`${d.in} mensajes: ${d.ai} la IA, ${d.toYou} para vos`}>
+                      <div className="w-full max-w-[34px] flex-1 flex flex-col justify-end">
+                        <div className="w-full flex flex-col-reverse rounded-lg overflow-hidden" style={{ height: `${Math.max(d.in ? 6 : 2, (d.in / top) * 100)}%` }}>
+                          <span className="bg-emerald-500" style={{ flexGrow: d.ai || (d.in ? 0 : 1) }} />
+                          <span className="bg-amber-400" style={{ flexGrow: d.toYou }} />
+                          <span className={d.in ? 'bg-slate-200 dark:bg-slate-700' : 'bg-slate-100 dark:bg-slate-800'} style={{ flexGrow: other }} />
+                        </div>
+                      </div>
+                      <span className="text-[11px] text-slate-400">{DAY_SHORT[date.getDay()]}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-500">
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> Contestó la IA</span>
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-400" /> Te pasó a vos</span>
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-200 dark:bg-slate-700" /> Otros (saludos, ráfagas)</span>
+              </div>
+              {w.topics.length > 0 && (
+                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <p className="text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 mb-2">Lo que más te preguntaron</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {w.topics.map((x) => <span key={x.t} className="h-7 px-2.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[12.5px] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">{x.t} <b className="text-slate-400 font-semibold">{x.n}</b></span>)}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
       </div>
+    </div>
+  );
+}
+
+const KPI_TONE = {
+  slate: 'bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+  amber: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+  sky: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+};
+function Kpi({ icon: Icon, label, value, sub, tone }: { icon: any; label: string; value: number; sub?: string; tone: keyof typeof KPI_TONE }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 dark:border-slate-800 p-3">
+      <span className={`w-8 h-8 rounded-xl grid place-items-center ${KPI_TONE[tone]}`}><Icon className="w-4 h-4" /></span>
+      <p className="mt-2 text-[22px] leading-none font-bold text-slate-900 dark:text-white tabular-nums">{value.toLocaleString('es-AR')}{sub && <span className="ml-1.5 text-[12.5px] font-semibold text-emerald-600">{sub}</span>}</p>
+      <p className="mt-1 text-[12px] text-slate-500">{label}</p>
     </div>
   );
 }

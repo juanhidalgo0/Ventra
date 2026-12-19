@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Bot, History, KeyRound, Loader2, Plus, Save, Send, Trash2, Zap, Link2, Unplug, RotateCcw, Sparkles, Brain, RefreshCw, Store, CalendarDays, ShoppingBag, ChevronDown } from 'lucide-react';
+import { Bot, History, KeyRound, Loader2, Plus, Save, Send, Trash2, Zap, Link2, Unplug, RotateCcw, Sparkles, Brain, RefreshCw, Store, CalendarDays, ShoppingBag, ChevronDown, GraduationCap } from 'lucide-react';
 import { openExternal } from '../../utils/externalLinks';
-import type { Activity, ChannelId, ConectaBackend, ConectaConfig, Keyword, QuickReply } from '../../services/conecta';
+import type { Activity, ChannelId, ConectaBackend, ConectaConfig, Keyword, Lesson, QuickReply } from '../../services/conecta';
 import { CHANNEL_LABEL } from '../../services/conecta';
 import { CHANNEL_STYLE, Toggle, when } from './common';
 
@@ -19,6 +19,7 @@ export default function ConectaSettings({ b, storeId, config }: { b: ConectaBack
           <Channels b={b} storeId={storeId} config={config} />
           <AutoKnowledge b={b} storeId={storeId} />
           <Knowledge b={b} storeId={storeId} config={config} />
+          <Learned b={b} storeId={storeId} config={config} />
           <Keywords b={b} storeId={storeId} config={config} />
         </div>
         <div className="space-y-4">
@@ -182,6 +183,57 @@ function AutoKnowledge({ b, storeId }: { b: ConectaBackend; storeId: string }) {
               <p className="mt-2 text-[11.5px] text-slate-400">Actualizado {when(p.builtAt)}</p>
             </>
           )}
+    </Card>
+  );
+}
+
+/** "Enseñáselo a la IA": lo que el dueño le enseñó desde las charlas (y lo puede sumar o borrar acá). */
+function Learned({ b, storeId, config }: { b: ConectaBackend; storeId: string; config: ConectaConfig }) {
+  const { busy, call } = useCall(b, storeId);
+  const [list, setList] = useState<Lesson[]>(config.learned || []);
+  useEffect(() => setList(config.learned || []), [config.learned]);
+  const [add, setAdd] = useState<{ q: string; a: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const shown = open ? [...list].reverse() : [...list].reverse().slice(0, 4);
+  const save = async () => {
+    if (!add) return;
+    const r = await call('add', 'teach', add, 'La IA ya lo sabe');
+    if (r) { setList(r.learned); setAdd(null); }
+  };
+  const del = async (x: Lesson) => {
+    const r = await call(`d${x.at}`, 'learnedDelete', { at: x.at, q: x.q });
+    if (r) setList(r.learned);
+  };
+  return (
+    <Card icon={GraduationCap} title="Lo que aprendió de vos" hint="Cuando contestás algo que la IA no sabía, tocá el birrete y lo aprende: la próxima lo contesta sola."
+      right={!add ? <button onClick={() => setAdd({ q: '', a: '' })} className="h-8 px-2.5 rounded-lg text-[12.5px] font-semibold text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950/40 flex items-center gap-1"><Plus className="w-4 h-4" /> Sumar</button> : null}>
+      {add && (
+        <div className="mb-3 rounded-xl border border-violet-200 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/20 p-3 space-y-2">
+          <input value={add.q} onChange={(e) => setAdd({ ...add, q: e.target.value })} maxLength={300} placeholder="Cuando pregunten… (ej.: ¿Tienen cargador de iPhone?)" className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-[13.5px] outline-none focus:ring-2 focus:ring-violet-500/30" />
+          <textarea value={add.a} onChange={(e) => setAdd({ ...add, a: e.target.value })} maxLength={800} rows={2} placeholder="Que conteste… (ej.: Sí, tipo C a $8.000)" className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-[13.5px] outline-none focus:ring-2 focus:ring-violet-500/30" />
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setAdd(null)} className="h-9 px-3 rounded-lg text-[13px] font-semibold text-slate-600 hover:bg-white dark:hover:bg-slate-800">Cancelar</button>
+            <button onClick={save} disabled={!add.q.trim() || !add.a.trim() || !!busy} className="h-9 px-4 rounded-lg bg-violet-600 text-white text-[13px] font-semibold hover:bg-violet-700 disabled:opacity-40 flex items-center gap-1.5">{busy === 'add' ? <Loader2 className="w-4 h-4 animate-spin" /> : <GraduationCap className="w-4 h-4" />} Enseñar</button>
+          </div>
+        </div>
+      )}
+      {list.length === 0 && !add ? (
+        <p className="text-[13px] text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-xl px-3 py-3">Todavía nada. Cuando la IA te pase una charla y la contestes, te va a ofrecer aprenderlo.</p>
+      ) : (
+        <ul className="space-y-2">
+          {shown.map((x) => (
+            <li key={`${x.at}-${x.q}`} className="group rounded-xl border border-slate-100 dark:border-slate-800 px-3 py-2.5 flex gap-3">
+              <div className="flex-1 min-w-0 text-[13px]">
+                <p className="font-semibold text-slate-800 dark:text-slate-100">{x.q}</p>
+                <p className="text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-words mt-0.5">{x.a}</p>
+                {(x.by || x.at) && <p className="text-[11.5px] text-slate-400 mt-1">{x.by ? `${x.by} · ` : ''}{x.at ? when(x.at) : ''}</p>}
+              </div>
+              <button onClick={() => del(x)} disabled={!!busy} aria-label="Borrar" title="Que no lo use más" className="w-8 h-8 shrink-0 grid place-items-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">{busy === `d${x.at}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.length > 4 && <button onClick={() => setOpen(!open)} className="mt-2 text-[12.5px] font-semibold text-violet-700 hover:underline">{open ? 'Ver menos' : `Ver las ${list.length}`}</button>}
     </Card>
   );
 }

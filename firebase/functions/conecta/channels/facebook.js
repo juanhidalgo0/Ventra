@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════
 const crypto = require("crypto");
 const { DAY, bad } = require("../db");
+const { imageUrls } = require("../text");
 
 const GRAPH = "https://graph.facebook.com/v25.0";
 const META_APP_ID = "2610346422745180";
@@ -64,6 +65,8 @@ const fb = {
         kind: echo ? "echo" : "message", peer, mid: String(msg.mid),
         text: String(msg.text || "").slice(0, 2000),
         attachments: Array.isArray(msg.attachments) ? msg.attachments.map((a) => a.type || "archivo").slice(0, 5) : [],
+        // Fotos que mandó el cliente: la IA las mira y quedan en la charla (engine.js las baja al toque, el link vence)
+        images: imageUrls(msg.attachments),
         ...(msg.sticker_id ? { attachments: ["sticker"] } : {}),
         storyReply: false,
         // Respuestas automáticas de Meta (saludo, respuestas guardadas) llegan como eco con app_id de Meta

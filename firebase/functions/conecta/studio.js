@@ -257,4 +257,4 @@ async function ownerAction(db, sid, cfg, action, body, by, io = {}) {
 
 const ACTIONS = ["style", "styleLearn", "styleClear", "postCaption", "postCreate"];
 
-module.exports = { ACTIONS, DESIGNS, MAX_EXAMPLES, MAX_IMAGES, bufferOf, clampRatio, forInstagram, cleanStyle, learn, voiceNote, applyStyle, ownerAction, STYLE_SCHEMA };
+module.exports = { ACTIONS, DESIGNS, MAX_EXAMPLES, MAX_IMAGES, bufferOf, clampRatio, upload, forInstagram, cleanStyle, learn, voiceNote, applyStyle, ownerAction, STYLE_SCHEMA };

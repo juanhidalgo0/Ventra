@@ -3802,6 +3802,8 @@ exports.ventraConectaInbox = onDocumentCreated({
     notify: conectaNotify,
     // La IA busca en todos los productos de la caja (conecta/catalog.js)
     getSql: () => cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
+    // Fotos que manda el cliente: quedan en la charla (conecta/engine.js)
+    bucket: admin.storage().bucket(),
   }).catch((err) => logger.error("Conecta: error procesando", event.params.itemId, err));
 });
 
@@ -3827,7 +3829,8 @@ exports.ventraIgTick = onSchedule({
   const r = await instagram.tick(db, { notify: adminNotify });
   if (!r.skipped) logger.info("Instagram: vuelta", r);
   // Conecta de los comercios (tokens y comentarios de cada uno): si falla, lo de Ventra ya pasó
-  const stores = await conecta.tick(db).catch((err) => { logger.warn("Conecta: vuelta", err.message); return "error"; });
+  // (y el recordatorio al dueño de las charlas que esperan una persona hace más de 2 horas)
+  const stores = await conecta.tick(db, { notify: conectaNotify }).catch((err) => { logger.warn("Conecta: vuelta", err.message); return "error"; });
   if (stores && Object.keys(stores).length) logger.info("Conecta: vuelta", stores);
   // Facebook y Threads van aparte: si fallan, Instagram sigue igual (y al revés)
   const cross = await social.crossPost(db, { notify: adminNotify }).catch((err) => { logger.warn("Redes: Facebook/Threads", err.message); return "error"; });

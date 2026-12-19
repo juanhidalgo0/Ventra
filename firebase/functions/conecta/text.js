@@ -11,4 +11,6 @@ module.exports = {
   onlyEmoji: (t) => ig().onlyEmoji(t),
   /** Solo etiquetas a otras cuentas */
   onlyMentions: (t) => ig().onlyMentions(t),
+  /** Links de las fotos de un mensaje de Instagram o Messenger (hasta 3) */
+  imageUrls: (list) => (Array.isArray(list) ? list : []).filter((a) => a && a.type === "image" && a.payload && /^https:\/\//.test(String(a.payload.url || ""))).map((a) => String(a.payload.url)).slice(0, 3),
 };

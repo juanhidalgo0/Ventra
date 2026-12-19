@@ -48,6 +48,38 @@ function cleanKeywords(list) {
   })).filter((k) => k.word && k.dm);
 }
 
+/** "Enseñáselo a la IA": pregunta del cliente y lo que contestó el comercio. Pura. */
+function cleanLesson(body) {
+  const q = str(body.q, 300).replace(/\s+/g, " ");
+  const a = str(body.a, 800);
+  if (!q || !a) throw bad("Escribí la pregunta y la respuesta");
+  return { q, a };
+}
+const MAX_LEARNED = 60;
+
+/** Resumen de los últimos días para la app (stats/{día} que suma engine.stat). Pura salvo la lectura. */
+async function weekStats(db, storeId, days = 7, nowMs = Date.now()) {
+  const keys = Array.from({ length: days }, (_, i) => D.dayKey(nowMs - (days - 1 - i) * 864e5));
+  const col = D.root(db, storeId).collection("stats");
+  const snaps = await db.getAll(...keys.map((k) => col.doc(k)));
+  const topics = {};
+  let orders = 0;
+  const list = snaps.map((d, i) => {
+    const x = d.data() || {};
+    for (const [t, n] of Object.entries(x.topics || {})) topics[t] = (topics[t] || 0) + (Number(n) || 0);
+    orders += Number((x.intents || {}).pedido) || 0;
+    return { day: keys[i], in: Number(x.in) || 0, ai: Number(x.ai) || 0, toYou: Number(x.toYou) || 0, byYou: Number(x.byYou) || 0 };
+  });
+  const sum = (k) => list.reduce((a, x) => a + x[k], 0);
+  const total = { in: sum("in"), ai: sum("ai"), toYou: sum("toYou"), byYou: sum("byYou"), orders };
+  return {
+    days: list, total,
+    // Cada respuesta de la IA le ahorra al comercio ~2 minutos de leer y contestar
+    savedMin: total.ai * 2,
+    topics: Object.entries(topics).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t, n]) => ({ t, n })),
+  };
+}
+
 /** Lo que ve la app del comercio: estado de Conecta y de cada canal (sin tokens). */
 function statusOf(storeId, cfg) {
   if (!cfg) return { exists: false, allowed: false, channels: {} };
@@ -55,6 +87,7 @@ function statusOf(storeId, cfg) {
   return {
     exists: true, allowed: v.allowed, businessName: v.businessName, info: v.info, channels: v.channels,
     ai: cfg.ai || {}, keywords: cfg.keywords || [], team: cfg.team || { seeAll: true },
+    learned: (cfg.learned || []).map((x) => ({ q: x.q, a: x.a, at: ms(x.at) || null, by: x.by || null })),
     available: Object.fromEntries(Object.entries(CHANNELS).map(([id, ch]) => [id, { label: ch.label, comments: !!ch.comments, oneTap: !!ch.connectLink }])),
   };
 }
@@ -126,9 +159,33 @@ async function ownerAction(db, storeId, body, io = {}) {
       const p = await profile.refresh(db, storeId, cfg, { sql: io.sql ? io.sql() : null, listProducts: require("../promo-images").listProducts });
       return { profile: p.saved };
     }
-    case "reply":
+    case "reply": {
       if (!cfg.allowed) throw bad("Conecta está pausado en tu comercio", 409);
-      return actions.storeAction(db, storeId, { action: "storeReply", id: body.id, text: body.text }, user);
+      const r = await actions.storeAction(db, storeId, { action: "storeReply", id: body.id, text: body.text }, user);
+      await engine.stat(db, storeId, "echo", "human").catch(() => {});
+      return r;
+    }
+    // Resumen de la semana (lo ven todos los del comercio)
+    case "stats":
+      return weekStats(db, storeId, 7);
+    // "Enseñáselo a la IA": lo que contestó el comercio, para que la IA lo conteste sola la próxima
+    case "teach": {
+      ownerOnly();
+      const l = cleanLesson(body);
+      const prev = (cfg.learned || []).filter((x) => String(x.q).toLowerCase() !== l.q.toLowerCase());
+      const learned = [...prev, { ...l, at: TS().now(), by }].slice(-MAX_LEARNED);
+      await ref.set({ learned, updatedAt: FV().serverTimestamp() }, { merge: true });
+      await D.logActivity(db, storeId, { by, action: "le enseñó una respuesta a la IA", detail: l.q.slice(0, 80) });
+      return { learned: learned.map((x) => ({ q: x.q, a: x.a, at: ms(x.at) || null, by: x.by || null })) };
+    }
+    case "learnedDelete": {
+      ownerOnly();
+      const at = Number(body.at) || 0;
+      const q = str(body.q, 300);
+      const learned = (cfg.learned || []).filter((x) => !((at && ms(x.at) === at) || (!at && q && x.q === q)));
+      await ref.set({ learned }, { merge: true });
+      return { learned: learned.map((x) => ({ q: x.q, a: x.a, at: ms(x.at) || null, by: x.by || null })) };
+    }
     case "note": {
       const { r } = await getConv(body.id);
       const text = str(body.text, 2000);
@@ -231,4 +288,4 @@ async function ownerAction(db, storeId, body, io = {}) {
   }
 }
 
-module.exports = { ownerAction, actorOf, cleanKeywords, cleanQuick, statusOf };
+module.exports = { ownerAction, actorOf, cleanKeywords, cleanQuick, cleanLesson, statusOf, weekStats };

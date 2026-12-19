@@ -7,6 +7,7 @@
 // ═══════════════════════════════════════════════════
 const crypto = require("crypto");
 const { DAY, bad } = require("../db");
+const { imageUrls } = require("../text");
 
 const ig = () => require("../../instagram");
 
@@ -40,6 +41,8 @@ module.exports = {
         kind: echo ? "echo" : "message", peer, mid: String(msg.mid),
         text: String(msg.text || "").slice(0, 2000),
         attachments: Array.isArray(msg.attachments) ? msg.attachments.map((a) => a.type || "archivo").slice(0, 5) : [],
+        // Fotos que mandó el cliente: la IA las mira y quedan en la charla (engine.js las baja al toque, el link vence)
+        images: imageUrls(msg.attachments),
         storyReply: !!msg.reply_to && !!msg.reply_to.story,
         at: Number(ev.timestamp) || Date.now(),
       });

@@ -16,6 +16,9 @@ interface Store {
   activity: Activity[];
 }
 
+/** Foto de ejemplo que "mandó" un cliente (un cargador dibujado) */
+const DEMO_PHOTO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#e8ecef"/><rect x="170" y="70" width="140" height="150" rx="22" fill="#fff" stroke="#c9d1d6" stroke-width="4"/><rect x="214" y="30" width="18" height="44" rx="4" fill="#9aa5ad"/><rect x="248" y="30" width="18" height="44" rx="4" fill="#9aa5ad"/><path d="M240 220 C240 270 300 260 300 320" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/><text x="240" y="155" font-family="Arial" font-size="22" fill="#8a959c" text-anchor="middle">20W</text></svg>');
+
 function seed(): Store {
   const now = Date.now();
   const convs = new Map<string, ConectaConv>();
@@ -63,9 +66,13 @@ function seed(): Store {
     ['user', 'Bueno gracias', 4 * H - 10 * MIN],
   ], { status: 'closed', lastIntent: 'reclamo' });
   add('ig_1006', 'ig', { name: 'Nico Paz', username: 'nicopaz' }, [
+    ['user', '(mandó una foto)', 27 * H + 20000],
     ['user', 'Tienen cargador de iPhone?', 27 * H],
     ['bot', 'Ya se lo pasé a alguien del comercio y te contesta por este mismo chat 🙌', 27 * H - 8000],
   ], { needsHuman: true, needsHumanWhy: 'producto', unread: 1 });
+  // La foto que mandó Nico (en la nube: la baja y la guarda engine.js)
+  msgs.get('ig_1006')![0].images = [DEMO_PHOTO];
+  msgs.get('ig_1006')![0].attachments = ['image'];
   return {
     config: {
       exists: true, allowed: true, businessName: 'Tu comercio',
@@ -73,6 +80,10 @@ function seed(): Store {
       ai: { name: '' },
       keywords: [{ word: 'PRECIO', reply: '¡Te escribí por privado! 🙌', dm: 'La lista de precios: alfajor $900, coca 2,25 $3.500, fernet $14.900. ¿Querés que te guardemos algo?', on: true }],
       team: { seeAll: true },
+      learned: [
+        { q: '¿Aceptan tarjeta de crédito?', a: 'Sí, débito y crédito en 1 pago. En cuotas, con Mercado Pago.', at: now - 3 * 24 * H, by: 'Juan' },
+        { q: '¿Tienen hielo?', a: 'Sí, bolsas de 2 kg a $2.500. Siempre hay en el freezer de la entrada.', at: now - 26 * H, by: 'Juan' },
+      ],
       channels: {
         ig: { connected: true, username: 'tu_comercio', bots: { dm: true, comments: false }, expiresAt: now + 50 * 24 * H, lastError: null },
         fb: { connected: true, username: 'Tu comercio', bots: { dm: true, comments: false }, expiresAt: null, lastError: null },
@@ -172,6 +183,30 @@ export function exampleBackend(): ConectaBackend {
           const q = s.quick.find((x) => x.id === body.id);
           if (q) Object.assign(q, { shortcut, text: String(body.text).trim() }); else s.quick.push({ id: `q${now}`, shortcut, text: String(body.text).trim() });
           emit(); return { ok: true };
+        }
+        case 'stats': {
+          // Una semana de ejemplo: la IA contesta la mayoría
+          const days = Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(now - (6 - i) * 24 * H);
+            const ai = [18, 24, 15, 31, 27, 42, 12][i];
+            const toYou = [3, 4, 2, 5, 3, 6, 2][i];
+            return { day: d.toLocaleDateString('en-CA'), in: ai + toYou + [4, 6, 3, 7, 5, 9, 2][i], ai, toYou, byYou: toYou + 1 };
+          });
+          const total = { in: days.reduce((a, d) => a + d.in, 0), ai: days.reduce((a, d) => a + d.ai, 0), toYou: days.reduce((a, d) => a + d.toYou, 0), byYou: days.reduce((a, d) => a + d.byYou, 0), orders: 17 };
+          return { days, total, savedMin: total.ai * 2, topics: [{ t: 'precio', n: 61 }, { t: 'horario', n: 38 }, { t: 'envío', n: 24 }, { t: 'stock', n: 19 }, { t: 'pago', n: 11 }] };
+        }
+        case 'teach': {
+          owner();
+          const q = String(body.q || '').trim(); const a = String(body.a || '').trim();
+          if (!q || !a) throw new Error('Escribí la pregunta y la respuesta');
+          const list = (s.config.learned || []).filter((x) => x.q.toLowerCase() !== q.toLowerCase());
+          s.config.learned = [...list, { q, a, at: now, by: currentActor().name }].slice(-60);
+          log('le enseñó una respuesta a la IA'); emit(); return { learned: [...s.config.learned] };
+        }
+        case 'learnedDelete': {
+          owner();
+          s.config.learned = (s.config.learned || []).filter((x) => !(body.at ? x.at === body.at : x.q === body.q));
+          emit(); return { learned: [...s.config.learned] };
         }
         case 'quickDelete': owner(); s.quick = s.quick.filter((q) => q.id !== body.id); emit(); return { ok: true };
         case 'settings': {
