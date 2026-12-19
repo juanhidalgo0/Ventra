@@ -16,6 +16,7 @@ const ai = require("./ai");
 const posts = require("./posts");
 const premium = require("./premium");
 const budget = require("./budget");
+const studio = require("./studio");
 const profile = require("./profile");
 
 const { ms, TS, FV, bad } = D;
@@ -104,6 +105,11 @@ async function ownerAction(db, storeId, body, io = {}) {
     return { r, c };
   };
 
+  // Estilo propio y publicaciones a mano (studio.js): solo el dueño
+  if (studio.ACTIONS.includes(action)) {
+    ownerOnly();
+    return studio.ownerAction(db, storeId, cfg, action, body, by, { apiKey: io.apiKey, bucket: io.bucket || null, notify: io.notify || null, aiClient: io.aiClient || null });
+  }
   // Publicaciones e historias automáticas (posts.js): solo el dueño
   if (posts.ACTIONS.includes(action)) {
     ownerOnly();

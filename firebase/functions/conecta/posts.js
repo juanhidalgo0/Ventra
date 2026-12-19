@@ -25,6 +25,7 @@ const { MODEL } = require("./ai");
 const premiumOf = require("./premium");
 const profileOf = require("./profile");
 const budget = require("./budget");
+const studio = require("./studio");
 const chat = require("../chat");
 
 const { ms, TS, bad } = D;
@@ -180,7 +181,7 @@ const COPY_SCHEMA = {
 };
 
 /** La IA escribe los textos de la imagen y el epígrafe. Devuelve { texts, caption, cost } (cost en US$). */
-async function writeCopy(apiKey, { store, product, type, focus, withPrice, via = "caja" }) {
+async function writeCopy(apiKey, { store, product, type, focus, withPrice, via = "caja", voice = "" }) {
   const how = VIA[via] || VIA.caja;
   const SDK = require("@anthropic-ai/sdk");
   const client = new (SDK.default || SDK)({ apiKey, maxRetries: 2, timeout: 45e3 });
@@ -189,7 +190,7 @@ async function writeCopy(apiKey, { store, product, type, focus, withPrice, via =
     model: MODEL,
     max_tokens: 800,
     output_config: { effort: "low", format: { type: "json_schema", schema: COPY_SCHEMA } },
-    system: `Sos el community manager de "${store.name}", un comercio argentino (rubro: ${store.rubro || "comercio"}). Escribís en español rioplatense, con onda, corto y sin errores. Nunca inventás promociones, descuentos, fechas ni condiciones que no te dieron. No pongas el precio en los textos de la imagen (lo pone el diseño).${store.about ? `\nSobre el comercio: ${store.about}` : ""}${focus ? `\nLo que el dueño quiere que se note: ${focus}` : ""}`,
+    system: `Sos el community manager de "${store.name}", un comercio argentino (rubro: ${store.rubro || "comercio"}). Escribís en español rioplatense, con onda, corto y sin errores. Nunca inventás promociones, descuentos, fechas ni condiciones que no te dieron. No pongas el precio en los textos de la imagen (lo pone el diseño).${store.about ? `\nSobre el comercio: ${store.about}` : ""}${focus ? `\nLo que el dueño quiere que se note: ${focus}` : ""}${voice ? `\nEstilo del dueño: ${voice}` : ""}`,
     messages: [{
       role: "user",
       content: `Armá una ${type === "story" ? "historia" : "publicación"} de Instagram para ${how.what}: ${product.name} (precio: ${price}${product.durationMin ? `, dura ${product.durationMin} minutos` : ""}).
@@ -218,7 +219,7 @@ function postView(id, p) {
     id, type: p.type, status: p.status, publishAt: ms(p.publishAt) || null, publishedAt: ms(p.publishedAt) || null,
     caption: p.caption || "", image: ((p.media || [])[0] || {}).url || null,
     products: (p.products || []).map((x) => ({ name: x.name, price: x.price })),
-    permalink: p.permalink || null, error: p.error || null, auto: !!p.auto,
+    permalink: p.permalink || null, error: p.error || null, auto: !!p.auto, manual: !!p.manual, images: (p.media || []).length,
   };
 }
 
@@ -246,7 +247,11 @@ async function planStore(db, sid, cfg, deps) {
   const todo = missing(slots(s, now), existing.filter((p) => p.at >= now - 60e3)).slice(0, PER_RUN);
   if (!todo.length) { await note({ issue: null, lastRunAt: now, planRequestedAt: null }); return { created: 0 }; }
 
-  const kit = await deps.brand.load({ sql: deps.sql, db, bucket: deps.bucket }, cfg.ownerUid);
+  const baseKit = await deps.brand.load({ sql: deps.sql, db, bucket: deps.bucket }, cfg.ownerUid);
+  // El estilo que aprendió de los ejemplos del dueño (studio.js): diseño, colores y forma de escribir
+  const learned = (cfg.autopost || {}).style || null;
+  const { kit, design } = studio.applyStyle(baseKit, learned, deps.brand);
+  const voice = studio.voiceNote(learned);
   if (kit.needs.length) {
     const what = kit.needs.map((n) => (n === "logo" ? "el logo" : "el nombre del comercio")).join(" y ");
     await note({ issue: `Falta ${what}: cargalo en Ventra (Configuración → Comercio) para que las imágenes salgan con tu marca`, lastRunAt: now, planRequestedAt: null });
@@ -284,12 +289,12 @@ async function planStore(db, sid, cfg, deps) {
   for (let i = 0; i < chosen.length; i++) {
     const slot = todo[i], product = chosen[i];
     try {
-      const copy = await (deps.writeCopy || writeCopy)(deps.apiKey, { store, product, type: slot.type, focus: s.focus, withPrice: s.withPrice, via });
+      const copy = await (deps.writeCopy || writeCopy)(deps.apiKey, { store, product, type: slot.type, focus: s.focus, withPrice: s.withPrice, via, voice });
       await budget.charge(db, sid, cfg, Number(copy.cost) || 0, "postCopies", { notify: deps.notify || null });
       const price = s.withPrice ? Number(product.price) || null : null;
       const plan = {
         products: [{ id: product.id, name: product.name, barcode: product.barcode || null, hasImage: !!product.image_url, price: Number(product.price) || 0, ownPhoto: null, photoUrl: product.photoUrl || null }],
-        price, oldPrice: null, texts: copy.texts, style: deps.brand.styleOrder(kit)[0], format: slot.type === "story" ? "story" : "post", scene: null,
+        price, oldPrice: null, texts: copy.texts, style: design || deps.brand.styleOrder(kit)[0], format: slot.type === "story" ? "story" : "post", scene: null,
       };
       const r = await deps.promo.generate({ db, bucket: deps.bucket, uid: cfg.ownerUid, kit, logger: deps.logger, photoImpl }, plan, { from: "conecta", now });
       if (r.missing) { problems.push(`${product.name}: sin foto`); continue; }

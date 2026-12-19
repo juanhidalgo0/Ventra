@@ -113,6 +113,7 @@ export function exampleBackend(): ConectaBackend {
 
   // Publicaciones automáticas de muestra
   const posts = demoPosts();
+  const demoStyle: { style: any; examples: string[] } = { style: null, examples: [] };
   const post = (id: unknown) => { const x = posts.list.find((y) => y.id === String(id)); if (!x) throw new Error('No está esa publicación'); return x; };
   const planDemo = () => {
     posts.planning = true;
@@ -214,6 +215,31 @@ export function exampleBackend(): ConectaBackend {
           if (turnedOn) planDemo();
           log(turnedOn ? 'prendió las publicaciones automáticas' : 'cambió las publicaciones automáticas');
           return { settings: posts.settings };
+        }
+        // Estilo propio y publicaciones a mano (ConectaStudio): en la demo no mira las fotos de verdad
+        case 'style': owner(); return { style: demoStyle.style, examples: demoStyle.examples };
+        case 'styleLearn': {
+          owner();
+          const imgs: string[] = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
+          if (!imgs.length) throw new Error('Subí al menos una publicación de ejemplo');
+          demoStyle.examples = imgs;
+          demoStyle.style = {
+            resumen: 'Fondos oscuros con un color fuerte, el producto grande y el precio bien a la vista. Escriben corto, con onda de barrio.',
+            diseno: 'nocturno', fondoClaro: false, colorAcento: '#f2b705', precioGrande: true, tono: 'canchero y cercano', emojis: 'pocos',
+            hashtags: ['#kiosco', '#lanoche', '#delivery'], frases: ['La previa arranca acá', 'Frío y al toque'], examples: imgs.length, learnedAt: now,
+          };
+          log('le enseñó su estilo a la IA'); return { style: demoStyle.style, examples: demoStyle.examples };
+        }
+        case 'styleClear': owner(); demoStyle.style = null; demoStyle.examples = []; return { style: null, examples: [] };
+        case 'postCaption': owner(); return { caption: `¡Llegó lo que estabas esperando! 🙌 Pasá por el local o pedilo por mensaje.${body.hint ? ` ${String(body.hint)}.` : ''}\n\n#kiosco #barrio #delivery` };
+        case 'postCreate': {
+          owner();
+          const imgs: string[] = Array.isArray(body.images) ? body.images : [];
+          if (!imgs.length) throw new Error('Poné al menos una imagen');
+          const type = body.type === 'story' ? 'story' : imgs.length > 1 ? 'carousel' : 'post';
+          const at = body.publishAt === 'now' ? now : Number(body.publishAt);
+          posts.list.push({ id: `m${now}`, type, status: 'approved', publishAt: at, publishedAt: null, caption: type === 'story' ? '' : String(body.caption || ''), image: imgs[0], products: [], permalink: null, error: null, auto: false, manual: true, images: imgs.length } as any);
+          log(type === 'story' ? 'programó una historia' : 'programó una publicación'); return { id: `m${now}`, ig: true };
         }
         case 'postsPlanNow': owner(); if (!posts.settings.on) throw new Error('Primero prendé las publicaciones automáticas'); planDemo(); return { ok: true };
         case 'postApprove': { owner(); const x = post(body.id); x.status = 'approved'; x.error = null; return { ok: true }; }

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { ConectaBackend, ConectaConfig } from '../../services/conecta';
 import { Toggle } from './common';
+import { Composer, StyleCard } from './ConectaStudio';
 
 // ─── Tipos (lo que devuelve la nube: firebase/functions/conecta/posts.js) ───
 export interface AutopostSettings {
@@ -22,7 +23,7 @@ export interface AutopostSettings {
 export type PostStatus = 'draft' | 'approved' | 'processing' | 'published' | 'failed';
 export interface AutoPost {
   id: string;
-  type: 'post' | 'story';
+  type: 'post' | 'story' | 'carousel';
   status: PostStatus;
   publishAt: number | null;
   publishedAt: number | null;
@@ -32,6 +33,9 @@ export interface AutoPost {
   permalink: string | null;
   error: string | null;
   auto: boolean;
+  /** La armó el dueño a mano (studio.js) */
+  manual?: boolean;
+  images?: number;
 }
 interface PostsState { settings: AutopostSettings; issue: string | null; lastRunAt: number | null; planning: boolean; posts: AutoPost[] }
 
@@ -70,6 +74,7 @@ export default function ConectaPosts({ b, storeId, config }: { b: ConectaBackend
   const [filter, setFilter] = useState<Filter>('aprobar');
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<AutoPost | null>(null);
+  const [composing, setComposing] = useState(false);
   const igOn = !!config.channels?.ig?.connected;
   const handle = config.channels?.ig?.username || 'tu_comercio';
 
@@ -140,6 +145,7 @@ export default function ConectaPosts({ b, storeId, config }: { b: ConectaBackend
       <div className="max-w-6xl mx-auto p-3 sm:p-6 grid xl:grid-cols-[370px_1fr] gap-4 items-start pb-24">
         <div className="space-y-4 xl:sticky xl:top-0">
           <Pilot b={b} storeId={storeId} st={st} igOn={igOn} onSaved={load} />
+          <StyleCard b={b} storeId={storeId} />
         </div>
 
         <div className="space-y-4 min-w-0">
@@ -178,6 +184,8 @@ export default function ConectaPosts({ b, storeId, config }: { b: ConectaBackend
                 </button>
               )}
               <button onClick={load} title="Actualizar" className="h-8 w-8 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><RefreshCw className="w-4 h-4" /></button>
+              <button onClick={() => setComposing(true)} title="Armá una con tus fotos, tu texto y tu horario"
+                className="h-8 px-3 rounded-lg text-[13px] font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white flex items-center gap-1.5"><Plus className="w-4 h-4" /> Nueva publicación</button>
             </div>
 
             {shown.length === 0 ? (
@@ -198,6 +206,7 @@ export default function ConectaPosts({ b, storeId, config }: { b: ConectaBackend
         </div>
       </div>
       {preview && <PhonePreview p={preview} handle={handle} onClose={() => setPreview(null)} />}
+      {composing && <Composer b={b} storeId={storeId} igOn={igOn} onClose={() => setComposing(false)} onDone={load} />}
     </div>
   );
 }
@@ -214,7 +223,7 @@ function Stat({ n, label, tone, onClick, active }: { n: number; label: string; t
 
 function Empty({ filter, on, igOn }: { filter: Filter; on: boolean; igOn: boolean }) {
   const msg = !igOn ? 'Conectá tu Instagram en Ajustes para empezar.'
-    : !on ? 'Prendé el piloto a la izquierda: la IA arma la semana con tus productos y vos solo aprobás.'
+    : !on ? 'Prendé el piloto a la izquierda para que la IA arme la semana con tus productos, o armá una vos con "Nueva publicación".'
       : filter === 'aprobar' ? 'Nada para aprobar. ¡Al día!'
         : filter === 'programadas' ? 'No hay nada programado todavía.'
           : filter === 'publicadas' ? 'Todavía no salió ninguna.' : 'Todavía no hay piezas.';
@@ -256,17 +265,18 @@ function PostRow({ p, busy, act, onPreview }: { p: AutoPost; busy: string | null
         <div className="flex flex-wrap items-center gap-1.5 mb-1">
           <span className="text-[12px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
             {p.type === 'story' ? <Clapperboard className="w-3.5 h-3.5" /> : <ImageIcon className="w-3.5 h-3.5" />}
-            {p.type === 'story' ? 'Historia' : 'Publicación'}
+            {p.type === 'story' ? 'Historia' : p.type === 'carousel' ? `Carrusel de ${p.images || 2}` : 'Publicación'}
           </span>
           {p.publishAt && <span className="text-[12px] text-slate-500">· {p.status === 'published' ? 'salió' : 'sale'} {hhmm(p.publishedAt || p.publishAt)}</span>}
           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${s.cls}`}>{s.label}</span>
           {p.auto && <span className="text-[11px] text-violet-700 dark:text-violet-300 flex items-center gap-0.5"><Sparkles className="w-3 h-3" /> IA</span>}
+          {p.manual && <span className="text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-0.5"><Pencil className="w-3 h-3" /> Tuya</span>}
         </div>
         {product && <div className="text-[13px] text-slate-600 dark:text-slate-300 truncate">{product.name}{product.price ? ` · ${money(product.price)}` : ''}</div>}
 
         {edit ? (
           <div className="mt-2 space-y-2">
-            {p.type === 'post' && (
+            {p.type !== 'story' && (
               <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} maxLength={2200}
                 className="w-full text-[13.5px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-2 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
             )}

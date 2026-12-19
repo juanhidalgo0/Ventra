@@ -3862,6 +3862,8 @@ exports.ventraConecta = onRequest({ cors: true, invoker: "public", maxInstances:
       sql: () => cloudSync.db(String(NEON_DATABASE_URL.value() || "").trim()),
       // Aviso al dueño cuando la IA llega al 80% o al tope del mes (conecta/budget.js)
       notify: conectaNotify,
+      // Fotos de las publicaciones que arma el dueño a mano (conecta/studio.js)
+      bucket: admin.storage().bucket(),
     });
     return res.status(200).json(out);
   } catch (err) {
