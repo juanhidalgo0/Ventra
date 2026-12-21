@@ -337,6 +337,9 @@ export default function POSScreen() {
     return chosen;
   }, [usableCategories, topCategoryIds, selectedCategory]);
   const [currentSession, setCurrentSession] = useState<any>(null);
+  // Hasta que el servidor contesta no se sabe si la caja está abierta: se muestra "Cargando", no "Abrir caja"
+  const [sessionChecked, setSessionChecked] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSessionChecked(true), 10000); return () => clearTimeout(t); }, []);
   const [pendingArqueos, setPendingArqueos] = useState<any[]>([]);
   const [sessionToArqueo, setSessionToArqueo] = useState<any | null>(null);
   const [showPayment, setShowPayment] = useState(false);
@@ -1048,7 +1051,7 @@ export default function POSScreen() {
       if (e.key === 'F8') {
         e.preventDefault();
         if (currentSession) setShowCajaInfo(true);
-        else setShowAbrirCaja(true);
+        else if (sessionChecked) setShowAbrirCaja(true);
       }
       if (e.key === 'F9') {
         e.preventDefault();
@@ -1217,7 +1220,7 @@ export default function POSScreen() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keydown', handleGlobalKeyDown, true);
     };
-  }, [cart.length, currentSession, addToCart, cachedProducts, promotions, showPayment, showGastos, showProveedores, showCierre, showHistorial, showCajaInfo, showAbrirCaja, showProfile, showCobroCtaCte, isCartBusy, showQuickSale, unknownCode]);
+  }, [cart.length, currentSession, sessionChecked, addToCart, cachedProducts, promotions, showPayment, showGastos, showProveedores, showCierre, showHistorial, showCajaInfo, showAbrirCaja, showProfile, showCobroCtaCte, isCartBusy, showQuickSale, unknownCode]);
 
   // Removed refocus of Confirm button on cart change to prevent stealing focus from barcode search input
 
@@ -1380,7 +1383,7 @@ export default function POSScreen() {
         }
         return data;
       });
-    } catch {}
+    } catch {} finally { setSessionChecked(true); }
   };
   const loadPromotions = async () => { try { const { data } = await api.get('/promotions'); if (!inPractice()) setCachedPromotions(data); } catch {} };
 
@@ -2394,17 +2397,18 @@ export default function POSScreen() {
           {/* 1. Estado Caja */}
           <button
             data-tour="pos-caja"
-            onClick={() => { if (currentSession) setShowCajaInfo(true); else setShowAbrirCaja(true); }}
+            onClick={() => { if (currentSession) setShowCajaInfo(true); else if (sessionChecked) setShowAbrirCaja(true); }}
             className={`flex-auto group relative shrink-0 min-w-10 h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold text-[13px] tracking-[-0.01em] transition-all active:scale-95 shadow-2xs border whitespace-nowrap ${
               currentSession
                 ? 'bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white border-transparent'
+                : !sessionChecked ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
                 : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
             }`}
           >
             <HeaderIcon tone={currentSession ? 'bg-white/15' : 'bg-amber-200/70'}><IconCaja className={`w-[17px] h-[17px] ${currentSession ? 'text-white' : 'text-amber-700'}`} /></HeaderIcon>
             <span className="flex items-center gap-1.5">
               {/* En móvil el rótulo vuelve: es el único botón visible y "Abrir Caja" es la acción a leer */}
-              <span className={headerMode === 2 ? 'inline md:hidden' : 'inline'}>{currentSession ? 'Caja' : 'Abrir Caja'}</span>
+              <span className={headerMode === 2 ? 'inline md:hidden' : 'inline'}>{currentSession || !sessionChecked ? 'Caja' : 'Abrir Caja'}</span>
               {currentSession && <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 ring-2 ring-emerald-400/40" />}
             </span>
             {headerMode === 2 && <span className={hdrTip}>{currentSession ? 'Caja abierta [F8]' : 'Abrir caja [F8]'}</span>}
@@ -3684,7 +3688,14 @@ export default function POSScreen() {
             </div>
           </div>
         </>
-        ) : (
+        ) : !sessionChecked ? (
+            <div className="flex-1 flex items-center justify-center">
+              <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+                <div className="w-8 h-8 border-[3px] border-slate-400 border-t-transparent rounded-full animate-spin" />
+                <p className="text-medio font-medium">Cargando la caja…</p>
+              </div>
+            </div>
+          ) : (
             // Caja cerrada: sin desenfoque, sin animación ni sombra grande, en palabras simples
             <div className="flex-1 flex items-center justify-center bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8">
               <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800 shadow-sm text-center space-y-6">
