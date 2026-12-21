@@ -20,7 +20,7 @@ const { ensureProductImages } = require(`${BACK}/src/database/product-images`);
 const VIEJA = process.argv.includes('--vieja');
 /** Último commit con la foto adentro de products */
 const COMMIT_VIEJO = '10b8d86';
-const DIR = path.join(__dirname, 'tmp', 'fotos');
+const DIR = path.join(__dirname, 'tmp', process.env.SIM_DIR || 'fotos');
 const T = 'tenant-fotos';
 let fallas = 0;
 const ok = (cond: boolean, msg: string) => { console.log(`${cond ? 'ok   ' : 'FALLA'} ${msg}`); if (!cond) fallas++; };
@@ -33,6 +33,10 @@ async function main() {
   const open = (f: string) => new DatabaseSync(path.join(DIR, f));
   {
     const db = open('base.db');
+    // Como en las cajas ya instaladas: la tabla la arma ensureProductImages con INTEGER (Prisma la lee como
+    // Int32), no el esquema de Prisma con BIGINT. Con BIGINT esta prueba no veía el error de la v1.0.149.
+    db.exec('DROP TABLE product_images');
+    db.exec(`CREATE TABLE product_images (product_id TEXT NOT NULL PRIMARY KEY, data TEXT NOT NULL, hash TEXT, updated_at INTEGER NOT NULL)`);
     const now = Date.now();
     db.prepare(`INSERT INTO users (id, username, password_hash, full_name, role, created_at, updated_at) VALUES ('u1','ADMIN','x','Dueño','ADMIN',?,?)`).run(now, now);
     const ins = db.prepare(`INSERT INTO products (id, name, barcode, sale_price, cost_price, stock, image_url, created_at, updated_at) VALUES (?,?,?,100,50,50,?,?,?)`);

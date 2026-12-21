@@ -461,7 +461,9 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const stored = await imageHashes(tx, ids);
     const storedAt = new Map<string, number>();
     if (stored.size) {
-      const rows: any[] = await tx.$queryRawUnsafe(`SELECT product_id AS id, updated_at AS at FROM product_images WHERE product_id IN (SELECT value FROM json_each(?))`, JSON.stringify([...stored.keys()]));
+      // CAST: Prisma lee una columna INTEGER como Int32 y la fecha en milisegundos no entra: fallaba la
+      // bajada de cualquier producto con foto y la caja dejaba de recibir cambios (v1.0.149 a 1.0.153)
+      const rows: any[] = await tx.$queryRawUnsafe(`SELECT product_id AS id, CAST(updated_at AS REAL) AS at FROM product_images WHERE product_id IN (SELECT value FROM json_each(?))`, JSON.stringify([...stored.keys()]));
       for (const r of rows) storedAt.set(String(r.id), Number(r.at));
     }
     // Foto vieja que no pasó a la tabla (no debería quedar ninguna)

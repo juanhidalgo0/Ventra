@@ -178,7 +178,8 @@ export async function storeProductImage(db: Db, productId: string, dataUrl: stri
     ON CONFLICT(product_id) DO UPDATE SET data = excluded.data, hash = excluded.hash,
       updated_at = CASE WHEN product_images.data IS excluded.data THEN product_images.updated_at ELSE MAX(excluded.updated_at, product_images.updated_at + 1) END`,
     productId, dataUrl, hash);
-  const [r]: any[] = await db.$queryRawUnsafe(`SELECT updated_at FROM product_images WHERE product_id = ?`, productId);
+  // CAST: Prisma lee una columna INTEGER como Int32 y la fecha en milisegundos no entra (la consulta falla)
+  const [r]: any[] = await db.$queryRawUnsafe(`SELECT CAST(updated_at AS REAL) AS updated_at FROM product_images WHERE product_id = ?`, productId);
   const link = productImageLink(productId, Number(r.updated_at));
   await db.$executeRawUnsafe(`UPDATE products SET image_url = ? WHERE id = ? AND image_url IS NOT ?`, link, productId, link);
   return link;
