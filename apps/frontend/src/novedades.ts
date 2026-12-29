@@ -34,6 +34,20 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.155',
+    fecha: '2026-12-28',
+    items: [
+      { tipo: 'nuevo', titulo: 'Tus propias categorías de gastos', detalle: 'En Gastos, con "Editar categorías", agregás las tuyas (combustible, alquiler…), les cambiás el nombre y decís si son un gasto fijo o variable.', plan: 'caja', pedido: true },
+      { tipo: 'nuevo', titulo: 'Cambiá el precio en el ticket', detalle: 'Si algo vale $1.600 y se lo dejás a $1.500, tocá "Precio" en el ticket y escribilo. Vale solo para esa venta y la ganancia sale con lo que cobraste. Se prende en Configuración → Caja y cobro, y ahí elegís qué empleados pueden.', plan: 'caja', pedido: true },
+      { tipo: 'nuevo', titulo: 'Ventas por proveedor', detalle: 'En Reportes elegís un proveedor y las fechas, y ves cuánto vendiste de cada producto, cuánto stock te queda y para cuántos días alcanza. Ideal para armar el pedido, y se baja en Excel o PDF.', plan: 'caja', pedido: true },
+      { tipo: 'mejora', titulo: 'Aceptá solo los cobros de la calle', detalle: 'Si aceptás los cobros de tus empleados, en Configuración → Caja y cobro podés elegir que esperen tu OK solo los que se hacen en la calle. Los del mostrador bajan la deuda en el momento.', plan: 'caja', pedido: true, rubros: ['DISTRIBUIDORA'] },
+      { tipo: 'arreglo', titulo: '"Ver como cliente" vuelve a mostrar tu tienda', detalle: 'Aparecía en blanco con "No se pudo armar la vista previa". Ya anda.', plan: 'tienda' },
+      { tipo: 'arreglo', titulo: 'La ganancia, más exacta', detalle: 'En el Dashboard y en el celular, cobrar un fiado ya no se cuenta como otra venta, y comprar mercadería o pagarle a un proveedor ya no se resta como gasto, porque la mercadería se descuenta cuando la vendés. Puede que veas un número distinto al de antes.', plan: 'caja' },
+      { tipo: 'mejora', titulo: 'Vos elegís de dónde sale la plata', detalle: 'Al pagarle a un proveedor en efectivo ya no viene marcado el cajón: elegís si sale del cajón, de la caja del mes o de ninguna caja. Así el cierre te da justo.', plan: 'caja' },
+      { tipo: 'arreglo', titulo: 'La caja ya no se traba por un ticket en espera que no existe', detalle: 'Si dejabas un ticket en espera y se cerraba el programa, después podía no dejarte cerrar el turno ni el día aunque ya lo hubieras cobrado. Ya no pasa.', plan: 'caja' },
+    ],
+  },
+  {
     version: '1.0.140',
     fecha: '2026-12-09',
     items: [

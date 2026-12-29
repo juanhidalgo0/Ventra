@@ -2,12 +2,18 @@ import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import EditExpenseCategories from '../common/ExpenseCategoriesModal';
+import { useExpenseCategories } from '../../services/expenseCategories';
+import { activeNames, currentName, OTHER, WAGES } from '../../utils/expenseCategories';
 import { X, Receipt, ArrowDownRight, Wallet, Info, Trash2, Edit2 } from 'lucide-react';
 
 export default function GastosModal({ sessionId, terminalName, onClose, editingGasto }: { sessionId?: string; terminalName?: string; onClose: () => void; editingGasto?: any }) {
   const [type, setType] = useState<'EXPENSE' | 'WITHDRAWAL'>('EXPENSE');
   const [amount, setAmount] = useState(0);
-  const [category, setCategory] = useState('Otro');
+  const [rawCategory, setCategory] = useState('Otro');
+  // Si el dueño le cambió el nombre (también a la de un gasto viejo que se edita), se usa el de hoy
+  const ownCategories = useExpenseCategories();
+  const category = currentName(ownCategories, rawCategory);
   const [method, setMethod] = useState('CASH');
   const [description, setDescription] = useState('');
   const [session, setSession] = useState<any>(null);
@@ -99,6 +105,8 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
   const submitRef = useRef<() => void>(() => {});
   const closeRef = useRef(onClose);
   const detailOpenRef = useRef(false);
+  // Con la ventana de categorías abierta, Enter no guarda el gasto que quedó atrás
+  const [editingCategories, setEditingCategories] = useState(false);
   useEffect(() => {
     const handleGastosKeys = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
@@ -158,13 +166,14 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
 
   submitRef.current = handleSubmit;
   closeRef.current = onClose;
-  detailOpenRef.current = !!selectedMovement;
+  detailOpenRef.current = !!selectedMovement || editingCategories;
   // Al cambiar la categoría (también editando): el retiro a caja fuerte es un retiro, lo demás un gasto
   const changeCategory = (c: string) => {
     setCategory(c);
     if (localEditingGasto) setType(c === 'Retiro a caja fuerte' ? 'WITHDRAWAL' : 'EXPENSE');
   };
-  const BASE_CATEGORIES = ['Otro', 'Retiro a caja fuerte', 'Cobrar Sueldo', 'Mercadería / Insumos', 'Servicios (Luz, Agua, etc)', 'Mantenimiento', 'Impuestos'];
+  // Los sueldos se cargan con "Cobrar Sueldo"
+  const BASE_CATEGORIES = [OTHER, 'Retiro a caja fuerte', 'Cobrar Sueldo', ...activeNames(ownCategories).filter((c) => c !== OTHER && c !== WAGES)];
   // Un gasto con otra categoría (sueldos, pagos a proveedores…) la muestra tal cual al editarlo
   const categories = BASE_CATEGORIES.includes(category) ? BASE_CATEGORIES : [...BASE_CATEGORIES, category];
 
@@ -246,6 +255,7 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
                 <select value={category} onChange={(e) => changeCategory(e.target.value)} className="w-full bg-white dark:bg-slate-800 border border-slate-400 dark:border-slate-600 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-900 outline-none transition-all appearance-none">
                   {categories.filter((c) => !(localEditingGasto && c === 'Cobrar Sueldo')).map((c) => <option key={c}>{c}</option>)}
                 </select>
+                <EditExpenseCategories className="mt-1.5" onAdded={changeCategory} onOpenChange={setEditingCategories} />
               </div>
 
               {category === 'Cobrar Sueldo' && (

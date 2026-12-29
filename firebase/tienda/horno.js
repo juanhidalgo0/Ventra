@@ -5,10 +5,9 @@
    - Estado del horno: "Horno prendido · hasta 23:30" o "Prendemos el horno a las 19:00".
    - "Armá tu docena": la ficha de la promo de empanadas (de un solo grupo, 24 o menos) muestra una caja que se llena.
      Usa las promos que el comercio ya tiene cargadas en Ventra: no inventa precios.
-   - "¿Con fainá?": al sumar una pizza, si el pedido no tiene fainá, se ofrece con un toque.
    - "De la casa": tarjetas grandes para cfg.horno.destacados (ids) o, si no hay, la especial y las rellenas.
-   - "¿Lo de siempre?": el último pedido mandado desde ese celular se repite con un toque, a los precios de hoy.
-   - Mitad y mitad dibujada: la ficha muestra la pizza partida con la foto de cada gusto (cobra con halfPrice, como siempre). */
+   El botón que avanza, la promo guardada a medias, la mitad y mitad dibujada, "¿Lo de siempre?" y "¿Con fainá?"
+   son de la tienda común (index.html): acá solo se pintan con los colores del horno. */
 (function(){
   var H=function(){ return (S.cfg&&S.cfg.horno)||{}; };
 
@@ -48,10 +47,10 @@
   body.sk-horno.carta:not(.bookonly) .hero-card{margin-top:-26px;position:relative;z-index:3}
 
   /* La caja de empanadas */
-  .sheet:has(.hn-caja) .sheet-head,.sheet:has(.hn-mm) .sheet-head{position:absolute;right:0;top:4px;z-index:6}
-  .sheet:has(.hn-caja) .grab,.sheet:has(.hn-mm) .grab{position:absolute;left:50%;translate:-50% 0;z-index:6}
+  .sheet:has(.hn-caja) .sheet-head{position:absolute;right:0;top:4px;z-index:6}
+  .sheet:has(.hn-caja) .grab{position:absolute;left:50%;translate:-50% 0;z-index:6}
   /* Sin anclaje: si no, al cambiar de tamaño la caja el navegador corre la lista solo y salta */
-  .sheet:has(.hn-caja) .sheet-body,.sheet:has(.hn-mm) .sheet-body{padding-top:0;overflow-anchor:none}
+  .sheet:has(.hn-caja) .sheet-body{padding-top:0;overflow-anchor:none}
   /* Fija arriba mientras se eligen los gustos; al bajar se achica para dejar lugar a la lista */
   .hn-caja{position:sticky;top:0;z-index:4;margin:0 -18px 10px;padding:16px 0 12px;box-shadow:0 10px 18px -16px rgba(60,30,10,.6);background:radial-gradient(120% 100% at 50% 0%,#FFF1E2,#FBE3CC);border-radius:26px 26px 22px 22px;text-align:center}
   .hn-caja svg{display:block;width:min(86%,360px);margin:0 auto;overflow:visible;transition:width .25s ease}
@@ -65,45 +64,20 @@
   .hn-sl{cursor:pointer}
   .hn-sl:hover>g{filter:brightness(.93)}
 
-  /* Botón que se llena a medida que se elige (caja de empanadas y mitad y mitad) */
-  .btn.hn-av{position:relative;overflow:hidden;isolation:isolate;opacity:1!important;color:var(--brand-ink,#7A1B47);background:var(--brand-soft,#FCE7F1)!important;transition:color .2s}
-  .btn.hn-av::before{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;z-index:-1;background:var(--brand);transform-origin:left;transform:scaleX(var(--av,0));transition:transform .45s cubic-bezier(.2,.9,.3,1)}
-  .btn.hn-av.lleno{color:#fff;background:var(--brand)!important}
-  .btn.hn-av.lleno::before{display:none}
-  .btn.hn-av .cu{margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--brand);color:#fff;font-size:12.5px}
-  .btn.hn-av.festeja{animation:hn-fest .55s cubic-bezier(.2,.9,.3,1.4)}
-  @keyframes hn-fest{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
-
-  /* La mitad elegida se saca tocándola */
-  .hn-mm-h.d:not(.vacia){cursor:pointer}
-  .hn-mm-x{position:absolute;right:-4px;bottom:6px;border:2px solid #FFF1E2;z-index:2;width:30px;height:30px;border-radius:50%;background:#2A1713;color:#FFE6D2;display:grid;place-items:center;font-size:17px;line-height:1;box-shadow:0 4px 10px rgba(0,0,0,.3)}
-  .hn-mm.chica .hn-mm-x{width:24px;height:24px;font-size:14px;bottom:0;right:-8px}
   .hn-cae{animation:hn-cae .5s cubic-bezier(.3,1.3,.45,1) both}
   @keyframes hn-cae{from{transform:translateY(-60px);opacity:0}to{transform:none;opacity:1}}
 
 
-  /* ¿Con fainá? */
-  .hn-fa{position:fixed;left:12px;right:12px;bottom:calc(84px + var(--safe-b,0px));z-index:40;max-width:440px;margin:0 auto;display:flex;align-items:center;gap:12px;
-    padding:10px 10px 10px 12px;border-radius:18px;background:#24130E;color:#FFF3E6;box-shadow:0 14px 30px -10px rgba(0,0,0,.55);
-    transform:translateY(30px);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.3,1.2),opacity .25s;pointer-events:none}
-  .hn-fa.show{transform:none;opacity:1;pointer-events:auto}
-  .hn-fa .ic{width:44px;height:44px;border-radius:12px;flex-shrink:0;background:#F3C96A center/cover;display:grid;place-items:center}
-  .hn-fa .ic svg{width:34px}
-  .hn-fa b{display:block;font:800 15px 'Plus Jakarta Sans',sans-serif}
-  .hn-fa small{font:500 12.5px Inter,sans-serif;color:#E9CDBB}
-  .hn-fa .tx{flex:1;min-width:0}
-  .hn-fa .si{height:40px;padding:0 16px;border-radius:12px;background:var(--brand);color:#fff;font:800 14px 'Plus Jakarta Sans',sans-serif;white-space:nowrap}
-  .hn-fa .no{width:30px;height:30px;border-radius:50%;color:#E9CDBB;display:grid;place-items:center;font-size:18px;line-height:1}
-
-  /* ¿Lo de siempre? */
-  .hn-otra{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0 18px;padding:12px 12px 12px 14px;border-radius:18px;text-align:left;
-    background:#FFF3E6;border:1.5px solid #F1D2B8;color:#2A1712}
-  .hn-otra .ic{width:42px;height:42px;border-radius:12px;background:#24130E;color:#FFB45E;display:grid;place-items:center;flex-shrink:0}
-  .hn-otra .ic svg{width:22px;height:22px}
-  .hn-otra .tx{flex:1;min-width:0}
-  .hn-otra small{display:block;font:700 12px Inter,sans-serif;color:#B4532A;text-transform:uppercase;letter-spacing:.05em}
-  .hn-otra b{display:block;font:700 14.5px 'Plus Jakarta Sans',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hn-otra .go{height:38px;padding:0 14px;border-radius:12px;background:var(--brand);color:#fff;font:800 13.5px 'Plus Jakarta Sans',sans-serif;display:grid;place-items:center;white-space:nowrap}
+  /* Las partes comunes de la tienda (mitad y mitad, ¿Lo de siempre?, ¿Con fainá?) con los colores del horno */
+  .sk-horno .mm{background:radial-gradient(120% 100% at 50% 0%,#FFF1E2,#FBE3CC);box-shadow:0 10px 18px -16px rgba(60,30,10,.6)}
+  .sk-horno .mm-in{background:#F1D2B8}
+  .sk-horno .mm-h.vacia{background:repeating-linear-gradient(45deg,#F6E3D3 0 10px,#F1D7C2 10px 20px);color:#B4532A}
+  .sk-horno .mm-n .vacia{color:#B4532A}
+  .sk-horno .mm-x{background:#2A1713;color:#FFE6D2;border-color:#FFF1E2}
+  .sk-horno .otra{background:#FFF3E6;border-color:#F1D2B8;color:#2A1712}
+  .sk-horno .otra .ic{background:#24130E;color:#FFB45E}
+  .sk-horno .otra small{color:#B4532A}
+  .sk-horno .sug{background:#24130E;color:#FFF3E6}
 
   /* De la casa */
   .hn-casa{margin:0 0 22px}
@@ -122,30 +96,6 @@
   .hn-dc small{display:block;margin-top:3px;font:500 13px Inter,sans-serif;color:#F3DCCB}
   .hn-dc .pr{padding:7px 11px;border-radius:12px;background:#fff;color:#2A1712;font:800 14px 'Plus Jakarta Sans',sans-serif;white-space:nowrap}
   @media(min-width:760px){.hn-casa-row{grid-auto-columns:minmax(0,1fr);grid-auto-flow:row;grid-template-columns:1fr 1fr}.hn-dc{height:250px}}
-
-  /* Mitad y mitad dibujada */
-  /* Fija arriba mientras se elige la otra mitad; al bajar se achica, como la caja de empanadas */
-  .hn-mm{position:sticky;top:0;z-index:4;margin:0 -18px 12px;padding:22px 0 14px;text-align:center;border-radius:26px 26px 22px 22px;
-    background:radial-gradient(120% 100% at 50% 0%,#FFF1E2,#FBE3CC);box-shadow:0 10px 18px -16px rgba(60,30,10,.6)}
-  .hn-mm-pz{transition:width .25s ease,padding .25s ease}
-  .hn-mm-n{transition:margin .25s ease}
-  .hn-mm.chica{padding:10px 0 8px}
-  .hn-mm.chica .hn-mm-pz{width:118px;padding:5px}
-  .hn-mm.chica .hn-mm-n{margin-top:6px;font-size:12.5px}
-  .hn-mm-pz{position:relative;width:min(68vw,250px);aspect-ratio:1;margin:0 auto;border-radius:50%;padding:9px;background:radial-gradient(circle,#E39A4A 86%,#C9772E 87%);box-shadow:0 18px 30px -16px rgba(60,25,8,.7)}
-  .hn-mm-in{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#F1D2B8}
-  .hn-mm-h{position:absolute;top:0;bottom:0;width:50%;background:center/cover no-repeat;transition:transform .45s cubic-bezier(.2,.9,.3,1.2)}
-  .hn-mm-h.i{left:0;background-size:200% 100%;background-position:left center}
-  .hn-mm-h.d{right:0;background-size:200% 100%;background-position:right center}
-  .hn-mm-h.vacia{background:repeating-linear-gradient(45deg,#F6E3D3 0 10px,#F1D7C2 10px 20px);display:grid;place-items:center;color:#B4532A;font:800 34px 'Plus Jakarta Sans',sans-serif}
-  .hn-mm-h.d.entra{animation:hn-mm .5s cubic-bezier(.2,.9,.3,1.2)}
-  @keyframes hn-mm{from{transform:translateX(30px) rotate(8deg);opacity:0}}
-  .hn-mm-pz::after{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:3px;margin-left:-1.5px;background:#FFF3E6;border-radius:2px;box-shadow:0 0 0 1px rgba(122,52,22,.25)}
-  .hn-mm-n{display:flex;justify-content:center;gap:10px;margin-top:12px;font:700 13.5px 'Plus Jakarta Sans',sans-serif;color:var(--ink)}
-  .hn-mm-n span{flex:1;max-width:150px}
-  .hn-mm-n span:first-child{text-align:right}.hn-mm-n span:last-child{text-align:left}
-  .hn-mm-n i{font-style:normal;color:var(--ink-3)}
-  .hn-mm-n .vacia{color:#B4532A}
 
   @media(min-width:760px){
     .hn-hero{min-height:480px;padding:56px 40px 70px}
@@ -199,7 +149,6 @@
     if(!esDeEmpanadas(c)) return '';
     var q=c.groups[0].qty, pick=S.pmPick[0]||{}, lista=[];
     f.opts[0].forEach(function(p){ for(var i=0;i<(pick[p.id]||0);i++) lista.push({id:p.id,n:corto(p.name)}); });
-    guardarCaja(c,q);
     if(antesDe!==c.id){ antes=lista.length; antesDe=c.id; }
     var cols=q<=6?3:q<=12?4:6, filas=Math.ceil(q/cols), W=360, padX=26, cw=(W-padX*2)/cols, ch=50, top=58, H=top+filas*ch+22;
     var nombre=(S.cfg.businessName||'').replace(/'/g,'’');
@@ -217,58 +166,9 @@
     h+='</svg>';
     antes=lista.length;
     var falta=q-lista.length;
-    var sueltas=f.opts[0].reduce(function(a,p){ return a+(pick[p.id]||0)*Number(p.price||0); },0);
-    avance(lista.length/q, falta?(lista.length?'Agregar '+lista.length+' suelta'+(lista.length>1?'s':'')+' · '+money(sueltas):'Elegí '+q+' empanadas'):null, falta&&lista.length?lista.length+'/'+q:null, falta&&lista.length>0);
     var body=document.querySelector('#productSheet .sheet-body'), chica=body&&body.querySelector('.hn-caja.chica')&&body.scrollTop>=8;
     return '<div class="hn-caja'+(chica?' chica':'')+'">'+h+'<span class="hn-falta'+(falta?'':' ok')+'">'+(falta?(lista.length?'Te '+(falta===1?'falta 1':'faltan '+falta):'Elegí '+q+' empanadas'):'¡Caja completa!')+'</span>'+(lista.length?'<small class="hn-toca">'+(falta?'Completá '+q+' para el precio de promo, o agregalas sueltas':'Tocá una empanada para sacarla')+'</small>':'')+'</div>';
   }
-
-  /* El botón de abajo se llena a medida que se elige: queda a la vista cuánto falta.
-     Se pinta después de que la ficha termina de dibujarse (por eso queueMicrotask). */
-  var avAntes=0;
-  function avance(frac,texto,cuenta,habilitar){
-    queueMicrotask(function(){
-      var b=document.querySelector('#productSheet .sheet-foot [data-act="pm-add"], #productSheet .sheet-foot [data-act="pd-add"]'); if(!b) return;
-      var lleno=frac>=1;
-      if(habilitar) b.disabled=false;
-      b.classList.add('hn-av'); b.classList.toggle('lleno',lleno); b.style.setProperty('--av',Math.min(1,frac));
-      if(texto) b.innerHTML=esc(texto)+(cuenta?'<span class="cu">'+esc(cuenta)+'</span>':'');
-      if(lleno&&avAntes<1){ b.classList.remove('festeja'); void b.offsetWidth; b.classList.add('festeja'); if(navigator.vibrate) navigator.vibrate([12,40,12]); }
-      avAntes=frac;
-    });
-  }
-
-  /* La caja a medio armar se guarda en el celular: si cierran la ficha y vuelven, la encuentran como la dejaron (un día). */
-  function cajaKey(id){ return cartKey()+'_horno_caja_'+id; }
-  function guardarCaja(c,q){
-    var o=S.pmPick[0]||{}, n=pmCount(o);
-    try{ if(n>0&&n<=q) localStorage.setItem(cajaKey(c.id),JSON.stringify({p:o,t:Date.now()})); else localStorage.removeItem(cajaKey(c.id)); }catch(e){}
-  }
-  var _start=window.promoStart, _add=window.promoAdd;
-  window.promoStart=function(c){
-    var f=_start.apply(this,arguments);
-    if(f&&esDeEmpanadas(c)){
-      var g;
-      try{ g=JSON.parse(localStorage.getItem(cajaKey(c.id))||'null'); }catch(e){}
-      if(g&&g.p&&Date.now()-g.t<864e5){
-        var ok={}, n=0, q=c.groups[0].qty;
-        f.opts[0].forEach(function(p){ var k=Math.min(g.p[p.id]||0,q-n); if(k>0&&p.inStock!==false){ ok[p.id]=k; n+=k; } });
-        if(n){ S.pmPick[0]=ok; avAntes=n/q; setTimeout(function(){ toast('Te guardamos la caja como la dejaste'); },350); }
-      }
-      else avAntes=0;
-    }
-    return f;
-  };
-  window.promoAdd=function(){
-    var id=S.pmId, c=promoById(id), n=pmCount(S.pmPick[0]||{}), q=c&&esDeEmpanadas(c)?c.groups[0].qty:0, r=_add.apply(this,arguments);
-    if(r&&q&&n<q) toast(n+' empanada'+(n>1?'s':'')+' agregada'+(n>1?'s':'')+' al pedido');
-    if(r&&id) try{ localStorage.removeItem(cajaKey(id)); }catch(e){}
-    return r;
-  };
-
-  // Se achica pasando los 60 y vuelve a crecer recién arriba de todo: con un solo punto rebotaría entre los dos tamaños
-  document.addEventListener('scroll',function(e){ var b=e.target; if(!b.classList||!b.classList.contains('sheet-body')) return; var c=b.querySelector('.hn-caja,.hn-mm'); if(!c) return;
-    if(b.scrollTop>60) c.classList.add('chica'); else if(b.scrollTop<8) c.classList.remove('chica'); },true);
 
   /* ───────── portada ───────── */
   function catDe(re){ return (S.cats||[]).filter(function(c){ return re.test(c); })[0]; }
@@ -285,72 +185,6 @@
     return '<span class="hn-estado'+(st.open?'':' off')+'"><i></i>'+esc(t)+'</span>';
   }
 
-
-  /* ───────── ¿Con fainá? ─────────
-     Al sumar una pizza, si el pedido todavía no tiene fainá, se ofrece con un toque. Una vez por pizza agregada. */
-  function fainas(){ return S.products.filter(function(p){ return /fain/i.test(catText(p)) && p.inStock!==false && !p.isGroup && !hasExtras(p); }); }
-  function tieneFaina(){ return Object.keys(S.cart).some(function(k){ var p=S.byId[pidOf(k)]; return p && /fain/i.test(catText(p)); }); }
-  function esPizza(id){ var p=S.byId[id]; if(!p) return false; var g=p.groupId&&S.byId[p.groupId]||p; return /pizza/i.test(catText(g)); }
-  var fa=null;
-  function ofrecerFaina(id){
-    if(!esPizza(id) || tieneFaina()) return;
-    var f=fainas()[0]; if(!f) return;
-    if(!fa){ fa=document.createElement('div'); fa.className='hn-fa'; fa.setAttribute('role','status'); document.body.appendChild(fa);
-      fa.addEventListener('click',function(e){
-        var b=e.target.closest('button'); if(!b) return;
-        if(b.classList.contains('si')){ var fid=b.getAttribute('data-id'); setQty(fid,(S.cart[fid]||0)+1); toast('Fainá agregada'); }
-        fa.classList.remove('show');
-      });
-    }
-    fa.innerHTML='<span class="ic"'+(f.imageUrl?' style="background-image:url(\''+esc(f.imageUrl)+'\')"':'')+'>'+(f.imageUrl?'':'<svg viewBox="0 0 40 40"><path d="M6 30 34 30 34 12Z" fill="#E8A84C" stroke="#B86E22" stroke-width="2" stroke-linejoin="round"/><circle cx="26" cy="24" r="1.5" fill="#B86E22"/><circle cx="30" cy="19" r="1.2" fill="#B86E22"/></svg>')+'</span>'
-      +'<span class="tx"><b>¿Con fainá?</b><small>'+esc(f.name)+' · '+money(f.price)+'</small></span>'
-      +'<button class="si" type="button" data-id="'+esc(f.id)+'">Sumar</button><button class="no" type="button" aria-label="No, gracias">×</button>';
-    clearTimeout(fa._t); requestAnimationFrame(function(){ fa.classList.add('show'); });
-    fa._t=setTimeout(function(){ fa.classList.remove('show'); },8000);
-  }
-
-  /* ───────── ¿Lo de siempre? ─────────
-     Al mandar un pedido se guarda en este celular; en la próxima visita se repite con un toque, a los precios de hoy. */
-  function lastKey(){ return cartKey()+'_horno_ultimo'; }
-  function guardarPedido(){
-    try{ localStorage.setItem(lastKey(),JSON.stringify({cart:S.cart,lines:S.lines,notes:S.notes,t:Date.now()})); }catch(e){}
-  }
-  function ultimo(){
-    var o; try{ o=JSON.parse(localStorage.getItem(lastKey())||'null'); }catch(e){} if(!o||!o.cart) return null;
-    var keys=Object.keys(o.cart).filter(function(k){
-      var p=S.byId[pidOf(k)], l=o.lines&&o.lines[k];
-      return p && p.inStock!==false && o.cart[k]>0 && !(l&&l.half&&!S.byId[l.half.id]);
-    });
-    return keys.length?{o:o,keys:keys}:null;
-  }
-  function resumen(u){
-    var emp=0, partes=[];
-    u.keys.forEach(function(k){
-      var q=u.o.cart[k], p=S.byId[pidOf(k)], g=p.groupId&&S.byId[p.groupId]||p, l=u.o.lines&&u.o.lines[k];
-      if(/empanad/i.test(catText(g))){ emp+=q; return; }
-      var pz=/pizza/i.test(catText(g)), n=pz?corto(baseName(p)):String(baseName(p)).replace(/^porci[oó]n de /i,'');
-      if(l&&l.half&&S.byId[l.half.id]) n+='/'+corto(baseName(S.byId[l.half.id]));
-      if(p.optLabel) n+=' '+String(p.optLabel).toLowerCase();
-      partes.push(q+' '+n);
-    });
-    if(emp) partes.push(emp===12?'docena de empanadas':emp===6?'media docena':emp+' empanadas');
-    return partes.join(' + ');
-  }
-  function otraVez(){
-    var u=ultimo(); if(!u) return '';
-    return '<button class="hn-otra" type="button" data-hn="otra"><span class="ic">'+ic('flame')+'</span><span class="tx"><small>¿Lo de siempre?</small><b>'+esc(resumen(u))+'</b></span><span class="go">Pedir</span></button>';
-  }
-  function repetir(){
-    var u=ultimo(); if(!u) return;
-    u.keys.forEach(function(k){
-      var l=u.o.lines&&u.o.lines[k]; if(l) S.lines[k]=l;
-      if(u.o.notes&&u.o.notes[k]) S.notes[k]=u.o.notes[k];
-      setQty(k,(S.cart[k]||0)+u.o.cart[k]);
-    });
-    S.step='cart'; renderCartSheet(); openSheet('cartSheet');
-  }
-  document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-hn="otra"]'); if(b){ e.preventDefault(); repetir(); } });
-  document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-hn="sin-mitad"]'); if(!b||!S.openProduct) return; e.preventDefault(); S.pdHalf=null; avAntes=0; renderProductSheet(S.openProduct); });
 
   /* ───────── De la casa ─────────
      cfg.horno.destacados = [ids] o, si no hay, la especial de la casa y las rellenas. */
@@ -374,21 +208,6 @@
     }).join('')+'</div></section>';
   }
 
-  /* ───────── Mitad y mitad dibujada ─────────
-     Con "Mitad y mitad" prendido, arriba de la ficha se ve la pizza partida con la foto de cada gusto. Cobra lo de siempre (halfPrice). */
-  var mmAntes=null;
-  function fotoDe(v){ var g=v&&v.groupId&&S.byId[v.groupId]||v; return (v&&v.imageUrl)||(g&&g.imageUrl)||''; }
-  function mitades(p,sel){
-    if(!S.pdHalfOn || typeof halfOk!=='function' || !halfOk(p)) { mmAntes=null; return ''; }
-    var o=S.pdHalf?S.byId[S.pdHalf]:null; if(!o) avance(.5,'Elegí la otra mitad','1/2'); else avAntes=1;
-    var fi=fotoDe(sel), fd=o?fotoDe(o):'', nueva=o&&mmAntes!==o.id; mmAntes=o?o.id:'';
-    var body=document.querySelector('#productSheet .sheet-body'), chica=body&&body.querySelector('.hn-mm.chica')&&body.scrollTop>=8;
-    return '<div class="hn-mm'+(chica?' chica':'')+'"><div class="hn-mm-pz"><div class="hn-mm-in">'
-      +'<span class="hn-mm-h i"'+(fi?' style="background-image:url(\''+esc(fi)+'\')"':'')+'></span>'
-      +(o?'<span class="hn-mm-h d'+(nueva?' entra':'')+'" data-hn="sin-mitad" title="Sacar esta mitad"'+(fd?' style="background-image:url(\''+esc(fd)+'\')"':'')+'></span>':'<span class="hn-mm-h d vacia">?</span>')
-      +'</div>'+(o?'<button type="button" class="hn-mm-x" data-hn="sin-mitad" aria-label="Sacar la otra mitad">×</button>':'')+'</div><div class="hn-mm-n"><span>'+esc(baseName(sel))+'</span><i>+</i><span'+(o?'':' class="vacia"')+'>'+(o?esc(baseName(o)):'Elegí la otra mitad')+'</span></div></div>';
-  }
-
   window.VENTRA_SKIN={
     dress:function(){ var b=document.body.classList; b.remove('pt-hojas','pt-puntos'); b.add('sk-horno'); $('#metaTheme').setAttribute('content','#1A0D0A'); },
     hero:function(){
@@ -407,10 +226,7 @@
     bowl:function(){ return ''; }, mini:function(){ return ''; },
     cut:function(){ return null; },
     promoTop:caja,
-    pdTop:mitades,
-    afterAdd:ofrecerFaina,
-    onOrder:guardarPedido,
-    listTop:function(){ return otraVez()+casa(); },
+    listTop:casa,
     /* Pizzas primero, después empanadas y fainá; lo demás como venía */
     cats:function(list){
       var peso=function(c){ return /pizza/i.test(c)?0:/empanad/i.test(c)?1:/fain/i.test(c)?2:3; };

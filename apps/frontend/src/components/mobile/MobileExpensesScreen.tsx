@@ -4,6 +4,7 @@ import { Plus, Receipt, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { ScreenHeader, Chips, Sheet, PrimaryButton, EmptyState, ListSkeleton, money } from './ui';
 import ExpenseSheet, { parseExpense } from './ExpenseSheet';
+import { useExpenseCategories } from '../../services/expenseCategories';
 import { undoable } from '../../utils/undo';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
@@ -29,6 +30,9 @@ export default function MobileExpensesScreen() {
       .catch(() => { setRows([]); toast.error('No pudimos traer los gastos'); });
   }, [month]);
   useEffect(() => { load(); }, [load]);
+  // El dueño cambió las categorías: los gastos de la lista toman el nombre y el tipo nuevos
+  const ownCategories = useExpenseCategories();
+  useEffect(() => { setRows((list) => list && list.map((mv) => ({ ...mv, parsed: parseExpense(mv) }))); }, [ownCategories]);
 
   const now = new Date();
   const isCurrent = month.y === now.getFullYear() && month.m === now.getMonth();

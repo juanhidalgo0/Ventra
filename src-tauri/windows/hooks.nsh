@@ -1,4 +1,7 @@
 ; Agregados al instalador de Ventra (bundle.windows.nsis.installerHooks en tauri.conf.json).
+
+; Carpeta de las pantallas propias (la usa windows/installer.nsi)
+!define VENTRA_INSTALADOR "${__FILEDIR__}\instalador"
 ;
 ; Hasta la 1.0.54 el editor del instalador era "godelivery", y el instalador anotaba la carpeta
 ; de la app en HKCU\Software\godelivery\Ventra. Con el editor "Ventra" la anota en

@@ -4,7 +4,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useTransition, useMemo } 
 import { startProductDrag } from './dragToCart';
 import { isSupply } from '../gastro/names';
 import { HeaderIcon, IconCaja, IconCuentas, IconHistorial, IconGastos, IconProveedores, IconLista, IconPedidos, IconPresupuesto, IconAcopio } from './HeaderIcons';
-import { bumpNumber, startCartRowDrag, cashInFx, markLearned, initLearned } from './cartFx';
+import { bumpNumber, startCartRowDrag, cashInFx, initLearned } from './cartFx';
 import OnlineOrdersScreen from '../orders/OnlineOrdersScreen';
 import GoOrdersModal from '../go/GoOrdersModal';
 import { useGoOpenOrders } from '../go/goOrders';
@@ -15,6 +15,8 @@ import { useWorkRole } from '../../services/workRole';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { diningInCart, usePOSStore, packOf, packForClient, tradeUnitOf, lineDiscountAmount, type CartItem , WALK_IN_TRADE } from '../../stores/posStore';
 import { isPosDiscountsOn } from '../../utils/posDiscounts';
+import { canEditPrice } from '../../utils/priceEdit';
+import LinePrice from './LinePrice';
 import { useAuthStore } from '../../stores/authStore';
 import { flushSync } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -58,6 +60,7 @@ import CierreDiaModal from '../cash-register/CierreDiaModal';
 import CajaInfoModal from './CajaInfoModal';
 import AbrirCajaModal from './AbrirCajaModal';
 import CobroCtaCteModal from './CobroCtaCteModal';
+import OfflineSales from './OfflineSales';
 import CalculatorModal from './CalculatorModal';
 import CreateQuoteModal from './CreateQuoteModal';
 import ClientOrdersModal from './ClientOrdersModal';
@@ -900,55 +903,6 @@ export default function POSScreen() {
       checkPromoSuggestion(product);
     }
   };
-
-  // Ventas hechas sin conexión: se mandan solas cuando vuelve el servidor.
-  // Un solo envío a la vez (al abrir, cada 20 s y al volver internet podían coincidir y mandar
-  // la misma venta dos veces) y cada venta sale de la cola apenas se registra, así una venta
-  // nueva que entra a la cola mientras tanto no se pisa. El servidor reconoce el id de cada una.
-  useEffect(() => {
-    const QUEUE = 'pos_offline_sales_queue';
-    const readQueue = (): any[] => { try { const q = JSON.parse(localStorage.getItem(QUEUE) || '[]'); return Array.isArray(q) ? q : []; } catch { return []; } };
-    const dropFromQueue = (item: any) => {
-      const rest = readQueue().filter((q) => (item.clientSaleId ? q.clientSaleId !== item.clientSaleId : q.queuedAt !== item.queuedAt));
-      if (rest.length) localStorage.setItem(QUEUE, JSON.stringify(rest));
-      else localStorage.removeItem(QUEUE);
-    };
-    const syncOfflineSales = async () => {
-      if ((window as any).__ventraOfflineSync) return;
-      const queue = readQueue();
-      if (!queue.length) return;
-      (window as any).__ventraOfflineSync = true;
-      let syncedCount = 0;
-      try {
-        for (const item of queue) {
-          try {
-            await api.post('/sales', item);
-            syncedCount++;
-            dropFromQueue(item);
-          } catch (e: any) {
-            // Sin servidor, o arrancando (502/503/504): se reintenta después, sin perder la venta
-            if (!e.response || [502, 503, 504].includes(e.response.status)) break;
-            dropFromQueue(item);
-            toast.error(`Una venta hecha sin conexión no se pudo registrar: ${e.response?.data?.message || 'el servidor la rechazó'}`, { duration: 8000 });
-          }
-        }
-      } finally {
-        (window as any).__ventraOfflineSync = false;
-      }
-      if (syncedCount > 0) {
-        toast.success(`✅ ${syncedCount} venta(s) offline sincronizada(s) con el servidor`);
-      }
-    };
-
-    window.addEventListener('online', syncOfflineSales);
-    const interval = setInterval(syncOfflineSales, 20000);
-    syncOfflineSales();
-
-    return () => {
-      window.removeEventListener('online', syncOfflineSales);
-      clearInterval(interval);
-    };
-  }, []);
 
   // Ventas en espera: flechas para moverse, Enter reanuda, Supr elimina, Esc cierra.
   // Se escucha en captura para que Enter no dispare el cobro del POS.
@@ -2115,7 +2069,6 @@ export default function POSScreen() {
       acc = 0;
       qtyWheelRef.current(box.dataset.qtyRow!, dir);
       bumpNumber(box.querySelector('[data-qty-num]'), dir);
-      markLearned('rueda');
       tourAction('qtyWheel');
     };
     initLearned();
@@ -2232,6 +2185,9 @@ export default function POSScreen() {
   /** Descuento a mano de un producto del ticket: qué renglón se está editando y lo escrito */
   const [discEdit, setDiscEdit] = useState<{ key: string; mode: 'PCT' | 'FIXED'; value: string } | null>(null);
   const posDiscountsOn = isPosDiscountsOn();
+  /** Precio a mano en el ticket: si esta persona puede y qué renglón se está editando */
+  const priceEditOn = canEditPrice(user);
+  const [priceEditKey, setPriceEditKey] = useState<string | null>(null);
   const applyDiscEdit = () => {
     if (!discEdit) return;
     const raw = discEdit.value.trim();
@@ -2346,6 +2302,7 @@ export default function POSScreen() {
   return (
     <>
       <div className="flex flex-col h-full gap-3 overflow-hidden">
+        <OfflineSales sessionId={currentSession?.id === PRACTICE_SESSION_ID ? undefined : currentSession?.id} isAdmin={isAdmin} />
         {/* Pending Arqueo Notification Banner */}
         {pendingArqueos.length > 0 && (
           <motion.div 
@@ -3437,6 +3394,9 @@ export default function POSScreen() {
                       promoTotal = item.price * item.quantity;
                     }
                     
+                    // Con el precio cambiado a mano se tacha lo que valía antes
+                    if (item.priceBefore) originalTotal = Math.max(originalTotal, item.priceBefore.price * item.quantity);
+                    
                     const hasDiscount = originalTotal > promoTotal || (!isPromo && discount > 0);
 
                     return (
@@ -3516,8 +3476,12 @@ export default function POSScreen() {
                               </div>
                             );
                           })()}
+                          {discEdit?.key !== item.cartKey && (
+                            <LinePrice item={item} allowed={priceEditOn} open={priceEditKey === item.cartKey} format={formatPrice}
+                              onOpen={() => { setDiscEdit(null); setPriceEditKey(item.cartKey); }} onClose={() => { setPriceEditKey(null); focusSearch(); }} />
+                          )}
                           {/* Descuento a mano solo de este producto: % de su precio o $ sobre el renglón */}
-                          {canDiscount && (discEdit?.key === item.cartKey ? (
+                          {canDiscount && !(priceEditOn && priceEditKey === item.cartKey) && (discEdit?.key === item.cartKey ? (
                             <div className="mt-1.5 flex items-center gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
                               <div className="flex rounded-lg border border-emerald-300 dark:border-emerald-800 overflow-hidden shrink-0">
                                 {(['PCT', 'FIXED'] as const).map((m) => (
@@ -3563,13 +3527,13 @@ export default function POSScreen() {
                           </div>
                         ) : isKgLine(item) ? (
                           // Por kilo: de a 100 g, y el peso escrito como se dice ("250 g")
-                          <div data-qty-wheel={item.cartKey} title="Girá la rueda del mouse para cambiar el peso" className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+                          <div data-qty-wheel={item.cartKey} className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
                             <button onClick={() => { const next = Math.round((item.quantity - 0.1) * 1000) / 1000; if (next > 0) trailSetQuantity(item.cartKey, next); focusSearch(); }} className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-600 transition-all shadow-xs active:scale-90 font-bold" title="Restar 100 g"><Minus className="w-3 h-3 stroke-[3]" /></button>
                             <span data-qty-num className="inline-block min-w-[52px] px-1 text-center text-sm font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">{fmtKgShort(item.quantity)}</span>
                             <button onClick={() => { updateQuantity(item.cartKey, Math.round((item.quantity + 0.1) * 1000) / 1000); focusSearch(); }} className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-600 transition-all shadow-xs active:scale-90 font-bold" title="Sumar 100 g"><Plus className="w-3 h-3 stroke-[3]" /></button>
                           </div>
                         ) : (
-                          <div data-qty-wheel={item.cartKey} title="Girá la rueda del mouse para cambiar la cantidad" className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+                          <div data-qty-wheel={item.cartKey} className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
                             <button onClick={() => { trailSetQuantity(item.cartKey, item.quantity - (item.packSize || 1)); focusSearch(); }} className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 flex items-center justify-center text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-600 transition-all shadow-xs active:scale-90 font-bold"><Minus className="w-3 h-3 stroke-[3]" /></button>
                             {item.packSize ? (
                               <span data-qty-num className="inline-block min-w-8 px-0.5 text-center leading-none" title={`${item.quantity} unidades`}>

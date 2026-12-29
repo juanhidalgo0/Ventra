@@ -11,3 +11,7 @@ node_modules/
 
 # Clave privada que firma las licencias de Ventra
 *.pem
+
+# Copia de la demo en vivo que baja traer-demo-viva.cjs antes de publicar la web
+web/demo/
+web/demo.bajando/

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import CashSourcePicker, { CashSource } from '../common/CashSourcePicker';
+import CashSourcePicker, { CashSource, CASH_SOURCE_MISSING } from '../common/CashSourcePicker';
 import toast from 'react-hot-toast';
 import { AlertTriangle, CheckCircle2, ChevronRight, Search, Trash2, Plus, PackagePlus, Link2 } from 'lucide-react';
 import api from '../../services/api';
@@ -123,6 +123,7 @@ export default function ReviewInvoiceSheet({ purchase, open, onClose, onDone, ca
   const confirm = async () => {
     if (!supplier) { toast.error('Elegí el proveedor'); setPickSupplier(true); return; }
     if (!lines.length) return toast.error('La boleta no tiene renglones');
+    if (payment === 'PAID' && !cashSource) return toast.error(CASH_SOURCE_MISSING);
     if ((diff !== null && !closes || toLook.length) && !confirmAnyway) { setConfirmAnyway(true); return; }
     setSaving('confirm');
     try {

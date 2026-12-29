@@ -224,15 +224,93 @@ function circleScribble(color) {
   return `<svg width="198" height="198"><polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round"/></svg>`;
 }
 
+// Portadas de la libreta: una sola cosa grande por portada (la lista de pasos va en la lámina 2).
+// Se turnan para que la grilla del perfil no sea siempre la misma hoja. Ver social/grilla.js.
+//   titulo   → la pregunta enorme, sola
+//   numero   → una cifra en birome con el óvalo de fibra (coverText: "$25.850")
+//   postit   → toda la portada es un post-it con la pregunta
+//   tachado  → lo de antes tachado (coverText: "Cuaderno|Calculadora") y lo nuevo escrito a mano
+//   captura  → la app real pegada con cinta, grande
+//   celular  → verde de la marca con el celular o la PC grande (va con otro fondo: ver verdePortada)
+const COVERS = ["titulo", "numero", "postit", "tachado", "captura", "celular"];
+const COVER_CSS = `
+.portada.c-titulo .tit{font-size:150px;line-height:.94;max-height:760px;margin-top:0}
+.portada.c-titulo .mid{flex:1;display:flex;flex-direction:column;justify-content:center}
+.portada .tit.chica{font-size:92px;max-height:300px;margin-top:56px}
+.cifra{position:relative;align-self:flex-start;margin:40px 0 0 30px;padding:40px 60px 50px;font:700 230px/1 Caveat;color:${C.birome};white-space:nowrap}
+.cifra svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cifra-nota{font:700 64px Caveat;color:${C.birome};margin:46px 0 0 40px;transform:rotate(-2deg)}
+.gpost{position:absolute;left:190px;right:110px;top:250px;bottom:250px;background:#fde98a;box-shadow:0 40px 60px -24px rgba(60,40,0,.5);transform:rotate(-2.5deg);padding:80px 70px;display:flex;flex-direction:column;justify-content:center}
+.gpost::before{content:"";position:absolute;top:-30px;left:50%;width:260px;height:64px;transform:translateX(-50%) rotate(3deg);background:rgba(34,165,116,.42)}
+.gpost .t{font:700 128px/1 Caveat;color:#2b2610;max-height:640px}
+.gpost .s{font:600 34px/1.3 Inter;color:#5b5124;margin-top:36px}
+.viejo{margin-top:90px}
+.viejo div{position:relative;display:inline-block;font:900 118px/1.08 Inter;letter-spacing:-.04em;color:#a3aca7}
+.viejo svg{position:absolute;left:-14px;top:42%;overflow:visible}
+.nuevo{font:700 150px/1 Caveat;color:${C.birome};margin-top:44px;transform:rotate(-3deg);max-height:330px}
+.pegada{flex:1;display:flex;align-items:center;justify-content:center;margin:30px -30px 0}`;
+
+function strike(w) {
+  return `<svg width="${w + 28}" height="40"><path d="M0 22 C ${w * 0.3} 6, ${w * 0.7} 34, ${w + 28} 14" stroke="#d64545" stroke-width="13" fill="none" stroke-linecap="round"/></svg>`;
+}
+
+function libretaPortada(s, ctx, shot, head, firma) {
+  let cover = COVERS.includes(ctx.cover) ? ctx.cover : "titulo";
+  const extra = plainText(ctx.coverText || "");
+  if ((cover === "numero" || cover === "tachado") && !extra) cover = "titulo";
+  if (cover === "captura" && !shot) cover = "titulo";
+  const sub = s.sub ? `<div class="txt" data-fit="24">${marked(s.sub)}</div>` : "";
+  const wrap = (inner, spacer = true) => `<div class="pag portada c-${cover}">${head}${inner}${spacer ? `<div style="flex:1"></div>` : ""}${firma}</div>`;
+  if (cover === "numero") {
+    const size = Math.max(130, Math.min(230, Math.floor(1500 / Math.max(4, extra.length))));
+    return wrap(`<div class="tit chica" data-fit="50">${marked(s.title)}</div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div class="cifra" style="font-size:${size}px"><svg viewBox="0 0 200 100" preserveAspectRatio="none"><ellipse cx="100" cy="52" rx="97" ry="46" fill="none" stroke="${C.fibra}" stroke-width="2.4" vector-effect="non-scaling-stroke" style="stroke-width:10px" transform="rotate(-3 100 50)"/></svg>${esc(extra)}</div>
+      ${s.note ? `<div class="cifra-nota">${esc(plainText(s.note))}</div>` : ""}</div>`, false);
+  }
+  if (cover === "postit") {
+    return `<div class="pag portada c-postit">${head}<div style="flex:1"></div>${firma}</div>
+      <div class="gpost"><div class="t" data-fit="60">${esc(plainText(s.title))}</div>${s.sub ? `<div class="s">${esc(plainText(s.sub))}</div>` : ""}</div>`;
+  }
+  if (cover === "tachado") {
+    const lines = extra.split("|").map((x) => x.trim()).filter(Boolean).slice(0, 2);
+    return wrap(`<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div class="viejo" style="margin-top:0">${lines.map((l) => `<div>${esc(l)}${strike(Math.min(820, l.length * 66))}</div>`).join("<br>")}</div>
+      <div class="nuevo" data-fit="70">${esc(plainText(s.title))}</div>${sub}</div>`, false);
+  }
+  if (cover === "captura") {
+    return wrap(`<div class="tit chica" data-fit="50">${marked(s.title)}</div>
+      <div class="pegada"><div style="position:relative"><div class="cinta"></div>${shotBlock(shot, { maxW: 800, maxH: 640, frame: "polaroid", markColor: "#d64545", noteColor: C.birome, note: "", rotate: 2 })}</div></div>`);
+  }
+  return wrap(`<div class="mid"><div class="tit" data-fit="70">${marked(s.title)}</div>${sub}</div>`, false);
+}
+
+// ─── Portada verde (celular o PC grande con la app real) ───
+const VERDE_CSS = `
+body{background:radial-gradient(ellipse 80% 60% at 75% 70%,#1f8a6f,transparent 70%),${C.oscuro};color:#fff}
+.pag{position:absolute;inset:64px 70px 60px 80px;display:flex;flex-direction:column}
+.marca{display:flex;align-items:center;gap:14px;font:800 34px Inter}.marca img{width:56px;height:56px;border-radius:14px}
+.tit{font:900 112px/.96 Inter;letter-spacing:-.045em;margin-top:56px;max-height:440px}
+.tit .hl{color:${C.resaltador};background:none;padding:0;margin:0}
+.sub{font:600 34px/1.3 Inter;color:#bfe0d2;margin-top:22px;max-height:96px}
+.zona{flex:1;display:flex;align-items:flex-end;justify-content:center;margin-bottom:-60px;overflow:hidden}
+.tel{background:#0b0f0d;border-radius:70px;padding:20px;box-shadow:0 50px 70px -20px rgba(0,0,0,.7),inset 0 0 0 3px #2c3430;transform:rotate(-4deg) translateY(40px)}
+.tel .scr{width:470px;height:760px;border-radius:52px;overflow:hidden;background:#f4f6f5;position:relative}
+.tel .scr img{position:absolute;left:0;top:0;width:100%;height:auto}
+.mon{background:#16191a;border-radius:24px;padding:20px 20px 26px;box-shadow:0 40px 60px -20px rgba(0,0,0,.7);transform:translateY(20px);margin-bottom:80px}
+.mon img{display:block;border-radius:8px;max-width:900px;max-height:520px}`;
+
+function verdePortada(s, shot) {
+  const aparato = !shot ? "" : shot.device === "cel"
+    ? `<div class="tel"><div class="scr"><img src="${shot.uri}"></div></div>`
+    : `<div class="mon"><img src="${shot.uri}"></div>`;
+  return `<div class="pag"><div class="marca"><img src="${logo()}">Ventra</div><div class="tit" data-fit="64">${marked(s.title)}</div>
+    ${s.sub ? `<div class="sub" data-fit="24">${marked(s.sub)}</div>` : ""}<div class="zona">${aparato}</div></div>`;
+}
+
 function libretaSlide(s, ctx, shot) {
   const total = ctx.steps.length;
   const head = `<div class="cab"><span>${esc(ctx.kicker || "CONSEJO DE MOSTRADOR")}</span><b>${s.role === "paso" ? `${s.n}/${total}` : ""}</b></div>`;
   const firma = `<div class="firma"><img src="${logo()}">Ventra<small>${esc(s.role === "cierre" ? "" : "deslizá →")}</small></div>`;
-  if (s.role === "portada") {
-    return `<div class="pag portada">${head}<div class="tit" data-fit="60">${marked(s.title)}</div>${s.sub ? `<div class="txt" data-fit="24">${marked(s.sub)}</div>` : ""}
-      <div class="indice">${ctx.steps.map((p, i) => `<div><b>${i + 1}.</b> ${esc(plainText(p.short || p.title)).slice(0, 34)}</div>`).join("")}</div>
-      <div style="flex:1"></div>${firma}</div><div class="postit" style="right:84px;bottom:190px;max-width:440px">${esc(plainText(s.note || "Guardalo para después"))}</div>`;
-  }
+  if (s.role === "portada") return libretaPortada(s, ctx, shot, head, firma);
   if (s.role === "saludo") {
     return `<div class="pag saludo"><div class="cab"><span>${esc(ctx.kicker || "FELICES FIESTAS")}</span><b></b></div><div style="flex:1"></div>
       <div class="tit" data-fit="60">${marked(s.title)}</div>${s.sub ? `<div class="txt" data-fit="26">${marked(s.sub)}</div>` : ""}
@@ -355,7 +433,7 @@ function mostradorSlide(s, ctx, shot) {
 
 const STYLES = {
   ticket: { css: TICKET_CSS, slide: ticketSlide },
-  libreta: { css: LIBRETA_CSS, slide: libretaSlide },
+  libreta: { css: LIBRETA_CSS + COVER_CSS, slide: libretaSlide },
   pantalla: { css: PANTALLA_CSS, slide: pantallaSlide },
   mostrador: { css: MOSTRADOR_CSS, slide: mostradorSlide },
 };
@@ -374,10 +452,12 @@ function carouselHtml(design, shots) {
   const st = STYLES[design.style] || STYLES.ticket;
   const steps = design.slides.filter((s) => s.role === "paso");
   let n = 0;
-  const ctx = { kicker: design.kicker, steps, total: design.slides.length, seed: String(design.slides[0] && design.slides[0].title), totalLabel: design.totalLabel, totalValue: design.totalValue };
+  const ctx = { kicker: design.kicker, steps, total: design.slides.length, seed: String(design.slides[0] && design.slides[0].title), totalLabel: design.totalLabel, totalValue: design.totalValue, cover: design.cover, coverText: design.coverText };
   return design.slides.map((s) => {
     const slide = { ...s, n: s.role === "paso" ? ++n : 0 };
-    return doc(st.css, st.slide(slide, ctx, s.foco ? shots.get(s.foco) || null : null));
+    const shot = s.foco ? shots.get(s.foco) || null : null;
+    if (s.role === "portada" && design.cover === "celular") return doc(VERDE_CSS, verdePortada(slide, shot));
+    return doc(st.css, st.slide(slide, ctx, shot));
   });
 }
 
@@ -387,4 +467,7 @@ function rubroStoryHtml(design) {
   return doc(p.css, p.body);
 }
 
-module.exports = { rubroStoryHtml, STORY_H: 1920, carouselHtml, STYLES: Object.keys(STYLES), W, H, plainText };
+/** Familia visual de una pieza para la grilla del perfil (social/grilla.js) */
+const familyOf = (design) => !design ? "otro" : design.style === "rubro" ? "afiche" : design.cover === "celular" ? "verde" : "libreta";
+
+module.exports = { familyOf, COVERS, rubroStoryHtml, STORY_H: 1920, carouselHtml, STYLES: Object.keys(STYLES), W, H, plainText };

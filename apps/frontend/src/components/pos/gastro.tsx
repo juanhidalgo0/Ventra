@@ -137,7 +137,7 @@ export function setItemExtras(cartKey: string, extras: { key: string; name: stri
     const name = extras.length ? `${base} (+ ${extras.map((e) => e.name).join(', ')})` : base;
     // Renglón aparte: si se vuelve a tocar el producto, entra sin los extras
     const key = i.extras ? i.cartKey : `${i.productId}_ext_${Date.now()}`;
-    return { ...i, cartKey: key, name, saleName: extras.length ? name : undefined, price, regularPrice: price, isCustomPrice: true, extras };
+    return { ...i, cartKey: key, name, saleName: extras.length ? name : undefined, price, regularPrice: price, isCustomPrice: true, priceBefore: undefined, extras };
   }) });
 }
 

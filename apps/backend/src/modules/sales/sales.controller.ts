@@ -47,7 +47,9 @@ export class SalesController {
     @Query('from') from: string,
     @Query('to') to: string,
     @Query('tzOffset') tzOffset?: string,
+    @Query('supplierId') supplierId?: string,
   ) {
+    if (type === 'ventas_proveedor') return this.salesService.getSupplierSales(from, to, supplierId);
     return this.salesService.getReport(type, from, to, Number(tzOffset) || 0);
   }
 

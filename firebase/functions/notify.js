@@ -31,6 +31,7 @@ const DEFAULT_PREFS = {
   nutri: true,         // consultorio de nutrición: ficha previa recibida y controles para recordar
   staffLogin: true,    // claves mal repetidas al entrar como empleado desde un celular (usuario trabado)
   conecta: true,       // Ventra Conecta: una charla espera a una persona (pedido, reclamo, adjunto)
+  billing: true,       // Mercado Pago no pudo cobrar el plan de Ventra (con el link para pagar el mes)
   dailySummary: false, // resumen del día
   summaryHour: 21,
   quietFrom: 23,       // horario de silencio (salvo pedidos)

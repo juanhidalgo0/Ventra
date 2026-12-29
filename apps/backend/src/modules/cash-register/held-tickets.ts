@@ -9,6 +9,12 @@ const PREFIX = 'held_tickets:';
 /** Un aviso de hace más de esto ya no frena: esa caja no volvió a abrir el sistema (se formateó, se cambió…). */
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Las cajas se identifican con un id fijo del equipo ("caja-…"). Hasta la 1.0.154 mandaban uno que cambiaba
+ * al reabrir el programa: ese aviso no lo podía borrar nadie y trababa el cierre siete días. Esos no frenan.
+ */
+const DEVICE_PREFIX = 'caja-';
+
 export interface HeldReport {
   clientId: string;
   sessionId?: string | null;
@@ -48,6 +54,7 @@ async function readAll(prisma: any): Promise<HeldReport[]> {
     try {
       const v = JSON.parse(row.value);
       if (!(v?.count > 0)) continue;
+      if (!String(v.clientId || '').startsWith(DEVICE_PREFIX)) continue;
       if (now - (Date.parse(v.at) || 0) > STALE_MS) continue;
       out.push(v);
     } catch { /* fila rota: no frena */ }

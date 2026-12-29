@@ -1,5 +1,5 @@
 import api from './api';
-import { getClientId } from '../utils/clientId';
+import { getDeviceId } from '../utils/clientId';
 import { usePOSStore } from '../stores/posStore';
 
 // Los tickets en espera viven en esta caja (posStore.heldCarts). Se los avisamos al servidor para que
@@ -12,7 +12,7 @@ let retry: ReturnType<typeof setTimeout> | null = null;
 export function reportHeldTickets(sessionId: string | null | undefined, terminal: string | null | undefined) {
   const held = usePOSStore.getState().heldCarts || [];
   const body = {
-    clientId: getClientId(),
+    clientId: getDeviceId(),
     sessionId: sessionId || null,
     terminal: terminal || null,
     count: held.length,

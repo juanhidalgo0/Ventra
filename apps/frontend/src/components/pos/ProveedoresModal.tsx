@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import CashSourcePicker, { CashSource, isCashMethod } from '../common/CashSourcePicker';
+import CashSourcePicker, { CashSource, isCashMethod, CASH_SOURCE_MISSING } from '../common/CashSourcePicker';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import { X, Search, DollarSign, Receipt, AlertCircle, Plus, ArrowLeft, CheckCircle } from 'lucide-react';
@@ -86,6 +86,7 @@ export default function ProveedoresModal({ sessionId, onClose }: { sessionId?: s
       toast.error('Por favor, ingresá un monto válido');
       return;
     }
+    if (isCashMethod(paymentMethod) && !cashSource) { toast.error(CASH_SOURCE_MISSING); return; }
     setIsSubmittingPayment(true);
     try {
       await api.post(`/suppliers/${selectedSupplier.id}/payments`, {

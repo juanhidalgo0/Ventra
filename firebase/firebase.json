@@ -21,6 +21,9 @@
     {
       "target": "web",
       "public": "web",
+      "predeploy": [
+        "node traer-demo-viva.cjs"
+      ],
       "ignore": [
         "firebase.json",
         "**/.*",
@@ -94,7 +97,10 @@
         },
         {
           "source": "**",
-          "function": { "functionId": "storePage", "region": "us-central1" }
+          "function": {
+            "functionId": "storePage",
+            "region": "us-central1"
+          }
         }
       ],
       "redirects": [
@@ -107,16 +113,76 @@
           "regex": "^/guia/lossantos$",
           "destination": "/guia/lossantos/",
           "type": 301
+        },
+        {
+          "regex": "^/guia/vincular-pc$",
+          "destination": "/guia/vincular-pc/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/abrir-cerrar-caja$",
+          "destination": "/guia/abrir-cerrar-caja/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/cargar-productos$",
+          "destination": "/guia/cargar-productos/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/sumar-empleados$",
+          "destination": "/guia/sumar-empleados/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/instalar-pc$",
+          "destination": "/guia/instalar-pc/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/cobrar-mercado-pago$",
+          "destination": "/guia/cobrar-mercado-pago/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/aumentar-precios$",
+          "destination": "/guia/aumentar-precios/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/agenda-turnos$",
+          "destination": "/guia/agenda-turnos/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia/tienda-online$",
+          "destination": "/guia/tienda-online/",
+          "type": 301
+        },
+        {
+          "regex": "^/guia$",
+          "destination": "/guia/",
+          "type": 301
         }
       ],
       "headers": [
         {
           "source": "/@(ventra-cuenta.js|landing.css)",
-          "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }]
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=3600"
+            }
+          ]
         },
         {
           "source": "/@(sitemap.xml|robots.txt)",
-          "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }]
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=3600"
+            }
+          ]
         }
       ]
     },
@@ -135,7 +201,10 @@
         },
         {
           "source": "**",
-          "function": { "functionId": "storePage", "region": "us-central1" }
+          "function": {
+            "functionId": "storePage",
+            "region": "us-central1"
+          }
         }
       ]
     }

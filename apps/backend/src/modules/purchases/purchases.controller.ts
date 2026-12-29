@@ -268,7 +268,7 @@ export class PurchasesController {
     const out: any = await this.purchasesService.confirmPending(id, { ...rest, userId: req.user.sub });
     // Con borrador, la pendiente se vuelve una compra nueva (otro id)
     await this.purchasesService.saveFiscal(out?.id || id, data?.fiscal).catch(() => {});
-    try { await this.payPurchase(id, data, req); }
+    try { await this.payPurchase(out?.id || id, data, req); }
     catch (err: any) { if (out && typeof out === 'object') out.cashWarning = `La compra quedó confirmada, pero la plata no se descontó: ${err?.message || 'error'}`; }
     return out;
   }

@@ -67,13 +67,13 @@ export class ClientsController {
   @Post(':id/movement')
   async addMovement(@Param('id') id: string, @Body() data: any, @Request() req: any) {
     await this.clientsService.assertCanSee(id, req.user);
-    return this.clientsService.addMovement(id, { type: data?.type, amount: data?.amount, description: data?.description, saleId: data?.saleId, userId: req.user?.sub }, req.user?.role);
+    return this.clientsService.addMovement(id, { type: data?.type, amount: data?.amount, description: data?.description, saleId: data?.saleId, userId: req.user?.sub, counter: data?.channel === 'MOSTRADOR' }, req.user?.role, req.user?.workRole);
   }
 
   @Post(':id/movements')
   async addMovements(@Param('id') id: string, @Body() data: any, @Request() req: any) {
     await this.clientsService.assertCanSee(id, req.user);
-    return this.clientsService.addMovement(id, { type: data?.type, amount: data?.amount, description: data?.description, saleId: data?.saleId, userId: req.user?.sub }, req.user?.role);
+    return this.clientsService.addMovement(id, { type: data?.type, amount: data?.amount, description: data?.description, saleId: data?.saleId, userId: req.user?.sub, counter: data?.channel === 'MOSTRADOR' }, req.user?.role, req.user?.workRole);
   }
 
   @Delete(':id')

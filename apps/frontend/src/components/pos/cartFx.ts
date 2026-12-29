@@ -235,18 +235,18 @@ export function cashInFx(totalText: string) {
 }
 
 /**
- * Cartelitos de ayuda ("Arrastrá al ticket", "Girá la rueda"): aparecen al dejar el mouse un
- * momento encima hasta que el usuario lo hizo 3 veces en esta PC; después no molestan más
- * (clase pos-sabe-arrastrar / pos-sabe-rueda en <html>, estilos en index.css).
+ * Cartelito de ayuda ("Arrastrá al ticket"): aparece al dejar el mouse un
+ * momento encima hasta que el usuario lo hizo 3 veces en esta PC; después no molesta más
+ * (clase pos-sabe-arrastrar en <html>, estilos en index.css).
  */
-const LEARN_KEYS = { arrastrar: 'pos_aprendio_arrastrar', rueda: 'pos_aprendio_rueda' } as const;
+const LEARN_KEYS = { arrastrar: 'pos_aprendio_arrastrar' } as const;
 export type LearnKind = keyof typeof LEARN_KEYS;
 export function markLearned(kind: LearnKind) {
   try {
     const n = Number(localStorage.getItem(LEARN_KEYS[kind]) || 0) + 1;
     localStorage.setItem(LEARN_KEYS[kind], String(n));
     if (n >= 3) document.documentElement.classList.add(`pos-sabe-${kind}`);
-  } catch { /* sin almacenamiento: los cartelitos siguen */ }
+  } catch { /* sin almacenamiento: el cartelito sigue */ }
 }
 export function initLearned() {
   for (const kind of Object.keys(LEARN_KEYS) as LearnKind[]) {

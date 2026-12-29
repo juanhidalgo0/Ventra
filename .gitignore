@@ -78,3 +78,8 @@ ventra-video-10s/grabaciones/
 ventra-video-10s/voz/
 ventra-video-10s/gancho-higgsfield/
 ventra-video-10s/public/
+
+# Datos de terceros (planillas de clientes, interesados y charlas): nunca al repo
+docs/importaciones/
+docs/interesados-*
+docs/analisis-*

@@ -300,7 +300,7 @@ function PaymentForm({ client, onCancel, onDone }: { client: any; onCancel: () =
     }
     const desc = `Pago a Cuenta Corriente (Método: ${method})`;
     try {
-      const { data: mov } = await api.post(`/clients/${client.id}/movement`, { type: 'PAYMENT', amount: value, description: desc });
+      const { data: mov } = await api.post(`/clients/${client.id}/movement`, { type: 'PAYMENT', amount: value, description: desc, channel: 'CELULAR' });
       const { data: sale } = await api.post('/sales', {
         sessionId: session.id,
         clientId: client.id,

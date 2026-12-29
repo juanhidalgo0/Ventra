@@ -100,6 +100,22 @@ const quiet = { info() {}, error() {}, warn() {} };
     assert.strictEqual(db.data["ventra_accounts/a/payments"].ap2.referralRefund.status, "failed");
   });
 
+  await t("useCredit: si se cortó sin respuesta, no se regala otro mes y se termina en la hora siguiente", async () => {
+    const db = fakeDb({ ventra_accounts: { a: { referralCredits: 1 } } });
+    const keys = [];
+    const cut = async (url, opts) => { keys.push(opts.headers["X-Idempotency-Key"]); throw new Error("se cortó"); };
+    assert.strictEqual(await R.useCredit(db, { uid: "a", authorizedPaymentId: "ap3", mpPaymentId: 8, fetchFn: cut, logger: quiet }), "retry");
+    assert.strictEqual(db.data.ventra_accounts.a.referralCredits, 0);
+    assert.strictEqual(db.data.ventra_accounts.a.referralRefundDue.payment, "ap3");
+    const good = async (url, opts) => { keys.push(opts.headers["X-Idempotency-Key"]); return { ok: true, json: async () => ({ id: 1 }) }; };
+    assert.strictEqual(await R.useCredit(db, { uid: "a", authorizedPaymentId: "ap3", mpPaymentId: 8, fetchFn: good, logger: quiet }), null);
+    db.collection = ((orig) => (n) => Object.assign(orig(n), { where: () => ({ get: async () => ({ docs: [{ id: "a", data: () => db.data.ventra_accounts.a }] }) }) }))(db.collection.bind(db));
+    assert.strictEqual(await R.retryPending(db, { fetchFn: good, logger: quiet, now: Date.now() + 3600e3 }), 1);
+    assert.deepStrictEqual(keys, ["ventra-referral-ap3", "ventra-referral-ap3"]);
+    assert.strictEqual(db.data["ventra_accounts/a/payments"].ap3.referralRefund.status, "done");
+    assert.strictEqual(db.data.ventra_accounts.a.referralRefundDue, null);
+  });
+
   await t("stats cuenta invitados y los que ya pagan", async () => {
     const db = fakeDb({
       ventra_accounts: { a: { referralCredits: 1, referralEarned: 2 } },

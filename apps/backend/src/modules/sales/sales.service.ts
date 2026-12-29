@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { NotifyService } from '../subscription/notify.service';
 import { PrismaService } from '../../database/prisma.service';
 import { EventsGateway } from '../../websockets/events.gateway';
@@ -9,6 +9,7 @@ import { PRODUCT_WITHOUT_IMAGE } from '../../database/product-select';
 import { FiscalService } from '../fiscal/fiscal.service';
 import { consumeLotsFefo, restoreLots } from '../products/lots.util';
 import { GoService } from '../go/go.service';
+import { GOODS_PAYMENT_SQL, NOT_SALES, profitSplit, SOLD_ITEM_SQL, SOLD_SALE_SQL, SOLD_TOTAL_SQL, soldTotal } from './profit';
 import { settleDining, counterComanda } from '../gastro/dining';
 import { parseAddresses } from '../clients/client-addresses';
 
@@ -103,7 +104,11 @@ export class SalesService {
 
     const session = await this.prisma.cashRegisterSession.findUnique({ where: { id: dto.sessionId } });
     // REPARTO: la cuenta fija del reparto (delivery-runs), que no se abre ni se cierra
-    if (!session || (session.status !== 'OPEN' && session.status !== 'REPARTO')) throw new BadRequestException('No hay una caja abierta para esta sesión');
+    // Cobrada sin conexión y subida después del cierre: la plata entró en ese turno, así que la venta va
+    // ahí y se recalcula su resumen (abajo). Antes se rechazaba y la venta se perdía.
+    const queued = !!clientSaleId && typeof (dto as any).queuedAt === 'string' && Number.isFinite(Date.parse((dto as any).queuedAt));
+    const lateForSession = queued && session?.status === 'CLOSED' && !!session.closedAt && Date.parse((dto as any).queuedAt) <= session.closedAt.getTime();
+    if (!session || (session.status !== 'OPEN' && session.status !== 'REPARTO' && !lateForSession)) throw new BadRequestException('No hay una caja abierta para esta sesión');
 
     const consumption = !!dto.employeeConsumption;
     // Valor al costo de lo consumido (para el aviso al dueño)
@@ -288,8 +293,17 @@ export class SalesService {
       // preventa lleva el número del pedido: pedido, remito y venta son el mismo N°.
       let saleNumber = 0;
       const fromOrder = typeof (dto as any).orderId === 'string' && (dto as any).orderId
-        ? await (tx as any).preOrder.findUnique({ where: { id: (dto as any).orderId }, select: { orderNumber: true } })
+        ? await (tx as any).preOrder.findUnique({ where: { id: (dto as any).orderId }, select: { orderNumber: true, status: true } })
         : null;
+      // Un pedido de preventa se cobra una sola vez: en el mostrador o en el reparto
+      const orderTaken = !!fromOrder && fromOrder.status !== 'PENDING';
+      if (orderTaken && !queued) {
+        throw new ConflictException(fromOrder.status === 'CANCELLED'
+          ? `El pedido N° ${fromOrder.orderNumber} está anulado. Vaciá el ticket y, si se lo lleva igual, cargalo como una venta nueva.`
+          : `El pedido N° ${fromOrder.orderNumber} ya se cobró o salió a reparto. Vaciá el ticket y revisalo en Pedidos.`);
+      }
+      // Cobrado sin conexión: la plata ya entró, la venta se guarda igual y queda avisado para revisarla
+      const orderNote = orderTaken ? `REVISAR: el pedido N° ${fromOrder.orderNumber} ya estaba ${fromOrder.status === 'CANCELLED' ? 'anulado' : 'cobrado'}` : '';
       if (fromOrder?.orderNumber && !(await tx.sale.findUnique({ where: { saleNumber: fromOrder.orderNumber }, select: { id: true } }))) {
         saleNumber = fromOrder.orderNumber;
       } else {
@@ -308,7 +322,7 @@ export class SalesService {
         data: {
           ...(clientSaleId ? { id: clientSaleId } : {}),
           saleNumber, userId, sessionId: dto.sessionId, subtotal, total: subtotal, paymentMethodSummary,
-          notes: consumption ? 'Consumo de empleado (sin cargo)' : ([dto.notes, goNote].filter(Boolean).join(' · ') || undefined),
+          notes: consumption ? 'Consumo de empleado (sin cargo)' : ([dto.notes, goNote, orderNote].filter(Boolean).join(' · ') || undefined),
           ...(consumption ? { status: 'INTERNAL' } : {}),
           clientId: dto.clientId, pickedUpBy: dto.pickedUpBy || null, clientAddress,
           isAcopio: dto.isAcopio ? true : false,
@@ -397,6 +411,13 @@ export class SalesService {
         if (existing) return existing;
       }
       throw err;
+    }
+
+    if (lateForSession) {
+      await this.cashRegister.recalculateSessionSummary(dto.sessionId).catch((err) => {
+        console.error(`[Sales] No se pudo recalcular el cierre ${dto.sessionId} con la venta sin conexión #${sale.saleNumber}:`, err);
+      });
+      this.events.emitCashUpdated({ action: 'SALE_LATE', sessionId: dto.sessionId });
     }
 
     if ((dto as any).dining) this.events.emitGastro({ kind: 'order' });
@@ -850,6 +871,55 @@ export class SalesService {
   }
 
   /**
+   * Ventas por proveedor: unidades vendidas de cada producto en el período y el stock de ahora, para armar
+   * el pedido. El proveedor es el del producto o, si no tiene, el de su última compra (igual que en la
+   * reposición sugerida). Un combo o pack suma las unidades de sus componentes, que son las que salen de stock.
+   */
+  async getSupplierSales(from: string, to: string, supplierId?: string) {
+    const start = new Date(from), end = new Date(to);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new BadRequestException('Fechas inválidas');
+    const num = (v: any) => Number(v || 0);
+    const round = (n: number) => Math.round(n * 1000) / 1000;
+    const owner = `COALESCE(p.supplier_id, (
+      SELECT pu.supplier_id FROM purchase_items pi JOIN purchases pu ON pu.id = pi.purchase_id
+      WHERE pi.product_id = p.id AND pu.status = 'COMPLETED' ORDER BY pu.created_at DESC LIMIT 1))`;
+    const own = `p.is_active = 1 AND p.is_kit = 0 AND ${SOLD_ITEM_SQL.replace('si.product_id', 'p.id')} AND p.id NOT IN ('VENTA_RAPIDA', 'SERVICIO')`;
+    const suppliers = await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT s.id AS id, s.name AS name, COUNT(*) AS products
+      FROM (SELECT ${owner} AS supplier_id FROM products p WHERE ${own}) x JOIN suppliers s ON s.id = x.supplier_id
+      GROUP BY s.id ORDER BY s.name COLLATE NOCASE`);
+    const list = suppliers.map((s) => ({ id: s.id, name: s.name, products: num(s.products) }));
+    if (!supplierId) return { suppliers: list, rows: [] };
+
+    const [products, direct, inKits] = await Promise.all([
+      this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT p.id AS id, p.name AS name, p.barcode AS barcode, p.sku AS sku, p.unit AS unit, p.stock AS stock, p.min_stock AS minStock, p.unlimited_stock AS unlimited
+        FROM products p WHERE ${own} AND ${owner} = ?`, supplierId),
+      this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT si.product_id AS id, SUM(si.quantity) AS qty FROM sale_items si JOIN sales s ON s.id = si.sale_id
+        WHERE s.status = 'COMPLETED' AND s.created_at >= ? AND s.created_at <= ? GROUP BY 1`, start, end),
+      this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT k.child_product_id AS id, SUM(si.quantity * k.quantity) AS qty
+        FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN products kp ON kp.id = si.product_id AND kp.is_kit = 1
+        JOIN product_kit_items k ON k.parent_product_id = kp.id
+        WHERE s.status = 'COMPLETED' AND s.created_at >= ? AND s.created_at <= ? GROUP BY 1`, start, end),
+    ]);
+    const sold = new Map<string, number>();
+    for (const r of [...direct, ...inKits]) sold.set(r.id, (sold.get(r.id) || 0) + num(r.qty));
+    const days = Math.max(1, Math.ceil((Math.min(end.getTime(), Date.now()) - start.getTime()) / 864e5));
+    const rows = products.map((p) => {
+      const qty = round(sold.get(p.id) || 0);
+      const stock = p.unlimited ? null : round(num(p.stock));
+      return {
+        id: p.id, name: p.name, code: p.barcode || p.sku || '', unit: p.unit, sold: qty, stock, minStock: num(p.minStock),
+        daysLeft: stock !== null && qty > 0 ? Math.floor((Math.max(0, stock) * days) / qty) : null,
+      };
+    });
+    rows.sort((a, b) => b.sold - a.sold || String(a.name).localeCompare(String(b.name), 'es'));
+    return { suppliers: list, rows };
+  }
+
+  /**
    * Logros del negocio: ventas totales, desde cuándo vende con Ventra, cómo le fue ayer contra su
    * mejor día y el mes pasado contra su mejor mes. El navegador manda los límites en su hora local.
    */
@@ -999,21 +1069,21 @@ export class SalesService {
     const [
       totalsRows, costRows, paymentRows, weeklyRows, monthlyRows,
       monthlyPurchasesAgg, monthlySuppPaymentsAgg, totalProducts, lowStockRaw,
-      movementsAgg, supplierPaymentsAgg, purchasesAgg, clientBalanceAgg, purchaseDebtAgg,
+      expenseRows, clientBalanceAgg, purchaseDebtAgg,
       openSessions, latestMovements,
     ] = await Promise.all([
-      this.prisma.$queryRawUnsafe<any[]>(`SELECT COUNT(*) AS count, COALESCE(SUM(s.total), 0) AS total FROM sales s WHERE ${completedIn}`, today, endOfPeriod),
+      this.prisma.$queryRawUnsafe<any[]>(`SELECT COUNT(*) AS count, COALESCE(SUM(${SOLD_TOTAL_SQL}), 0) AS total FROM sales s WHERE ${completedIn} AND ${SOLD_SALE_SQL}`, today, endOfPeriod),
       this.prisma.$queryRawUnsafe<any[]>(`
         SELECT COALESCE(SUM(si.quantity * COALESCE(p.cost_price, 0)), 0) AS cost
         FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
-        WHERE ${completedIn}`, today, endOfPeriod),
+        WHERE ${completedIn} AND ${SOLD_ITEM_SQL}`, today, endOfPeriod),
       this.prisma.$queryRawUnsafe<any[]>(`
         SELECT pay.method AS method, COALESCE(SUM(pay.amount), 0) AS total
         FROM payments pay JOIN sales s ON s.id = pay.sale_id
         WHERE ${completedIn} GROUP BY pay.method`, today, endOfPeriod),
-      this.prisma.$queryRawUnsafe<any[]>(`SELECT COALESCE(SUM(s.total), 0) AS total FROM sales s WHERE ${completedIn}`, lastWeek, endOfPeriod),
+      this.prisma.$queryRawUnsafe<any[]>(`SELECT COALESCE(SUM(${SOLD_TOTAL_SQL}), 0) AS total FROM sales s WHERE ${completedIn} AND ${SOLD_SALE_SQL}`, lastWeek, endOfPeriod),
       this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT (SELECT COALESCE(SUM(s.total), 0) FROM sales s WHERE ${completedIn}) AS revenue,
+        SELECT (SELECT COALESCE(SUM(${SOLD_TOTAL_SQL}), 0) FROM sales s WHERE ${completedIn} AND ${SOLD_SALE_SQL}) AS revenue,
                (SELECT COALESCE(SUM(pay.amount), 0) FROM payments pay JOIN sales s ON s.id = pay.sale_id
                  WHERE pay.method = 'CASH' AND ${completedIn}) AS cash`, startOfMonth, endOfPeriod, startOfMonth, endOfPeriod),
       this.prisma.purchase.aggregate({
@@ -1028,19 +1098,11 @@ export class SalesService {
       this.prisma.$queryRawUnsafe<any[]>(
         `SELECT COUNT(*) as count FROM products WHERE is_active = 1 AND stock <= min_stock;`
       ).catch(() => [{ count: 0 }]),
-      // Period's real out-of-pocket expenses
-      this.prisma.cashMovement.aggregate({
-        _sum: { amount: true },
-        where: { createdAt: { gte: today, lte: endOfPeriod }, type: 'EXPENSE' }
-      }),
-      this.prisma.supplierPayment.aggregate({
-        _sum: { amount: true },
-        where: { createdAt: { gte: today, lte: endOfPeriod } }
-      }),
-      this.prisma.purchase.aggregate({
-        _sum: { total: true },
-        where: { createdAt: { gte: today, lte: endOfPeriod }, status: { notIn: ['CANCELLED', 'PENDING'] } }
-      }),
+      // Gastos del período. Las compras y los pagos a proveedores no van: la mercadería ya se
+      // descuenta como costo al venderla (antes una compra en efectivo se restaba hasta tres veces)
+      this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(amount), 0) AS total FROM cash_movements
+        WHERE type = 'EXPENSE' AND created_at >= ? AND created_at <= ? AND NOT ${GOODS_PAYMENT_SQL}`, today, endOfPeriod),
       // Sum of all active client debt balances
       this.prisma.client.aggregate({ _sum: { balance: true }, where: { isActive: true } }),
       // Lo que se debe a proveedores: sin las anuladas ni las boletas que todavía no se confirmaron
@@ -1079,10 +1141,7 @@ export class SalesService {
     const monthlySuppPaymentTotal = monthlySuppPaymentsAgg._sum?.amount || 0;
     const lowStockCount = num(lowStockRaw[0]?.count);
 
-    const expenses =
-      (movementsAgg._sum?.amount || 0) +
-      (supplierPaymentsAgg._sum?.amount || 0) +
-      (purchasesAgg._sum?.total || 0);
+    const expenses = num(expenseRows[0]?.total);
     const totalClientBalance = clientBalanceAgg._sum?.balance || 0;
     const totalSupplierDebt = purchaseDebtAgg._sum?.total || 0;
 
@@ -1151,7 +1210,7 @@ export class SalesService {
     const prevTo = new Date(prevFrom.getTime() + (now.getTime() - from.getTime()));
 
     const periodTotals = async (gte: Date, lte: Date) => {
-      const [sales, expensesAgg] = await Promise.all([
+      const [sales, movements] = await Promise.all([
         this.prisma.sale.findMany({
           where: { createdAt: { gte, lte }, status: 'COMPLETED' },
           select: {
@@ -1161,16 +1220,10 @@ export class SalesService {
             items: { select: { productId: true, productName: true, quantity: true, total: true, product: { select: { costPrice: true } } } },
           },
         }),
-        this.prisma.cashMovement.aggregate({ _sum: { amount: true }, where: { createdAt: { gte, lte }, type: 'EXPENSE' } }),
+        this.prisma.cashMovement.findMany({ where: { createdAt: { gte, lte }, type: 'EXPENSE' }, select: { amount: true, description: true } }),
       ]);
-      let revenue = 0;
-      let cost = 0;
-      for (const s of sales) {
-        revenue += s.total;
-        for (const it of s.items) cost += (it.product?.costPrice || 0) * it.quantity;
-      }
-      const expenses = expensesAgg._sum?.amount || 0;
-      return { sales, revenue, cost, expenses, profit: revenue - cost - expenses, tickets: sales.length };
+      const { revenue, cost, expenses, profit, salesCount } = profitSplit(sales, movements);
+      return { sales, revenue, cost, expenses, profit, tickets: salesCount };
     };
 
     const [cur, prev] = await Promise.all([periodTotals(from, now), periodTotals(prevFrom, prevTo)]);
@@ -1198,9 +1251,10 @@ export class SalesService {
       const t = s.createdAt;
       const key = period === 'day' ? String(t.getHours()) : `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`;
       const idx = bucketIndex.get(key);
-      if (idx !== undefined) buckets[idx].revenue += s.total;
+      if (idx !== undefined) buckets[idx].revenue += soldTotal(s);
       for (const p of s.payments) paymentBreakdown[p.method] = (paymentBreakdown[p.method] || 0) + p.amount;
       for (const it of s.items) {
+        if (NOT_SALES.includes(it.productId)) continue;
         if (!top[it.productId]) top[it.productId] = { name: it.productName, quantity: 0, revenue: 0 };
         top[it.productId].quantity += it.quantity;
         top[it.productId].revenue += it.total;
@@ -1287,24 +1341,24 @@ export class SalesService {
     // Todo agrupado en la base: traer cada venta con sus ítems tardaba segundos en un mes
     const [dayRows, costRows, productRows, clientRows, hourRows, payDayRows] = await Promise.all([
       this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT ${day} AS date, SUM(s.total) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} GROUP BY 1 ORDER BY 1`, ...params),
+        `SELECT ${day} AS date, SUM(${SOLD_TOTAL_SQL}) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} AND ${SOLD_SALE_SQL} GROUP BY 1 ORDER BY 1`, ...params),
       this.prisma.$queryRawUnsafe<any[]>(`
         SELECT ${day} AS date, SUM(si.quantity * COALESCE(p.cost_price, 0)) AS cost
         FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
-        WHERE ${where} GROUP BY 1`, ...params),
+        WHERE ${where} AND ${SOLD_ITEM_SQL} GROUP BY 1`, ...params),
       lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
         SELECT si.product_id AS id, MAX(si.product_name) AS name, SUM(si.quantity) AS quantity,
                SUM(si.total) AS revenue, COALESCE(MAX(p.stock), 0) AS stock
         FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
-        WHERE ${where} GROUP BY si.product_id ORDER BY quantity DESC LIMIT ${topLimit}`, ...params),
+        WHERE ${where} AND ${SOLD_ITEM_SQL} GROUP BY si.product_id ORDER BY quantity DESC LIMIT ${topLimit}`, ...params),
       lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
         SELECT c.id AS id, c.name AS name, c.dni AS dni, c.phone AS phone,
-               COUNT(*) AS salesCount, SUM(s.total) AS totalSpent
+               COUNT(*) AS salesCount, SUM(${SOLD_TOTAL_SQL}) AS totalSpent
         FROM sales s JOIN clients c ON c.id = s.client_id
-        WHERE ${where} GROUP BY c.id ORDER BY totalSpent DESC LIMIT 10`, ...params),
+        WHERE ${where} AND ${SOLD_SALE_SQL} GROUP BY c.id ORDER BY totalSpent DESC LIMIT 10`, ...params),
       // Gráfico del dashboard: a qué hora se vende (hora del comercio) y cómo pagaron cada día
       lite ? none : this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT ${hour} AS hour, SUM(s.total) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} GROUP BY 1 ORDER BY 1`, ...params),
+        `SELECT ${hour} AS hour, SUM(${SOLD_TOTAL_SQL}) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} AND ${SOLD_SALE_SQL} GROUP BY 1 ORDER BY 1`, ...params),
       lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
         SELECT ${day} AS date, pay.method AS method, SUM(pay.amount) AS amount
         FROM payments pay JOIN sales s ON s.id = pay.sale_id
@@ -1439,7 +1493,6 @@ export class SalesService {
     const createdAt: any = {};
     if (from) createdAt.gte = new Date(from);
     if (to) createdAt.lte = new Date(to);
-    const NOT_SALES = ['PAGO_CTA_CTE', 'VIRTUAL_LOAD_1', 'VIRTUAL_LOAD_2'];
 
     const [sales, movements] = await Promise.all([
       this.prisma.sale.findMany({
@@ -1449,35 +1502,7 @@ export class SalesService {
       this.prisma.cashMovement.findMany({ where: { type: 'EXPENSE', createdAt }, select: { amount: true, description: true } }),
     ]);
 
-    let revenue = 0;
-    let cost = 0;
-    let salesCount = 0;
-    let noCostRevenue = 0;
-    const noCostProducts = new Set<string>();
-    for (const sale of sales) {
-      const counted = sale.items.filter((i) => !NOT_SALES.includes(i.productId));
-      if (!counted.length) continue;
-      salesCount++;
-      // El total de la venta, para que cuente el descuento general del ticket
-      revenue += sale.total - sale.items.filter((i) => NOT_SALES.includes(i.productId)).reduce((s, i) => s + i.total, 0);
-      for (const item of counted) {
-        const unitCost = item.product?.costPrice || 0;
-        cost += unitCost * item.quantity;
-        if (unitCost <= 0 && item.total > 0) {
-          noCostRevenue += item.total;
-          noCostProducts.add(item.productId);
-        }
-      }
-    }
-
-    let expenses = 0;
-    let goodsPayments = 0;
-    for (const m of movements) {
-      if (/^\[Mercader|PAGO PROVEEDOR/i.test(m.description || '')) goodsPayments += m.amount;
-      else expenses += m.amount;
-    }
-
-    return { revenue, cost, expenses, goodsPayments, profit: revenue - cost - expenses, salesCount, noCostRevenue, noCostProducts: noCostProducts.size };
+    return profitSplit(sales, movements);
   }
 }
 

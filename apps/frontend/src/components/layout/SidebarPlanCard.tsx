@@ -34,7 +34,7 @@ export default function SidebarPlanCard({ collapsed }: { collapsed: boolean }) {
   if (!status) return null;
   const s: any = status;
   const goAccount = () => navigate('/settings?tab=suscripcion');
-  const pay = () => openExternal('https://ventra.store/#planes');
+  const pay = () => openExternal('https://ventra.store/cuenta.html?pagar=1');
   const name = (s.planName || 'Ventra').replace(/^Ventra\s+/i, '');
   const renew = s.paidUntil ? new Date(s.paidUntil).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' }) : null;
 

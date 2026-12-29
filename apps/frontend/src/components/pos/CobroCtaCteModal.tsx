@@ -189,7 +189,8 @@ export default function CobroCtaCteModal({ sessionId, onClose, onSuccess }: Cobr
       const { data: mov } = await api.post(`/clients/${selectedClient.id}/movement`, {
         type: 'PAYMENT',
         amount: payAmount,
-        description: finalDesc
+        description: finalDesc,
+        channel: 'MOSTRADOR'
       });
 
       // 2. Register sale record in database to balance cash register session

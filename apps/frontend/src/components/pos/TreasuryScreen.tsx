@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Clock, Loader2, Receipt, Trash2, Truck, Wallet, X } from 'lucide-react';
 import api from '../../services/api';
+import EditExpenseCategories from '../common/ExpenseCategoriesModal';
+import { useExpenseCategories } from '../../services/expenseCategories';
+import { activeNames, currentName, OTHER } from '../../utils/expenseCategories';
 import { useConfirm } from '../common/ConfirmDialog';
 import { PageHeader, Panel, StatCard, Segmented, ui } from '../ui/Page';
 import { EmptyState } from '../ui/EmptyState';
@@ -20,8 +23,6 @@ import PayAccountsPanel from './PayAccountsPanel';
 
 const money = (n: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n || 0);
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-// Las mismas categorías que Gastos, para que allá se clasifiquen igual
-const EXPENSE_CATEGORIES = ['Otro', 'Mercadería / Insumos', 'Servicios (Luz, Agua, etc)', 'Sueldos / Adelantos', 'Mantenimiento', 'Impuestos'];
 
 type MoveKind = 'INCOME' | 'EXPENSE' | 'WITHDRAWAL';
 const KIND_LABEL: Record<string, string> = { INCOME: 'Ingreso', EXPENSE: 'Gasto', WITHDRAWAL: 'Retiro', BALANCE: 'Balance' };
@@ -231,7 +232,12 @@ function MoveModal({ direction, sessions, onClose, onDone }: { direction: 'INCOM
   const [kind, setKind] = useState<MoveKind>(direction === 'INCOME' ? 'INCOME' : 'EXPENSE');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [category, setCategory] = useState('Otro');
+  const [rawCategory, setCategory] = useState(OTHER);
+  // Las mismas categorías que Gastos, para que allá se clasifiquen igual
+  const ownCategories = useExpenseCategories();
+  const category = currentName(ownCategories, rawCategory);
+  const names = activeNames(ownCategories);
+  const categories = names.includes(category) ? names : [...names, category];
   const [sessionId, setSessionId] = useState(sessions[0]?.id || '');
   const [busy, setBusy] = useState(false);
 
@@ -288,8 +294,9 @@ function MoveModal({ direction, sessions, onClose, onDone }: { direction: 'INCOM
               <div>
                 <label className={label}>Categoría</label>
                 <select className={field} value={category} onChange={(e) => setCategory(e.target.value)}>
-                  {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                  {categories.map((c) => <option key={c}>{c}</option>)}
                 </select>
+                <EditExpenseCategories className="mt-1.5" onAdded={setCategory} />
               </div>
             )}
             <div>

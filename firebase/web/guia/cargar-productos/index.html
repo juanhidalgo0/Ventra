@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cómo cargar tus productos (a mano, Excel o boleta) · Ayuda de Ventra</title>
+<meta name="description" content="Guía con capturas para cargar productos en Ventra: uno por uno, de a muchos con una planilla de Excel, o con la boleta del proveedor (foto, PDF o Excel).">
+<link rel="canonical" href="https://ventra.store/guia/cargar-productos/">
+<link rel="icon" href="/ventra-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/guia/guia.css?v=2">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="/guia/"><img src="/ventra-logo.png" alt="">Ventra <span>Ayuda</span></a>
+  <nav><a class="site" href="/">ventra.store</a><a class="site" href="/cuenta.html">Mi cuenta</a><a class="wa" href="https://wa.me/5492212048533?text=Hola%2C%20necesito%20ayuda%20para%20cargar%20mis%20productos">Escribinos</a></nav>
+</div></header>
+
+<div class="layout">
+  <aside class="side" id="side" aria-label="Guías"></aside>
+  <article>
+    <nav class="crumbs" aria-label="Estás en"><a href="/guia/">Ayuda</a><span>›</span><span>Productos y stock</span><span>›</span><span>Cargar tus productos</span></nav>
+    <details class="mnav" id="mnav"></details>
+
+    <h1>Cómo cargar tus productos</h1>
+    <p class="lead">Hay tres formas, y podés usar las tres: <b>uno por uno</b> a mano, <b>de a muchos</b> con una planilla de Excel, o con <b>la boleta del proveedor</b>, que además te suma el stock y actualiza los costos.</p>
+    <div class="meta"><span>⏱ 5 minutos</span><span>Ventra en la PC</span><span>Usuario administrador</span></div>
+
+    <nav class="toc" aria-label="Pasos"><a href="#paso-1">1. Entrar a Productos</a><a href="#a-mano">2. A mano</a><a href="#excel">3. Con Excel</a><a href="#boleta">4. Con la boleta</a><a href="#problemas">Si algo falla</a></nav>
+
+    <section class="step" id="paso-1">
+      <span class="n">1</span>
+      <h2>Entrá a Productos</h2>
+      <p>Desde la caja tocá el <b>engranaje</b> de arriba a la derecha (<b>Panel de administración</b>, o <b>F12</b>). En el menú de la izquierda entrá a <b>Productos</b>. Ahí están los botones para cargar: <b>Nuevo Producto</b>, el menú <b>Datos</b> (para importar) y <b>Cargar boleta</b>.</p>
+      <div class="shot"><img src="img/01-productos.png" alt="Pantalla Productos con la lista, el botón Nuevo Producto, el menú Datos y el botón Cargar boleta" width="1920" height="1080"><i class="mark" style="left:62.1%;top:28%;width:7.5%;height:4.1%"></i><i class="mark two" style="left:87%;top:27.9%;width:5.6%;height:4.3%"></i><i class="mark two" style="left:91%;top:13.6%;width:7.3%;height:4.2%"></i></div>
+    </section>
+
+    <section class="step" id="a-mano">
+      <span class="n">2</span>
+      <h2>Uno por uno: «Nuevo Producto»</h2>
+      <p>Tocá <b>Nuevo Producto</b> y completá:</p>
+      <ul>
+        <li><b>Nombre del producto</b> (obligatorio).</li>
+        <li><b>Código de barras</b>: escanealo con el lector o escribilo. Si no tiene, la varita del costado le genera un código interno.</li>
+        <li><b>Precio de costo</b> y <b>Precio de venta final</b> (obligatorio). Ventra te calcula el margen y la ganancia. Si ponés el margen, te calcula el precio.</li>
+        <li><b>Categoría</b>, <b>Cantidad en stock</b> y <b>Stock mínimo</b> (te avisa cuando quede poco).</li>
+      </ul>
+      <p>Tocá <b>Crear producto</b> (o <b>Ctrl + Enter</b>).</p>
+      <div class="shot"><img src="img/02-nuevo-producto.png" alt="Ventana Agregar producto con nombre, código de barras, precio de costo, precio de venta final, stock y el botón Crear producto" width="1920" height="1080" loading="lazy"><i class="mark" style="left:17.5%;top:26%;width:21%;height:13.4%"></i><i class="mark two" style="left:39.5%;top:40.9%;width:10.5%;height:4.4%"></i><i class="mark two" style="left:40.4%;top:49.3%;width:13.9%;height:5.6%"></i><i class="mark two" style="left:66.9%;top:77.5%;width:15.5%;height:5.2%"></i></div>
+      <div class="tip">Si en la caja escaneás un código que todavía no está cargado, Ventra te deja darlo de alta ahí mismo, sin salir de la venta.</div>
+    </section>
+
+    <section class="step" id="excel">
+      <span class="n">3</span>
+      <h2>De a muchos: con una planilla de Excel</h2>
+      <p>Tocá <b>Datos → Importar productos</b>.</p>
+      <div class="shot"><img src="img/03-menu-datos.png" alt="Menú Datos abierto con la opción Importar productos" width="1920" height="1080" loading="lazy"><i class="mark" style="left:78.7%;top:37.4%;width:13.9%;height:6.6%"></i></div>
+      <p class="cap">Si no tenés planilla, tocá <b>Descargar plantilla vacía</b>: es un Excel con las columnas que entiende Ventra (código de barras, nombre, rubro, costo, precio de venta, stock…). Completala y arrastrala al recuadro, o tocalo para elegirla. También sirve la base de <b>modpresup</b> (.mdb).</p>
+      <div class="shot"><img src="img/04-importar.png" alt="Ventana Importar productos con el recuadro para elegir el archivo y el enlace Descargar plantilla vacía" width="1920" height="1080" loading="lazy"><i class="mark" style="left:29.6%;top:42.7%;width:40.7%;height:18.7%"></i><i class="mark two" style="left:29.6%;top:61.8%;width:9%;height:2.6%"></i></div>
+      <p class="cap">Antes de guardar, Ventra te muestra qué va a pasar: cuántos son <b>Nuevos</b>, cuántos <b>Se actualizan</b> y si hay errores. Los productos que no están en el archivo no se tocan. Si está bien, tocá <b>Importar</b>.</p>
+      <div class="shot"><img src="img/05-importar-revision.png" alt="Resumen de la importación: 7 nuevos, 1 se actualiza, sin errores, y el botón Importar 8" width="1920" height="1080" loading="lazy"><i class="mark" style="left:63.2%;top:62.6%;width:7.2%;height:4.6%"></i><i class="mark two" style="left:29.7%;top:44.4%;width:40.8%;height:8%"></i></div>
+      <div class="tip">¿Querés cambiar muchos productos? Usá <b>Datos → Exportar productos</b>, editá el Excel y volvé a importarlo: se actualizan los que ya existen.</div>
+    </section>
+
+    <section class="step" id="boleta">
+      <span class="n">4</span>
+      <h2>Con la boleta del proveedor</h2>
+      <p>Cuando llega mercadería, tocá <b>Cargar boleta</b> (en Productos o en <b>Productos → Compras</b>). Ventra lee los productos, las cantidades y los costos; vos revisás y confirmás. Así se suma el stock y se actualizan los costos. También podés mandar la foto al <b>WhatsApp de Ventra</b> desde el celular, después de vincularlo una vez.</p>
+      <div class="shot"><img src="img/07-boleta-card.png" alt="Recuadro Cargá la mercadería con una foto de la boleta, con las opciones Por WhatsApp y Desde la PC" width="1920" height="1080" loading="lazy"><i class="mark" style="left:57.4%;top:30.5%;width:7.3%;height:4.4%"></i><i class="mark two" style="left:16.1%;top:30.5%;width:9.8%;height:4.4%"></i></div>
+      <p class="cap">Elegí cómo la subís: <b>Cámara</b>, <b>Fotos / Galería</b> o <b>PDF o Excel</b> (el que te manda el proveedor). Después tocá <b>Continuar</b>.</p>
+      <div class="shot"><img src="img/08-subir-boleta.png" alt="Ventana Cargar boleta del proveedor con los botones Cámara, Fotos / Galería y PDF o Excel" width="1920" height="1080" loading="lazy"><i class="mark" style="left:39.8%;top:52.6%;width:20.4%;height:8.4%"></i></div>
+      <p class="cap">Si querés, escribí el <b>total a pagar</b> de la boleta: Ventra lo usa para controlar que la lectura cierre. Tocá <b>Leer la boleta</b> (o <b>Seguir sin el total</b>).</p>
+      <div class="shot"><img src="img/10-total.png" alt="Ventana Total de la boleta con el casillero del total y los botones Seguir sin el total y Leer la boleta" width="1920" height="1080" loading="lazy"><i class="mark" style="left:52.1%;top:58.3%;width:8.1%;height:4.3%"></i><i class="mark two" style="left:39.8%;top:47.7%;width:20.3%;height:5.4%"></i></div>
+      <p class="cap">Revisá lo que leyó: arriba ves el proveedor y el número de comprobante, y cuántos renglones están bien o para mirar. Si la suma coincide con el total impreso, dice <b>Cierra</b>. Tocá un renglón para corregir cantidad, costo o precio de venta.</p>
+      <div class="shot"><img src="img/11-revision-boleta.png" alt="Revisión de la boleta: proveedor, 4 renglones bien, la suma igual al total impreso y Total Cierra" width="1920" height="1080" loading="lazy"><i class="mark" style="left:15%;top:35%;width:25.5%;height:4%"></i><i class="mark two" style="left:15%;top:41.5%;width:10%;height:6.3%"></i></div>
+      <p class="cap">Abajo elegí si la compra está <b>Pagada</b> (y con qué) o <b>A deber</b>, y tocá <b>Confirmar</b>. Recién ahí se suma el stock: nada cambia hasta que confirmás.</p>
+      <div class="shot"><img src="img/12-confirmar-compra.png" alt="Final de la revisión con ¿Cómo pagaste? Pagada o A deber, el medio de pago y el botón Confirmar" width="1920" height="1080" loading="lazy"><i class="mark" style="left:87.7%;top:89.8%;width:10.9%;height:4.8%"></i><i class="mark two" style="left:57%;top:59.5%;width:41.6%;height:5%"></i></div>
+    </section>
+
+    <section class="step faq" id="problemas" style="border-bottom:0">
+      <h2>Si algo no sale</h2>
+      <h3>La importación marca errores</h3>
+      <p>Los renglones con errores no se guardan; el resto sí. Mirá la pestaña de errores para ver la fila y el motivo (por ejemplo, falta el nombre o el precio), corregí el Excel y volvé a importarlo.</p>
+      <h3>No quiero que el Excel me pise el stock</h3>
+      <p>En el resumen destildá <b>Reemplazar el stock de los productos que ya existen</b>: se actualizan los precios y el stock queda como está en Ventra.</p>
+      <h3>La boleta dice que no cierra</h3>
+      <p>Algún renglón se leyó mal. Usá <b>Solo lo dudoso</b> para ver los que hay que mirar, comparalos con la boleta y corregilos antes de confirmar.</p>
+      <h3>Cargué una boleta por error</h3>
+      <p>Antes de confirmar, tocá <b>Descartar boleta</b> y no se guarda nada.</p>
+    </section>
+
+    <div class="next" id="next"></div>
+  </article>
+</div>
+
+<footer class="foot"><div class="foot-in"><span>© Ventra</span><a href="/guia/">Ayuda</a><a href="/">ventra.store</a><a href="/cuenta.html">Mi cuenta</a><a href="/descargar.html">Descargar</a></div></footer>
+<script src="/guia/guias.js?v=9"></script>
+<script>VentraAyuda.guia('cargar-productos');</script>
+</body>
+</html>

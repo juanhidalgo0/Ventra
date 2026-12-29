@@ -14,6 +14,8 @@ export interface CartItem {
   wholesalePrice?: number;
   wholesaleMinQty?: number;
   isCustomPrice?: boolean;
+  /** Precio cambiado a mano en el ticket (ver setLinePrice): lo que valía antes, para poder volver. Las promos no lo tocan. */
+  priceBefore?: { price: number; regularPrice?: number; isCustomPrice?: boolean; packPrice?: number };
   quantity: number; 
   barcode?: string; 
   maxStock: number; 
@@ -77,6 +79,10 @@ export function lineDiscountAmount(item: { price: number; quantity: number; line
   const amount = d.mode === 'PCT' ? gross * Math.min(d.value, 100) / 100 : Math.min(d.value, gross);
   return Math.round(amount * 100) / 100;
 }
+
+/** Renglones a los que se les puede poner otro precio (los demás tienen su propia cuenta) */
+export const priceEditable = (i: CartItem) => !i.isPromo && !i.isReturn && !i.half && !i.comboOf && !i.dining && !i.extras?.length
+  && !['PAGO_CTA_CTE', 'VIRTUAL_LOAD_1', 'VIRTUAL_LOAD_2'].includes(i.productId);
 
 export function packOf(product: any, bulkEnabled: boolean): { size: number; price: number } | null {
   const size = Math.round(Number(product?.unitsPerPack) || 1);
@@ -149,6 +155,8 @@ interface POSState {
   switchPackMode: (cartKey: string, pack: { size: number; price: number } | null) => void;
   /** Descuento a mano de un solo producto del ticket (null lo saca) */
   setLineDiscount: (cartKey: string, discount: { mode: 'PCT' | 'FIXED'; value: number } | null) => void;
+  /** Cambia el precio de un renglón solo en esta venta (en un bulto, el del bulto). null vuelve al de siempre */
+  setLinePrice: (cartKey: string, price: number | null) => void;
   addPromoToCart: (promo: any, productsList?: any[], customSelectedMetadata?: { productId: string; name: string; price: number; quantity: number }[]) => void;
   applySuggestedPromo: (promo: any, productsList?: any[]) => void;
   removeFromCart: (productId: string) => void;
@@ -256,7 +264,7 @@ function autoCombineCombos(cart: CartItem[], promotions: any[], productsList: an
       const groups = Array.from(groupsMap.values());
       if (groups.length === 0) continue;
 
-      const normalItems = newCart.filter(item => !item.isPromo && !item.isReturn && !item.comboOf && !item.dining && !item.extras?.length);
+      const normalItems = newCart.filter(item => !item.priceBefore && !item.isPromo && !item.isReturn && !item.comboOf && !item.dining && !item.extras?.length);
       const tempAvailable = new Map<string, number>();
       normalItems.forEach(item => {
         tempAvailable.set(item.productId, (tempAvailable.get(item.productId) || 0) + item.quantity);
@@ -293,7 +301,7 @@ function autoCombineCombos(cart: CartItem[], promotions: any[], productsList: an
         for (const deduction of itemsToDeduct) {
           let toRemove = deduction.quantity;
           newCart = newCart.map(item => {
-            if (!item.isPromo && !item.isReturn && !item.comboOf && !item.dining && !item.extras?.length && item.productId === deduction.productId && toRemove > 0) {
+            if (!item.priceBefore && !item.isPromo && !item.isReturn && !item.comboOf && !item.dining && !item.extras?.length && item.productId === deduction.productId && toRemove > 0) {
               const reduceBy = Math.min(item.quantity, toRemove);
               toRemove -= reduceBy;
               return { ...item, quantity: item.quantity - reduceBy };
@@ -820,7 +828,7 @@ export const usePOSStore = create<POSState>()(
       for (const g of groups) {
         let needed = g.quantity;
         for (const pid of g.productIds) {
-          const inCartItem = newCart.find(i => !i.isPromo && !i.isReturn && !i.dining && !i.extras?.length && i.productId === pid);
+          const inCartItem = newCart.find(i => !i.priceBefore && !i.isPromo && !i.isReturn && !i.dining && !i.extras?.length && i.productId === pid);
           if (inCartItem && inCartItem.quantity > 0) {
             const take = Math.min(inCartItem.quantity, needed);
             itemsToDeduct.push({ productId: pid, quantity: take });
@@ -834,7 +842,7 @@ export const usePOSStore = create<POSState>()(
       for (const deduction of itemsToDeduct) {
         let toRemove = deduction.quantity;
         newCart = newCart.map(item => {
-          if (!item.isPromo && !item.isReturn && !item.dining && !item.extras?.length && item.productId === deduction.productId && toRemove > 0) {
+          if (!item.priceBefore && !item.isPromo && !item.isReturn && !item.dining && !item.extras?.length && item.productId === deduction.productId && toRemove > 0) {
             const reduceBy = Math.min(item.quantity, toRemove);
             toRemove -= reduceBy;
             return { ...item, quantity: item.quantity - reduceBy };
@@ -913,6 +921,31 @@ export const usePOSStore = create<POSState>()(
     }),
   })),
 
+  setLinePrice: (cartKey, value) => {
+    let back = false;
+    set((state) => ({
+      cart: state.cart.map((i) => {
+        if (i.cartKey !== cartKey || !priceEditable(i)) return i;
+        if (value === null) {
+          if (!i.priceBefore) return i;
+          back = !i.priceBefore.isCustomPrice;
+          const { priceBefore, ...rest } = i;
+          return { ...rest, ...priceBefore };
+        }
+        if (!(value > 0)) return i;
+        // El precio escrito es el final: el descuento a mano que tuviera se saca
+        const { lineDiscount: _drop, ...rest } = i;
+        const unit = i.packSize ? value / i.packSize : value;
+        return {
+          ...rest, price: unit, regularPrice: unit, isCustomPrice: true, ...(i.packSize ? { packPrice: value } : {}),
+          priceBefore: i.priceBefore || { price: i.price, regularPrice: i.regularPrice, isCustomPrice: i.isCustomPrice, ...(i.packSize ? { packPrice: i.packPrice } : {}) },
+        };
+      }),
+    }));
+    // Al volver, se recalcula por si cambió el cliente o la cantidad mientras tenía el precio a mano
+    if (back) get().setSelectedClient(get().selectedClient);
+  },
+
   updateQuantity: (cartKey, quantity) => set((state) => {
     const roundedQty = parseFloat(Number(quantity).toFixed(3));
     const updatedCart = state.cart.map((i) => {
@@ -962,7 +995,7 @@ export const usePOSStore = create<POSState>()(
       return true;
     };
 
-    const normalCart = cart.filter(item => !item.isPromo && !item.comboOf);
+    const normalCart = cart.filter(item => !item.isPromo && !item.comboOf && !item.priceBefore);
 
     // 1. NX_M Promotions
     promotions.filter(p => p.type === 'NX_M' && isPromoActive(p)).forEach(promo => {
@@ -1099,7 +1132,7 @@ export const usePOSStore = create<POSState>()(
       return true;
     };
 
-    const normalCart = cart.filter(item => !item.isPromo && !item.comboOf);
+    const normalCart = cart.filter(item => !item.isPromo && !item.comboOf && !item.priceBefore);
 
     promotions.filter(isPromoActive).forEach(promo => {
       let promoDiscount = 0;

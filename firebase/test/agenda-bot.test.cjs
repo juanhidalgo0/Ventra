@@ -103,6 +103,34 @@ const bookings = (db) => Object.values(db.data[`ventra_stores/${STORE}/bookings`
 
   const withBooking = (tel = "2215550101") => { const db = world(); db.data[`ventra_stores/${STORE}/bookings`] = { abcdefghijkl: { kind: "booking", code: "ABCD", dateKey: WED, staffId: "bruno", staffName: "Bruno", serviceId: "corte", serviceName: "Corte", price: 15000, startMin: 660, endMin: 690, durationMin: 30, startAt: ts(Date.parse("2026-12-09T14:00:00Z")), status: "CONFIRMED", customerPhoneKey: tel } }; return db; };
 
+  await t("a \"¿cancelo tu turno?\" se contesta \"cancelar\" para decir que sí; \"no\" lo deja", () => {
+    const c = { kind: "cancel" }, b = { kind: "book" };
+    for (const x of ["cancelar", "Cancelar", "sí, cancelar", "si cancelalo", "cancelá", "cancelalo por favor", "Cancelar el turno.", "dale", "sí"]) assert.strictEqual(B.answerTo(c, x, true), "yes", x);
+    for (const x of ["no", "No gracias", "mejor no"]) assert.strictEqual(B.answerTo(c, x, true), "no", x);
+    for (const x of ["no cancelar", "no canceles", "cancelar otro turno", "¿cancelar tiene costo?"]) assert.strictEqual(B.answerTo(c, x, true), "", x);
+    assert.strictEqual(B.answerTo(b, "cancelar", true), "no");
+    assert.strictEqual(B.answerTo(b, "ok", true), "yes");
+    assert.strictEqual(B.answerTo(b, "ok", false), "", "el ok es a otra cosa que dijo después");
+  });
+
+  await t("cancela escribiendo \"cancelar\"", async () => {
+    const db = withBooking();
+    await chat(db, "cancelame", brain({ tool: "proponer_cancelacion", input: { turno_id: "abcdefghijkl" } }));
+    const b = await chat(db, "Cancelar");
+    assert.match(b.last.text, /cancelé/);
+  });
+
+  await t("un \"ok\" después de otra respuesta del bot no reserva; el botón sigue sirviendo", async () => {
+    const db = world();
+    const a = await chat(db, "corte mañana", brain({ tool: "mostrar_horarios", input: { servicio_id: "corte", fecha: WED } }));
+    const b = await chat(db, { id: a.last.rows[2].id, title: "11:00 h" });
+    await chat(db, "¿dónde queda?", brain("Estamos en Calle 1."));
+    await chat(db, "ok", brain("¡Listo! Cualquier cosa avisame."));
+    assert.strictEqual(bookings(db).length, 0);
+    await chat(db, b.last.buttons[0]);
+    assert.strictEqual(bookings(db).length, 1);
+  });
+
   await t("cancela su turno recién al confirmar", async () => {
     const db = withBooking();
     const a = await chat(db, "cancelame", brain({ tool: "proponer_cancelacion", input: { turno_id: "abcdefghijkl" } }));
@@ -150,6 +178,15 @@ const bookings = (db) => Object.values(db.data[`ventra_stores/${STORE}/bookings`
       const a = await chat(db, "hola");
       assert.deepStrictEqual([a.r, a.out.length], [exp, 0]);
     }
+  });
+
+  await t("con el extra pago contesta sin estar habilitado a mano; vencido (pasada la gracia) no", async () => {
+    const db = world();
+    Object.assign(db.data.ventra_bot_stores[STORE], { allowed: false, billing: { paidUntil: NOW + 10 * 86400000 } });
+    assert.strictEqual((await chat(db, "hola", brain("¡Hola! ¿Para qué día?"))).r, "ok");
+    const db2 = world();
+    Object.assign(db2.data.ventra_bot_stores[STORE], { allowed: false, billing: { paidUntil: NOW - 4 * 86400000 } });
+    assert.strictEqual((await chat(db2, "hola")).r, "off");
   });
 
   await t("varios mensajes seguidos: contesta una vez, con todo junto; repetido no se duplica", async () => {

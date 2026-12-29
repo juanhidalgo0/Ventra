@@ -11,9 +11,14 @@ const money = (n: number) => `$ ${(Math.round((n || 0) * 100) / 100).toLocaleStr
 /** ¿El medio elegido es efectivo? (los textos de medios de pago varían según la pantalla) */
 export const isCashMethod = (method?: string | null) => !method || /efectivo|cash/i.test(method);
 
+/** Aviso cuando se paga en efectivo y no se eligió de dónde sale la plata (no viene nada marcado de antemano) */
+export const CASH_SOURCE_MISSING = 'Elegí de dónde sale la plata: el cajón, la caja del mes o ninguna caja';
+
 /**
  * "¿De dónde sale la plata?": el cajón de una caja abierta, la caja del mes (solo el dueño) o
- * ninguna (ya estaba afuera de las cajas). Arranca en la caja abierta de quien paga, si tiene.
+ * ninguna (ya estaba afuera de las cajas). No viene nada marcado: si arrancaba en el cajón abierto,
+ * los que pagan con plata de afuera lo descontaban sin darse cuenta y el cierre no les daba.
+ * Solo se marca sola cuando "ninguna caja" es la única opción.
  */
 export default function CashSourcePicker({ value, onChange, dark = false }: { value: CashSource | null; onChange: (v: CashSource) => void; dark?: boolean }) {
   const usesFund = useFeature('monthfund');
@@ -22,10 +27,7 @@ export default function CashSourcePicker({ value, onChange, dark = false }: { va
   useEffect(() => {
     api.get('/cash/pay-sources').then((r) => {
       setData(r.data);
-      if (!value) {
-        const s = r.data.sessions.find((x: any) => x.mine) || r.data.sessions[0];
-        onChange(s ? { source: 'SESSION', sessionId: s.id } : usesFund && r.data.fund != null ? { source: 'FUND' } : { source: 'NONE' });
-      }
+      if (!value && !r.data.sessions.length && !(usesFund && r.data.fund != null)) onChange({ source: 'NONE' });
     }).catch(() => { setData({ sessions: [], fund: null }); if (!value) onChange({ source: 'NONE' }); });
   }, []);
 
@@ -39,7 +41,7 @@ export default function CashSourcePicker({ value, onChange, dark = false }: { va
 
   return (
     <div className="space-y-1.5">
-      <p className={`text-[12px] font-bold ${dark ? 'text-slate-300' : 'text-slate-600'}`}>¿De dónde sale la plata?</p>
+      <p className={`text-[12px] font-bold ${dark ? 'text-slate-300' : 'text-slate-600'}`}>¿De dónde sale la plata?{!value && <span className="ml-1.5 font-semibold text-amber-600">Elegí una</span>}</p>
       {options.map(({ key, v, label, hint, Icon }) => (
         <button key={key} type="button" onClick={() => onChange(v)} aria-pressed={isOn(v)}
           className={`w-full text-left px-3 py-2.5 rounded-xl border-2 flex items-center gap-2.5 cursor-pointer ${isOn(v) ? 'border-rose-600 bg-rose-50' : 'border-slate-200 bg-white'}`}>

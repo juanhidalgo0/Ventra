@@ -182,6 +182,19 @@ const deps = (box, extra = {}) => ({ apiKey: "re_x", admin: fakeAdmin, now: NOW,
     assert.ok(!ae.preChargeEmail(account(), 24900).subject.includes("termina"), "renovación normal: el aviso de siempre");
     assert.deepStrictEqual(ae.dailySteps({ ...after, paidUntil: ts(NOW + 2.5 * D), trialEndsAt: ts(NOW + 2.5 * D) }, {}, NOW).map((s) => s.step), ["aviso_cobro"]);
   });
+  await t("débito pausado por Mercado Pago: mail propio, una vez, según esté vencida o al día", async () => {
+    const issue = { status: "paused", detail: "paused", amount: 9900 };
+    const db = fakeDb({ ventra_accounts: { u7: account({ paidUntil: ts(NOW - D) }) } }); const box = outbox();
+    assert.strictEqual(await ae.onPaymentIssue(db, deps(box), { uid: "u7", issueId: "paused-s-2026-12-19", issue }), "sent");
+    assert.strictEqual(await ae.onPaymentIssue(db, deps(box), { uid: "u7", issueId: "paused-s-2026-12-19", issue }), "skip");
+    assert.ok(/pausó el débito/.test(box[0].subject) && box[0].html.includes("no lo va a intentar de nuevo") && box[0].html.includes("Pagar este mes ahora"), box[0].subject);
+    assert.ok(ae.debitPausedEmail(issue, account({ paidUntil: ts(Date.now() + 20 * D) })).html.includes("Reactivar el débito"));
+  });
+  await t("Mercado Pago no dio la prueba: el mail no promete que hoy no se cobra", async () => {
+    const m = ae.trialStartEmail(account({ paidUntil: ts(NOW + 7 * D), trialEndsAt: ts(NOW + 7 * D), trialNotInMp: true }), 9900);
+    assert.ok(!m.html.includes("Hoy no te cobramos") && m.html.includes("No perdés los días gratis"));
+    assert.deepStrictEqual(ae.dailySteps(account({ mpPreapprovalId: "s", status: "active", trialNotInMp: true, paidUntil: ts(NOW + 2.5 * D) }), {}, NOW), []);
+  });
   await t("baja: constancia una vez, dice hasta cuándo anda", async () => {
     const db = fakeDb({ ventra_accounts: {} }); const box = outbox();
     const before = account();

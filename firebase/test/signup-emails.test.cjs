@@ -127,6 +127,9 @@ const user = (uid, ageMs, extra = {}) => ({ uid, email: `${uid}@gmail.com`, name
 
   // ─── Período de gracia ───
   const acc = (paidAgoMs, extra = {}) => ({ uid: "g", email: "dueno@gmail.com", name: "Ana", planName: "Ventra Full", paidUntil: ts(NOON - paidAgoMs), ...extra });
+  await t("gracia: la prueba sin tarjeta no tiene (ni promete días que no hay)", () => {
+    for (const d of [0.1, 3, 5.5, 8]) assert.strictEqual(se.graceStep(acc(d * D, { trialNoCard: true }), {}, NOON), null);
+  });
   await t("gracia: aviso al vencer, otro con 2 días o menos, nada antes ni después", () => {
     assert.strictEqual(se.graceStep(acc(-H), {}, NOON), null, "todavía vigente");
     assert.strictEqual(se.graceStep(acc(H), {}, NOON).step, "inicio");

@@ -56,7 +56,12 @@ for (const x of rubros.RUBROS) assert.ok(designs.plainText(x.title).length <= 45
   const diasHist = posts.filter((p) => p.type === "story").map((p) => new Date(p.publishAt.toMillis() - 3 * 36e5).toISOString().slice(0, 10));
   assert.strictEqual(new Set(diasHist).size, 7, "historia los 7 días");
   assert.strictEqual(new Set(posts.filter((p) => p.type === "story").map((p) => p.rubro)).size, 3 + diarias.length, "cada historia de un rubro distinto");
-  assert.ok(posts.every((p) => p.status === "approved" && p.rubro));
+  assert.ok(posts.every((p) => p.rubro));
+  // Tres afiches en días seguidos repiten familia en la grilla: sale uno solo, los otros esperan al dueño
+  const afichesFeed = posts.filter((p) => p.type === "image");
+  assert.strictEqual(afichesFeed.filter((p) => p.status === "approved").length, 1);
+  assert.ok(afichesFeed.filter((p) => p.status === "draft").every((p) => p.gridBreak && p.family === "afiche"));
+  assert.ok(posts.filter((p) => p.daily).every((p) => p.status === "approved"));
   assert.deepStrictEqual(sizes.slice(0, 6), [1350, 1920, 1350, 1920, 1350, 1920]);
   assert.strictEqual(r.created, 6 + diarias.length);
   assert.ok(posts.filter((p) => p.type === "story").every((p) => p.crossPending && p.networks.facebook.status === "pending" && !p.networks.threads));

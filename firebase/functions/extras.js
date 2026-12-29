@@ -180,10 +180,16 @@ async function checkout(db, mp, { uid, key, acc, businessName, now = Date.now() 
   const plan = await mp.createPlan(body);
   await db.collection(PLANS).doc(plan.id).set({ uid, key, amount: ex.price, at: now });
   await db.collection("ventra_accounts").doc(uid).set({
-    extras: { [key]: { billing: { ...b, planId: plan.id, initPoint: plan.initPoint, planAt: now, amount: ex.price, preapprovalId: null, subStatus: "pending" } } },
+    extras: { [key]: { billing: { ...b, planId: plan.id, initPoint: plan.initPoint, planAt: now, amount: ex.price, preapprovalId: null, subStatus: "pending", prevSubId: replacedSub(b) } } },
   }, { merge: true });
   return { initPoint: plan.initPoint, price: ex.price };
 }
+
+/**
+ * Suscripción anterior que hay que dar de baja cuando se autorice la nueva: tenía la tarjeta rechazada
+ * y Mercado Pago todavía puede volver a cobrarla (serían dos débitos). Pura.
+ */
+const replacedSub = (b) => (b.preapprovalId && b.subStatus !== "cancelled" ? String(b.preapprovalId) : b.prevSubId || null);
 
 /** Extra de una suscripción de MP, o null si no es de un extra. */
 async function planOfSub(db, sub) {
@@ -214,8 +220,13 @@ async function applySub(db, sub, { cancel } = {}) {
   const acc = (await ref.get()).data() || {};
   const b = (((acc.extras || {})[p.key]) || {}).billing || {};
   const id = String(sub.id);
+  // Novedades de la reemplazada: no manda (y si ya está de baja, no hay nada más que hacer)
+  if (b.prevSubId === id && b.preapprovalId !== id) {
+    if (sub.status === "cancelled") await ref.set({ extras: { [p.key]: { billing: { ...b, prevSubId: null } } } }, { merge: true });
+    return { uid: p.uid, key: p.key };
+  }
   if (b.preapprovalId && b.preapprovalId !== id && sub.status === "authorized" && b.subStatus === "authorized") {
-    if (cancel) await cancel(id).catch(() => {});
+    if (cancel) await cancel(id); // si falla, Mercado Pago vuelve a avisar: si no, cobrarían las dos
     return { uid: p.uid, key: p.key };
   }
   if (b.preapprovalId && b.preapprovalId !== id && sub.status !== "authorized") return { uid: p.uid, key: p.key }; // una vieja
@@ -226,10 +237,16 @@ async function applySub(db, sub, { cancel } = {}) {
     // Contratado durante la prueba: queda prendido hasta el primer cobro (MP lo hace al terminar la espera)
     const first = firstPaidUntil(sub);
     if (first > ms(upd.paidUntil)) upd.paidUntil = first;
+    if (b.prevSubId === id) upd.prevSubId = null;
+    else if (b.prevSubId && cancel) upd.prevSubId = await cancel(b.prevSubId).then(() => null, () => b.prevSubId); // si falla, lo reintenta hourly
   }
-  await ref.set({ extras: { [p.key]: { billing: upd } } }, { merge: true });
+  // Solo lo que cambió: si justo entró el cobro, no se pisa el mes acreditado
+  await ref.set({ extras: { [p.key]: { billing: changedOf(b, upd) } } }, { merge: true });
   return { uid: p.uid, key: p.key };
 }
+
+/** Campos de `next` distintos de los de `prev`. Pura. */
+const changedOf = (prev, next) => Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== undefined && v !== prev[k]));
 
 /** Cobro mensual aprobado: extiende el mes. Idempotente por cobro. null si no es de un extra. */
 async function creditPayment(db, ap, sub) {
@@ -310,6 +327,14 @@ async function hourly(db, io, now = Date.now()) {
           await io.creditApproved(b.preapprovalId);
           out.credited++;
           acc = (await doc.ref.get()).data() || {};
+        }
+        if (b.prevSubId && b.preapprovalId && b.preapprovalId !== b.prevSubId && b.subStatus === "authorized" && io.cancelSub) {
+          // Si falla se prueba en la próxima hora, sin frenar el resto de la cuenta
+          try {
+            await io.cancelSub(b.prevSubId);
+            b.prevSubId = null;
+            await doc.ref.set({ extras: { [key]: { billing: { prevSubId: null } } } }, { merge: true });
+          } catch (e) { if (io.logger) io.logger.warn(`Funciones premium: no se pudo dar de baja la suscripción anterior de ${doc.id}`, e.message); }
         }
         const lapsed = !acc.freeAccess && (acc.status === "cancelled" || ms(acc.paidUntil) + 14 * DAY < now);
         if (b.preapprovalId && b.subStatus === "authorized" && lapsed && io.cancelSub) {

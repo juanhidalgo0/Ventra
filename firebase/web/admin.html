@@ -136,6 +136,8 @@
   .enable-box{ border:1px solid var(--mint-100); background:var(--mint-50); border-radius:var(--r); padding:14px; }
   .days{ font-weight:600; }
   .days-sub{ font-size:12px; color:var(--ink-3); }
+  .why{ font-weight:600; color:var(--amber); }
+  .why-cancelled, .why-cancelled_trial, .why-group{ color:var(--ink-3); font-weight:500; }
   .pcs{ display:inline-flex; align-items:center; gap:6px; color:var(--ink-2); }
   .empty{ padding:48px 20px; text-align:center; color:var(--ink-3); }
 
@@ -782,6 +784,26 @@
       <details class="howto"><summary>¿Qué se cuenta?</summary>
         <p>No se guarda el texto de lo que escriben: solo cuántos mensajes llegan y qué se hizo con cada uno, desde que se activó este conteo. El último uso de cada teléfono y lo que no supo contestar vienen de antes.</p>
       </details>
+
+      <!-- Bot de turnos en el WhatsApp de cada comercio: el extra que se cobra aparte (bot-billing.js) -->
+      <div class="page-head" style="margin-top:28px">
+        <div><h1>Bot de turnos (extra)</h1><div class="sub" id="bbSub">Cargando…</div></div>
+        <div class="actions" style="display:flex;gap:8px;align-items:center">
+          <label class="small" for="bbPrice">Precio por mes $</label>
+          <input id="bbPrice" type="number" min="1000" step="100" style="width:120px;height:36px;border:1px solid var(--line);border-radius:999px;padding:0 14px;background:#fff;font-size:13px">
+          <button class="btn sm" id="bbSave" type="button">Guardar precio</button>
+        </div>
+      </div>
+      <div class="cost-kpis" id="bbKpis"></div>
+      <div class="table-wrap cards" style="margin-top:12px">
+        <table>
+          <thead><tr><th>Comercio</th><th>Estado</th><th class="r">Respuestas del mes</th><th class="r">IA del mes</th><th class="r">Pagado hasta</th></tr></thead>
+          <tbody id="bbRows"></tbody>
+        </table>
+      </div>
+      <details class="howto"><summary>¿Cómo se calcula?</summary>
+        <p>Ingreso: lo que pagan los comercios menos ~8% de Mercado Pago. Costo: el plan de Kapso más barato para los números conectados (Pro US$ 25 con 3 números + US$ 10 cada uno; Platform US$ 299 con 50 + US$ 5) más la IA del mes, al dólar tarjeta. Meta no entra: le cobra directo al comercio y las respuestas del bot quedan dentro de las 1.000 gratis por número. El "piso" es el precio mínimo para no perder plata con el próximo comercio aunque use las 900 respuestas. Los regalados (habilitados a mano) cuestan pero no pagan.</p>
+      </details>
     </div>
 
     <!-- ═══ Costos ═══ -->
@@ -975,8 +997,10 @@
       if (a.state === 'UNPAID') return { main:'No pagó', sub: a.trialUsed ? 'Terminó la prueba sin pagar' : 'Eligió el plan, no cargó la tarjeta' };
       if (a.state === 'ACTIVE' && a.trial) return { main:'Prueba gratis · ' + a.daysLeft + (a.daysLeft === 1 ? ' día' : ' días'), sub:(a.mpStatus === 'cancelled' ? 'Se dio de baja · gratis hasta el ' : 'Primer cobro el ') + fdate(a.paidUntil) };
       if (a.state === 'ACTIVE') return { main: a.daysLeft === 0 ? 'Vence hoy' : a.daysLeft + (a.daysLeft === 1 ? ' día' : ' días'), sub:'Paga hasta el ' + fdate(a.paidUntil) };
-      if (a.state === 'GRACE') return { main: a.daysLeft === 0 ? 'Último día de gracia' : a.daysLeft + (a.daysLeft === 1 ? ' día de gracia' : ' días de gracia'), sub:'Venció el ' + fdate(a.paidUntil) };
-      var d = Math.abs(a.daysLeft); return { main: d === 0 ? 'Bloqueada hoy' : 'Hace ' + d + (d === 1 ? ' día' : ' días'), sub:'Venció el ' + fdate(a.paidUntil) };
+      // Por qué está vencida (index.js overdue): tarjeta rechazada, canceló, transferencia…
+      var why = a.overdue ? ' · <b class="why why-' + esc(a.overdue.key) + '">' + esc(a.overdue.label) + '</b>' : '';
+      if (a.state === 'GRACE') return { main: a.daysLeft === 0 ? 'Último día de gracia' : a.daysLeft + (a.daysLeft === 1 ? ' día de gracia' : ' días de gracia'), sub:'Venció el ' + fdate(a.paidUntil) + why };
+      var d = Math.abs(a.daysLeft); return { main: d === 0 ? 'Bloqueada hoy' : 'Hace ' + d + (d === 1 ? ' día' : ' días'), sub:'Venció el ' + fdate(a.paidUntil) + why };
     }
 
     // ── Datos ──────────────────────────────────────
@@ -1076,7 +1100,9 @@
       var items = [], add = function(level, icon, title, sub, href){ items.push('<a class="todo-item ' + level + '" href="' + href + '"><span class="ti">' + icon + '</span><span class="tt">' + title + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="go">›</span></a>'); };
       if (todoExtra.support) add('warn', '💬', todoExtra.support + (todoExtra.support === 1 ? ' persona espera' : ' personas esperan') + ' una respuesta por WhatsApp', 'Pidieron hablar con una persona', '#soporte');
       var grace = data.accounts.filter(function(a){ return a.state === 'GRACE' && !a.free; }), ro = data.accounts.filter(function(a){ return a.state === 'READ_ONLY' && !a.triedNoPay && !a.free && a.daysLeft > -15; });
-      if (grace.length) add('warn', '⏳', grace.length + (grace.length === 1 ? ' cliente en período de gracia' : ' clientes en período de gracia'), grace.slice(0, 3).map(function(a){ return esc(a.email); }).join(' · ') + (grace.length > 3 ? '…' : ''), '#clientes');
+      // Con el motivo: a quién escribirle (tarjeta rechazada, transferencia) y a quién no (canceló)
+      var whyShort = { card_risk:'antifraude de MP', card_funds:'sin saldo', card_rejected:'tarjeta rechazada', paused:'MP pausó', manual:'transferencia', waiting:'esperando cobro', cancelled:'se dio de baja', cancelled_trial:'canceló en la prueba', pending:'no terminó de pagar', no_card:'sin tarjeta' };
+      if (grace.length) add('warn', '⏳', grace.length + (grace.length === 1 ? ' cliente en período de gracia' : ' clientes en período de gracia'), grace.slice(0, 3).map(function(a){ return esc(a.email) + (a.overdue ? ' (' + esc(whyShort[a.overdue.key] || a.overdue.label) + ')' : ''); }).join(' · ') + (grace.length > 3 ? '…' : ''), '#clientes');
       if (ro.length) add('bad', '🔒', ro.length + (ro.length === 1 ? ' cliente quedó en solo lectura' : ' clientes quedaron en solo lectura'), 'En las últimas dos semanas', '#clientes');
       if (todoExtra.mailErr) add('bad', '✉', todoExtra.mailErr + (todoExtra.mailErr === 1 ? ' mail no salió' : ' mails no salieron') + ' en los últimos 30 días', 'Mirá el error en Mails', '#mails');
       var today = new Date().toLocaleDateString('en-CA');
@@ -2089,10 +2115,39 @@
 
     function loadWaBot(){
       if (waBusy) return; waBusy = true; $('waRefresh').disabled = true;
-      loadAiFix();
+      loadAiFix(); loadBotBilling();
       api('POST', { action:'waBot' }).then(renderWaBot).catch(function(err){ console.error('WhatsApp del dueño', err); $('waSub').textContent = 'No se pudo cargar el uso del WhatsApp.'; })
         .then(function(){ waBusy = false; $('waRefresh').disabled = false; });
     }
+    // Bot de turnos (extra): comercios, precio y ganancia del mes (bot-billing.js)
+    function loadBotBilling(body){
+      api('POST', body || { action:'botBilling' }).then(renderBotBilling).catch(function(err){ console.error('Bot de turnos', err); $('bbSub').textContent = 'No se pudieron cargar las cuentas del bot.'; });
+    }
+    function renderBotBilling(r){
+      if (!r || r.error) { $('bbSub').textContent = (r && r.error) || 'Sin datos'; return; }
+      var peso = function(n){ return (n < 0 ? '-$' : '$') + int(Math.abs(n)); };
+      $('bbSub').textContent = 'Dólar tarjeta $' + int(r.dollar) + ' · plan de Kapso que toca: ' + r.kapso.name + ' (US$ ' + r.kapso.usd + ')';
+      $('bbPrice').value = r.price;
+      var kpi = function(label, value, foot, hero){ return '<div class="kpi' + (hero ? ' hero' : '') + '"><div class="kpi-label">' + esc(label) + '</div><div class="kpi-value num">' + value + '</div><div class="kpi-foot">' + foot + '</div></div>'; };
+      $('bbKpis').innerHTML =
+        kpi('Comercios pagando', int(r.paying), int(r.numbers) + ' número' + (r.numbers === 1 ? '' : 's') + ' conectado' + (r.numbers === 1 ? '' : 's')) +
+        kpi('Entra por mes', peso(r.income), 'ya sin la comisión de Mercado Pago') +
+        kpi('Cuesta por mes', peso(r.cost), 'Kapso US$ ' + r.kapso.usd + ' + IA US$ ' + r.aiUsd) +
+        kpi('Ganancia', peso(r.profit), (r.margin == null ? '—' : r.margin + '% de lo que entra') + ' · piso ' + peso(r.floor), true);
+      $('bbRows').innerHTML = r.rows.length ? r.rows.map(function(x){
+        var st = x.gift ? 'Regalado' : x.paying ? (x.subStatus === 'cancelled' ? 'Dado de baja' : 'Pagando') : (x.subStatus === 'pending' ? 'Link sin pagar' : 'Sin pagar');
+        return '<tr><td><div style="font-weight:600">' + esc(x.name) + '</div><div class="small">' + (x.connected ? (x.enabled ? 'Conectado y prendido' : 'Conectado, apagado') : 'Sin número') + '</div></td>' +
+          '<td>' + esc(st) + '</td><td class="r num">' + int(x.used) + '</td><td class="r num">US$ ' + (Math.round(x.aiUsd * 100) / 100) + '</td>' +
+          '<td class="r">' + (x.paidUntil ? new Date(x.paidUntil).toLocaleDateString('es-AR') : '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="small">Todavía ningún comercio sumó el bot.</td></tr>';
+    }
+    $('bbSave').addEventListener('click', function(){
+      var p = Number($('bbPrice').value);
+      if (!(p >= 1000)) return alert('Poné un precio válido');
+      if (!confirm('¿Cambiar el precio del bot a $' + int(p) + ' por mes? Vale para los que lo sumen desde ahora; los que ya pagan siguen con su precio.')) return;
+      loadBotBilling({ action:'botPrice', price:p });
+    });
+
     // Arreglos para el bot (ai-review.js): aprobar, corregir o descartar lo que propone la IA
     var AI_TIPO = { conocimiento:'Enseñarle', falta_dato:'Falta programar', ignorar:'Ignorar' };
     function loadAiFix(){
@@ -2675,6 +2730,16 @@
     // ── Datos de demostración (solo con ?demo) ──────
     function demoApi(method, body, part){
       if (method === 'POST' && body && body.action === 'waBot') return Promise.resolve(demoWaBot());
+      if (method === 'POST' && body && (body.action === 'botBilling' || body.action === 'botPrice')) return Promise.resolve({
+        price: body.price || 39900, dollar: 2151, month: '2026-12', numbers: 4, paying: 3, kapso: { name: 'Pro', usd: 35 }, aiUsd: 4.1,
+        income: Math.round(3 * (body.price || 39900) * 0.92), cost: Math.round(39.1 * 2151), profit: Math.round(3 * (body.price || 39900) * 0.92 - 39.1 * 2151), margin: 23, floor: 31100,
+        rows: [
+          { name: 'Los Santos', connected: true, enabled: true, gift: true, paying: false, used: 312, aiUsd: 1.2, paidUntil: null },
+          { name: 'Barbería Norte', connected: true, enabled: true, gift: false, paying: true, subStatus: 'authorized', used: 540, aiUsd: 1.8, paidUntil: Date.now() + 20 * 864e5 },
+          { name: 'Uñas Mili', connected: true, enabled: false, gift: false, paying: true, subStatus: 'cancelled', used: 40, aiUsd: 0.2, paidUntil: Date.now() + 6 * 864e5 },
+          { name: 'Estética Sol', connected: true, enabled: true, gift: false, paying: true, subStatus: 'authorized', used: 260, aiUsd: 0.9, paidUntil: Date.now() + 27 * 864e5 },
+        ],
+      });
       if (method === 'POST' && body && body.action === 'aiReview') return Promise.resolve({ at: Date.now() - 2 * 864e5, proposals: [
         { id:'p1', status:'pending', tipo:'conocimiento', count:3, question:'¿Cómo cambio el precio de costo de un producto?', nota:'La guía lo explica pero no lo encontró', texto:'Si preguntan cómo cambiar el costo de un producto, explicá: Productos → Inventario, tocá el producto y cambiá "Costo". También se actualiza solo al confirmar una compra.' },
         { id:'p2', status:'pending', tipo:'falta_dato', count:2, question:'¿Cuánto gané en octubre sacando los gastos del local?', nota:'No hay consulta de ganancia neta con gastos fijos', texto:'Sumar una consulta de ganancia del mes menos los gastos cargados.' } ],
@@ -2705,7 +2770,7 @@
       var mk = function(email, plan, paidInDays, state, daysLeft, nPay, pcs, mp){
         var payments = []; for (var i = 0; i < nPay; i++) payments.push({ id:'p' + i, amount:plans[plan].amount, paidAt:iso(now - (i * 30 + 3) * day) });
         var devices = []; for (var j = 0; j < pcs; j++) devices.push({ deviceId:email + j, name:['CAJA-1','MOSTRADOR','DEPOSITO'][j], linkedAt:iso(now - 80 * day), lastSeenAt:iso(now - (j + 1) * 37 * 60000), appVersion:[ '1.0.119', '1.0.104', null ][(email.length + j) % 3] });
-        return { cloud: pcs ? { rows: 4000 + nPay * 2100, bytes: (3 + nPay) * 1048576, lastPushAt: iso(now - pcs * 11 * 60000) } : null, uid:email, email:email, plan:plan, planName:plans[plan].name, planAmount:plans[plan].amount, mpStatus:mp || 'active', paidUntil: paidInDays == null ? null : iso(now + paidInDays * day), state:state, daysLeft:daysLeft, totalPaid:payments.reduce(function(s,p){ return s + p.amount; }, 0), payments:payments, devices:devices, createdAt:iso(now - nPay * 30 * day), notes:'' };
+        return { cloud: pcs ? { rows: 4000 + nPay * 2100, bytes: (3 + nPay) * 1048576, lastPushAt: iso(now - pcs * 11 * 60000) } : null, uid:email, email:email, plan:plan, planName:plans[plan].name, planAmount:plans[plan].amount, mpStatus:mp || 'active', paidUntil: paidInDays == null ? null : iso(now + paidInDays * day), state:state, daysLeft:daysLeft, overdue: state === 'GRACE' ? { key:'card_risk', label:'Tarjeta frenada por el antifraude de Mercado Pago' } : state === 'READ_ONLY' ? { key:'manual', label:'Paga por transferencia: venció' } : null, totalPaid:payments.reduce(function(s,p){ return s + p.amount; }, 0), payments:payments, devices:devices, createdAt:iso(now - nPay * 30 * day), notes:'' };
       };
       var accounts = [
         mk('kiosco.lucia@gmail.com', 'full', -3, 'GRACE', 4, 5, 2),

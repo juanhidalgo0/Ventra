@@ -187,7 +187,7 @@ export default function SubscriptionPanel() {
             </button>
           )}
           {(status.state === 'GRACE' || status.state === 'READ_ONLY') && (
-            <button onClick={() => openExternal('https://ventra.store/#planes')} className="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-[13px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800">
+            <button onClick={() => openExternal('https://ventra.store/cuenta.html?pagar=1')} className="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-[13px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800">
               Renovar en ventra.store <ExternalLink className="w-4 h-4" />
             </button>
           )}

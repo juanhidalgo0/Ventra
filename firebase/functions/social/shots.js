@@ -64,6 +64,11 @@ const FOCOS = [
     label: "Vender desde el celular: buscador y productos con foto, precio y stock" },
   { id: "cel-fiado", shot: "cel-clientes", device: "cel", crop: [0, 0, 1, 0.82], mark: [0.04, 0.09, 0.96, 0.2],
     label: "Fiado en el celular: te deben $ 109.300 y la lista de quién debe cuánto" },
+  // Pantallas enteras para la portada verde (el celular grande): sin óvalo
+  { id: "cel-inicio-entero", shot: "cel-inicio", device: "cel", crop: [0, 0, 1, 0.62], mark: null,
+    label: "Inicio del celular entero (para portada verde): ganancia de hoy $ 36.285, aviso de stock bajo y Preguntale a tu negocio" },
+  { id: "cel-caja-entera", shot: "cel-caja", device: "cel", crop: [0, 0, 1, 0.62], mark: null,
+    label: "Caja del celular entera (para portada verde): ventas, medios de pago y efectivo esperado" },
   { id: "cel-caja", shot: "cel-caja", device: "cel", crop: [0, 0.09, 1, 0.6], mark: [0.37, 0.485, 0.63, 0.575],
     label: "Caja en el celular: ventas, efectivo, Clover, Mercado Pago, gastos y efectivo esperado en el cajón ($ 46.900)" },
 ];

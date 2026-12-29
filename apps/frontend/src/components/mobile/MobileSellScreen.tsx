@@ -21,6 +21,7 @@ import SplitPays, { splitPayments } from '../pos/SplitPays';
 import { useRubroAdd, tilePrice, MEASURE } from './SellPickers';
 import { hasFeature, hasTradeList, tradeListName } from '../../stores/businessStore';
 import { packOf } from '../../stores/posStore';
+import { maybeSaved, nextAttempt, type SaleAttempt } from '../../services/offlineSales';
 import { collapseVariantGroups } from '../../utils/variants';
 import { parseScaleLabel, buildPluIndex, scaleLine } from '../../utils/scaleLabel';
 
@@ -375,6 +376,9 @@ function Stepper({ value, onChange, unit }: { value: number; onChange: (v: numbe
   );
 }
 
+/** Cobro sin respuesta clara: el reintento lleva el mismo id, así la venta no se registra dos veces */
+let pendingAttempt: SaleAttempt | null = null;
+
 /** También lo usa el Salón para cobrar una mesa (ver TableCheckout) */
 export function CheckoutSheet({ open, onClose, sessionId, total, clients, buildItems, appliedPromos, products, onDone, splitParts = 0, doneLabel = 'Nueva venta' }: {
   /** Mesa dividida en partes iguales: entre cuántos */
@@ -405,6 +409,9 @@ export function CheckoutSheet({ open, onClose, sessionId, total, clients, buildI
     const st = usePOSStore.getState();
     if ((st.selectedClient?.id || null) !== (c?.id || null)) st.setSelectedClient(c);
   }, [open, clientId]);
+
+  // Ticket vaciado: lo próximo que se cobre es otra venta, aunque sea igual
+  useEffect(() => { if (!(total > 0)) pendingAttempt = null; }, [total]);
 
   useEffect(() => {
     if (!open) return;
@@ -468,7 +475,7 @@ export function CheckoutSheet({ open, onClose, sessionId, total, clients, buildI
     const st = usePOSStore.getState();
     const mesa = diningInCart(st);
     try {
-      const { data } = await api.post('/sales', {
+      const sale = {
         sessionId,
         items,
         payments: split ? splitPayments(finalTotal, splitMethods) : [{ method, amount: finalTotal }],
@@ -477,13 +484,28 @@ export function CheckoutSheet({ open, onClose, sessionId, total, clients, buildI
         notes: [mesa ? saleNote(st.order, st.cart) : '', manualSurchargeNote(manual, manualTotal, money)].filter(Boolean).join('\n') || undefined,
         dining: mesa ? { orderId: mesa.orderId, items: mesa.items } : undefined,
         comanda: !mesa && hasFeature('tables') ? comandaOf(st.order, st.cart) : undefined,
-      });
+      };
+      const { attempt, check } = nextAttempt(pendingAttempt, JSON.stringify(sale), mesa ? `mesa-${mesa.orderId}` : 'mostrador');
+      if (check) {
+        // El cobro anterior se cortó y el ticket cambió: ¿llegó a guardarse?
+        const saved = await api.get(`/sales/${check.id}`).then((r) => r.data, (e) => { if (e.response?.status === 404) return null; throw e; });
+        if (saved?.id) {
+          pendingAttempt = null;
+          toast.error(`El cobro anterior sí quedó registrado: venta N.º ${saved.saleNumber} por ${money(saved.total)}. Cobrá solo lo que falte.`, { duration: 12000 });
+          return;
+        }
+      }
+      pendingAttempt = attempt;
+      const { data } = await api.post('/sales', { ...sale, clientSaleId: attempt.id });
+      pendingAttempt = null;
       navigator.vibrate?.([20, 40, 20]);
       haptic([20, 40, 30]);
       setDone({ total: finalTotal, change, number: data?.saleNumber });
       onDone(items);
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'No se pudo registrar la venta. Probá de nuevo.');
+      // La rechazó: seguro no se guardó. Sin respuesta, puede que sí: se conserva el id para reintentar
+      if (!maybeSaved(err)) pendingAttempt = null;
+      toast.error(err.response?.data?.message || 'No se pudo registrar la venta. Probá de nuevo: si ya había entrado, no se duplica.');
     } finally {
       setProcessing(false);
     }

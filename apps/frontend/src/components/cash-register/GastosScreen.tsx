@@ -22,6 +22,9 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import GastosModal from '../pos/GastosModal';
+import EditExpenseCategories from '../common/ExpenseCategoriesModal';
+import { useExpenseCategories } from '../../services/expenseCategories';
+import { activeNames, currentName, isFixedCategory } from '../../utils/expenseCategories';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
 import { undoable } from '../../utils/undo';
@@ -123,6 +126,7 @@ export default function GastosScreen() {
     });
   };
 
+  const ownCategories = useExpenseCategories();
   const parseMovement = (mov: any) => {
     const desc = mov.description || '';
     const categoryMatch = desc.match(/^\[(.*?)\]/);
@@ -135,10 +139,9 @@ export default function GastosScreen() {
     // Sin la categoría adelante ni el "| METODO: CASH" del final
     const cleanDescription = desc.replace(/^\[.*?\]/, '').replace(/\s*\|\s*METODO:\s*\S+\s*$/i, '').trim();
     
-    // Determine Fijos vs Variables
-    // Fijos: Servicios, Sueldos, Impuestos
-    // Variables: Mercadería, Mantenimiento, Otro
-    const isFixed = ['Servicios (Luz, Agua, etc)', 'Sueldos / Adelantos', 'Impuestos'].includes(category);
+    // Con el nombre de hoy si el dueño se lo cambió; fijo o variable, según lo que eligió
+    category = currentName(ownCategories, category);
+    const isFixed = isFixedCategory(ownCategories, category);
     
     return {
       ...mov,
@@ -153,14 +156,8 @@ export default function GastosScreen() {
 
   const parsedMovements = movements.map(parseMovement);
 
-  const categories = [
-    'Otro',
-    'Mercadería / Insumos',
-    'Servicios (Luz, Agua, etc)',
-    'Sueldos / Adelantos',
-    'Mantenimiento',
-    'Impuestos'
-  ];
+  // Las del comercio y las que tengan los gastos del mes (alguna que ya se sacó de la lista)
+  const categories = [...new Set([...activeNames(ownCategories), ...parsedMovements.map((m) => m.category as string)])];
 
   // Filters
   const filteredMovements = parsedMovements.filter((mov) => {
@@ -238,7 +235,7 @@ export default function GastosScreen() {
         {
           title: 'Por categoría',
           columns: [{ header: 'Categoría' }, { header: 'Tipo' }, { header: 'Gastos', type: 'int' }, { header: 'Total', type: 'money' }, { header: '% del total', type: 'percent' }],
-          rows: cats.map(([c, v]) => [c, ['Servicios (Luz, Agua, etc)', 'Sueldos / Adelantos', 'Impuestos'].includes(c) ? 'Fijo' : 'Variable', v.n, v.total, filteredTotalAmount > 0 ? (v.total / filteredTotalAmount) * 100 : 0]),
+          rows: cats.map(([c, v]) => [c, isFixedCategory(ownCategories, c) ? 'Fijo' : 'Variable', v.n, v.total, filteredTotalAmount > 0 ? (v.total / filteredTotalAmount) * 100 : 0]),
           totals: ['Total', '', filteredMovements.length, filteredTotalAmount, 100],
           emptyText: 'Sin gastos en el mes',
         },
@@ -286,12 +283,12 @@ export default function GastosScreen() {
 
   return (
     <div className="h-full flex flex-col gap-5 overflow-hidden">
-      <PageHeader title="Gastos" description="Lo que sale de la caja: servicios, sueldos, insumos y más." className="shrink-0" actions={<ExportButtons build={buildReport} disabled={isLoading} />} />
+      <PageHeader title="Gastos" description="Lo que sale de la caja: servicios, sueldos, insumos y más." className="shrink-0" actions={<div className="flex items-center gap-4"><EditExpenseCategories /><ExportButtons build={buildReport} disabled={isLoading} /></div>} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
         <StatCard label="Total del mes" value={<Money value={totalAmount} />} hint={`${totalCount} ${totalCount === 1 ? 'gasto' : 'gastos'}`} icon={TrendingDown} tone="danger" />
-        <StatCard label="Fijos" value={<Money value={fixedAmount} />} hint={`${fixedCount} fijos · servicios, sueldos, impuestos`} icon={Receipt} />
-        <StatCard label="Variables" value={<Money value={variableAmount} />} hint={`${variableCount} variables · insumos, mantenimiento`} icon={Wallet} />
+        <StatCard label="Fijos" value={<Money value={fixedAmount} />} hint={`${fixedCount} fijos · se pagan todos los meses`} icon={Receipt} />
+        <StatCard label="Variables" value={<Money value={variableAmount} />} hint={`${variableCount} variables · cambian según el mes`} icon={Wallet} />
       </div>
 
       {/* Filtros y lista (etapa 2 del rediseño: piezas comunes) */}

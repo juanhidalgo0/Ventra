@@ -947,7 +947,8 @@ export default function PaymentModal({ total, sessionId, onClose, onSuccess, onS
         const { data: debtMov } = await api.post(`/clients/${debtClient.id}/movement`, {
           type: 'PAYMENT',
           amount: finalTotal,
-          description: finalDesc
+          description: finalDesc,
+          channel: 'MOSTRADOR'
         });
 
         // 2. Register a real sale in the database to record expected money (cash/posnet/mixed) and generate a ticket

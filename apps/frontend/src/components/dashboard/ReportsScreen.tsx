@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import AskBusiness, { useCanAskBusiness } from '../common/AskBusiness';
@@ -24,9 +25,11 @@ import {
   Percent,
   CheckCircle2,
   Box,
+  Truck,
   Smartphone
 } from 'lucide-react';
 import ExportButtons from '../common/ExportButtons';
+import SupplierSalesReport from './SupplierSalesReport';
 import type { Report } from '../../utils/report';
 import { PageHeader, ui } from '../ui/Page';
 import { tbl } from '../ui/Table';
@@ -340,7 +343,10 @@ const CATEGORIA: Record<string, string> = { FINANCIAL: 'Plata', INVENTORY: 'Stoc
 
 export default function ReportsScreen() {
   const isManager = useCanAskBusiness();
-  const [activeReport, setActiveReport] = useState<string | null>(null);
+  // Desde la ficha de un proveedor se entra directo a su reporte (/reports?proveedor=…)
+  const [urlParams] = useSearchParams();
+  const [activeReport, setActiveReport] = useState<string | null>(urlParams.get('proveedor') ? 'ventas_proveedor' : null);
+  const [supplierReport, setSupplierReport] = useState<Report | null>(null);
   const [reportData, setReportData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -356,6 +362,7 @@ export default function ReportsScreen() {
   const years = [2025, 2026, 2027, 2028];
   /** Arma el informe que se ve en pantalla para bajarlo en Excel o PDF (ver utils/report) */
   const buildReport = (): Report | null => {
+    if (activeReport === 'ventas_proveedor') return supplierReport;
     if (!reportData || !activeReport) return null;
     const card = reportCards.find((r) => r.id === activeReport);
     const monthly = ['rentabilidad', 'rentabilidad_categoria', 'rotacion_inventario', 'movimientos', 'perdidas', 'devoluciones', 'cargas_virtuales'].includes(activeReport);
@@ -592,6 +599,15 @@ export default function ReportsScreen() {
       color: 'from-purple-500/10 to-pink-500/10 text-purple-600 border-purple-100 hover:border-purple-300'
     },
     {
+      id: 'ventas_proveedor',
+      title: 'Ventas por proveedor',
+      description: 'Lo que vendiste de cada producto de un proveedor y cuánto stock te queda, para armar el pedido.',
+      category: 'SALES',
+      tag: 'FREE',
+      icon: Truck,
+      color: 'from-emerald-500/10 to-teal-500/10 text-emerald-600 border-emerald-100 hover:border-emerald-300'
+    },
+    {
       id: 'stock_actual',
       title: 'Stock actual',
       description: 'Reporte detallado del inventario actual con valores y estados.',
@@ -676,7 +692,7 @@ export default function ReportsScreen() {
     let active = true;
     
     const load = async () => {
-      if (!activeReport) return;
+      if (!activeReport || activeReport === 'ventas_proveedor') return;
       setReportData(null);
       setIsLoading(true);
       try {
@@ -863,7 +879,7 @@ export default function ReportsScreen() {
                     </div>
                   )}
 
-                  {reportData && (
+                  {(activeReport === 'ventas_proveedor' ? supplierReport : reportData) && (
                     <div className="ml-2 border-l border-slate-300 pl-3">
                       <ExportButtons variant="compact" build={buildReport} />
                     </div>
@@ -880,7 +896,9 @@ export default function ReportsScreen() {
 
               {/* Modal Body */}
               <div className="p-8 overflow-y-auto custom-scrollbar flex-1 bg-slate-50/20">
-                {isLoading ? (
+                {activeReport === 'ventas_proveedor' ? (
+                  <SupplierSalesReport onReport={setSupplierReport} />
+                ) : isLoading ? (
                   <SkeletonTable rows={8} cols={5} />
                 ) : !reportData ? (
                   <div className="h-full flex flex-col items-center justify-center text-slate-600 gap-2">

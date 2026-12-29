@@ -152,11 +152,19 @@ async function useCredit(db, { uid, authorizedPaymentId, mpPaymentId, amount, ac
     const [acc, pay] = await Promise.all([tx.get(accRef), tx.get(payRef)]);
     if (!acc.exists || Number(acc.data().referralCredits || 0) <= 0) return false;
     if (pay.exists && pay.data().referralRefund) return false;
-    tx.set(accRef, { referralCredits: admin.firestore.FieldValue.increment(-1) }, { merge: true });
+    // referralRefundDue: si la función se corta antes de devolver, retryPending la termina
+    tx.set(accRef, { referralCredits: admin.firestore.FieldValue.increment(-1), referralRefundDue: { payment: String(authorizedPaymentId), mpPaymentId: String(mpPaymentId), at: Date.now() } }, { merge: true });
     tx.set(payRef, { referralRefund: { status: "pending", at: admin.firestore.FieldValue.serverTimestamp() } }, { merge: true });
     return true;
   });
   if (!take) return null;
+  return sendRefund(db, { uid, authorizedPaymentId, mpPaymentId, amount, accessToken, fetchFn, logger });
+}
+
+/** Pide la devolución del mes gratis. Siempre con la misma clave: repetirla no devuelve dos veces. */
+async function sendRefund(db, { uid, authorizedPaymentId, mpPaymentId, amount, accessToken, fetchFn = fetch, logger = console }) {
+  const accRef = db.collection("ventra_accounts").doc(uid);
+  const payRef = accRef.collection("payments").doc(String(authorizedPaymentId));
   try {
     const r = await fetchFn(`https://api.mercadopago.com/v1/payments/${mpPaymentId}/refunds`, {
       method: "POST",
@@ -164,21 +172,36 @@ async function useCredit(db, { uid, authorizedPaymentId, mpPaymentId, amount, ac
       body: JSON.stringify({}),
     });
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(`MP refund ${r.status}: ${body.message || ""}`);
+    if (!r.ok) throw Object.assign(new Error(`MP refund ${r.status}: ${body.message || ""}`), { definite: r.status >= 400 && r.status < 500 && r.status !== 429 });
+    await accRef.set({ referralRefundDue: null }, { merge: true });
     await payRef.set({ referralRefund: { status: "done", refundId: body.id || null, amount: amount || null, at: admin.firestore.FieldValue.serverTimestamp() } }, { merge: true });
     logger.info(`Ventra: mes gratis por invitar aplicado a ${uid} (cobro ${authorizedPaymentId} devuelto)`);
     return "done";
   } catch (err) {
     logger.error(`Ventra: no se pudo devolver el cobro ${authorizedPaymentId} de ${uid} por invitar`, err.message);
+    // Sin respuesta clara no se sabe si la devolución salió: se repite en una hora, no se regala otro mes
+    if (!err.definite) return "retry";
     await db.runTransaction(async (tx) => {
-      tx.set(accRef, { referralCredits: admin.firestore.FieldValue.increment(1) }, { merge: true });
+      tx.set(accRef, { referralCredits: admin.firestore.FieldValue.increment(1), referralRefundDue: null }, { merge: true });
       tx.set(payRef, { referralRefund: { status: "failed", error: String(err.message).slice(0, 200), at: admin.firestore.FieldValue.serverTimestamp() } }, { merge: true });
     });
     return "failed";
   }
 }
 
+/** Cada hora: devoluciones de meses gratis que quedaron a mitad de camino. */
+async function retryPending(db, { accessToken, fetchFn = fetch, logger = console, now = Date.now() }) {
+  const snap = await db.collection("ventra_accounts").where("referralRefundDue.at", "<", now - 10 * 60000).get();
+  let done = 0;
+  for (const doc of snap.docs) {
+    const d = doc.data().referralRefundDue;
+    if (await sendRefund(db, { uid: doc.id, authorizedPaymentId: d.payment, mpPaymentId: d.mpPaymentId, accessToken, fetchFn, logger }) === "done") done++;
+  }
+  return done;
+}
+
 module.exports = {
+  retryPending,
   MAX_CREDITS_PER_YEAR, LINK_BASE, normalizeCode, randomCode, canBeReferred, creditsThisYear,
   ensureCode, stats, attachReferral, codeExists, rewardReferrer, useCredit,
 };

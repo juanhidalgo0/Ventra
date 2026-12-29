@@ -40,6 +40,7 @@ import { SectionHeader, SettingsCard, GroupLabel, SettingRow, ToggleRow, Field, 
 import { undoable } from '../../utils/undo';
 import { isPosDiscountsOn } from '../../utils/posDiscounts';
 import { isKeepClientOn } from '../../utils/keepClient';
+import { isPriceEditOn, priceEditUsers } from '../../utils/priceEdit';
 import { isStaffLimitOn } from '../../utils/staffLimit';
 import { isCostReviewOn } from '../products/CostReviewModal';
 
@@ -113,9 +114,20 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
   const [paymentApproval, setPaymentApproval] = useState(() => localStorage.getItem('payment_approval') === '1');
   const [sellerOwnClients, setSellerOwnClients] = useState(() => localStorage.getItem('seller_own_clients') === '1');
   const [posDiscounts, setPosDiscounts] = useState(() => isPosDiscountsOn());
+  // Cambiar el precio en el ticket: prendido o no, y qué empleados pueden (el dueño siempre)
+  const [priceEdit, setPriceEdit] = useState(() => isPriceEditOn());
+  const [priceUsers, setPriceUsers] = useState<string[]>(priceEditUsers);
+  const togglePriceUser = (id: string) => {
+    const next = priceUsers.includes(id) ? priceUsers.filter((x) => x !== id) : [...priceUsers, id];
+    setPriceUsers(next);
+    setStoreSetting('pos_price_edit_users', JSON.stringify(next));
+    toastSaved();
+  };
   const [keepClient, setKeepClient] = useState(() => isKeepClientOn());
   const [staffLimit, setStaffLimit] = useState(() => isStaffLimitOn());
   const [costReview, setCostReviewOn] = useState(() => isCostReviewOn());
+  /** Qué cobros esperan: los de todos los empleados o solo los de la calle (celular o vendedor) */
+  const [approvalScope, setApprovalScope] = useState<'todos' | 'calle'>(() => (localStorage.getItem('payment_approval_scope') === 'calle' ? 'calle' : 'todos'));
   // Empleados que cobran directo aunque haya que aceptar los cobros (Mariana sí, Gabriel no)
   const [approvalFree, setApprovalFree] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('payment_approval_free') || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } });
   const toggleApprovalFree = (id: string) => {
@@ -855,10 +867,25 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                     />
                     <ToggleRow
                       title="Aceptar los cobros de los empleados"
-                      description={<>Lo que cobra un vendedor o el mostrador entra a su caja enseguida, pero la deuda del cliente baja recién cuando vos lo aceptás en <a href="#/clients" className="text-rose-700 font-semibold hover:underline">Clientes</a> (Cobros por aceptar). Los cobros que hacés vos bajan la deuda en el momento.</>}
+                      description={<>Lo que cobra un empleado entra a su caja enseguida, pero la deuda del cliente baja recién cuando vos lo aceptás en <a href="#/clients" className="text-rose-700 font-semibold hover:underline">Clientes</a> (Cobros por aceptar). Los cobros que hacés vos bajan la deuda en el momento.</>}
                       checked={paymentApproval}
                       onChange={saveToggle(setPaymentApproval, 'payment_approval', '01')}
                     />
+                    {paymentApproval && (
+                      <div className="px-4 pb-3 -mt-1 space-y-1.5" role="radiogroup" aria-label="Qué cobros aceptás">
+                        <p className="text-[12.5px] text-slate-500">¿Qué cobros querés aceptar?</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {([['todos', 'Todos (calle y mostrador)'], ['calle', 'Solo los de la calle']] as const).map(([id, label]) => (
+                            <button key={id} type="button" role="radio" aria-checked={approvalScope === id}
+                              onClick={() => { setApprovalScope(id); setStoreSetting('payment_approval_scope', id); toastSaved(); }}
+                              className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer ${approvalScope === id ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'}`}>
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        {approvalScope === 'calle' && <p className="text-[12.5px] text-slate-500">Esperan tu OK los cobros hechos desde el celular y los de los usuarios con tarea &quot;Vendedor&quot;. Lo que se cobra en la caja del mostrador baja la deuda en el momento.</p>}
+                      </div>
+                    )}
                     {paymentApproval && users.some((u: any) => u.role !== 'ADMIN') && (
                       <div className="px-4 pb-3 -mt-1 space-y-1.5">
                         <p className="text-[12.5px] text-slate-500">Por empleado: los que marques como <b>Cobra directo</b> bajan la deuda en el momento, sin que los aceptes.</p>
@@ -893,6 +920,28 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                       checked={posDiscounts}
                       onChange={saveToggle(setPosDiscounts, 'pos_line_discounts', '01')}
                     />
+                    <ToggleRow
+                      title="Cambiar el precio en la caja"
+                      description='Al lado de cada producto del ticket aparece "Precio": escribís a cuánto se lo dejás a esa persona. Vale solo para esa venta, el precio del producto no cambia, y la ganancia se calcula con lo que cobraste.'
+                      checked={priceEdit}
+                      onChange={saveToggle(setPriceEdit, 'pos_price_edit', '01')}
+                    />
+                    {priceEdit && users.some((u: any) => u.role !== 'ADMIN') && (
+                      <div className="px-4 pb-3 -mt-1 space-y-1.5">
+                        <p className="text-[12.5px] text-slate-500">Vos siempre podés. Tocá a los empleados que también pueden cambiar precios:</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {users.filter((u: any) => u.role !== 'ADMIN').map((u: any) => {
+                            const can = priceUsers.includes(String(u.id));
+                            return (
+                              <button key={u.id} type="button" onClick={() => togglePriceUser(String(u.id))} aria-pressed={can}
+                                className={`px-3 py-1.5 rounded-xl text-[12.5px] font-semibold border cursor-pointer ${can ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'}`}>
+                                {u.fullName || u.username} · {can ? 'Puede' : 'No puede'}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <ToggleRow
                       title="Dejar el último cliente después de cobrar"
                       description="Apagado (como viene), cada ticket nuevo arranca en Consumidor final. Prendido, el próximo ticket sigue con el cliente de la venta anterior."

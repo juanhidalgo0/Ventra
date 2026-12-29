@@ -80,7 +80,7 @@ export default function MobileReportsScreen() {
         { label: 'Margen', value: revenue > 0 ? (profit / revenue) * 100 : 0, type: 'percent' },
         { label: 'Tickets', value: summary.totalSales || 0, type: 'int' },
         { label: 'Ticket promedio', value: summary.averageTicket || 0, type: 'money' },
-        ...(summary.expenses > 0 ? [{ label: 'Gastos, compras y pagos a proveedores', value: summary.expenses, type: 'money' as const, tone: 'bad' as const }] : []),
+        ...(summary.expenses > 0 ? [{ label: 'Gastos', value: summary.expenses, type: 'money' as const, tone: 'bad' as const }] : []),
       ],
       tables: [
         {

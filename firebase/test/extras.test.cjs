@@ -163,6 +163,36 @@ function fakeSql(tenants = ["u1"]) {
     assert.ok(X.cannotBuy({ plan: "agenda" }, "conecta") === "" && X.cannotBuy({ plan: "agenda" }, "voidControl") !== "", "Conecta va con cualquier plan; el control de anulaciones solo con la caja");
   });
 
+  await t("vuelve a contratar con la tarjeta vieja rechazada: al autorizar la nueva se da de baja la anterior", async () => {
+    const lapsed = { ...old, extras: { voidControl: { billing: { preapprovalId: "pre1", subStatus: "authorized", paidUntil: LAUNCH } } } };
+    const db = fakeDb({ ventra_accounts: { u1: lapsed } });
+    const now = LAUNCH + 20 * DAY;
+    await X.checkout(db, fakeMp(), { uid: "u1", key: K, acc: lapsed, now });
+    const bill = () => db.data.ventra_accounts.u1.extras.voidControl.billing;
+    assert.strictEqual(bill().prevSubId, "pre1");
+    const cancelled = [];
+    const cancel = async (id) => cancelled.push(id);
+    await X.applySub(db, sub("pre1", "authorized", "plan0", { external_reference: "extra|voidControl|u1" }), { cancel });
+    assert.strictEqual(bill().preapprovalId, null, "un aviso de la vieja no la vuelve a poner");
+    await X.applySub(db, sub("pre2", "authorized"), { cancel });
+    assert.deepStrictEqual(cancelled, ["pre1"]);
+    assert.deepStrictEqual([bill().preapprovalId, bill().prevSubId], ["pre2", null]);
+  });
+
+  await t("si no se pudo dar de baja la anterior, lo reintenta el control de cada hora", async () => {
+    const db = fakeDb({ ventra_accounts: { u1: { ...old, extras: { voidControl: { billing: { preapprovalId: null, prevSubId: "pre1", subStatus: "pending" } } } } }, [X.PLANS]: { plan2: { uid: "u1", key: K } } });
+    await X.applySub(db, sub("pre2", "authorized", "plan2"), { cancel: async () => { throw new Error("caído"); } });
+    const bill = () => db.data.ventra_accounts.u1.extras.voidControl.billing;
+    assert.strictEqual(bill().prevSubId, "pre1");
+    const cancelled = [];
+    const io = { sql: fakeSql([]), cancelSub: async (id) => { cancelled.push(id); if (cancelled.length === 1) throw new Error("caído"); } };
+    await X.hourly(db, io);
+    assert.strictEqual(bill().prevSubId, "pre1");
+    await X.hourly(db, io);
+    assert.strictEqual(cancelled[1], "pre1");
+    assert.strictEqual(bill().prevSubId, null);
+  });
+
   console.log(`\n${ok} bien, ${bad} mal`);
   process.exit(bad ? 1 : 0);
 })();

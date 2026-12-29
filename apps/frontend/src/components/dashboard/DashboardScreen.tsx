@@ -533,7 +533,7 @@ export default function DashboardScreen() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             label="Margen operativo"
-            value={`${summary?.totalRevenue > 0 ? Math.round((summary.netProfit / summary.totalRevenue) * 100) : 0}%`}
+            value={`${netYield}%`}
             hint="Ganancia neta sobre lo facturado"
             icon={PieChart}
             tone="success"

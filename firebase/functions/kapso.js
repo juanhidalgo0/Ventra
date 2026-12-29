@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════
 const crypto = require("crypto");
 const bot = require("./agenda-bot");
+const billing = require("./bot-billing");
 
 const API = "https://api.kapso.ai/platform/v1";
 const SEND = "https://api.kapso.ai/meta/whatsapp/v24.0";
@@ -35,14 +36,18 @@ function sender(key, phoneId, fetchImpl) {
 const ref = (db, storeId) => db.collection(bot.STORES).doc(storeId);
 
 /** Lo que ve el dueño en Configurar */
-async function status(db, storeId) {
+async function status(db, storeId, now = Date.now()) {
   const d = (await ref(db, storeId).get()).data() || {};
-  return { allowed: !!d.allowed, connected: d.status === "connected", lost: d.status === "lost", enabled: !!d.enabled, display: d.display || "" };
+  return {
+    allowed: billing.botAllowed(d, now), connected: d.status === "connected", lost: d.status === "lost", released: d.status === "released",
+    enabled: !!d.enabled, display: d.display || "", billing: billing.view(d, await billing.priceOf(db), now),
+  };
 }
 
-/** Link para que el comercio conecte su WhatsApp Business. Solo los habilitados por Ventra (allowed). */
+/** Link para que el comercio conecte su WhatsApp Business. Solo con el bot pago o habilitado a mano. */
 async function connect(db, key, storeId, name, fetchImpl) {
   const d = (await ref(db, storeId).get()).data() || {};
+  if (!billing.botAllowed(d)) throw Object.assign(new Error("Primero sumá el bot a tu plan"), { status: 402 });
   let customerId = d.customerId;
   if (!customerId) {
     const c = await call(key, "POST", `${API}/customers`, { customer: { name: String(name || storeId).slice(0, 80), external_customer_id: storeId } }, fetchImpl);
@@ -73,6 +78,16 @@ async function onConnected(db, { key, secret, url, fetchImpl }, p) {
     display: String((info.data && (info.data.display_phone_number || info.data.phone_number)) || ""),
   }, { merge: true });
   return "connected";
+}
+
+/** Saca el número de Kapso (deja de costar). Si ya no estaba, no es error. */
+async function release(key, phoneId, fetchImpl) {
+  try {
+    await call(key, "DELETE", `${API}/whatsapp/phone_numbers/${encodeURIComponent(phoneId)}`, null, fetchImpl);
+  } catch (err) {
+    if (err.kapso !== 404) throw err;
+  }
+  return true;
 }
 
 function validSignature(raw, given, secret) {
@@ -106,4 +121,4 @@ async function hook(db, rq, res, opts) {
   return res.status(200).send("OK");
 }
 
-module.exports = { sender, status, connect, onConnected, hook, validSignature, ref };
+module.exports = { sender, status, connect, release, onConnected, hook, validSignature, ref };

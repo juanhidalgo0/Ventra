@@ -88,9 +88,26 @@ const trialKey = (email) => require("crypto").createHash("sha256").update(String
 
 const tsMs = (v) => (v == null ? null : typeof v === "number" ? v : v.toMillis ? v.toMillis() : v.toDate ? v.toDate().getTime() : Date.parse(v) || null);
 
-/** Días de gracia de una cuenta: 0 mientras está en la prueba sin tarjeta. Pura. */
+/**
+ * ¿Se dio de baja en la prueba, antes del primer cobro? Nunca pagó: paidUntil sigue siendo el fin de
+ * la prueba (el primer cobro lo movería). Caso giaguolle23 (dic-2026): canceló y le quedaban 7 días
+ * de gracia gratis. Pura.
+ */
+function cancelledBeforeFirstCharge(account) {
+  const a = account || {};
+  if (a.status !== "cancelled") return false;
+  const until = tsMs(a.paidUntil), end = tsMs(a.trialEndsAt);
+  return !!until && until === end;
+}
+
+/**
+ * Días de gracia de una cuenta: 0 mientras está en la prueba sin tarjeta y si se dio de baja antes
+ * del primer cobro (la gracia es para quien ya paga y le falló un cobro). Pura.
+ */
 function graceDaysFor(account) {
-  return account && account.trialNoCard ? 0 : GRACE_DAYS;
+  if (account && account.trialNoCard) return 0;
+  if (cancelledBeforeFirstCharge(account)) return 0;
+  return GRACE_DAYS;
 }
 
 /**
@@ -100,6 +117,8 @@ function graceDaysFor(account) {
 function paymentGraceDaysFor(account) {
   const a = account || {};
   if (a.trialNoCardAt && !a.trialCardAt && tsMs(a.trialEndsAt) && tsMs(a.trialEndsAt) === tsMs(a.paidUntil)) return 0;
+  // Se había dado de baja en la prueba y vuelve a pagar: el mes arranca el día del pago
+  if (cancelledBeforeFirstCharge(a)) return 0;
   return GRACE_DAYS;
 }
 
@@ -148,5 +167,5 @@ function noCardPurgeDue(account, nowMs) {
 
 module.exports = {
   GRACE_DAYS, DAY_MS, TRIAL_DAYS, REFERRAL_TRIAL_DAYS, PURGE_DAYS, addMonths, nextPaidUntil, trialEligible, trialDates, trialEnd, trialKey,
-  graceDaysFor, paymentGraceDaysFor, noCardTrialDaysLeft, noCardTrialAction, noCardPurgeDue,
+  graceDaysFor, paymentGraceDaysFor, cancelledBeforeFirstCharge, noCardTrialDaysLeft, noCardTrialAction, noCardPurgeDue,
 };

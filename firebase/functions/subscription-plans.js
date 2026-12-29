@@ -21,10 +21,10 @@ const PLANS_COLLECTION = "ventra_mp_plans";
 // Un link de pago pendiente se reusa hasta 3 días (después se arma uno nuevo)
 const REUSE_MS = 3 * 24 * 3600e3;
 
-async function mpFetch(token, method, path, body, fetchImpl = fetch) {
+async function mpFetch(token, method, path, body, fetchImpl = fetch, extraHeaders) {
   const resp = await fetchImpl(`${API}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(extraHeaders || {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await resp.text().catch(() => "");
@@ -114,13 +114,37 @@ async function uidOfSubscription(db, sub) {
   return snap.exists ? (snap.data().uid || null) : null;
 }
 
-const LIVE = new Set(["authorized", "paused"]);
+/**
+ * ¿Se puede ofrecer otra vez el link de un plan con prueba gratis? Mercado Pago la da una sola vez por
+ * persona en cada plan y un intento con la tarjeta rechazada ya la gasta: el siguiente se cobra el
+ * mismo día (caso de una clienta, 09/12/2026). Si el plan ya tuvo un intento, hace falta uno nuevo.
+ */
+async function trialStillFresh(token, planId, fetchImpl) {
+  try {
+    return (await subscriptionsOfPlan(token, planId, fetchImpl)).length === 0;
+  } catch {
+    return false; // sin saberlo, un plan nuevo es lo seguro
+  }
+}
+
+/**
+ * ¿Mercado Pago autorizó la suscripción SIN la prueba que se ofreció? Pasa cuando la persona reintenta
+ * dentro de la página de Mercado Pago después de un rechazo: el primer cobro sale el mismo día. Pura.
+ */
+function trialMissing(sub, now = Date.now()) {
+  const ar = (sub && sub.auto_recurring) || null;
+  if (!ar || !sub.preapproval_plan_id || ar.free_trial || sub.first_invoice_offset) return false;
+  const start = Date.parse(ar.start_date || "");
+  return Number.isFinite(start) && start <= now + 12 * 3600e3;
+}
 
 /**
  * Qué hacer con un aviso de una suscripción para la cuenta. Pura.
  *  - "apply": es la suscripción de la cuenta (o la nueva que la reemplaza): se anota.
  *  - "ignore": es otra que no manda (pendiente, o una que ya se dio de baja sola).
  *  - "duplicate": es una segunda suscripción autorizada mientras la primera sigue cobrando.
+ *    Una pausada no cobra: la nueva la reemplaza y la pausada se da de baja (applyPreapproval). Antes se
+ *    daba de baja la nueva y quien tenía el débito pausado no podía volver a ponerlo.
  * `currentLiveStatus` es el estado real en MP de la que tiene la cuenta (solo hace falta si difiere).
  */
 function subscriptionAction(acc, subId, subStatus, currentLiveStatus) {
@@ -129,7 +153,28 @@ function subscriptionAction(acc, subId, subStatus, currentLiveStatus) {
   if ((a.mpIgnored || []).map(String).includes(id)) return "ignore";
   if (!a.mpPreapprovalId || String(a.mpPreapprovalId) === id) return "apply";
   if (subStatus !== "authorized") return "ignore";
-  return LIVE.has(currentLiveStatus) ? "duplicate" : "apply";
+  return currentLiveStatus === "authorized" ? "duplicate" : "apply";
+}
+
+/** Días que se busca en MP la tarjeta que dejó durante la prueba sin tarjeta, si el aviso no llegó */
+const TRIAL_WAIT_MS = 10 * 24 * 3600e3;
+
+/**
+ * ¿Puede haberse suscripto sin que llegara el aviso de Mercado Pago? El link se reusa 3 días; en la
+ * prueba sin tarjeta se busca unos días más, porque si no queda en solo lectura al terminar. Pura.
+ */
+function waitingSubscription(acc, now = Date.now()) {
+  const a = acc || {};
+  if (!a.mpPlanId || a.mpPreapprovalId) return false;
+  const at = a.mpPlanAt && a.mpPlanAt.toMillis ? a.mpPlanAt.toMillis() : Number(a.mpPlanAt) || 0;
+  if (a.status === "pending_payment") return now - at <= REUSE_MS;
+  return a.status === "trial" && !!a.trialNoCard && now - at <= TRIAL_WAIT_MS;
+}
+
+/** ¿Este cobro es de una suscripción que la cuenta todavía no tiene anotada? Pura. */
+function adoptOnPayment(acc, sub) {
+  const a = acc || {};
+  return !!(sub && sub.id && sub.status === "authorized" && !a.mpPreapprovalId && !(a.mpIgnored || []).map(String).includes(String(sub.id)));
 }
 
 /** ¿Este aviso es el de la suscripción que trae la prueba gratis ofrecida? Pura. */
@@ -163,14 +208,23 @@ async function updateAmount(token, acc, amount, reason, fetchImpl) {
  * entrar a Mercado Pago, y sin la pantalla "Algo salió mal" del checkout de MP. Sale del plan de la
  * cuenta (misma prueba gratis y mismo monto) y queda autorizada en el momento.
  */
-async function subscribeWithCard(token, { planId, cardToken, email, uid }, fetchImpl) {
+// deviceId: el identificador del navegador que arma el script de seguridad de Mercado Pago
+// (MP_DEVICE_SESSION_ID). MP lo pide en el encabezado X-meli-session-id para no rechazar cobros
+// por "riesgo alto" (cc_rejected_high_risk): pasó con sslaggiard y julisalsa en dic-2026.
+async function subscribeWithCard(token, { planId, cardToken, email, uid, deviceId }, fetchImpl) {
   return mpFetch(token, "POST", "/preapproval", {
     preapproval_plan_id: planId,
     card_token_id: cardToken,
     payer_email: email,
     external_reference: uid,
     status: "authorized",
-  }, fetchImpl);
+  }, fetchImpl, cleanDeviceId(deviceId) ? { "X-meli-session-id": cleanDeviceId(deviceId) } : undefined);
+}
+
+/** Identificador de dispositivo de MP válido o null (viene del navegador). Pura. */
+function cleanDeviceId(v) {
+  const s = String(v == null ? "" : v).trim();
+  return /^[A-Za-z0-9:_.-]{8,200}$/.test(s) ? s : null;
 }
 
 /** Texto para el cliente cuando Mercado Pago no acepta la tarjeta. Pura. */
@@ -185,7 +239,7 @@ function cardErrorMessage(err) {
 }
 
 module.exports = {
-  subscribeWithCard, cardErrorMessage,
+  trialStillFresh, trialMissing, subscribeWithCard, cleanDeviceId, cardErrorMessage,
   PLANS_COLLECTION, REUSE_MS, mpFetch, planBody, offerOf, reusablePlan, createPlan, cleanInitPoint, cancelPlan,
-  subscriptionsOfPlan, liveSubscriptionOfPlan, uidOfSubscription, subscriptionAction, offerMatches, payerTrialId, updateAmount,
+  waitingSubscription, adoptOnPayment, subscriptionsOfPlan, liveSubscriptionOfPlan, uidOfSubscription, subscriptionAction, offerMatches, payerTrialId, updateAmount,
 };

@@ -32,6 +32,7 @@ const logger = require("firebase-functions/logger");
 const shots = require("./social/shots");
 const designs = require("./social/designs");
 const rubros = require("./social/rubros");
+const grilla = require("./social/grilla");
 
 const MODEL = "claude-opus-5-5";
 const USD_IN = 4 / 1e6, USD_OUT = 20 / 1e6; // Opus 5.5, por token
@@ -201,10 +202,11 @@ const PLAN_SCHEMA = {
       type: "array",
       items: {
         type: "object", additionalProperties: false,
-        required: ["kind", "style", "day", "hour", "kicker", "totalLabel", "totalValue", "slides", "reelId", "rubroId", "caption", "threadsText", "why"],
+        required: ["kind", "style", "cover", "coverText", "day", "hour", "kicker", "totalLabel", "totalValue", "slides", "reelId", "rubroId", "caption", "threadsText", "why"],
         properties: {
           kind: { type: "string", enum: ["carousel", "reel", "rubro", "saludo"] },
           style: { type: "string", enum: ["libreta"] },
+          cover: { type: "string", enum: designs.COVERS }, coverText: { type: "string" },
           day: { type: "string" }, hour: { type: "integer" },
           kicker: { type: "string" }, totalLabel: { type: "string" }, totalValue: { type: "string" },
           slides: { type: "array", items: SLIDE },
@@ -223,6 +225,7 @@ const LEARNED = [
   "- H4: tarde-noche (19-21 h) rindió más que la mañana en el único informe (0,130 contra 0,052).",
   "- H5: un carrusel que responde una pregunta real se guarda más que uno de funciones (en prueba).",
   "- El dueño solo quiere el estilo libreta (la hoja de cuaderno con las capturas pegadas con cinta): ticket, pantalla y mostrador no le gustan.",
+  "- 13/12/2026: el dueño vio que el feed quedó como una pared (6 de 7 posteos con la misma portada de libreta, la lista en la portada) y que esos carruseles llegaron a solo 20-36 personas. Desde ahora las portadas se turnan (cover) y la grilla no puede repetir familia con la anterior ni con la de 3 atrás.",
   "- Lo que dijo el dueño: nada de escenas actuadas ni estética genérica de IA; contenido orgánico con la app real; no cambiar el estilo de la caja; las piezas tienen que ser diseño, no capturas con un título.",
 ].join("\n");
 
@@ -232,10 +235,23 @@ function systemPrompt() {
     "Quién mira: dueños y encargados de kioscos, almacenes, despensas, distribuidoras, peluquerías y otros comercios chicos. Pensá como ellos: qué les ahorra plata, tiempo o un dolor de cabeza mañana en el mostrador.",
     "",
     "Formatos:",
-    "- carousel (siempre estilo libreta, el único que le gusta al dueño): una hoja de la libreta del mostrador, cuadriculada, con las capturas pegadas con cinta y anotaciones en birome. Sirve para \"cómo se hace\" algo en Ventra (2 a 5 pasos) o para consejos del negocio que sirvan aunque no usen Ventra, donde Ventra aparece como la forma fácil de hacerlo.",
+    "- carousel (adentro siempre estilo libreta, el único que le gusta al dueño): una hoja de la libreta del mostrador, cuadriculada, con las capturas pegadas con cinta y anotaciones en birome. Sirve para \"cómo se hace\" algo en Ventra (2 a 5 pasos) o para consejos del negocio que sirvan aunque no usen Ventra, donde Ventra aparece como la forma fácil de hacerlo.",
+    "- cover: la portada del carousel. En la portada va UNA sola cosa grande (la lista de pasos ya no va en la portada). Elegí la que mejor cuente el gancho y no repitas la portada de las últimas 3 publicaciones de grillaDelPerfil:",
+    "  · titulo: la pregunta enorme y sola (hasta 6 palabras). coverText vacío.",
+    "  · numero: una cifra grande en birome con un óvalo (fiado, ganancia, caja, faltante). coverText = la cifra, hasta 8 caracteres (\"$25.850\"); note = 2 a 4 palabras a mano debajo (\"y no lo sabías\"). La cifra tiene que ser un ejemplo creíble, nunca una estadística de Ventra.",
+    "  · postit: toda la portada es un post-it con la pregunta (hasta 9 palabras). coverText vacío.",
+    "  · tachado: lo de antes tachado y lo nuevo a mano. coverText = 1 o 2 cosas viejas separadas por | (\"Cuaderno|Calculadora\", cada una hasta 12 caracteres); title = lo nuevo, corto (\"Un toque y listo\").",
+    "  · captura: la captura de la app pegada grande. Va con foco en la portada. coverText vacío.",
+    "  · celular: portada verde de la marca con la app real en grande, para mostrar una función del celular (o de la PC). Va con foco de pantalla entera en la portada (cel-inicio-entero, cel-caja-entera o el que corresponda). Es la familia verde: usala cuando la grilla la pida.",
     "- reel: vuelve a publicar uno de los reels que mejor funcionaron (reelId de reelsQueFuncionaron). En Instagram sale como historia; en Facebook y Threads como video. No repitas un reel reusado en las últimas 3 semanas.",
     "- rubro: un afiche (una sola imagen) para un solo rubro. Armá exactamente uno por cada elemento de rubrosDeEstaSemana, con su rubroId. El dibujo, el color, el plan y la palabra a comentar ya están hechos: vos escribís una lámina role portada con title (hasta 34 caracteres, una frase que diría alguien de ese oficio y que combine con dibujo) y sub (hasta 52 caracteres, qué hace Ventra con eso, solo con lo de sirve), y la caption. foco vacío. Podés usar tituloBase si no tenés algo mejor, pero no repitas titulosYaUsados. La caption le habla a ese oficio, nombra las palabras que buscaría (\"sistema para kiosco\", \"turnos para barbería\"), pide comentar exactamente la palabra del rubro y usa hashtags de ese rubro.",
     "- saludo: solo en las fechas especiales con saludo: true (una sola imagen en la hoja de la libreta, una lámina role portada).",
+    "- En afiches, reels y saludos: cover titulo y coverText vacío.",
+    "",
+    "La grilla del perfil (grillaDelPerfil, de la más nueva a la más vieja, con lo ya programado):",
+    "- Cada pieza tiene una familia: libreta (carousel con cualquier portada menos celular, y saludos), verde (carousel con portada celular, reels), afiche (rubro), real (fotos reales).",
+    "- Regla: ordenadas por día y hora, cada publicación del feed tiene que ser de una familia distinta de la anterior y de la de 3 atrás (la que le queda arriba en la grilla de 3 columnas). Repartí días, horas y portadas para cumplirla, contando lo que ya está en grillaDelPerfil. Lo que la rompa no sale solo: queda esperando al dueño.",
+    "- Apuntá a que de cada 9 publicaciones haya unas 3 libretas, 3 verdes y 2 afiches.",
     "",
     "Láminas (slides) de un carousel: la primera role portada, después los pasos (role paso) y la última role cierre. Máximo 7 láminas.",
     "- title: corto (portada hasta 45 caracteres, paso hasta 38). Marcá con *asteriscos* la palabra o frase que va resaltada. Sin emojis en las láminas.",
@@ -303,7 +319,8 @@ const REVIEW = [
   "2. ¿Cada foco muestra exactamente lo que dice el paso, en el aparato correcto? ¿Los ids existen en capturasDisponibles?",
   "3. ¿Los carruseles son estilo libreta y hay un afiche (kind rubro) por cada rubrosDeEstaSemana, con un título que combina con su dibujo y solo lo que dice sirve? ¿El gancho de la portada se entiende en 2 segundos y habla de un dolor real del mostrador?",
   "4. ¿Repite un tema de publicacionesRecientes o un error de rechazadasPorElDueno?",
-  "5. ¿Los títulos respetan los largos, la keyword del cierre coincide con la de la caption, el día y la hora siguen lo aprendido?",
+  "5. ¿Ordenadas por día y hora junto con grillaDelPerfil, alguna publicación del feed repite la familia de la anterior o de la de 3 atrás? ¿Las portadas (cover) varían y tienen lo que necesitan (coverText en numero y tachado, foco en captura y celular)?",
+  "6. ¿Los títulos respetan los largos, la keyword del cierre coincide con la de la caption, el día y la hora siguen lo aprendido?",
   "Corregí todo lo que haga falta (podés reescribir o cambiar una pieza entera) y devolvé el plan completo corregido con el mismo formato. En resumen, agregá al final una oración con lo que corregiste (o \"Revisado sin cambios\").",
 ].join("\n");
 
@@ -354,7 +371,7 @@ function cleanDesign(p) {
   }
   if (p.kind === "saludo") {
     const first = (p.slides || [])[0] || {};
-    return { style: "libreta", kicker: cut(p.kicker || "FELICES FIESTAS", 30), slides: [{ ...slide(first), role: "saludo" }] };
+    return { style: "libreta", cover: "titulo", coverText: "", kicker: cut(p.kicker || "FELICES FIESTAS", 30), slides: [{ ...slide(first), role: "saludo" }] };
   }
   let slides = (p.slides || []).map(slide);
   const portada = slides.find((s) => s.role === "portada");
@@ -362,7 +379,12 @@ function cleanDesign(p) {
   const pasos = slides.filter((s) => s.role === "paso").slice(0, 5);
   if (!portada || pasos.length < 2) return null;
   slides = [portada, ...pasos, ...(cierre ? [cierre] : [])];
-  return { style: "libreta", kicker: cut(p.kicker, 30), totalLabel: cut(p.totalLabel, 16), totalValue: cut(p.totalValue, 10), slides };
+  // Portada: la que pidió la IA si tiene lo que necesita; si no, el título solo
+  let cover = designs.COVERS.includes(p.cover) ? p.cover : "titulo";
+  const coverText = cut(String(p.coverText || ""), cover === "numero" ? 10 : 40);
+  if ((cover === "numero" || cover === "tachado") && !coverText) cover = "titulo";
+  if ((cover === "captura" || cover === "celular") && !portada.foco) cover = "titulo";
+  return { style: "libreta", cover, coverText: cover === "numero" || cover === "tachado" ? coverText : "", kicker: cut(p.kicker, 30), totalLabel: cut(p.totalLabel, 16), totalValue: cut(p.totalValue, 10), slides };
 }
 
 // ─── Plan de la semana ─────────────────────────────
@@ -381,6 +403,8 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
   const rubroSnap = await db.collection("ventra_ig_posts").orderBy("createdAt", "desc").limit(250).get();
   const afiches = rubroSnap.docs.map((d) => d.data()).filter((p) => p.rubro && p.type !== "story" && p.status !== "rejected");
   const turno = rubros.pick(afiches.map((p) => p.rubro), cfg.rubros);
+  // Cómo se ve hoy el perfil (lo archivado no cuenta) y lo que ya está programado
+  const grid = await grilla.currentGrid(db, ig, { now }).catch((err) => { logger.warn("Redes: no se pudo leer la grilla", err); return []; });
   const content = JSON.stringify({
     pedido: `Armá ${cfg.carousels} carruseles (todos en estilo libreta: mezclá cómo se hace y consejos) y ${stats.reels.length ? cfg.reels : 0} reel reusado, ${turno.length} afiches por rubro (kind rubro: los de rubrosDeEstaSemana), más un saludo por cada fecha especial con saludo: true.`,
     ahora: `${WEEKDAYS[arg(now).weekday]} ${arg(now).day} ${arg(now).hour} h`,
@@ -392,6 +416,7 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
     publicacionesDeInstagram: stats.posts,
     publicacionesRecientes: recent.slice(0, 25).map((p) => ({ tipo: p.type, tema: cut(p.title || (p.caption || "").split("\n")[0], 100), reel: p.reuseOf || null, cuando: ms(p.publishAt) ? arg(ms(p.publishAt)).day : null, estado: p.status })),
     fechasEspeciales: fechas,
+    grillaDelPerfil: grid.slice().reverse().map((x) => ({ familia: x.family, cuando: arg(x.at).day, programada: x.at > now })),
     aprendizaje,
   });
   const first = await askPlan(apiKey, content);
@@ -430,10 +455,21 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
     });
     return st.id;
   };
-  for (const p of posts.slice(0, 12)) {
+  // Horario pedido por la IA y, para el feed, la familia de cada pieza: la grilla las reacomoda
+  // entre esos mismos horarios para no repetir, y lo que igual repite espera al dueño
+  const plan = posts.slice(0, 12).map((p, i) => {
+    let when = Date.parse(`${String(p.day).slice(0, 10)}T${String(Math.max(0, Math.min(23, p.hour | 0))).padStart(2, "0")}:00:00-03:00`);
+    if (!(when > now) || when > now + 9 * DAY) when = now + DAY;
+    if (autopilot && when < now + AUTOPILOT.leadHours * 3600e3) when = now + AUTOPILOT.leadHours * 3600e3;
+    const design = p.kind === "reel" ? null : cleanDesign(p);
+    return { p, key: i, when, design, family: design ? designs.familyOf(design) : null };
+  });
+  const feed = plan.filter((x) => x.design);
+  const arranged = grilla.arrange(grid, feed.map((x) => ({ key: x.key, family: x.family, when: x.when })));
+  for (const x of feed) x.when = arranged.when.get(x.key);
+  for (const { p, key, when: planned, design: planned_design, family } of plan) {
     try {
-      let when = Date.parse(`${String(p.day).slice(0, 10)}T${String(Math.max(0, Math.min(23, p.hour | 0))).padStart(2, "0")}:00:00-03:00`);
-      if (!(when > now) || when > now + 9 * DAY) when = now + DAY;
+      let when = planned;
       const ref = db.collection("ventra_ig_posts").doc();
       const base = {
         caption: cut(p.caption, 2200), why: cut(p.why, 300), source: "plan", planId, by,
@@ -445,15 +481,18 @@ async function planWeek(db, { apiKey, bucket, render, by = "auto", note = "" }) 
         if (!reelIds.has(p.reelId)) continue;
         doc = { ...base, type: "story", media: [], reuseOf: p.reelId, title: `Reel reusado ${p.reelId}`, note: `Reel que funcionó, otra vez: ${p.why || ""}`.slice(0, 300) };
       } else {
-        const design = cleanDesign(p);
+        const design = planned_design;
         if (!design) continue;
         const media = await renderPost(design, ref.id, { bucket, render });
         if (design.rubro) base.rubro = design.rubro;
-        doc = { ...base, type: media.length > 1 ? "carousel" : "image", media, design, title: designs.plainText(design.slides[0].title), note: p.why ? cut(p.why, 300) : "" };
+        const rompe = arranged.broken.has(key);
+        doc = { ...base, type: media.length > 1 ? "carousel" : "image", media, design, family, title: designs.plainText(design.slides[0].title),
+          note: cut(`${rompe ? "Repite la familia de la grilla (anterior o de 3 atrás): espera tu aprobación. " : ""}${p.why || ""}`, 300) };
+        if (rompe) doc.gridBreak = true;
       }
       // Lo que sale solo (piloto) necesita 12 h de anticipación y lugar en la semana
       let status = "draft";
-      if (autopilot) {
+      if (autopilot && !doc.gridBreak) {
         if (when < now + AUTOPILOT.leadHours * 3600e3) when = now + AUTOPILOT.leadHours * 3600e3;
         const wk = weekStart(when);
         const used = doc.type === "story" ? 0 : await feedIn(wk);
@@ -761,4 +800,4 @@ async function adminAction(db, body, user, deps) {
   throw bad("Acción desconocida");
 }
 
-module.exports = { planWeek, dailyPlan, prepareDue, crossPost, overview, adminAction, cleanDesign, scoreOf, weekStart, specialDates, publishFacebook, stepThreads, PLAN_SCHEMA, systemPrompt, learning };
+module.exports = { renderPost, planWeek, dailyPlan, prepareDue, crossPost, overview, adminAction, cleanDesign, scoreOf, weekStart, specialDates, publishFacebook, stepThreads, PLAN_SCHEMA, systemPrompt, learning };

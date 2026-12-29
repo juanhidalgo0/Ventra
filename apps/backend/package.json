@@ -25,7 +25,8 @@
     "test:http": "node scripts/test-http.cjs",
     "test:gastro": "node scripts/test-gastro.cjs",
     "test:importar": "npx tsx scripts/test-import-columns.ts",
-    "test:fotos": "npx tsx scripts/test-photo-share.ts"
+    "test:fotos": "npx tsx scripts/test-photo-share.ts",
+    "test:espera": "npx tsx scripts/test-held-tickets.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",

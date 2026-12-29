@@ -189,12 +189,13 @@
   }
   // Sin correo de Mercado Pago: cada alta tiene su plan y paga con la cuenta de MP que quiera
   // cardToken: la tarjeta cargada en /empezar (se suscribe sin ir a Mercado Pago)
-  function startCheckout(user, plan, rubro, ref, cardToken){
+  // deviceId: MP_DEVICE_SESSION_ID del script de seguridad de Mercado Pago (baja los rechazos por riesgo)
+  function startCheckout(user, plan, rubro, ref, cardToken, deviceId){
     return user.getIdToken().then(function(token){
       return fetch(CREATE_SUBSCRIPTION_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ plan: plan, cardToken: cardToken || undefined, rubro: rubro || currentRubro() || undefined, utm: signupUtm() || undefined, meta: pixelCookies(), ref: ref || referralCode() })
+        body: JSON.stringify({ plan: plan, cardToken: cardToken || undefined, deviceId: deviceId || undefined, rubro: rubro || currentRubro() || undefined, utm: signupUtm() || undefined, meta: pixelCookies(), ref: ref || referralCode() })
       });
     }).then(function(res){ return res.json().then(function(data){ return { ok: res.ok, data: data }; }); });
   }

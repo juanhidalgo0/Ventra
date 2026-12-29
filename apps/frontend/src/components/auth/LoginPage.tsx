@@ -1,5 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+
+/** Puerto del servidor que arrancó la app de la PC (null fuera de la app o si no contesta). */
+async function tauriBackendPort(): Promise<number | null> {
+  const tauri = (window as any).__TAURI__;
+  const invoke = tauri?.core?.invoke || tauri?.invoke;
+  if (!invoke) return null;
+  try {
+    const port = Number(await invoke('get_backend_port'));
+    return port > 0 ? port : null;
+  } catch { return null; }
+}
 import { useAuthStore } from '../../stores/authStore';
 
 import { Eye, EyeOff, Loader2, ArrowLeft, ArrowRight } from 'lucide-react';
@@ -137,8 +148,13 @@ export default function LoginPage() {
 
     /** Puerto del servidor de esta PC: se prueban todos juntos y gana el primero de la lista que contesta */
     const findLocal = async () => {
+      // En la app de la PC el puerto lo eligió la propia app: es el único que vale. Si se probaran
+      // otros, un programa ajeno en el 3001 (otra instalación, una demo de prueba) se quedaría con
+      // la caja y el comercio vería datos o carteles que no son suyos ("Tu demo terminó").
+      const tauriPort = await tauriBackendPort();
+      if (tauriPort) sessionStorage.setItem('active_backend_port', String(tauriPort));
       const savedPort = Number(sessionStorage.getItem('active_backend_port')) || 0;
-      const ports = Array.from(new Set([savedPort, 3001, 3002, 3003, 3004, 3005].filter(Boolean)));
+      const ports = tauriPort ? [tauriPort] : Array.from(new Set([savedPort, 3001, 3002, 3003, 3004, 3005].filter(Boolean)));
       const answers = await Promise.all(ports.map(async (p) => {
         const controller = new AbortController();
         const id = setTimeout(() => controller.abort(), 800);

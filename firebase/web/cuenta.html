@@ -107,6 +107,9 @@
     font-family:var(--mono); font-weight:600; font-size:19px; letter-spacing:.16em; text-transform:uppercase; }
   .code-row input:focus{ outline:none; border-color:var(--pine); box-shadow:0 0 0 3px var(--mint-50); }
   .msg{ margin-top:10px; font-size:13px; font-weight:600; min-height:20px; }
+  .paymonth{ margin-top:14px; padding-top:14px; border-top:1px dashed var(--line); }
+  .paymonth-note{ margin:8px 0 0; font-size:13px; color:var(--ink-3); }
+  .paymonth.focus .btn{ box-shadow:0 0 0 4px var(--mint-100); }
   .msg.ok{ color:var(--pine); } .msg.err{ color:var(--red); }
   .cancel-row{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
   .cancel-row p{ margin:0; font-size:13.5px; color:var(--ink-2); max-width:46ch; }
@@ -219,12 +222,18 @@
         <a class="btn ghost" id="panelBtn" href="/panel">Ver mis números</a>
         <a class="btn ghost hidden" id="renewBtn" href="/empezar">Renovar suscripción</a>
       </div>
+      <!-- Pago suelto del mes (ventraPayMonth): dinero en cuenta de Mercado Pago u otra tarjeta -->
+      <div class="paymonth hidden" id="payMonthBox">
+        <button class="btn" id="payMonthBtn" type="button">Pagar este mes ahora</button>
+        <p class="paymonth-note" id="payMonthNote">Se paga en Mercado Pago: podés usar el dinero de tu cuenta u otra tarjeta.</p>
+        <div class="msg" id="payMonthMsg"></div>
+      </div>
       <div class="hidden" id="renewRow"></div>
     </section>
 
     <!-- Paga a mano (transferencia/efectivo): pasarse al cobro automático de Mercado Pago -->
     <section class="card hidden" id="autoCard">
-      <h2>Pagá automático y olvidate de la transferencia</h2>
+      <h2 id="autoTitle">Pagá automático y olvidate de la transferencia</h2>
       <p class="lead" id="autoText">—</p>
       <div class="row">
         <a class="btn" id="autoBtn" href="/empezar">Pasar a débito automático</a>
@@ -315,7 +324,7 @@
     <section class="card hidden" id="linkCard">
       <h2>Vincular una PC</h2>
       <ol class="steps">
-        <li><span class="step-n">1</span><span>Abrí Ventra en la PC y entrá a <b>Configuración → Suscripción</b>.</span></li>
+        <li><span class="step-n">1</span><span>Abrí Ventra en la PC y entrá a <b>Configuración → Plan y nube</b>.</span></li>
         <li><span class="step-n">2</span><span>Tocá <b>Vincular esta PC</b>: aparece un código de 8 caracteres.</span></li>
         <li><span class="step-n">3</span><span>Escribilo acá. La app se activa sola en unos segundos.</span></li>
       </ol>
@@ -324,6 +333,7 @@
         <button class="btn" id="linkBtn">Vincular</button>
       </div>
       <div class="msg" id="linkMsg"></div>
+      <p class="dl-meta" style="margin-top:6px">¿Es la primera vez? <a href="/guia/vincular-pc/" style="color:var(--pine);font-weight:600;text-decoration:underline;text-underline-offset:3px">Mirá la guía paso a paso con capturas</a>.</p>
     </section>
   </main>
 
@@ -348,6 +358,7 @@
     var PLANS = { caja:{ name:'Ventra Caja', amount:14900 }, full:{ name:'Ventra Full', amount:24900 }, tienda:{ name:'Ventra Tienda', amount:9900 }, agenda:{ name:'Ventra Agenda', amount:9900 }, agenda_pro:{ name:'Ventra Agenda Pro', amount:19900 }, prueba:{ name:'Ventra Prueba', amount:100 } };
     var STATE_LABEL = { ACTIVE:'Activa', GRACE:'En período de gracia', READ_ONLY:'Vencida · solo lectura', UNPAID:'Esperando el pago' };
     var CANCEL_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/cancelVentraSubscription";
+    var PAY_MONTH_URL = "https://us-central1-ventra-9cba5.cloudfunctions.net/ventraPayMonth";
 
     var $ = function(id){ return document.getElementById(id); };
     var show = function(ids){ ['gateCard','loadingCard','noPlanCard','startCard','planCard','autoCard','groupCard','remindersCard','premiumCard','changeCard','cancelCard','downloadCard','linkCard'].forEach(function(id){ $(id).classList.toggle('hidden', ids.indexOf(id) < 0); }); };
@@ -357,7 +368,8 @@
     // Volver de pagar un paquete de recordatorios (?pack=…) no es volver de suscribirse
     var fromPack = params.has('pack');
     // ?pago=1 es la vuelta del plan de suscripción de cada cuenta (subscription-plans.js)
-    var fromCheckout = !fromPack && (params.has('preapproval_id') || params.has('status') || params.has('pago'));
+    // ?mes=… es la vuelta de "Pagar este mes ahora" (Mercado Pago también agrega status): tampoco es suscribirse
+    var fromCheckout = !fromPack && !params.has('mes') && (params.has('preapproval_id') || params.has('status') || params.has('pago'));
 
     // Mismas reglas que la app: vigente → gracia de 7 días → solo lectura
     // Prueba sin tarjeta: sin gracia (al terminar queda en solo lectura)
@@ -369,6 +381,72 @@
       return { state:'READ_ONLY', days:0 };
     }
 
+    // ── Pagar este mes ahora (ventraPayMonth / month-payment.js) ──
+    // Vencida o con un cobro rechazado: un pago suelto del mes en Mercado Pago (dinero en cuenta, otra
+    // tarjeta). Si después Mercado Pago logra cobrar la tarjeta, ese cobro se devuelve solo.
+    var payMonthState = { key:'', view:null }, payMonthChecked = false;
+    var fromMonth = params.get('mes');
+    function recentIssueOf(data){
+      var i = data.lastPaymentIssue, at = i && i.at && i.at.toDate ? i.at.toDate().getTime() : 0;
+      return i && at && Date.now() - at <= 20 * DAY ? i : null;
+    }
+    function payMonthCall(body){
+      var user = firebase.auth().currentUser;
+      return user.getIdToken().then(function(token){
+        return fetch(PAY_MONTH_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token }, body: JSON.stringify(body) });
+      }).then(function(res){ return res.json().then(function(d){ if (!res.ok) throw new Error(d.error || 'No se pudo'); return d; }); });
+    }
+    function renderPayMonth(data, s, cancelled, noCard){
+      var issue = recentIssueOf(data);
+      var candidate = !data.coveredBy && !data.freeAccess && !noCard && !!data.paidUntil && (s.state === 'GRACE' || s.state === 'READ_ONLY' || !!issue);
+      if (!candidate) { $('payMonthBox').classList.add('hidden'); return false; }
+      // Aviso del rechazo (reemplaza el genérico de gracia)
+      if (issue && !fromMonth) {
+        var risk = /high_risk/.test(String(issue.detail || ''));
+        var n = $('notice');
+        n.textContent = (risk ? 'Mercado Pago no pudo cobrar tu tarjeta: lo frenó su control de seguridad (no es falta de saldo).' : 'Mercado Pago no pudo cobrar tu tarjeta.')
+          + ' Pagá este mes con el dinero de tu cuenta de Mercado Pago u otra tarjeta. Si después la tarjeta se llega a cobrar, se te devuelve solo.'
+          + (s.state === 'GRACE' ? ' Ventra sigue andando ' + (s.days === 1 ? '1 día más.' : s.days + ' días más.') : '');
+        n.className = 'notice ' + (s.state === 'READ_ONLY' ? 'READ_ONLY' : 'GRACE');
+      }
+      var key = (data.plan || '') + '|' + (data.groupId || '') + '|' + (issue ? issue.id : '') + '|' + s.state;
+      if (key !== payMonthState.key) {
+        payMonthState.key = key;
+        payMonthCall({ action:'status' }).then(function(v){
+          payMonthState.view = v;
+          $('payMonthBox').classList.toggle('hidden', !v.eligible);
+          if (!v.eligible) return;
+          $('payMonthBtn').textContent = 'Pagar este mes ahora · ' + money(v.amount);
+          if (params.has('pagar')) { var b = $('payMonthBox'); b.classList.add('focus'); b.scrollIntoView({ behavior:'smooth', block:'center' }); }
+        }).catch(function(){ $('payMonthBox').classList.add('hidden'); });
+      } else if (payMonthState.view && payMonthState.view.eligible) $('payMonthBox').classList.remove('hidden');
+      return true;
+    }
+    $('payMonthBtn').addEventListener('click', function(){
+      var btn = this, m = $('payMonthMsg');
+      btn.disabled = true; m.textContent = 'Abriendo Mercado Pago…'; m.style.color = '';
+      payMonthCall({ action:'create' }).then(function(d){ location.href = d.initPoint; })
+        .catch(function(e){ btn.disabled = false; m.textContent = e.message; m.style.color = 'var(--red)'; });
+    });
+    // Vuelta de Mercado Pago (?mes=ok&payment_id=…): se acredita en el momento sin esperar el aviso
+    var monthMsg = null;
+    function checkMonthReturn(){
+      var n = $('notice');
+      var say = function(t, cls){ monthMsg = [t, cls]; n.textContent = t; n.className = 'notice ' + cls; n.classList.remove('hidden'); };
+      // La página se vuelve a dibujar con cada cambio de la cuenta: el mensaje del pago queda
+      if (payMonthChecked) { if (monthMsg) say(monthMsg[0], monthMsg[1]); return; }
+      if (!fromMonth) return;
+      payMonthChecked = true;
+      var pid = params.get('payment_id') || params.get('collection_id');
+      if (fromMonth === 'error') return say('El pago no se completó. Podés intentarlo de nuevo con otro medio de pago.', 'GRACE');
+      if (fromMonth === 'pendiente' || !pid) return say('Tu pago está pendiente: el mes se suma solo apenas Mercado Pago lo acredite.', 'THANKS');
+      say('Confirmando tu pago con Mercado Pago…', 'THANKS');
+      payMonthCall({ action:'check', paymentId: pid }).then(function(r){
+        if (r.status === 'approved') say('¡Listo! Pagaste el mes' + (r.paidUntil ? ': Ventra está pago hasta el ' + fdate(new Date(r.paidUntil)) : '') + '. Gracias.', 'THANKS');
+        else say('Tu pago está pendiente: el mes se suma solo apenas Mercado Pago lo acredite.', 'THANKS');
+      }).catch(function(){ say('Recibimos tu pago: el mes se suma solo en unos minutos.', 'THANKS'); });
+    }
+
     function renderAccount(data){
       var plan = PLANS[data.plan] || {};
       // Planes Tienda y Agenda: se usan desde web.ventra.store (no hay app de Windows ni PCs que vincular)
@@ -378,7 +456,10 @@
       $('panelBtn').classList.toggle('hidden', storeOnly);
       var paidUntil = data.paidUntil && data.paidUntil.toDate ? data.paidUntil.toDate() : null;
       var noCard = !!data.trialNoCard;
-      var s = stateOf(paidUntil, noCard ? 0 : null);
+      // Se dio de baja en la prueba, antes del primer cobro: sin gracia (subscription-rules.js)
+      var trialEndMs = data.trialEndsAt && data.trialEndsAt.toDate ? data.trialEndsAt.toDate().getTime() : null;
+      var cancelledInTrial = data.status === 'cancelled' && !!paidUntil && trialEndMs === paidUntil.getTime();
+      var s = stateOf(paidUntil, noCard || cancelledInTrial ? 0 : null);
       // Ya es cliente: en la web le aparece 'Abrir mi Ventra' en verde (ver menu.js)
       if (paidUntil) { try { localStorage.setItem('ventra_cliente', '1'); } catch(e){} }
 
@@ -404,12 +485,14 @@
       if (noCard && inTrial) text = 'Estás en la prueba gratis, sin tarjeta, hasta el ' + fdate(paidUntil) + '. Para seguir después sin cortes, dejá la tarjeta: no se cobra nada hasta ese día' + (plan.amount ? ' y después son ' + money(plan.amount) + ' por mes' : '') + '.';
       else if (noCard && s.state === 'READ_ONLY') text = 'Terminó tu prueba gratis y Ventra quedó en solo lectura. Tus datos están guardados: dejá la tarjeta y seguís vendiendo, el mes empieza ese día.';
       else if (s.state === 'GRACE') text = 'Tu suscripción venció. Ventra sigue funcionando ' + (s.days === 1 ? '1 día más' : s.days + ' días más') + '. Los días de gracia que uses se descuentan del próximo mes.';
+      else if (s.state === 'READ_ONLY' && cancelledInTrial) text = 'Te diste de baja durante la prueba gratis, así que Ventra quedó en solo lectura. Tus datos están guardados: si querés volver, suscribite y seguís donde lo dejaste.';
       else if (s.state === 'READ_ONLY') text = 'Terminaron los días de gracia: Ventra está en modo solo lectura y no permite vender. Renová para volver a usarlo normalmente.';
       else if (s.state === 'UNPAID' && data.status === 'trial_denied') text = 'La cuenta de Mercado Pago con la que pagaste ya había usado la prueba gratis, así que esa suscripción se canceló sola y no se te cobró nada. Podés suscribirte sin prueba con el botón de abajo.';
       else if (s.state === 'UNPAID') text = waitingTrial
         ? (fromCheckout ? '¡Gracias! Estamos esperando que Mercado Pago confirme tu tarjeta para empezar la prueba gratis; suele tardar unos segundos.' : 'Para empezar la prueba gratis falta cargar la tarjeta en Mercado Pago. Hoy no se cobra nada.')
         : fromCheckout ? '¡Gracias por suscribirte! Estamos esperando la confirmación de Mercado Pago; puede tardar unos minutos.' : 'Todavía no se acreditó el primer pago de tu suscripción.';
       else if (cancelled) text = 'Te diste de baja: Mercado Pago no te va a cobrar más. Ventra sigue andando hasta el ' + fdate(paidUntil) + '. Si cambiás de idea, podés volver a suscribirte cuando quieras.';
+      else if (inTrial && data.trialNotInMp) text = 'Estás en la prueba gratis hasta el ' + fdate(paidUntil) + ', pero como hubo un intento de pago rechazado Mercado Pago cobra el primer mes ahora y no al final. No perdés los días: ese mes se cuenta desde el ' + fdate(paidUntil) + '.';
       else if (inTrial && !fromCheckout) text = 'Estás en la prueba gratis. El ' + fdate(paidUntil) + ' Mercado Pago te cobra ' + (plan.amount ? money(plan.amount) : 'el plan') + ' y empieza tu primer mes. Si no querés seguir, date de baja antes (abajo, en esta misma página) y no se cobra nada.';
       else if (fromCheckout && inTrial) text = '¡Listo! Empezó tu prueba gratis: usá Ventra completo hasta el ' + fdate(paidUntil) + '. Hoy no se cobró nada; ese día empieza tu primer mes. Si no querés seguir, te das de baja desde esta página.';
       else if (fromCheckout) text = agendaOnly
@@ -428,7 +511,10 @@
       var denied = s.state === 'UNPAID' && data.status === 'trial_denied';
       $('renewBtn').classList.toggle('hidden', !(s.state === 'GRACE' || s.state === 'READ_ONLY' || cancelled || denied || noCard));
       $('renewBtn').textContent = noCard ? 'Dejar la tarjeta' : denied ? 'Suscribirme' : cancelled ? 'Volver a suscribirme' : 'Renovar suscripción';
-      if (PLANS[data.plan] && data.plan !== 'caja') $('renewBtn').href = noCard ? '/empezar?tarjeta=1' : '/empezar?plan=' + data.plan;
+      if (PLANS[data.plan] && data.plan !== 'caja') $('renewBtn').href = '/empezar?tarjeta=1'; // va directo al pago con el plan de la cuenta (?plan= abre Ventra)
+      var payMonth = renderPayMonth(data, s, cancelled, noCard);
+      // Con la suscripción andando, "Renovar" llevaba a suscribirse de nuevo (lo rechaza): se paga el mes
+      if (payMonth && !cancelled && !denied) $('renewBtn').classList.add('hidden');
       var welcome = renderStart(data, s.state, agendaOnly, storeOnly, inTrial);
 
       $('heroTitle').textContent = fromCheckout ? '¡Bienvenido a Ventra!' : 'Mi cuenta';
@@ -445,7 +531,7 @@
       if (renderPlanChange(data)) extra.push('changeCard');
       // Baja: con una suscripción de Mercado Pago que todavía cobra
       if (data.mpPreapprovalId && (data.status === 'active' || data.status === 'paused')) {
-        $('cancelText').textContent = inTrial
+        $('cancelText').textContent = inTrial && !data.trialNotInMp
           ? 'Estás en la prueba gratis: si te das de baja ahora no se te cobra nada, y Ventra sigue andando hasta el ' + fdate(paidUntil) + '.'
           : 'Mercado Pago deja de cobrarte y Ventra sigue andando hasta el ' + (paidUntil ? fdate(paidUntil) : 'final de lo que ya pagaste') + '. Tus datos quedan guardados por si volvés.';
         cancelInfo = { inTrial:inTrial, until:paidUntil };
@@ -462,12 +548,34 @@
     // Vencida en solo lectura o dada de baja ya tiene "Renovar" arriba. Caja no se vende más.
     function renderAuto(data, state, paidUntil, cancelled){
       var p = PLANS[data.plan];
+      $('autoTitle').textContent = 'Pagá automático y olvidate de la transferencia';
+      $('autoBtn').textContent = 'Pasar a débito automático'; $('autoBtn').onclick = null;
+      // Mercado Pago pausó el débito después de varios rechazos: no cobra más hasta que se reactive
+      if (p && data.mpPreapprovalId && data.status === 'paused' && state === 'ACTIVE') {
+        $('autoTitle').textContent = 'Tu débito automático está pausado';
+        $('autoText').textContent = 'Mercado Pago lo pausó y no va a cobrar solo el próximo mes. Reactivalo y sigue con el mismo medio de pago. Ventra está pago hasta el ' + fdate(paidUntil) + '.';
+        $('autoBtn').textContent = 'Reactivar el débito'; $('autoBtn').href = '#';
+        $('autoMeta').textContent = 'Fijate de tener saldo en Mercado Pago (o en la tarjeta) para la fecha del cobro.';
+        $('autoBtn').onclick = function(e){
+          e.preventDefault();
+          if (this.dataset.busy) return;
+          var btn = this; btn.dataset.busy = '1'; $('autoMeta').textContent = 'Hablando con Mercado Pago…';
+          payMonthCall({ action:'resume' }).then(function(r){
+            // La cuenta cambia y la página se dibuja de nuevo: el mensaje queda arriba (checkMonthReturn)
+            payMonthChecked = true;
+            monthMsg = ['Listo: tu débito está activo de nuevo. ' + (r.nextPayment ? 'Mercado Pago informa el próximo cobro para el ' + fdate(new Date(r.nextPayment)) + '; ese mes se suma a lo que ya tenés pago.' : 'Mercado Pago vuelve a cobrar solo cada mes.'), 'THANKS'];
+            $('autoCard').classList.add('hidden'); checkMonthReturn();
+          }).catch(function(err){ $('autoMeta').textContent = err.message; }).then(function(){ delete btn.dataset.busy; });
+        };
+        return true;
+      }
+      $('autoBtn').classList.remove('hidden');
       var charging = data.mpPreapprovalId && (data.status === 'active' || data.status === 'paused');
       if (!p || !paidUntil || charging || cancelled || data.trialNoCard || data.plan === 'caja' || data.plan === 'prueba') return false;
       if (state !== 'ACTIVE' && state !== 'GRACE') return false;
       $('autoText').textContent = 'Dejá la tarjeta cargada en Mercado Pago y se cobra solo cada mes. No perdés ningún día: se cobran ' +
         money(p.amount) + ' ahora y el mes nuevo se suma desde tu vencimiento del ' + fdate(paidUntil) + '.';
-      $('autoBtn').href = '/empezar?plan=' + data.plan;
+      $('autoBtn').href = '/empezar?tarjeta=1';
       $('autoMeta').textContent = (state === 'ACTIVE' && paidUntil.getTime() - Date.now() > 3 * DAY
         ? 'Si preferís que el cobro caiga en tu fecha de siempre, hacelo cerca del ' + fdate(paidUntil) + '. '
         : '') + 'Te das de baja cuando quieras desde esta página.';
@@ -494,7 +602,7 @@
         // Otra cuenta del grupo (el socio) también puede dejar el débito, si todavía nadie lo tiene andando
         var st = stateOf(paidUntil).state;
         if (!g.isPayer && g.price && !g.payerCharging && paidUntil && (st === 'ACTIVE' || st === 'GRACE') && data.plan !== 'caja' && data.plan !== 'prueba') {
-          $('autoBtn').href = '/empezar?plan=' + data.plan;
+          $('autoBtn').href = '/empezar?tarjeta=1';
           $('autoMeta').textContent = 'Lo podés dejar desde esta cuenta o desde la principal: con una sola alcanza. Te das de baja cuando quieras desde esta página.';
           $('autoCard').classList.remove('hidden');
         }
@@ -843,6 +951,7 @@
       accUnsub = firebase.firestore().collection('ventra_accounts').doc(user.uid).onSnapshot(function(doc){
         if (!doc.exists) return show(['noPlanCard', 'downloadCard']);
         renderAccount(doc.data());
+        checkMonthReturn();
       }, function(){ show(['noPlanCard', 'downloadCard']); });
     });
   })();

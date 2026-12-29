@@ -466,13 +466,17 @@ async function handleUnsub(db, req, res, { secret, admin }) {
 // vuelve a avisar si hace falta.
 // WhatsApp: además del mail, a los teléfonos del dueño vinculados al bot (ventra_wa_owners, no los de
 // los encargados), con una plantilla de Meta. Apagado hasta que la plantilla esté aprobada.
-const { GRACE_DAYS } = require("./subscription-rules");
+const { GRACE_DAYS, cancelledBeforeFirstCharge } = require("./subscription-rules");
 const GRACE_WA_TEMPLATE = { name: "suscripcion_vencida", lang: "es_AR", enabled: false };
 
 /** Qué aviso de pago le toca a esta cuenta: { key, step } o null. Pura. */
 function graceStep(account, state = {}, nowMs = Date.now()) {
   const until = ms(account && account.paidUntil);
   if (!until || nowMs <= until) return null;
+  // Terminó la prueba sin tarjeta: no hay gracia y ya le llegó "Terminó tu prueba" (account-emails.js)
+  if (account.trialNoCard) return null;
+  // Se dio de baja en la prueba (sin gracia): ya le llegó el mail de la baja, no es un pago atrasado
+  if (cancelledBeforeFirstCharge(account)) return null;
   const graceEnd = until + GRACE_DAYS * DAY;
   // Pasada la gracia: un aviso de "solo lectura" dentro de los 2 días siguientes
   if (nowMs >= graceEnd + 2 * DAY) return null;
@@ -496,7 +500,8 @@ function graceEmailFor(step, account, nowMs = Date.now()) {
   const dias = daysText(graceDaysLeft(account, nowMs));
   const plan = account.planName || "tu plan de Ventra";
   const hola = kit.hola(account.name);
-  const cuenta = `https://ventra.store/cuenta.html?utm_source=email&utm_medium=gracia&utm_campaign=${step}`;
+  // pagar=1: Mi cuenta abre "Pagar este mes ahora" (pago suelto con dinero en cuenta u otra tarjeta)
+  const cuenta = `https://ventra.store/cuenta.html?pagar=1&utm_source=email&utm_medium=gracia&utm_campaign=${step}`;
   const c = step === "bloqueo" ? {
     subject: `Ventra quedó en solo lectura: renová ${plan} para seguir vendiendo`,
     preheader: "Tus datos están a salvo. Apenas renovás, vuelve todo.",
@@ -514,7 +519,7 @@ function graceEmailFor(step, account, nowMs = Date.now()) {
     title: `${hola} Tu suscripción venció`,
     paras: [
       `No nos llegó el pago de <b>${esc(plan)}</b>. Tranqui: Ventra sigue funcionando normal ${dias} más, y esos días se descuentan del próximo mes.`,
-      "Para no cortar las ventas, renovala desde Mi cuenta. Si pagás con Mercado Pago, fijate que la tarjeta no esté vencida o sin saldo.",
+      "Para no cortar las ventas, pagá este mes desde Mi cuenta: podés usar el dinero de tu cuenta de Mercado Pago u otra tarjeta. Si la tarjeta de la suscripción está vencida o sin saldo, cambiala en Mercado Pago → Suscripciones.",
       "Si ya pagaste, no hace falta que hagas nada: el pago puede tardar unas horas en aparecer.",
     ],
     cta: ["Renovar mi suscripción", cuenta],

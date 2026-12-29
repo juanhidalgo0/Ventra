@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FiscalBadge } from '../products/FiscalBadge';
-import CashSourcePicker, { CashSource, isCashMethod } from '../common/CashSourcePicker';
+import CashSourcePicker, { CashSource, isCashMethod, CASH_SOURCE_MISSING } from '../common/CashSourcePicker';
 import { 
   Truck, 
   Search, 
@@ -38,6 +38,7 @@ import { Chip } from '../ui/StatusChip';
 import { SkeletonList } from '../ui/Skeleton';
 import { Money } from '../ui/Money';
 import { EmptyState } from '../ui/EmptyState';
+import { Link } from 'react-router-dom';
 import { Button, IconButton, buttonClasses } from '../ui/Button';
 import MoneyField from '../ui/MoneyField';
 import { PayAccountHint } from '../pos/PayAccountsPanel';
@@ -221,6 +222,7 @@ export default function SuppliersScreen() {
   const handlePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSupplier) return;
+    if (isCashMethod(paymentData.method) && !cashSource) return toast.error(CASH_SOURCE_MISSING);
     try {
       await api.post(`/suppliers/${selectedSupplier.id}/payments`, { ...paymentData, cashSource: isCashMethod(paymentData.method) ? cashSource : null });
       toast.success('Pago registrado correctamente');
@@ -441,7 +443,7 @@ export default function SuppliersScreen() {
                       />
                    </div>
 
-                   <Panel title="Rendimiento de sus productos" icon={DollarSign}>
+                   <Panel title="Rendimiento de sus productos" icon={DollarSign} action={<Link to={`/reports?proveedor=${selectedSupplier.id}`} className={buttonClasses('secundario', 'normal', 'max-md:hidden')}>Ver producto por producto</Link>}>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                          <div>
                             <p className="text-chico text-slate-500">Unidades vendidas</p>

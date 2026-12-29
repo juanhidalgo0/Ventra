@@ -13,12 +13,14 @@
 //   ventra_bot_stores/{storeId}   = { allowed, enabled, customerId, phoneNumberId, display, status, month, used }
 //   ventra_bot_numbers/{phoneId}  = { storeId }
 //   ventra_bot_chats/{phoneId}_{tel} = { history, pending, lastMsgId, pausedUntil, proposal, day, count, name }
-// `allowed` lo prende Ventra a mano por comercio (prueba); `free` lo usa sin plan; `limit` cambia el tope del mes.
+// Contesta si el extra está pago (bot-billing.js, billing.paidUntil) o si Ventra lo habilitó a mano (`allowed`: pruebas,
+// regalos). `free` lo usa sin plan; `limit` cambia el tope del mes.
 // Prueba: node firebase/test/agenda-bot.test.cjs
 // ═══════════════════════════════════════════════════
 const agenda = require("./agenda");
 const rubro = require("./agenda-rubro");
 const { publicUrl } = require("./store-slugs");
+const billing = require("./bot-billing");
 
 const MODEL = "claude-haiku-5-5";
 const STORES = "ventra_bot_stores", NUMBERS = "ventra_bot_numbers", CHATS = "ventra_bot_chats", INBOX = "ventra_bot_inbox";
@@ -44,6 +46,19 @@ const chatId = (phoneId, from) => `${phoneId}_${from}`;
 const waFormat = (s) => String(s || "").replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#+\s*/gm, "").trim();
 const YES = /^\s*(s[ií]+|dale|ok(ey)?|confirm(o|ar|ado|alo)|listo|perfecto|de una|buen[ií]simo)([\s,]+(dale|gracias|perfecto|confirm(o|alo)))?[\s!.,👍]*$/iu;
 const NO = /^\s*(no+|cancelar|mejor no|otro( horario)?)([\s,]+gracias)?[\s!.,]*$/i;
+
+// A "¿Cancelo este turno?" se contesta "cancelar" para decir que sí (con NO le quedaba el turno puesto)
+const YES_CANCEL = /^\s*(s[ií]+[\s,]+)?(por favor[\s,]+)?cancel(ar|a|á|alo|álo|ala|ála|ame|amelo|ámelo|o|emos|ado)([\s,]+(el|mi|ese) turno)?([\s,]+(por favor|porfa|gracias|dale))*[\s!.,👍]*$/iu;
+
+/**
+ * Lo que contesta el cliente a la propuesta: "yes", "no" o "" (lo sigue la IA). Pura.
+ * lastSaid: la propuesta fue lo último que dijo el bot; si no, un "ok" es respuesta a otra cosa.
+ */
+function answerTo(prop, text, lastSaid) {
+  if (!prop || !lastSaid) return "";
+  if (prop.kind === "cancel" && YES_CANCEL.test(text || "")) return "yes";
+  return YES.test(text || "") ? "yes" : NO.test(text || "") ? "no" : "";
+}
 
 const activeServices = (a) => (a.services || []).filter((s) => s && s.active !== false);
 const activeStaff = (a) => (a.staff || []).filter((s) => s && s.active !== false);
@@ -321,7 +336,7 @@ async function runAi(ctx, text, history) {
   const system = systemText(ctx);
   for (let round = 1; round <= MAX_ROUNDS; round++) {
     const msg = await ctx.io.client.messages.create({ model: MODEL, max_tokens: 1500, system, messages, tools: TOOLS, tool_choice: { type: round === MAX_ROUNDS ? "none" : "auto" }, output_config: { effort: "low" } });
-    if (ctx.io.onUsage) ctx.io.onUsage(ctx.store.ownerUid, msg.usage);
+    if (ctx.io.onUsage) ctx.io.onUsage(ctx.store.ownerUid, msg.usage, ctx.storeId);
     const calls = (msg.content || []).filter((b) => b.type === "tool_use");
     if (msg.stop_reason !== "tool_use" || !calls.length) {
       if (msg.stop_reason === "refusal") return null;
@@ -376,7 +391,7 @@ async function processInbox(db, item, io0, now = Date.now()) {
   const storeRef = db.collection("ventra_stores").doc(storeId);
   const [bot, snap] = await Promise.all([db.collection(STORES).doc(storeId).get(), storeRef.get()]);
   const cfg = bot.exists ? bot.data() : {}, store = snap.exists ? snap.data() : null;
-  if (!cfg.allowed || !cfg.enabled || !store || !store.agenda || !store.agenda.enabled) return "off";
+  if (!billing.botAllowed(cfg, now) || !cfg.enabled || !store || !store.agenda || !store.agenda.enabled) return "off";
   const acc = store.ownerUid ? (await db.collection("ventra_accounts").doc(store.ownerUid).get()).data() : null;
   if (!cfg.free && !(acc && PLANS.has(acc.plan) && ms(acc.paidUntil) + 7 * 86400000 > now)) return "noplan";
   if (Number(taken.pausedUntil) > now) return "paused";
@@ -400,10 +415,12 @@ async function processInbox(db, item, io0, now = Date.now()) {
   const [tag, action, stamp] = String(last.pick || "").split("|");
   const button = tag === "ab" && (action === "ok" || action === "no") ? action : "";
   const fresh = !!prop && (!button || String(prop.at) === stamp);
+  // Escrito vale solo si la propuesta fue lo último que dijo el bot (answeredAt es de esa respuesta)
+  const typed = !last.pick && taken.pending.length === 1 ? answerTo(prop, last.text, !!prop && Number(taken.answeredAt) === prop.at) : "";
   let outcome = "ok";
   try {
-    if (fresh && (button === "ok" || (!last.pick && taken.pending.length === 1 && YES.test(last.text || "")))) await confirm(ctx, prop);
-    else if (fresh && (button === "no" || (!last.pick && taken.pending.length === 1 && NO.test(last.text || "")))) {
+    if (fresh && (button === "ok" || typed === "yes")) await confirm(ctx, prop);
+    else if (fresh && (button === "no" || typed === "no")) {
       await chatRef.set({ proposal: null }, { merge: true });
       await say(ctx, prop.kind === "book" ? "Dale, ¿qué día y a qué hora te queda mejor?" : "Perfecto, tu turno sigue como estaba.");
     } else if (button) await say(ctx, "Ese mensaje ya venció. Decime de nuevo qué necesitás.");
@@ -430,4 +447,4 @@ async function processInbox(db, item, io0, now = Date.now()) {
   return outcome;
 }
 
-module.exports = { onInbound, onOwnerReply, processInbox, freeSlots, spread, readMessage, systemText, TOOLS, STORES, NUMBERS, CHATS, INBOX, PAUSE_MS, DAILY_LIMIT };
+module.exports = { answerTo, onInbound, onOwnerReply, processInbox, freeSlots, spread, readMessage, systemText, TOOLS, STORES, NUMBERS, CHATS, INBOX, PAUSE_MS, DAILY_LIMIT };

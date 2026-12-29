@@ -182,6 +182,23 @@ const depositRequired = (agenda) => {
   return !!(d && (d.mode === "percent" || d.mode === "fixed"));
 };
 /** Seña solo a clientes nuevos (solo con seña, no con el turno completo) */
+/**
+ * Tarjeta de sellos (agenda.loyalty = { enabled, every, percent }, la prende y la arma el dueño): cada `every` turnos
+ * atendidos, el siguiente va con `percent`% de descuento. Un sello por turno atendido (DONE) que no fue premio; cada premio
+ * tomado (no cancelado; si faltó, lo pierde) se lleva `every` sellos. null si el comercio no la usa.
+ */
+const LOYALTY_USED = new Set(["PENDING", "CONFIRMED", "AWAITING_PAYMENT", "DONE", "NO_SHOW"]);
+function stampsOf(agenda, bookings) {
+  const l = agenda && agenda.loyalty;
+  if (!l || l.enabled !== true) return null;
+  const every = Math.min(20, Math.max(2, Math.round(Number(l.every) || 5)));
+  const percent = Math.min(100, Math.max(5, Math.round(Number(l.percent) || 50)));
+  const list = bookings.filter((b) => b && b.kind !== "block");
+  const done = list.filter((b) => b.status === "DONE" && !b.loyalty).length;
+  const prizes = list.filter((b) => b.loyalty && LOYALTY_USED.has(b.status)).length;
+  const got = Math.max(0, done - every * prizes);
+  return { every, percent, got, reward: got >= every };
+}
 const newOnlyDeposit = (agenda) => depositRequired(agenda) && agenda.deposit.newOnly === true;
 
 function code(n = 4) {
@@ -277,6 +294,15 @@ async function book(db, req, res, { tokenFor } = {}) {
   const upcoming = mine.docs.filter((d) => ACTIVE.has(d.data().status) && d.data().status !== "DONE" && (d.data().startAt && d.data().startAt.toMillis() > Date.now()));
   if (upcoming.length >= 3) return res.status(429).json({ error: "Ya tenés 3 turnos reservados en este comercio. Para otro, escribiles por WhatsApp." });
 
+  // Tarjeta de sellos: si completó la tarjeta, este turno va con el descuento (el precio del turno ya queda rebajado)
+  const stamps = stampsOf(agenda, mine.docs.map((d) => d.data()));
+  let prize = null;
+  if (stamps && stamps.reward) {
+    const full = Number(service.price) || 0;
+    service.price = Math.max(0, Math.round(full * (100 - stamps.percent) / 100));
+    prize = { percent: stamps.percent, full };
+  }
+
   const bookingRef = storeRef.collection("bookings").doc();
   const bookingCode = code();
   const bookingLink = shortCode();
@@ -369,6 +395,7 @@ async function book(db, req, res, { tokenFor } = {}) {
         ...(channel ? { channel } : {}),
         ...(staffPicked ? { staffPicked: true } : {}),
         ...(firstTime ? { firstTime: true } : {}),
+        ...(prize ? { loyalty: prize } : {}),
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
       if (own) tx.delete(own.ref);
@@ -426,6 +453,8 @@ async function book(db, req, res, { tokenFor } = {}) {
     staffName: chosen.name || "", serviceName: service.name || "",
     date: dateKey, time: hhmm(startMin), status,
     ...(credit ? { credit: { label: credit.label, amount: credit.amount, rest } } : {}),
+    // La tarjeta de sellos como queda: los sellos que le quedan y si este turno es el premio
+    ...(stamps ? { stamps: { every: stamps.every, percent: stamps.percent, got: prize ? stamps.got - stamps.every : stamps.got, reward: !!prize, ...(prize ? { full: prize.full, price: service.price } : {}) } } : {}),
     ...(payUrl ? { payUrl, deposit, holdMin: HOLD_MIN } : {}),
   });
 }
@@ -906,4 +935,4 @@ async function reschedule(db, res, storeId, ref, t, b, view) {
   return res.json({ ...view(), moved: true });
 }
 
-module.exports = { pickHold, holdActive, channelOf, PICK_HOLD_MIN, fichaVisitsOf, rhythmOf, daysBetween, comebackOf, nameKeyOf, ACTIVE, busyOf, canDo, toMin, manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor, mpPreference };
+module.exports = { stampsOf, pickHold, holdActive, channelOf, PICK_HOLD_MIN, fichaVisitsOf, rhythmOf, daysBetween, comebackOf, nameKeyOf, ACTIVE, busyOf, canDo, toMin, manageLink, shortCode, book, manage, payHook, expireHolds, refreshBusy, refreshClient, clientKeyOf, aggregateClient, hhmm, fmtDay, freeStarts, minStartFor, dayRanges, localNow, addDays, weekday, startAtMs, arNational, phoneKeyOf, cancelRefundPatch, paidOutcome, clientIp, depositFor, mpPreference };

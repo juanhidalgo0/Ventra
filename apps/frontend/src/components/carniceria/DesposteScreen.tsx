@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import CashSourcePicker, { CashSource } from '../common/CashSourcePicker';
+import CashSourcePicker, { CashSource, CASH_SOURCE_MISSING } from '../common/CashSourcePicker';
 import toast from 'react-hot-toast';
 import { Beef, Loader2, Plus, Wand2, PackagePlus, Info } from 'lucide-react';
 import api from '../../services/api';
@@ -139,6 +139,7 @@ export default function DesposteScreen() {
 
   const save = async () => {
     if (!canSave) return;
+    if (!owed && pay === 'Efectivo' && !cashSource) return toast.error(CASH_SOURCE_MISSING);
     setSaving(true);
     const since = new Date(Date.now() - 2000).toISOString();
     try {

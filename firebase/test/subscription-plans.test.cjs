@@ -32,7 +32,18 @@ const ts = (ms) => ({ toMillis: () => ms });
   assert.strictEqual(sp.subscriptionAction({}, "s1", "authorized"), "apply", "cuenta sin suscripción");
   assert.strictEqual(sp.subscriptionAction({ mpPreapprovalId: "s1" }, "s1", "cancelled"), "apply", "la suya");
   assert.strictEqual(sp.subscriptionAction({ mpPreapprovalId: "s1" }, "s2", "authorized", "authorized"), "duplicate", "segunda mientras la primera cobra");
-  assert.strictEqual(sp.subscriptionAction({ mpPreapprovalId: "s1" }, "s2", "authorized", "paused"), "duplicate");
+  assert.strictEqual(sp.subscriptionAction({ mpPreapprovalId: "s1" }, "s2", "authorized", "paused"), "apply", "la pausada no cobra: la nueva la reemplaza");
+
+  // Prueba gratis que Mercado Pago no dio (caso de una clienta: tercer intento con el mismo plan)
+  const lost = { preapproval_plan_id: "p", first_invoice_offset: null, auto_recurring: { start_date: new Date(NOW).toISOString(), free_trial: null } };
+  assert.strictEqual(sp.trialMissing(lost, NOW), true);
+  assert.strictEqual(sp.trialMissing({ ...lost, first_invoice_offset: 7, auto_recurring: { ...lost.auto_recurring, free_trial: { frequency: 7 } } }, NOW), false);
+  assert.strictEqual(sp.trialMissing({ ...lost, auto_recurring: { start_date: new Date(NOW + 7 * 86400e3).toISOString() } }, NOW), false, "cobra más adelante");
+  assert.strictEqual(sp.trialMissing({}, NOW), false);
+  const answer = (results, status = 200) => async () => new Response(JSON.stringify({ results }), { status });
+  assert.strictEqual(await sp.trialStillFresh("t", "p", answer([])), true);
+  assert.strictEqual(await sp.trialStillFresh("t", "p", answer([{ id: "x", status: "cancelled" }])), false, "un rechazo ya gastó la prueba");
+  assert.strictEqual(await sp.trialStillFresh("t", "p", answer([], 500)), false);
   assert.strictEqual(sp.subscriptionAction({ mpPreapprovalId: "s1" }, "s2", "authorized", "cancelled"), "apply", "volvió a suscribirse después de la baja");
   assert.strictEqual(sp.subscriptionAction({ mpPreapprovalId: "s1" }, "s2", "pending", "authorized"), "ignore", "pendiente de otra no pisa");
   assert.strictEqual(sp.subscriptionAction({ mpPreapprovalId: "s1" }, "s2", "cancelled", null), "ignore", "la repetida dada de baja no da de baja la cuenta");
@@ -77,14 +88,35 @@ const ts = (ms) => ({ toMillis: () => ms });
 
   // Tarjeta en la página: sale del plan, autorizada, sin pasar por el checkout de MP
   let sent = null;
-  const post = async (url, opts) => { sent = { url, body: JSON.parse(opts.body) }; return { ok: true, status: 201, text: async () => JSON.stringify({ id: "s7", status: "authorized" }) }; };
+  const post = async (url, opts) => { sent = { url, body: JSON.parse(opts.body), headers: opts.headers["X-meli-session-id"] }; return { ok: true, status: 201, text: async () => JSON.stringify({ id: "s7", status: "authorized" }) }; };
   const made = await sp.subscribeWithCard("t", { planId: "p1", cardToken: "tok", email: "a@gmail.com", uid: "u1" }, post);
   assert.strictEqual(made.id, "s7");
   assert.ok(sent.url.endsWith("/preapproval"));
   assert.deepStrictEqual(sent.body, { preapproval_plan_id: "p1", card_token_id: "tok", payer_email: "a@gmail.com", external_reference: "u1", status: "authorized" });
+  assert.strictEqual(sent.headers, undefined);
+  // Con el identificador de dispositivo de MP: va en X-meli-session-id
+  const post2 = async (url, opts) => { sent = { url, headers: opts.headers }; return { ok: true, status: 201, text: async () => "{}" }; };
+  await sp.subscribeWithCard("t", { planId: "p1", cardToken: "tok", email: "a@gmail.com", uid: "u1", deviceId: "armor.abc123def456" }, post2);
+  assert.strictEqual(sent.headers["X-meli-session-id"], "armor.abc123def456");
+  await sp.subscribeWithCard("t", { planId: "p1", cardToken: "tok", email: "a@gmail.com", uid: "u1", deviceId: "<script>" }, post2);
+  assert.strictEqual(sent.headers["X-meli-session-id"], undefined);
+  assert.strictEqual(sp.cleanDeviceId(undefined), null);
   assert.match(sp.cardErrorMessage(new Error("MP POST /preapproval → 400 cc_rejected_insufficient_amount")), /saldo/);
   assert.match(sp.cardErrorMessage(new Error("MP → 400 Card token service not found")), /Cargala de nuevo/);
   assert.match(sp.cardErrorMessage(new Error("algo raro")), /Probá con otra/);
+
+  // Dejó la tarjeta en la prueba sin tarjeta y el aviso no llegó: se busca varios días, no solo 3
+  const T = Date.now(), D = 864e5, at = (d) => ({ toMillis: () => T - d * D });
+  assert.strictEqual(sp.waitingSubscription({ status: "trial", trialNoCard: true, mpPlanId: "p", mpPlanAt: at(6) }, T), true);
+  assert.strictEqual(sp.waitingSubscription({ status: "trial", trialNoCard: true, mpPlanId: "p", mpPlanAt: at(20) }, T), false);
+  assert.strictEqual(sp.waitingSubscription({ status: "trial", trialNoCard: true }, T), false);
+  assert.strictEqual(sp.waitingSubscription({ status: "pending_payment", mpPlanId: "p", mpPlanAt: at(2) }, T), true);
+  assert.strictEqual(sp.waitingSubscription({ status: "pending_payment", mpPlanId: "p", mpPlanAt: at(6) }, T), false);
+  assert.strictEqual(sp.waitingSubscription({ status: "trial", trialNoCard: true, mpPlanId: "p", mpPlanAt: at(1), mpPreapprovalId: "s" }, T), false);
+  assert.strictEqual(sp.adoptOnPayment({}, { id: 5, status: "authorized" }), true);
+  assert.strictEqual(sp.adoptOnPayment({}, { id: 5, status: "cancelled" }), false);
+  assert.strictEqual(sp.adoptOnPayment({ mpPreapprovalId: "9" }, { id: 5, status: "authorized" }), false);
+  assert.strictEqual(sp.adoptOnPayment({ mpIgnored: ["5"] }, { id: 5, status: "authorized" }), false);
 
   console.log("subscription-plans: ok");
 })().catch((e) => { console.error(e); process.exit(1); });

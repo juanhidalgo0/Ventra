@@ -2,21 +2,20 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Wallet } from 'lucide-react';
 import api from '../../services/api';
+import EditExpenseCategories from '../common/ExpenseCategoriesModal';
+import { readExpenseCategories, useExpenseCategories } from '../../services/expenseCategories';
+import { activeNames, currentName, findCategory, WAGES } from '../../utils/expenseCategories';
 import { Sheet, PrimaryButton, MoneyInput, EmptyState, money, parseAmount } from './ui';
 
 /**
- * Mismas categorías y mismo formato de descripción que el POS de la PC (GastosModal):
- * "[Categoría] MOTIVO | METODO: CASH". Así la pantalla de Gastos de la PC los clasifica
- * igual (fijos / variables) sin importar desde dónde se cargaron.
+ * Mismas categorías (las del comercio, ver utils/expenseCategories) y mismo formato de descripción
+ * que el POS de la PC (GastosModal): "[Categoría] MOTIVO | METODO: CASH". Así la pantalla de Gastos
+ * de la PC los clasifica igual (fijos / variables) sin importar desde dónde se cargaron.
  */
-export const EXPENSE_CATEGORIES = [
-  { id: 'Mercadería / Insumos', label: 'Mercadería', fixed: false },
-  { id: 'Servicios (Luz, Agua, etc)', label: 'Servicios', fixed: true },
-  { id: 'Sueldos / Adelantos', label: 'Sueldos', fixed: true },
-  { id: 'Impuestos', label: 'Impuestos', fixed: true },
-  { id: 'Mantenimiento', label: 'Mantenimiento', fixed: false },
-  { id: 'Otro', label: 'Otro', fixed: false },
-];
+/** Nombres cortos para los botones del celular */
+const SHORT: Record<string, string> = {
+  'Mercadería / Insumos': 'Mercadería', 'Servicios (Luz, Agua, etc)': 'Servicios', [WAGES]: 'Sueldos',
+};
 const WITHDRAWAL = 'Retiro a caja fuerte';
 
 export function parseExpense(mov: any) {
@@ -25,10 +24,11 @@ export function parseExpense(mov: any) {
   let category = m ? m[1] : 'Otro';
   if (!m && /liquidaci[oó]n de sueldo/i.test(desc)) category = 'Sueldos / Adelantos';
   const text = (m ? m[2] : desc).trim();
-  const meta = EXPENSE_CATEGORIES.find((c) => c.id === category);
+  const meta = findCategory(readExpenseCategories(), category);
+  if (meta) category = meta.name;
   return {
     category,
-    label: meta?.label || category,
+    label: SHORT[category] || category,
     fixed: meta?.fixed ?? false,
     text: text ? text.charAt(0) + text.slice(1).toLowerCase() : 'Gasto',
     method: m?.[3] === 'TRANSFER' ? 'Transferencia' : 'Efectivo',
@@ -37,7 +37,9 @@ export function parseExpense(mov: any) {
 
 export default function ExpenseSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('');
+  const [rawCategory, setCategory] = useState('');
+  const ownCategories = useExpenseCategories();
+  const category = currentName(ownCategories, rawCategory);
   const [note, setNote] = useState('');
   const [method, setMethod] = useState<'CASH' | 'TRANSFER'>('CASH');
   const [sessions, setSessions] = useState<any[] | null>(null);
@@ -104,11 +106,12 @@ export default function ExpenseSheet({ open, onClose, onSaved }: { open: boolean
           <div>
             <p className="mb-2 text-[12.5px] font-medium text-slate-500">¿En qué se gastó?</p>
             <div className="flex flex-wrap gap-2">
-              {EXPENSE_CATEGORIES.map((c) => (
-                <button key={c.id} onClick={() => setCategory(c.id)} className={chip(category === c.id)}>{c.label}</button>
+              {activeNames(ownCategories).map((c) => (
+                <button key={c} onClick={() => setCategory(c)} className={chip(category === c)}>{SHORT[c] || c}</button>
               ))}
               <button onClick={() => setCategory(WITHDRAWAL)} className={chip(isWithdrawal)}>Retiro a caja fuerte</button>
             </div>
+            <EditExpenseCategories className="mt-2.5 h-8" onAdded={setCategory} />
             {needsNote && (
               <input
                 value={note}

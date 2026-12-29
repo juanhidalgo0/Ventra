@@ -622,7 +622,7 @@ html.pos-dragging, html.pos-dragging * { user-select: none !important; }
   box-shadow: 0 6px 16px -6px rgba(10, 71, 54, 0.6);
 }
 
-/* Cartelitos que enseñan el arrastre y la rueda (se van solos al aprenderlo, ver cartFx.ts) */
+/* Cartelito que enseña el arrastre (se va solo al aprenderlo, ver cartFx.ts) */
 html:not(.pos-sabe-arrastrar) [id^="product-btn-"].rounded-2xl { position: relative; }
 html:not(.pos-sabe-arrastrar) [id^="product-btn-"].rounded-2xl::after {
   content: '✋ Arrastrá al ticket'; position: absolute; left: 50%; top: 84px; z-index: 30; pointer-events: none;
@@ -632,16 +632,6 @@ html:not(.pos-sabe-arrastrar) [id^="product-btn-"].rounded-2xl::after {
 }
 html:not(.pos-sabe-arrastrar):not(.pos-dragging):not(.cursor-oculto) [id^="product-btn-"].rounded-2xl:hover::after {
   opacity: 1; transform: translate(-50%, 0); transition-delay: 700ms;
-}
-html:not(.pos-sabe-rueda) [data-qty-wheel] { position: relative; }
-html:not(.pos-sabe-rueda) [data-qty-wheel]::after {
-  content: '🖱 Girá la rueda'; position: absolute; right: calc(100% + 8px); top: 50%; z-index: 5; pointer-events: none;
-  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
-  font-size: 11px; font-weight: 800; color: #fff; background: rgba(10, 71, 54, 0.92);
-  opacity: 0; transform: translate(4px, -50%); transition: opacity 160ms ease, transform 160ms ease;
-}
-html:not(.pos-sabe-rueda):not(.pos-dragging) [data-qty-row]:hover [data-qty-wheel]::after {
-  opacity: 1; transform: translate(0, -50%); transition-delay: 600ms;
 }
 /* Paso "Probalo" de la guía */
 .tour-try-dot { width: 8px; height: 8px; border-radius: 50%; background: #D9A70F; animation: tour-try-pulse 1.2s ease-in-out infinite; }

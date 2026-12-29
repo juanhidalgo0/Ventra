@@ -111,15 +111,17 @@ const TARJETA = (campaign) => `https://ventra.store/empezar?tarjeta=1&${kit.utm(
 function trialStartEmail(a, amount) {
   const plan = a.planName || "Ventra";
   if (a.trialNoCard) return trialNoCardStartEmail(a, amount);
+  // Reintentó en Mercado Pago después de un rechazo y MP no volvió a dar la prueba (trialMissing): cobra hoy
+  const lost = !!a.trialNotInMp;
   return render({
     subject: `Tu prueba gratis de ${plan} ya empezó`,
-    preheader: `Usalo completo hasta el ${longDate(a.trialEndsAt)}. Hoy no te cobramos nada.`,
+    preheader: `Usalo completo hasta el ${longDate(a.trialEndsAt)}.${lost ? "" : " Hoy no te cobramos nada."}`,
     badge: ["Prueba gratis", "ok"],
     title: `${hola(a.name)} Ya podés usar ${plan}`,
     paras: [
-      `Tenés <b>${esc(plan)}</b> completo, gratis, hasta el <b>${esc(longDate(a.trialEndsAt))}</b>. Hoy no te cobramos nada. Así arrancás:`,
+      `Tenés <b>${esc(plan)}</b> completo, gratis, hasta el <b>${esc(longDate(a.trialEndsAt))}</b>. ${lost ? "" : "Hoy no te cobramos nada. "}Así arrancás:`,
       ...firstSteps(a.plan),
-      amount ? `El <b>${esc(longDate(a.trialEndsAt))}</b> Mercado Pago te cobra <b>${esc(money(amount))}</b> y desde ahí empieza tu primer mes. Si no querés seguir, date de baja antes desde Mi cuenta y no se te cobra nada. Te avisamos unos días antes.` : "",
+      lost && amount ? `<b>Importante:</b> como hubo un intento de pago rechazado, Mercado Pago te va a cobrar <b>${esc(money(amount))}</b> hoy y no al terminar la prueba. No perdés los días gratis: el mes que pagás se cuenta desde el <b>${esc(longDate(a.trialEndsAt))}</b>. Si preferís no pagar todavía, escribinos y lo resolvemos.` : amount ? `El <b>${esc(longDate(a.trialEndsAt))}</b> Mercado Pago te cobra <b>${esc(money(amount))}</b> y desde ahí empieza tu primer mes. Si no querés seguir, date de baja antes desde Mi cuenta y no se te cobra nada. Te avisamos unos días antes.` : "",
     ].filter(Boolean),
     rows: [["Plan", plan], ["Gratis hasta", shortDate(a.trialEndsAt)], ...(amount ? [["Después", `${money(amount)} por mes`]] : [])],
     cta: isAgenda(a.plan) || a.plan === "tienda" ? ["Entrar a Ventra", APP] : ["Ir a Mi cuenta", CUENTA("prueba")],
@@ -284,6 +286,27 @@ function preChargeEmail(a, amount) {
   });
 }
 
+/** Mercado Pago pausó el débito (varios rechazos, o lo pausó el cliente): ya no cobra solo. */
+function debitPausedEmail(issue, a, nowMs = Date.now()) {
+  const plan = a.planName || "Ventra";
+  const due = ms(a.paidUntil) <= nowMs;
+  return render({
+    subject: `Mercado Pago pausó el débito de ${plan}`,
+    preheader: "Ya no se va a cobrar solo: dejalo al día en un minuto.",
+    badge: ["Débito pausado", "danger"],
+    title: `${hola(a.name)} Tu débito automático quedó pausado`,
+    paras: [
+      `Mercado Pago pausó el débito de <b>${esc(plan)}</b>${issue.amount ? ` (${esc(money(issue.amount))})` : ""}. Suele pasar después de varios intentos sin poder cobrar. <b>Aunque ahora tengas plata en la cuenta, no lo va a intentar de nuevo.</b>`,
+      due
+        ? "Entrá a Mi cuenta y tocá <b>Pagar este mes ahora</b>: podés usar el dinero de tu cuenta de Mercado Pago u otra tarjeta. Después reactivás el débito ahí mismo, con un botón."
+        : `Tu plan está pago hasta el <b>${esc(longDate(a.paidUntil))}</b>. Para que el próximo mes se cobre solo, entrá a Mi cuenta y tocá <b>Reactivar el débito</b>.`,
+    ],
+    cta: [due ? "Pagar este mes ahora" : "Reactivar el débito", CUENTA("pausado") + "&pagar=1"],
+    help: "¿Preferís pagar por transferencia? Escribinos por WhatsApp.",
+    footer: footerAccount(a),
+  });
+}
+
 /** Mercado Pago no pudo cobrar. */
 function paymentFailedEmail(issue, a) {
   const plan = a.planName || "Ventra";
@@ -293,11 +316,15 @@ function paymentFailedEmail(issue, a) {
     badge: ["Pago rechazado", "danger"],
     title: `${hola(a.name)} No pudimos cobrar tu plan`,
     paras: [
-      `Mercado Pago intentó cobrar <b>${esc(plan)}</b>${issue.amount ? ` (${esc(money(issue.amount))})` : ""} y el pago fue rechazado. Suele pasar con una tarjeta vencida, sin saldo o con un límite.`,
-      "<b>Qué hacer:</b> en la app de Mercado Pago entrá a <b>Suscripciones</b>, elegí Ventra y cambiá la tarjeta. Mercado Pago lo vuelve a intentar solo en los próximos días.",
-      "Mientras tanto Ventra sigue funcionando normal. Si querés pagar de otra forma, escribinos.",
+      // high_risk: lo frena el control antifraude de Mercado Pago, no el banco ni la falta de saldo
+      /high_risk/.test(String(issue.detail || ""))
+        ? `Mercado Pago intentó cobrar <b>${esc(plan)}</b>${issue.amount ? ` (${esc(money(issue.amount))})` : ""} con tu tarjeta y su control de seguridad lo rechazó. No es falta de saldo: a veces Mercado Pago frena cobros con tarjeta por precaución.`
+        : `Mercado Pago intentó cobrar <b>${esc(plan)}</b>${issue.amount ? ` (${esc(money(issue.amount))})` : ""} y el pago fue rechazado. Suele pasar con una tarjeta vencida, sin saldo o con un límite.`,
+      "<b>Lo más rápido:</b> tocá <b>Pagar este mes ahora</b> y pagalo en Mercado Pago con el dinero de tu cuenta u otra tarjeta. Si después Mercado Pago logra cobrar la tarjeta, ese cobro se te devuelve solo: no pagás dos veces.",
+      "<b>Para los meses que vienen:</b> en la app de Mercado Pago entrá a <b>Suscripciones</b>, elegí Ventra y cambiá el medio de pago (otra tarjeta o <b>Dinero disponible</b>).",
+      "Mientras tanto Ventra sigue funcionando normal.",
     ],
-    cta: ["Ver mi cuenta", CUENTA("rechazo")],
+    cta: ["Pagar este mes ahora", CUENTA("rechazo") + "&pagar=1"],
     help: "¿Preferís pagar por transferencia? Escribinos por WhatsApp.",
     footer: footerAccount(a),
   });
@@ -467,7 +494,7 @@ async function onPayment(db, deps, { uid, paymentId, payment }) {
 async function onPaymentIssue(db, deps, { uid, issueId, issue }) {
   const a = await accountOf(db, uid);
   if (!a || !a.email || excluded(deps, a)) return "skip";
-  return sendOnce(db, deps, { uid, to: a.email, kind: "cobro", step: "rechazo", key: `rechazo_${issueId}`, build: () => paymentFailedEmail(issue, a) });
+  return sendOnce(db, deps, { uid, to: a.email, kind: "cobro", step: issue.status === "paused" ? "pausado" : "rechazo", key: `rechazo_${issueId}`, build: () => (issue.status === "paused" ? debitPausedEmail : paymentFailedEmail)(issue, a) });
 }
 
 /** Se vinculó (o se volvió a vincular) una PC. */
@@ -526,7 +553,8 @@ function dailySteps(a, state = {}, nowMs = Date.now()) {
     if (left <= -(PURGE_DAYS - 7) * DAY && left > -PURGE_DAYS * DAY) out.push({ step: "aviso_borrado", key: `aviso_borrado_${key}` });
     return out;
   }
-  if (a.mpPreapprovalId && a.status === "active" && left > 2 * DAY && left <= 3 * DAY) out.push({ step: "aviso_cobro", key: `aviso_${key}` });
+  // (trialNotInMp: Mercado Pago ya intenta cobrar desde el alta, no "ese día")
+  if (a.mpPreapprovalId && a.status === "active" && !a.trialNotInMp && left > 2 * DAY && left <= 3 * DAY) out.push({ step: "aviso_cobro", key: `aviso_${key}` });
   // Volvé: entre 30 y 37 días de solo lectura, sin haber vuelto a pagar
   const ro = nowMs - (until + GRACE_DAYS * DAY);
   if (ro >= 30 * DAY && ro < 37 * DAY && !state.unsubscribed) out.push({ step: "volve", key: `volve_${key}`, list: "promo" });
@@ -607,6 +635,6 @@ async function monthlyRun(db, deps) {
 }
 
 module.exports = {
-  paymentEmail, preChargeEmail, trialStartEmail, trialNoCardStartEmail, trialCardAskEmail, trialEndedEmail, trialCardAddedEmail, purgeWarningEmail, cancelEmail, paymentFailedEmail, winbackEmail, nudgeEmail, deviceEmail, planChangeEmail, summaryEmail, firstSteps,
+  paymentEmail, preChargeEmail, trialStartEmail, trialNoCardStartEmail, trialCardAskEmail, trialEndedEmail, trialCardAddedEmail, purgeWarningEmail, cancelEmail, paymentFailedEmail, debitPausedEmail, winbackEmail, nudgeEmail, deviceEmail, planChangeEmail, summaryEmail, firstSteps,
   sendOnce, onPayment, onPaymentIssue, onDevice, onAccountUpdate, dailySteps, dailyRun, prevMonth, monthlyRun, hasActivity,
 };

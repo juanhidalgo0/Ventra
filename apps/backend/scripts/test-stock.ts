@@ -1998,6 +1998,142 @@ async function main() {
     await up('payment_approval', '"0"');
   });
 
+  await t('cobros por aceptar solo de la calle: el mostrador baja la deuda en el momento', async () => {
+    const { ClientsController } = require('../src/modules/clients/clients.controller');
+    const { ClientsService } = require('../src/modules/clients/clients.service');
+    const ctrl = new ClientsController(new ClientsService(prisma));
+    const cli = await prisma.client.create({ data: { name: 'Cliente Calle', balance: 10000 } });
+    const up = (id: string, value: string) => prisma.storeSetting.upsert({ where: { id }, create: { id, value }, update: { value } });
+    const cobra = async (channel?: string, workRole: string | null = null, role = 'CASHIER') =>
+      !!(await ctrl.addMovement(cli.id, { type: 'PAYMENT', amount: 1000, channel }, { user: { sub: cajero.id, role, workRole } }) as any).pending;
+    await up('payment_approval', '"1"');
+    await up('payment_approval_free', JSON.stringify('[]'));
+    assert.strictEqual(await cobra('MOSTRADOR'), true, 'sin elegir nada, esperan todos como antes');
+    await up('payment_approval_scope', '"calle"');
+    assert.strictEqual(await cobra('MOSTRADOR'), false, 'mostrador: baja en el momento');
+    assert.strictEqual(await cobra('CELULAR'), true, 'celular: espera');
+    assert.strictEqual(await cobra('MOSTRADOR', 'VENDEDOR'), true, 'un vendedor espera aunque use la caja');
+    assert.strictEqual(await cobra(undefined), true, 'una caja sin actualizar: espera, como siempre');
+    assert.strictEqual(await cobra('CELULAR', null, 'ADMIN'), false, 'el dueño nunca espera');
+    assert.strictEqual((await prisma.client.findUnique({ where: { id: cli.id } }))!.balance, 8000);
+    await up('payment_approval_scope', '"todos"');
+    assert.strictEqual(await cobra('MOSTRADOR'), true);
+    await up('payment_approval', '"0"');
+  });
+
+  // ─── Plata de la caja (22/12) ───
+  await t('boleta escaneada pagada en efectivo: la plata sale de la caja elegida', async () => {
+    const { PurchasesController } = require('../src/modules/purchases/purchases.controller');
+    const ctrl = new PurchasesController(purchases, mute(), cash, prisma, mute());
+    const p = await nuevo('GASEOSA BOLETA', 0);
+    const items = [{ productId: p.id, quantity: 2, cost: 100, buyFormat: 'UNIT' }];
+    const mk = async (draft: any) => {
+      const pend = await (prisma as any).purchase.create({ data: { supplierId: supplier.id, userId: admin.id, total: 0, status: 'PENDING' } });
+      if (draft) await prisma.$executeRawUnsafe(`UPDATE purchases SET draft = ? WHERE id = ?`, JSON.stringify(draft), pend.id);
+      return pend;
+    };
+    for (const draft of [{ items: [{ name: 'GASEOSA BOLETA', quantity: 2, cost: 100 }] }, null]) {
+      const antes = await prisma.cashMovement.count({ where: { sessionId: session.id, type: 'EXPENSE' } });
+      const pend = await mk(draft);
+      const out: any = await ctrl.confirmPending(pend.id, { supplierId: supplier.id, items, manualTotal: 242, paymentStatus: 'PAID', paymentMethod: 'CASH', cashSource: { source: 'SESSION', sessionId: session.id } }, { user: { sub: admin.id, role: 'ADMIN' } });
+      assert.ok(!out.cashWarning, out.cashWarning);
+      const movs = await prisma.cashMovement.findMany({ where: { sessionId: session.id, type: 'EXPENSE' }, orderBy: { createdAt: 'desc' } });
+      assert.strictEqual(movs.length, antes + 1, draft ? 'escaneada: un egreso' : 'sin borrador: un egreso');
+      assert.strictEqual(movs[0].amount, 242);
+    }
+  });
+
+  await t('ganancia del dueño: cobrar un fiado no es venta y pagar mercadería no es gasto', async () => {
+    const antes: any = await sales.getOwnerSummary('day');
+    const dashAntes: any = await sales.getTodaySummary();
+    const p = await nuevo('GANANCIA', 10); // vale 1000, cuesta 500
+    const cli = await prisma.client.create({ data: { name: 'Cliente Fiado Ganancia' } });
+    await crear({ sessionId: session.id, clientId: cli.id, items: [{ productId: p.id, quantity: 1 }], payments: [{ method: 'DEBT', amount: 1000 }] }, cajero.id);
+    await crear({ sessionId: session.id, clientId: cli.id, items: [{ productId: 'PAGO_CTA_CTE', quantity: 1, price: 1000 }], payments: [{ method: 'CASH', amount: 1000 }] }, cajero.id);
+    const egreso = (amount: number, description: string) => prisma.cashMovement.create({ data: { sessionId: session.id, userId: admin.id, type: 'EXPENSE', amount, description } });
+    await egreso(700, 'PAGO PROVEEDOR: ARCOR | METODO: CASH');
+    await egreso(300, '[Mercadería / Insumos] pan');
+    await egreso(50, '[Servicios (Luz, Agua, etc)] luz');
+    await prisma.supplierPayment.create({ data: { supplierId: supplier.id, userId: admin.id, amount: 700, method: 'Efectivo' } });
+    await prisma.purchase.create({ data: { supplierId: supplier.id, userId: admin.id, total: 700, status: 'COMPLETED' } });
+    const d: any = await sales.getOwnerSummary('day');
+    assert.strictEqual(d.revenue - antes.revenue, 1000, 'una sola venta');
+    assert.strictEqual(d.tickets - antes.tickets, 1);
+    assert.strictEqual(d.cost - antes.cost, 500);
+    assert.strictEqual(d.expenses - antes.expenses, 50, 'solo la luz');
+    assert.strictEqual(d.profit - antes.profit, 450);
+    // El Dashboard de la PC da lo mismo: ventas, tickets, costo, gastos y el gráfico
+    const dash: any = await sales.getTodaySummary();
+    assert.strictEqual(dash.totalRevenue - dashAntes.totalRevenue, 1000, 'Dashboard: el fiado cobrado no es venta');
+    assert.strictEqual(dash.expenses - dashAntes.expenses, 50, 'Dashboard: ni la compra ni el pago al proveedor son gasto');
+    for (const [k, v] of [['totalRevenue', d.revenue], ['totalSales', d.tickets], ['totalCost', d.cost], ['expenses', d.expenses]] as const) assert.ok(Math.abs(dash[k] - v) < 0.01, `Dashboard ${k}: ${dash[k]} y en el celular ${v}`);
+    const graf: any = await sales.getDashboardData('day');
+    assert.ok(Math.abs(graf.history.reduce((s: number, h: any) => s + h.sales, 0) - d.revenue) < 0.01, 'el gráfico del Dashboard suma lo mismo');
+    assert.ok(Math.abs(graf.history.reduce((s: number, h: any) => s + h.profit, 0) - (d.revenue - d.cost)) < 0.01);
+    const suma = (x: any) => x.buckets.reduce((s: number, b: any) => s + b.revenue, 0);
+    assert.ok(Math.abs(suma(d) - d.revenue) < 0.01, 'el gráfico suma lo mismo que las ventas');
+    const split: any = await sales.getProfitSplit(d.from, new Date().toISOString());
+    assert.ok(Math.abs(split.profit - d.profit) < 0.01, 'la app y el reparto de ganancias dan lo mismo');
+  });
+
+  await t('ventas por proveedor: unidades del período (packs incluidos) y el stock que queda', async () => {
+    const prov = await prisma.supplier.create({ data: { name: 'Proveedor del reporte' } });
+    const otro = await prisma.supplier.create({ data: { name: 'Otro del reporte' } });
+    const lata = await nuevo('LATA REPORTE', 100, { supplierId: prov.id });
+    const quieto = await nuevo('QUIETO REPORTE', 5, { supplierId: prov.id });
+    const comprado = await nuevo('SIN ASIGNAR REPORTE', 10);
+    await nuevo('AJENO REPORTE', 10, { supplierId: otro.id });
+    await prisma.purchase.create({ data: { supplierId: prov.id, userId: admin.id, total: 1, status: 'COMPLETED', items: { create: [{ productId: comprado.id, productName: comprado.name, quantity: 1, cost: 1, total: 1 }] } } });
+    const pack = await nuevo('PACK REPORTE', 0, { isKit: true, supplierId: prov.id, kitItems: { create: [{ childProductId: lata.id, quantity: 6 }] } });
+    const vender = (productId: string, quantity: number) => crear({ sessionId: session.id, items: [{ productId, quantity }], payments: [{ method: 'CASH', amount: 1000 * quantity }] }, cajero.id);
+    await vender(lata.id, 3);
+    await vender(pack.id, 2);
+    await vender(comprado.id, 1);
+    const anulada: any = await vender(lata.id, 1);
+    await sales.cancel(anulada.id, admin.id);
+    const vieja: any = await vender(lata.id, 4);
+    await prisma.sale.update({ where: { id: vieja.id }, data: { createdAt: new Date(Date.now() - 20 * 864e5) } });
+    const hasta = new Date().toISOString();
+    const r: any = await sales.getSupplierSales(new Date(Date.now() - 7 * 864e5).toISOString(), hasta, prov.id);
+    assert.deepStrictEqual(r.rows.map((x: any) => [x.name, x.sold, x.stock]), [['LATA REPORTE', 15, 81], ['SIN ASIGNAR REPORTE', 1, 9], ['QUIETO REPORTE', 0, 5]]);
+    assert.strictEqual(r.rows[0].stock, await stockDe(lata.id), 'el stock es el de ahora');
+    assert.strictEqual(r.rows[0].daysLeft, 37, '81 a 15 por semana');
+    assert.strictEqual(r.rows[2].daysLeft, null);
+    assert.strictEqual(r.suppliers.find((s: any) => s.id === prov.id).products, 3);
+    const mes: any = await sales.getSupplierSales(new Date(Date.now() - 30 * 864e5).toISOString(), hasta, prov.id);
+    assert.strictEqual(mes.rows[0].sold, 19, 'en 30 días entra la vieja');
+  });
+
+  await t('pedido de preventa: no se cobra dos veces; cobrado sin conexión se guarda y avisa', async () => {
+    const p = await nuevo('PREVENTA UNA VEZ', 10);
+    const mk = (id: string, n: number, extra: any = {}) => (prisma as any).preOrder.create({ data: { id, orderNumber: n, userId: cajero.id, total: 1000, items: { create: [{ productId: p.id, productName: 'X', quantity: 1, unitPrice: 1000, total: 1000 }] }, ...extra } });
+    const cobrar = (orderId: string, extra: any = {}) => crear({ sessionId: session.id, orderId, items: [{ productId: p.id, quantity: 1, price: 1000 }], payments: [{ method: 'CASH', amount: 1000 }], ...extra }, cajero.id);
+    await mk('po-una-1', 900001);
+    const first: any = await cobrar('po-una-1', { clientSaleId: 'preventa-una-1' });
+    assert.strictEqual((await cobrar('po-una-1', { clientSaleId: 'preventa-una-1' })).id, first.id, 'el reintento del mismo cobro sigue andando');
+    await assert.rejects(() => cobrar('po-una-1'), /ya se cobró/);
+    await mk('po-una-2', 900002, { status: 'CANCELLED' });
+    await assert.rejects(() => cobrar('po-una-2'), /anulado/);
+    assert.strictEqual(await stockDe(p.id), 9, 'lo rechazado no mueve stock');
+    const off: any = await cobrar('po-una-1', { clientSaleId: 'preventa-off-1', queuedAt: new Date().toISOString() });
+    assert.match(off.notes, /REVISAR: el pedido N° 900001 ya estaba cobrado/);
+    assert.strictEqual((await (prisma as any).preOrder.findUnique({ where: { id: 'po-una-1' } })).saleId, first.id, 'el pedido sigue con su primera venta');
+  });
+
+  await t('venta sin conexión que sube con el turno ya cerrado: entra en ese turno y corrige el cierre', async () => {
+    const p = await nuevo('TARDE', 10);
+    const s = await prisma.cashRegisterSession.create({ data: { userId: cajero.id, terminalName: 'Caja tarde', openingAmount: 0, status: 'CLOSED', openedAt: new Date(Date.now() - 7200_000), closedAt: new Date(Date.now() - 3600_000), closingAmountCounted: 1000, closingAmountExpected: 0, difference: 1000 } });
+    const dto = (id: string, minutes: number) => ({ clientSaleId: id, queuedAt: new Date(Date.now() - minutes * 60_000).toISOString(), sessionId: s.id, items: [{ productId: p.id, quantity: 1 }], payments: [{ method: 'CASH', amount: 1000 }] });
+    await crear(dto('tarde-0001', 90), cajero.id);
+    const c = await prisma.cashRegisterSession.findUnique({ where: { id: s.id } });
+    assert.strictEqual(c!.closingAmountExpected, 1000);
+    assert.strictEqual(c!.difference, 0, 'la plata que sobraba era esta venta');
+    await assert.rejects(() => crear(dto('tarde-0002', 30), cajero.id), /caja abierta/, 'cobrada después del cierre: no es de ese turno');
+    const { queuedAt, ...normal } = dto('tarde-0003', 90);
+    await assert.rejects(() => crear(normal, cajero.id), /caja abierta/, 'una venta común nunca entra en un turno cerrado');
+    assert.strictEqual(await stockDe(p.id), 9);
+  });
+
   await prisma.$disconnect();
   fs.rmSync(DIR, { recursive: true, force: true });
   console.log(`\n${ok} bien, ${fallas} con falla`);

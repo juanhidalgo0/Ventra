@@ -71,10 +71,17 @@ const SHARED: Record<string, string> = {
   void_control_info: 'void_control_info',
   /** Descuentos a mano en la caja (por producto y en la Venta rápida): '1' / '0', prendido de entrada (ver utils/posDiscounts) */
   pos_line_discounts: 'pos_line_discounts',
+  /** Cambiar el precio en el ticket: '1' / '0', apagado de entrada, y los empleados (ids, JSON) que pueden (ver utils/priceEdit) */
+  pos_price_edit: 'pos_price_edit',
+  pos_price_edit_users: 'pos_price_edit_users',
   /** Después de cobrar queda el último cliente ('1') o vuelve a Consumidor final (de entrada, ver utils/keepClient) */
   pos_keep_client: 'pos_keep_client',
   /** Con payment_approval prendido: empleados (ids, JSON) cuyos cobros bajan la deuda sin aceptarlos */
   payment_approval_free: 'payment_approval_free',
+  /** Con payment_approval prendido: 'calle' = solo lo cobrado desde el celular o por un vendedor; sin valor, todos los empleados */
+  payment_approval_scope: 'payment_approval_scope',
+  /** Categorías de gastos del comercio (JSON, ver utils/expenseCategories) */
+  expense_categories: 'ventra_expense_categories',
   /** Empleados: solo vender y cobrar ('1' / '0', ver utils/staffLimit) */
   staff_limited: 'staff_limited',
   /** Cartel "Cambios de costo" al confirmar una compra ('1' / '0', prendido de entrada; ver products/CostReviewModal) */

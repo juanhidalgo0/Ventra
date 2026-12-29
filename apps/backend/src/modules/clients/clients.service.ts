@@ -58,13 +58,17 @@ export class ClientsService {
   /**
    * ¿El dueño pidió aceptar los cobros de los empleados antes de que bajen la deuda? Con
    * `payment_approval_free` (lista de ids) algunos cobran directo: Mariana sí, Gabriel no.
+   * Con `payment_approval_scope` = 'calle' (Limpissimo, 28/12) esperan solo los de la calle: los
+   * hechos desde la app del celular o por un vendedor. Lo del mostrador (la caja) baja en el momento.
    */
-  async paymentApprovalEnabled(userId?: string): Promise<boolean> {
+  async paymentApprovalEnabled(userId?: string, from?: { counter?: boolean; workRole?: string | null }): Promise<boolean> {
     const rows: { id: string; value: string }[] = await this.prisma
-      .$queryRawUnsafe<{ id: string; value: string }[]>(`SELECT id, value FROM store_settings WHERE id IN ('payment_approval', 'payment_approval_free')`)
+      .$queryRawUnsafe<{ id: string; value: string }[]>(`SELECT id, value FROM store_settings WHERE id IN ('payment_approval', 'payment_approval_free', 'payment_approval_scope')`)
       .catch(() => []);
     const raw = (id: string) => { const v = rows.find((r) => r.id === id)?.value; try { return v == null ? null : JSON.parse(v); } catch { return v; } };
     if (String(raw('payment_approval')) !== '1') return false;
+    // Si no se sabe de dónde viene (una caja sin actualizar), espera como siempre
+    if (raw('payment_approval_scope') === 'calle' && from?.counter && from.workRole !== 'VENDEDOR') return false;
     if (!userId) return true;
     let free: any = raw('payment_approval_free');
     if (typeof free === 'string') { try { free = JSON.parse(free); } catch { free = []; } }
@@ -271,14 +275,14 @@ export class ClientsService {
     return this.prisma.client.update({ where: { id }, data: this.clean(data, canSetBalance) });
   }
 
-  async addMovement(clientId: string, data: { type: 'DEBT' | 'PAYMENT', amount: number, description?: string, saleId?: string, userId: string }, role?: string) {
+  async addMovement(clientId: string, data: { type: 'DEBT' | 'PAYMENT', amount: number, description?: string, saleId?: string, userId: string, counter?: boolean }, role?: string, workRole?: string | null) {
     // Antes todo lo que no era DEBT restaba, y un monto negativo o no numérico movía la deuda al revés
     if (data.type !== 'DEBT' && data.type !== 'PAYMENT') throw new BadRequestException('Tipo de movimiento inválido');
     const amount = Number(data.amount);
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) throw new BadRequestException('El monto tiene que ser mayor a cero');
     data = { ...data, amount: Math.round(amount * 100) / 100, description: data.description == null ? undefined : String(data.description).slice(0, 500) };
     // Cobro de un empleado con "aceptar cobros" prendido: queda por aceptar y no toca la deuda
-    const pending = data.type === 'PAYMENT' && role !== 'ADMIN' && (await this.paymentApprovalEnabled(data.userId));
+    const pending = data.type === 'PAYMENT' && role !== 'ADMIN' && (await this.paymentApprovalEnabled(data.userId, { counter: data.counter === true, workRole }));
     return this.prisma.$transaction(async (tx) => {
       const client = await tx.client.findUnique({ where: { id: clientId } });
       if (!client) throw new NotFoundException('Cliente no encontrado');

@@ -9,7 +9,11 @@
     "preview": "vite preview",
     "test:nutri": "npx tsx scripts/test-nutri.ts",
     "test:balanza": "npx tsx scripts/test-balanza.ts",
+    "test:sin-conexion": "npx tsx scripts/test-sin-conexion.ts",
+    "test:vista-cliente": "npx tsx scripts/test-vista-cliente.ts",
+    "test:gastos": "npx tsx scripts/test-gastos.ts",
     "test:montos": "npx tsx scripts/test-montos.ts",
+    "test:precio-caja": "npx tsx scripts/test-precio-caja.ts",
     "test:descuentos": "npx tsx scripts/test-descuentos-cliente.ts",
     "test:agenda-pro": "npx tsx scripts/test-agenda-pro.ts",
     "test:agenda-numeros": "npx tsx scripts/test-agenda-numeros.ts"

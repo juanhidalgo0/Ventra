@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import CashSourcePicker, { CashSource, isCashMethod } from '../common/CashSourcePicker';
+import CashSourcePicker, { CashSource, isCashMethod, CASH_SOURCE_MISSING } from '../common/CashSourcePicker';
 import toast from 'react-hot-toast';
 import { Search, X, Plus, Truck, Phone, MessageCircle, Mail, HandCoins, ShoppingBag } from 'lucide-react';
 import api from '../../services/api';
@@ -156,6 +156,7 @@ function SupplierSheet({ supplier: s, purchases, debt, onClose, onChanged }: { s
   const pay = async () => {
     const value = parseAmount(amount);
     if (value <= 0) return;
+    if (isCashMethod(method) && !cashSource) return toast.error(CASH_SOURCE_MISSING);
     setBusy(true);
     try {
       await api.post(`/suppliers/${s.id}/payments`, { amount: value, method, reference, notes: '', cashSource: isCashMethod(method) ? cashSource : null });

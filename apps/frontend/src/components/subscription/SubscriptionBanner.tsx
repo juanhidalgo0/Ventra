@@ -92,7 +92,7 @@ export default function SubscriptionBanner({ menuShowsTrial = false }: { /** El 
     >
       {readOnly ? <Lock className="w-4 h-4 shrink-0" /> : <Clock className="w-4 h-4 shrink-0" />}
       <span className="flex-1 min-w-[200px]">{text}</span>
-      <button onClick={() => openExternal('https://ventra.store/#planes')} className={`h-8 bajo:h-7 px-3 rounded-lg text-white text-[12px] font-bold ${readOnly ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'}`}>
+      <button onClick={() => openExternal('https://ventra.store/cuenta.html?pagar=1')} className={`h-8 bajo:h-7 px-3 rounded-lg text-white text-[12px] font-bold ${readOnly ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'}`}>
         Renovar
       </button>
       <button onClick={() => navigate('/settings?tab=suscripcion')} className="h-8 bajo:h-7 px-3 rounded-lg border border-current/30 text-[12px] font-bold hover:bg-white/60">

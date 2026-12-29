@@ -277,20 +277,22 @@
         <span><b id="sumName">—</b><small id="sumWho"></small></span>
         <span class="pr" id="sumPrice">—</span>
       </div>
-      <!-- Tarjeta acá mismo (Card Payment Brick de Mercado Pago): sin salir de Ventra ni entrar a MP -->
-      <div id="cardBox" hidden>
-        <p class="fl" id="cardTitle">Con tarjeta de crédito o débito</p>
-        <div id="cardBrick" aria-live="polite"><p class="safe" id="cardLoading">Cargando el formulario seguro de la tarjeta…</p></div>
-        <p class="err" id="cardErr" role="alert"></p>
-        <p class="safe">Los datos de la tarjeta los guarda Mercado Pago, no Ventra. Te avisamos por mail antes de cada cobro.</p>
-        <div class="or" aria-hidden="true"><span>o</span></div>
-      </div>
+      <!-- Primero la cuenta de Mercado Pago (dinero en cuenta o tarjetas guardadas): con la tarjeta
+           suelta Mercado Pago frena más cobros por "riesgo alto" (dic-2026: 2 de 2 rechazados) -->
       <button type="button" class="btn btn-block mp" id="payBtn">Ir a pagar con Mercado Pago</button>
       <p class="err" id="payErr" role="alert"></p>
       <p class="safe" id="paySafe">La tarjeta se carga en la página de Mercado Pago. Te avisamos por mail antes del primer cobro.</p>
       <div class="hint" id="mpHint">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
         <span>Entrás a <b>Mercado Pago con la cuenta que quieras</b>. Al terminar te llega un mail de Ventra confirmando: si Mercado Pago muestra un error pero te llegó el mail, ya está hecho.</span>
+      </div>
+      <!-- Tarjeta acá mismo (Card Payment Brick de Mercado Pago): sin salir de Ventra ni entrar a MP -->
+      <div id="cardBox" hidden>
+        <div class="or" aria-hidden="true"><span>o con tarjeta, acá mismo</span></div>
+        <p class="fl" id="cardTitle">Tarjeta de crédito o débito</p>
+        <div id="cardBrick" aria-live="polite"><p class="safe" id="cardLoading">Cargando el formulario seguro de la tarjeta…</p></div>
+        <p class="err" id="cardErr" role="alert"></p>
+        <p class="safe">Los datos de la tarjeta los guarda Mercado Pago, no Ventra. Te avisamos por mail antes de cada cobro.</p>
       </div>
     </div>
     <div class="box" id="payDone" hidden>
@@ -314,7 +316,7 @@
   </div>
 </footer>
 
-<script src="/ventra-cuenta.js?v=14"></script>
+<script src="/ventra-cuenta.js?v=15"></script>
 <script src="/en-la-app.js?v=1"></script>
 <script>
 (function(){
@@ -492,14 +494,26 @@
       // Ya usó la prueba (o venció su plan): suscribirse, sin prueba
       if (d.action === 'pay') { trialOk = false; st.mode = 'pay'; save(); return loadAccountPlan().then(function(){ go(4); }); }
       if (d.action === 'start') track('signup_trial');
-      $('openingText').textContent = d.action === 'start' ? '¡Listo! Abriendo tu Ventra…' : 'Ya tenés Ventra: abriéndolo…';
-      try { sessionStorage.removeItem(KEY); } catch(e){}
-      return window.ventraCuenta.openVentra(user);
+      if (d.action === 'open') return expired().then(function(yes){ if (yes) location.href = '/cuenta.html?pagar=1'; else return enter(d); });
+      return enter(d);
     }).catch(function(err){
       console.error('Ventra: no se pudo empezar la prueba', err);
       renderAuth();
       gErr(err && err.message && err.message !== 'Error' && !/fetch|network/i.test(err.message) ? err.message : 'No pudimos abrir tu Ventra. Probá de nuevo o escribinos por WhatsApp.');
     });
+  }
+  function enter(d){
+      $('openingText').textContent = d.action === 'start' ? '¡Listo! Abriendo tu Ventra…' : 'Ya tenés Ventra: abriéndolo…';
+      try { sessionStorage.removeItem(KEY); } catch(e){}
+      return window.ventraCuenta.openVentra(user);
+  }
+  // Ya tiene Ventra pero venció (días de gracia o cobro rechazado): vino a pagar, no a abrir la caja
+  function expired(){
+    if (!window.firebase || !firebase.firestore) return Promise.resolve(false);
+    return firebase.firestore().collection('ventra_accounts').doc(user.uid).get().then(function(doc){
+      var a = doc.exists ? doc.data() : {}, until = a.paidUntil && a.paidUntil.toMillis ? a.paidUntil.toMillis() : 0;
+      return !!until && until < Date.now() && !a.coveredBy && !a.freeAccess;
+    }).catch(function(){ return false; });
   }
   $('otherAcc').addEventListener('click', function(){ window.ventraCuenta.signOut().then(function(){ user = null; renderAuth(); $('gBtn').click(); }); });
 
@@ -530,11 +544,12 @@
       : 'Te suscribís con Mercado Pago. Se cobra solo cada mes y lo das de baja cuando quieras.';
     $('sumPrice').innerHTML = trialOk || noCardEnd > Date.now() ? '$0 hoy <small class="then">después ' + money(p.amount) + ' / mes</small>' : money(p.amount) + ' <small>/ mes</small>';
     if (CARD) {
-      // Tarjeta acá mismo arriba; Mercado Pago queda como la otra forma
-      $('paySub').textContent = $('paySub').textContent.replace('Cargás la tarjeta en Mercado Pago', 'Cargás tu tarjeta').replace('Te suscribís con Mercado Pago', 'Te suscribís con tu tarjeta o con Mercado Pago');
-      $('payBtn').textContent = 'Pagar con mi cuenta de Mercado Pago';
-      $('payBtn').classList.add('alt');
-      $('paySafe').hidden = true;
+      // Arriba la cuenta de Mercado Pago (dinero en cuenta o tarjetas guardadas); abajo la tarjeta acá mismo
+      $('paySub').textContent = $('paySub').textContent.replace('Cargás la tarjeta en Mercado Pago', 'Cargás tu tarjeta').replace('Te suscribís con Mercado Pago', 'Te suscribís con Mercado Pago o con tu tarjeta');
+      $('payBtn').textContent = noCardEnd > Date.now() ? 'Dejar mi cuenta de Mercado Pago' : trialOk ? 'Empezar gratis con mi cuenta de Mercado Pago' : 'Pagar con mi cuenta de Mercado Pago';
+      $('payBtn').classList.remove('alt');
+      $('paySafe').hidden = false;
+      $('paySafe').textContent = 'Con el dinero de tu cuenta o las tarjetas que ya tenés guardadas en Mercado Pago.' + (trialOk ? ' Hoy no se cobra nada.' : '');
       renderCard();
       return;
     }
@@ -548,7 +563,15 @@
   var MP_PUBLIC_KEY = 'APP_USR-084c702d-bf27-4c17-b2cb-c422b340e67c';
   var CARD = !!MP_PUBLIC_KEY;
   var brick = null, brickKey = '';
+  // Script de seguridad de Mercado Pago: arma MP_DEVICE_SESSION_ID (identifica el navegador) y se
+  // manda al suscribirse. Sin eso MP rechaza más cobros con tarjeta por "riesgo alto".
+  function loadMpSecurity(){
+    if (window.MP_DEVICE_SESSION_ID || document.getElementById('mpSecurity')) return;
+    var s = document.createElement('script'); s.id = 'mpSecurity'; s.src = 'https://www.mercadopago.com/v2/security.js'; s.setAttribute('view', 'checkout');
+    document.head.appendChild(s);
+  }
   function loadMpSdk(){
+    loadMpSecurity();
     if (window.MercadoPago) return Promise.resolve();
     return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = 'https://sdk.mercadopago.com/js/v2'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
@@ -585,7 +608,7 @@
   }
   function payWithCard(data){
     cardErr(''); payErr('');
-    return window.ventraCuenta.startCheckout(user, st.plan, st.rubro, st.ref, data && data.token).then(function(r){
+    return window.ventraCuenta.startCheckout(user, st.plan, st.rubro, st.ref, data && data.token, window.MP_DEVICE_SESSION_ID).then(function(r){
       var d = r.data || {};
       if (d.subscribed) { track('signup_pago'); st.paying = true; save(); checkTrial(); return; }
       if (d.code === 'TRIAL_USED') checkTrial(); // el botón pasa a suscribirse sin prueba
@@ -613,7 +636,7 @@
   // Ya quedó suscripto (volvió con "atrás" desde Mercado Pago, o MP le mostró un error aunque se
   // hizo): en vez del botón de pagar, el aviso de que ya está. Así no paga dos veces.
   function showDone(d){
-    var done = !!d && !!d.mpPreapprovalId && (d.status === 'active' || d.status === 'paused');
+    var done = !!d && !!d.mpPreapprovalId && d.status === 'active';
     $('payForm').hidden = done; $('payDone').hidden = !done;
     if (!done) return;
     var trialEnd = d.trialEndsAt && d.trialEndsAt.toDate ? d.trialEndsAt.toDate() : null;
@@ -622,7 +645,7 @@
     $('payDoneText').textContent = d.trialCardAt && trialEnd
       ? 'Tu tarjeta quedó cargada. Seguís gratis hasta el ' + trialEnd.toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + ': ese día empieza tu primer mes.'
       : trialEnd && d.paidUntil && d.paidUntil.toMillis && d.paidUntil.toMillis() === trialEnd.getTime()
-      ? 'Mercado Pago confirmó tu tarjeta y empezó tu prueba gratis: usá Ventra completo hasta el ' + trialEnd.toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + '. Hoy no se cobró nada.'
+      ? 'Mercado Pago confirmó tu tarjeta y empezó tu prueba gratis: usá Ventra completo hasta el ' + trialEnd.toLocaleDateString('es-AR', { day:'numeric', month:'long' }) + '. ' + (d.trialNotInMp ? 'Como hubo un intento rechazado, Mercado Pago cobra el primer mes hoy; se cuenta desde ese día, así que no perdés los días gratis.' : 'Hoy no se cobró nada.')
       : 'Mercado Pago confirmó tu suscripción. Ya podés usar Ventra.';
   }
   function checkTrial(){

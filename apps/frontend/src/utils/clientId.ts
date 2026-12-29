@@ -18,3 +18,23 @@ export function getClientId(): string {
     return 'sin-id';
   }
 }
+
+const DEVICE_KEY = 'ventra_device_id';
+
+/**
+ * Identificador de esta PC o navegador: es el mismo aunque se cierre y se vuelva a abrir el programa,
+ * igual que los tickets en espera (los dos viven en localStorage). getClientId() cambia en cada apertura:
+ * con ese, el aviso de un ticket en espera quedaba pegado y no dejaba cerrar la caja (Paulos, 25/12).
+ */
+export function getDeviceId(): string {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = `caja-${crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'caja-sin-id';
+  }
+}

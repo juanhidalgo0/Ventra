@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Modal } from '../ui/Modal';
-import CashSourcePicker, { CashSource, isCashMethod } from '../common/CashSourcePicker';
+import CashSourcePicker, { CashSource, isCashMethod, CASH_SOURCE_MISSING } from '../common/CashSourcePicker';
 import { readPurchaseAuto, savePurchaseAuto, roundPriceUp, PRICE_ROUND_STEPS } from '../mobile/ScanInvoiceSheet';
 import { 
   ArrowLeft, 
@@ -1522,6 +1522,7 @@ export default function NewPurchaseScreen({ onBack, initialPurchase, onConfirmed
   const handleSubmit = async (reviewed?: PurchaseItem[]) => {
     const items: PurchaseItem[] = reviewed || itemsNow;
     if (!selectedSupplier) return toast.error('Selecciona un proveedor');
+    if (paymentStatus === 'PAID' && isCashMethod(paymentMethod) && !cashSource) return toast.error(CASH_SOURCE_MISSING);
     if (duplicateOf && !isFixedAmount && !(await askConfirm({
       title: 'Esta boleta ya se cargó',
       message: `Se cargó el ${new Date(duplicateOf.createdAt).toLocaleDateString('es-AR')}${duplicateOf.status === 'PENDING' ? ' y está en "Por revisar"' : ''}. Si la confirmás de nuevo, el stock de estos productos se suma dos veces.`,

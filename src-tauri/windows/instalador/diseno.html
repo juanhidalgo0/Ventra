@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!--
+  Pantallas del instalador de Windows (bienvenida y final). Se pasan a BMP con
+  node src-tauri/windows/instalador/render.cjs; el instalador las estira al tamaño de la ventana.
+  ?p=bienvenida | final
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Jakarta'; src: url('../../../apps/frontend/node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; }
+  @font-face { font-family: 'Bricolage'; src: url('../../../apps/frontend/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 497px; height: 314px; overflow: hidden; }
+  body { font-family: 'Jakarta', 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+  .lienzo {
+    position: relative; width: 497px; height: 314px; overflow: hidden; color: #fff;
+    background:
+      radial-gradient(120% 90% at 100% 100%, rgba(23,146,95,.55), transparent 60%),
+      linear-gradient(155deg, #0E6E52 0%, #0A4736 58%, #08362A 100%);
+  }
+  /* Luz detrás de Ventri */
+  .luz { position: absolute; right: -40px; bottom: -90px; width: 330px; height: 330px; border-radius: 50%; background: radial-gradient(circle, rgba(123,227,180,.38), rgba(123,227,180,.10) 55%, transparent 70%); }
+  .ventri { position: absolute; right: 4px; bottom: -34px; height: 262px; filter: drop-shadow(0 10px 18px rgba(0,0,0,.3)); }
+  .texto { position: absolute; left: 30px; top: 30px; width: 236px; }
+  .marca { display: flex; align-items: center; gap: 9px; }
+  .marca img { width: 32px; height: 32px; border-radius: 9px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .marca span { font: 800 17px 'Bricolage'; letter-spacing: -.01em; }
+  h1 { margin-top: 34px; font: 800 30px/1.02 'Bricolage'; letter-spacing: -.025em; }
+  h1 em { font-style: normal; color: #7BE3B4; }
+  p { margin-top: 13px; font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.82); }
+  .chips { position: absolute; left: 30px; bottom: 26px; display: flex; gap: 6px; }
+  .chips span { font-size: 10px; font-weight: 700; padding: 4px 9px; border-radius: 99px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.88); }
+  .confeti i { position: absolute; width: 7px; height: 12px; border-radius: 2px; }
+  .final .listo { display: inline-flex; align-items: center; gap: 6px; margin-top: 30px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #7BE3B4; }
+  .final .listo b { width: 18px; height: 18px; border-radius: 50%; background: #7BE3B4; color: #0A4736; display: grid; place-items: center; font-size: 12px; }
+  .final h1 { margin-top: 8px; font-size: 26px; }
+  .instalando { position: relative; width: 452px; height: 150px; overflow: hidden; border-radius: 14px; color: #0A4736;
+    background: linear-gradient(135deg, #ECFDF5 0%, #F6FBF8 60%, #ffffff 100%); border: 1px solid #D4EFE2; }
+  .instalando .ventri { right: 18px; bottom: -44px; height: 186px; filter: drop-shadow(0 6px 12px rgba(8,54,42,.18)); }
+  .instalando .texto { left: 22px; top: 20px; width: 280px; }
+  .instalando .chip { display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #0E6E52; background: #D1FAE5; padding: 3px 8px; border-radius: 99px; }
+  .instalando h2 { margin-top: 10px; font: 800 19px/1.15 'Bricolage'; letter-spacing: -.02em; color: #08362A; }
+  .instalando p { margin-top: 8px; font-size: 11.5px; color: #3F5F55; }
+  .instalando kbd { font: 800 10.5px 'Jakarta'; background: #fff; border: 1px solid #B8DCCB; border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; color: #08362A; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+  const p = new URLSearchParams(location.search).get('p') || 'bienvenida';
+  const V = '../../../apps/frontend/public/';
+  const tira = '<div class="luz"></div>';
+  const app = document.getElementById('app');
+  if (p === 'instalando') {
+    document.documentElement.style.width = document.body.style.width = '452px';
+    document.documentElement.style.height = document.body.style.height = '150px';
+    app.innerHTML = `
+      <div class="instalando">
+        <img class="ventri" src="../../../marketing/ventri/kit/mate.png">
+        <div class="texto">
+          <span class="chip">Mientras se instala</span>
+          <h2>Un mate y ya está.</h2>
+          <p>Un dato: en la caja, con <kbd>F8</kbd> ves cuánto llevás vendido en el día.</p>
+        </div>
+      </div>`;
+  } else if (p === 'final') {
+    const colores = ['#7BE3B4','#FFD166','#fbfaf6','#17925F','#FF8FA3'];
+    const confeti = Array.from({length: 22}, (_, i) => {
+      const x = 250 + ((i * 53) % 240), y = 8 + ((i * 37) % 120), r = (i * 47) % 180;
+      return `<i style="left:${x}px;top:${y}px;background:${colores[i%5]};transform:rotate(${r}deg);opacity:${.55+((i*13)%40)/100}"></i>`;
+    }).join('');
+    app.innerHTML = `
+      <div class="lienzo final">
+        ${tira}
+        <div class="confeti">${confeti}</div>
+        <img class="ventri" src="../../../marketing/ventri/kit/guino.png">
+        <div class="texto">
+          <div class="marca"><img src="${V}ventra-logo.png"><span>Ventra</span></div>
+          <div class="listo"><b>✓</b>Instalación terminada</div>
+          <h1>¡Listo! Ya podés<br>empezar a <em>vender</em>.</h1>
+          <p>Te dejamos Ventra en el escritorio. Tocá <b style="color:#fff">Abrir Ventra</b> para entrar.</p>
+        </div>
+      </div>`;
+  } else {
+    app.innerHTML = `
+      <div class="lienzo">
+        ${tira}
+        <img class="ventri" src="../../../marketing/ventri/kit/picara.png">
+        <div class="texto">
+          <div class="marca"><img src="${V}ventra-logo.png"><span>Ventra</span></div>
+          <h1>¡Hola! Vamos a<br>instalar tu <em>caja</em>.</h1>
+          <p>Ventas, stock, clientes y cierres en un solo lugar. Tocá <b style="color:#fff">Instalar</b> y en menos de un minuto está lista.</p>
+        </div>
+        <div class="chips"><span>Funciona sin internet</span><span>Se actualiza sola</span></div>
+      </div>`;
+  }
+</script>
+</body>
+</html>
