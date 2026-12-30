@@ -24,6 +24,8 @@ import GoDeliveryCard from '../go/GoDeliveryCard';
 import { useAuthStore } from '../../stores/authStore';
 import { getOpeningFloat, saveOpeningFloat } from '../../utils/openingFloat';
 import { setStoreSetting } from '../../services/storeSettings';
+import { readHourlyRates, withHourlyRate } from '../../utils/hourlyRates';
+import MoneyField from '../ui/MoneyField';
 import StoreLogoField from '../common/StoreLogoField';
 import EntryLook from '../common/EntryLook';
 import { storeBrand } from '../../utils/storeBrand';
@@ -150,6 +152,8 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     const saved = localStorage.getItem('hourly_rate');
     return saved ? String(Number(saved) || 0) : '1500';
   });
+  /** Valor de la hora propio de cada empleado; el que no tiene cobra el general */
+  const [hourlyRates, setHourlyRates] = useState(readHourlyRates);
   // Animaciones de la caja (monedas al cobrar): de esta PC, prendidas de fábrica
   const [posFx, setPosFx] = useState(posAnimationsOn);
   // Modo rendimiento: es de esta PC (no viaja a las otras)
@@ -556,6 +560,13 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
     const value = String(Number(hourlyRate) || 0);
     if (value === localStorage.getItem('hourly_rate')) return;
     setStoreSetting('hourly_rate', value);
+    toastSaved();
+  };
+
+  const commitUserRate = (userId: string) => {
+    const next = JSON.stringify(withHourlyRate(readHourlyRates(), userId, hourlyRates[userId] || ''));
+    if (next === JSON.stringify(readHourlyRates())) return;
+    setStoreSetting('hourly_rates', next);
     toastSaved();
   };
 
@@ -1195,6 +1206,30 @@ export default function SettingsScreen({ initialTab, embedded = false }: { initi
                         />
                       </div>
                     </SettingRow>
+                    {users.some((u: any) => u.isActive !== false) && (
+                      <div className="border-t border-slate-100 dark:border-slate-800 py-3">
+                        <div className="text-medio font-semibold text-slate-800 dark:text-slate-100">Por empleado</div>
+                        <div className="text-chico text-slate-500 leading-snug mt-0.5 mb-2">Si alguno cobra distinto, poné su valor. Vacío, cobra el de arriba.</div>
+                        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                          {users.filter((u: any) => u.isActive !== false).map((u: any) => (
+                            <div key={u.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                              <span className="min-w-0 truncate text-medio text-slate-700">{u.username}</span>
+                              <div className="w-36 shrink-0">
+                                <MoneyField
+                                  value={hourlyRates[u.id] ?? ''}
+                                  onChange={(n) => setHourlyRates((r) => withHourlyRate(r, u.id, n))}
+                                  onBlur={() => commitUserRate(u.id)}
+                                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                                  className="text-right"
+                                  placeholder={(Number(hourlyRate) || 0).toLocaleString('es-AR')}
+                                  aria-label={`Valor de la hora de ${u.username}`}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </SettingsCard>
                 </>
               )}

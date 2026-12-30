@@ -12,11 +12,17 @@
     "test:sin-conexion": "npx tsx scripts/test-sin-conexion.ts",
     "test:vista-cliente": "npx tsx scripts/test-vista-cliente.ts",
     "test:gastos": "npx tsx scripts/test-gastos.ts",
+    "test:sueldos": "npx tsx scripts/test-sueldos.ts",
     "test:montos": "npx tsx scripts/test-montos.ts",
     "test:precio-caja": "npx tsx scripts/test-precio-caja.ts",
     "test:descuentos": "npx tsx scripts/test-descuentos-cliente.ts",
     "test:agenda-pro": "npx tsx scripts/test-agenda-pro.ts",
-    "test:agenda-numeros": "npx tsx scripts/test-agenda-numeros.ts"
+    "test:agenda-caja": "npx tsx scripts/test-agenda-caja.ts",
+    "test:agenda-numeros": "npx tsx scripts/test-agenda-numeros.ts",
+    "test:agenda-control": "npx tsx scripts/test-agenda-control.ts",
+    "test:agenda-flojas": "tsx scripts/test-agenda-flojas.ts",
+    "test:demanda": "npx tsx scripts/test-demand.ts",
+    "test:sucursales": "npx tsx scripts/test-sucursales.ts"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

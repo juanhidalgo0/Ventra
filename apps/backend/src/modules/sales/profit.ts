@@ -2,13 +2,11 @@
 export const NOT_SALES = ['PAGO_CTA_CTE', 'VIRTUAL_LOAD_1', 'VIRTUAL_LOAD_2'];
 
 /**
- * Lo mismo que soldTotal y goodsPayments, para sumar en la base (ventas con alias `s`, renglones con alias `si`).
+ * Lo mismo que soldTotal y goodsPayments, para sumar en la base (renglones con alias `si`; ver periodSales).
  * Si cambia una regla, va en los dos lados: test:stock compara el Dashboard con la app del dueño.
  */
 const NOT_SALES_SQL = NOT_SALES.map((id) => `'${id}'`).join(', ');
 export const SOLD_ITEM_SQL = `si.product_id NOT IN (${NOT_SALES_SQL})`;
-export const SOLD_SALE_SQL = `EXISTS (SELECT 1 FROM sale_items sx WHERE sx.sale_id = s.id AND sx.product_id NOT IN (${NOT_SALES_SQL}))`;
-export const SOLD_TOTAL_SQL = `(s.total - COALESCE((SELECT SUM(sx.total) FROM sale_items sx WHERE sx.sale_id = s.id AND sx.product_id IN (${NOT_SALES_SQL})), 0))`;
 /** Egreso de caja que paga mercadería (no es un gasto: se descuenta como costo al venderla) */
 export const GOODS_PAYMENT_SQL = `(COALESCE(description, '') LIKE '[Mercader%' OR COALESCE(description, '') LIKE '%PAGO PROVEEDOR%')`;
 

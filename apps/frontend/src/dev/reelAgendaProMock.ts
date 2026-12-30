@@ -1,6 +1,6 @@
 // SOLO DESARROLLO: reemplaza a services/agendaPro en /reel-tienda.html (ver vite.reel.config.ts).
 // Lista de espera de ejemplo y fichas armadas con los turnos de prueba de reelAgendaMock.
-import { localNow, addDays, clientKeyOf, fichaVisitsOf, type AgendaClient, type Booking, type ClientFicha, type WaitlistEntry } from '../services/agendaCore';
+import { localNow, addDays, clientKeyOf, fichaVisitsOf, type AgendaClient, type AgendaMove, type Booking, type ClientFicha, type WaitlistEntry } from '../services/agendaCore';
 import { __bookings, __patchBooking, __onChange, __patchClient } from './reelAgendaMock';
 
 const today = localNow().dateKey;
@@ -38,3 +38,20 @@ export async function saveVisit(_s: string, b: Booking, v: { visitNote: string; 
 export async function uploadFichaPhoto(_s: string, _key: string, dataUrl: string) { await new Promise((r) => setTimeout(r, 300)); return dataUrl; }
 export async function fichaPhotoUrl(path: string) { return path; }
 export { shrinkFichaPhoto } from '../services/agendaProShrink';
+export async function markBirthGreeted(_s: string, c: AgendaClient, year: string) { __patchClient(c.key, { birthGreeted: year }); }
+export async function saveClientBirth(_s: string, c: AgendaClient, birth: string) { __patchClient(c.key, { birth }); }
+export async function mergeClients(_s: string, keep: AgendaClient, other: AgendaClient) {
+  const l = __bookings().filter((b) => clientKeyOf(b) === other.key);
+  for (const b of l) __patchBooking(b.id, { customerName: keep.name, customerPhone: keep.phone });
+  return l.length;
+}
+const ago = (h: number) => Date.now() - h * 3600000;
+const mv = (id: string, h: number, x: Partial<AgendaMove>): AgendaMove => ({ id, type: 'created', by: 'client', bookingId: 'p1', kind: 'booking', dateKey: addDays(today, 1), startMin: 600, staffId: 'm', staffName: 'Diego', serviceName: 'Corte', customerName: 'Julián Herrera', at: ago(h), ...x });
+const MOVES: AgendaMove[] = [
+  mv('1', 0.2, {}), mv('2', 0.6, { type: 'paid', by: 'staff', byName: 'Diego', amount: 15000, method: 'Efectivo', customerName: 'Nicolás Díaz', dateKey: today, startMin: 570 }),
+  mv('3', 1, { type: 'moved', by: 'staff', byName: 'Sofi', from: { dateKey: today, startMin: 900, staffName: 'Diego' }, staffName: 'Sofi', customerName: 'Matías Gómez' }),
+  mv('31', 1.5, { type: 'payfix', what: 'price', by: 'staff', byName: 'Diego', amount: 12000, was: 15000, customerName: 'Juan Paz', dateKey: today, startMin: 660 }),
+  mv('4', 2, { type: 'cancelled', via: 'whatsapp', customerName: 'Pau Acosta' }), mv('5', 26, { type: 'payfix', by: 'owner', amount: 12000, was: 19000, method: 'Efectivo', wasMethod: 'Efectivo', customerName: 'Lucas Torres' }),
+  mv('6', 27, { type: 'deleted', by: 'staff', byName: 'Diego', customerName: 'Tomás Ríos' }), ...[0, 1, 2].map((i) => mv(`7${i}`, 28, { type: 'block', kind: 'block', by: 'owner', dateKey: addDays(today, 9 - i), startMin: 0, staffName: 'Sofi', reason: 'Vacaciones', customerName: '', serviceName: '' })),
+];
+export function subscribeMoves(_s: string, _max: number, onChange: (l: AgendaMove[]) => void) { setTimeout(() => onChange(MOVES), 40); return () => {}; }

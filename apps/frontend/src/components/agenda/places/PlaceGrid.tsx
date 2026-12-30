@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, CheckCheck, Loader2, Plus } from 'lucide-react';
-import { StaffFace, TurnMarks, TurnMarksLegend } from '../agendaUi';
+import { AlertTriangle, CheckCheck, Loader2 } from 'lucide-react';
+import { StaffFace } from '../agendaUi';
+import { FillBar, occupancy, shortState, span, stateColor, turnExtras, turnState, turnStyle } from '../turnLook';
 import { noticeSummary } from '../Notices';
 import { useFitHeight } from '../useFitHeight';
 import { useTurnDrag, whyNoMove } from '../useTurnDrag';
@@ -100,16 +101,6 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
         : depositPaid(b) ? 'bg-sky-50 border-sky-500 text-sky-950' : 'bg-amber-50 border-amber-500 text-amber-950');
   // Barberos y profesionales: el turno va del color de quien atiende; si está pagado o por confirmar se dice aparte
   const colorOf = (c: AgendaStaff) => c.color || STAFF_COLORS[Math.max(0, agenda.staff.findIndex((x) => x.id === c.id)) % STAFF_COLORS.length];
-  const unsure = (b: Booking) => b.status === 'PENDING' || b.status === 'AWAITING_PAYMENT';
-  // Atendiéndose ahora: lleno. Por venir: claro. Ya atendido: apagado. Así de un vistazo se ve dónde va el día.
-  const liveNow = (b: Booking, s: number, e: number) => isToday && s <= nowMin && nowMin < e && b.status !== 'DONE' && b.status !== 'NO_SHOW' && !b.payment;
-  const ink = (color: string) => `color-mix(in srgb, ${color} 55%, var(--ag-ink, #0f172a))`;
-  const look = (b: Booking, color: string, live: boolean): React.CSSProperties => (b.status === 'NO_SHOW'
-    ? { background: 'var(--ag-off, #f1f5f9)', borderColor: 'var(--ag-off-line, #cbd5e1)', color: 'var(--ag-done, #64748b)' }
-    : unsure(b) ? { background: 'var(--ag-base, #fff)', borderColor: color, borderStyle: 'dashed', color: ink(color) }
-      : live ? { background: color, borderColor: color, color: '#fff', boxShadow: `0 4px 14px ${color}55` }
-        : b.status === 'DONE' || b.payment ? { background: `linear-gradient(${color}12, ${color}12), var(--ag-base, #fff)`, borderColor: `${color}66`, color: 'var(--ag-done, #475569)' }
-          : { background: `linear-gradient(${color}2e, ${color}2e), var(--ag-base, #fff)`, borderColor: color, color: ink(color) });
   const HATCH = 'repeating-linear-gradient(135deg, rgb(100 116 139 / .10) 0 1px, transparent 1px 8px)';
   // Columnas angostas (celular, muchos profesionales): un solo ícono por turno para que se lea el nombre
   const [tight, setTight] = useState(false);
@@ -128,12 +119,13 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
             {courts.map((c) => {
               const detail = c.role || (c.uses?.length ? `Junta ${c.uses.map((id) => agenda.staff.find((x) => x.id === id)?.name).filter(Boolean).join(' y ')}` : c.roof ? 'Techada' : '');
               return (
-                <div key={c.id} className="px-3 py-2 border-l border-slate-100 min-w-0 flex items-center gap-3" style={sport ? undefined : { background: `linear-gradient(${colorOf(c)}14, ${colorOf(c)}14), var(--ag-base, #fff)`, boxShadow: `inset 0 3px 0 ${colorOf(c)}` }}>
-                  {!sport && <StaffFace name={c.name} color={colorOf(c)} photoUrl={c.photoUrl} size="w-9 h-9 text-medio" />}
-                  <div className="min-w-0">
+                <div key={c.id} className="px-3 py-2 border-l border-slate-100 min-w-0 flex items-center gap-2.5">
+                  {!sport && !tight && <StaffFace name={c.name} color={colorOf(c)} photoUrl={c.photoUrl} size="w-9 h-9 text-medio" />}
+                  <div className="min-w-0 flex-1">
                   <p className="text-medio font-bold text-slate-900 flex items-center gap-1.5"><span className="truncate">{c.name}</span></p>
-                  {detail && <p className="text-nota text-slate-500 truncate" title={detail}>{detail}</p>}
-                  {!sport && !detail && <p className="text-chico text-slate-500 truncate">{(() => { const n = items.filter((x) => x.b.staffId === c.id && x.b.kind === 'booking' && occupies(x.b)).length; return n === 1 ? '1 turno' : n ? `${n} turnos` : 'Sin turnos'; })()}</p>}
+                  {detail && sport && <p className="text-nota text-slate-500 truncate" title={detail}>{detail}</p>}
+                  {!sport && <p className="text-chico text-slate-500 truncate">{(() => { const n = items.filter((x) => x.b.staffId === c.id && x.b.kind === 'booking' && occupies(x.b)).length; return [!tight && detail, n === 1 ? '1 turno' : n ? `${n} turnos` : 'Sin turnos'].filter(Boolean).join(' · '); })()}</p>}
+                  {!sport && <FillBar pct={occupancy(agenda, day, bookings, c.id)} color={colorOf(c)} />}
                   </div>
                 </div>
               );
@@ -166,10 +158,10 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
                 if (!taken.some((x) => t < x.e && x.s < t + dur)) free.push({ t, dur });
               }
               return (
-                <div key={c.id} data-col className="relative border-l border-slate-100 bg-slate-50" style={{ backgroundImage: HATCH }}>
+                <div key={c.id} data-col className="relative border-l border-slate-100 bg-slate-50" style={sport ? { backgroundImage: HATCH } : undefined}>
                   {open.map((r) => <span key={r.s} className="absolute inset-x-0 bg-white" style={{ top: px(r.s - first), height: px(r.e - r.s) }} />)}
                   {hours.map((h, i) => <span key={h} className="absolute inset-x-0 border-t border-slate-100" style={{ top: px(i * 60) }} />)}
-                  {/* Huecos libres: una franja por tramo seguido ("Libre 11:45 a 13:00"); se carga el turno en el horario tocado */}
+                  {/* Huecos libres: una franja por tramo seguido ("+ 2 h 15 libre"); se carga el turno en el horario tocado */}
                   {svc && !sport && bandsOf(free).map(({ s: bs, e: be }) => (
                     <button key={'f' + bs} aria-label={`Libre de ${label(bs)} a ${label(be)} con ${c.name}: cargar un turno`}
                       onClick={(ev) => {
@@ -179,10 +171,9 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
                         const at = { dateKey: slot.t >= 1440 ? next : day, startMin: slot.t % 1440 };
                         onNew({ day: at.dateKey, staffId: c.id, start: at.startMin });
                       }}
-                      className="ag-free group absolute inset-x-1 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80 hover:border-emerald-400 focus-visible:bg-emerald-100 text-left px-2 overflow-hidden flex items-start pt-1 gap-1 text-chico font-semibold leading-tight"
+                      className="ag-hole absolute inset-x-1 rounded-[11px] overflow-hidden flex items-center justify-center text-chico font-semibold leading-tight"
                       style={{ top: px(bs - first + 2), height: px(be - bs - 4) }}>
-                      {(be - bs) * z >= 14 && <Plus className="w-3.5 h-3.5 shrink-0 mt-px" />}
-                      {(be - bs) * z >= 14 && <span className="min-w-0 truncate">{(be - bs) * z >= 34 && tight ? <>Libre<br /><span className="whitespace-nowrap">{label(bs)} a {label(be)}</span></> : (be - bs) * z >= 22 && !tight ? `Libre ${label(bs)} a ${label(be)}` : 'Libre'}</span>}
+                      {(be - bs) * z >= 14 && <span className="min-w-0 truncate px-1">+ {span(be - bs)} libre</span>}
                     </button>
                   ))}
                   {svc && sport && free.map(({ t, dur }) => {
@@ -212,22 +203,26 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
                   {mine.map(({ b, s, e }) => {
                     const top = Math.max(s, first) - first + 1, h = Math.max(16 / z, Math.min(e, last) - Math.max(s, first) - 2);
                     if (b.kind === 'block') return (
-                      <button key={b.id} onClick={() => onOpen(b)} className="absolute inset-x-1 rounded-lg bg-slate-100 text-chico font-semibold text-slate-600 px-2.5 pt-1.5 text-left overflow-hidden z-[2] flex items-start" style={{ top: px(top), height: px(h), backgroundImage: HATCH }}>{b.reason || 'Bloqueado'}</button>
+                      <button key={b.id} onClick={() => onOpen(b)} className="ag-block absolute inset-x-0 text-chico font-semibold text-slate-600 px-2.5 overflow-hidden z-[2] flex items-center justify-center text-center" style={{ top: px(top), height: px(h) }}>{b.reason || 'Bloqueado'}</button>
                     );
+                    const st = turnState(b, nowMin), H = h * z, color = colorOf(c), extras = turnExtras(b), ink = sport ? undefined : stateColor(st.tone, color);
+                    const n = b.status === 'CONFIRMED' && !b.payment ? noticeSummary(b) : null;
+                    const words = sport ? `${label(s)} a ${label(e)}${b.seriesId ? ' · fijo' : ''}` : [label(s), b.serviceName].filter(Boolean).join(' · ');
                     return (
-                      <button key={b.id} onPointerDown={(ev) => startDrag(ev, b, s, e - s, ci)} onClick={() => openIfClick(b)} className={`${drag?.b.id === b.id ? 'opacity-40' : ''} ${canDrag(b) ? 'cursor-grab' : ''} absolute inset-x-1 rounded-lg select-none px-2.5 ${selectedId === b.id ? 'ring-2 ring-slate-900 ring-offset-1 z-[5]' : ''} ${h * z < 32 ? 'py-0 justify-center' : 'py-1 justify-start'} text-left overflow-hidden z-[3] transition-shadow hover:shadow-md hover:z-[4] flex flex-col ${sport ? `border-l-4 ${tone(b)}` : `${unsure(b) ? 'border-2' : 'border-l-4'}`} ${sport && isToday && e <= nowMin && drag?.b.id !== b.id ? 'opacity-75' : ''}`} style={{ top: px(top), height: px(h), ...(sport ? {} : look(b, colorOf(c), liveNow(b, s, e))) }} title={`${label(s)} a ${label(e)} · ${b.customerName} · ${b.serviceName}`}>
-                        <span className="flex w-full items-center gap-1.5 text-cuerpo font-bold leading-tight min-w-0">
-                          <span className={`truncate flex-1 ${b.status === 'NO_SHOW' ? 'line-through' : ''}`}>{b.customerName}{h * z <= 38 && b.serviceName ? <span className="font-normal opacity-80"> · {b.serviceName}</span> : null}</span>
-                          {!sport && <TurnMarks b={b} plain={liveNow(b, s, e)} max={tight ? 1 : 4} />}
-                          {(() => { const n = b.status === 'CONFIRMED' && !b.payment ? noticeSummary(b) : null; return !n ? null : n.bad ? <span className="shrink-0 text-red-600" title={n.text}><AlertTriangle className="w-4 h-4" /></span> : <span className="shrink-0 opacity-80" title={n.text}><CheckCheck className="w-4 h-4" /></span>; })()}
-                          {!sport && (b.payment || paidInFull(b)
-                            ? <span className="shrink-0 w-4.5 h-4.5 p-0.5 rounded-full bg-emerald-600 text-white" title="Pagado"><Check className="w-3.5 h-3.5" strokeWidth={3} /></span>
-                            : unsure(b) ? <span className="shrink-0 rounded-full bg-amber-100 text-amber-900 px-1.5 text-nota">{b.status === 'PENDING' ? 'Por confirmar' : 'Esperando pago'}</span>
-                              : b.status === 'NO_SHOW' ? <span className="shrink-0 text-nota">No vino</span>
-                                : depositPaid(b) ? <span className="shrink-0 rounded-full bg-sky-100 text-sky-900 px-1.5 text-nota">Seña</span> : null)}
+                      <button key={b.id} onPointerDown={(ev) => startDrag(ev, b, s, e - s, ci)} onClick={() => openIfClick(b)} aria-label={`${label(s)} ${b.customerName}, ${b.serviceName}: ${st.text}`}
+                        className={`${drag?.b.id === b.id ? 'opacity-40' : ''} ${canDrag(b) ? 'cursor-grab' : ''} absolute inset-x-1 select-none px-2.5 ${selectedId === b.id ? 'ring-2 ring-slate-900 z-[5]' : ''} ${H < 42 ? 'py-0 justify-center' : 'py-1.5 justify-start'} text-left overflow-hidden z-[3] transition-shadow hover:shadow-md hover:z-[4] flex flex-col leading-tight ${sport ? `rounded-lg border-l-4 ${tone(b)} ${isToday && e <= nowMin && drag?.b.id !== b.id ? 'opacity-75' : ''}` : 'rounded-[11px]'}`}
+                        style={{ top: px(top), height: px(h), ...(sport ? {} : turnStyle(st.tone, color)) }} title={`${label(s)} a ${label(e)} · ${b.customerName} · ${b.serviceName} · ${[st.text, ...extras].join(' · ')}`}>
+                        {/* Renglones enteros según el alto: uno, dos, tres o cuatro. Nunca uno cortado */}
+                        <span className="flex w-full items-baseline gap-1.5 text-cuerpo font-bold min-w-0 shrink-0">
+                          <span className={`truncate flex-1 ${b.status === 'NO_SHOW' ? 'line-through' : ''}`}>{b.customerName}{H < 42 && !tight ? <span className="font-normal"> · {words}</span> : null}</span>
+                          {/* Columna angosta y un solo renglón: el nombre entero vale más que el estado (queda el color y un punto) */}
+                          {tight && H < 42 && !sport && shortState(b, st) === '¿Vino?' && <span className="shrink-0 self-center w-2 h-2 rounded-full bg-red-600" />}
+                          {H < 64 && (st.tone !== 'next' || sport) && (!tight || (sport && H < 42)) && <span className="shrink-0 text-chico tabular-nums" style={{ color: ink }}>{tight ? shortState(b, st) : st.text}</span>}
+                          {n && (!tight || n.bad) && <span className={`shrink-0 self-center ${n.bad ? 'text-red-600' : 'opacity-70'}`} title={n.text}>{n.bad ? <AlertTriangle className="w-4 h-4" /> : <CheckCheck className="w-4 h-4" />}</span>}
                         </span>
-                        {h * z > 38 && <span className="block w-full text-chico leading-tight truncate opacity-85">{label(s)}{sport ? ` a ${label(e)}` : b.serviceName ? ` · ${b.serviceName}` : ''}{b.seriesId ? ' · fijo' : ''}</span>}
-                        {h * z > 54 && b.price ? <span className="block w-full text-chico leading-tight truncate opacity-85">{b.payment || paidInFull(b) ? 'Pagado' : dueOf(b) < b.price ? `Debe ${money(dueOf(b))}` : money(b.price)}</span> : null}
+                        {H >= 42 && (tight && H < 64 && st.tone !== 'next' ? <span className="block w-full shrink-0 text-chico font-bold truncate" style={{ color: ink }}>{st.text}</span> : <span className="block w-full shrink-0 text-chico truncate">{words}</span>)}
+                        {H >= 64 && <span className="block w-full shrink-0 text-chico font-bold truncate" style={{ color: ink }}>{st.text}</span>}
+                        {H >= 82 && extras.length > 0 && !sport && <span className="block w-full shrink-0 text-chico truncate opacity-80 first-letter:uppercase">{extras.join(' · ')}</span>}
                       </button>
                     );
                   })}
@@ -249,11 +244,10 @@ export default function PlaceGrid({ agenda, day, bookings, holds = [], selectedI
       </div>
       <p className="hidden md:flex flex-nowrap overflow-hidden whitespace-nowrap gap-x-4 text-chico text-slate-500 px-1">
         {(sport ? [['bg-emerald-500', 'Pagado'], ['bg-sky-500', 'Señado'], ['bg-amber-500', 'Falta cobrar']] : []).map(([c, t]) => <span key={t} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-sm ${c}`} /> {t}</span>)}
-        <span>{sport ? 'Tocá un “Libre” para cargar un turno.' : 'Tocá un hueco libre para dar un turno ahí.'}</span>
+        <span>{sport ? 'Tocá un “Libre” para cargar un turno.' : 'Tocá un hueco para dar un turno ahí.'}</span>
         <span className="hidden md:flex items-center gap-1"><CheckCheck className="w-4 h-4 text-emerald-700" /> Ya le avisamos.</span>
         {onMove && <span>Para cambiar un turno, arrastralo.</span>}
       </p>
-      {!sport && <TurnMarksLegend paid holds className="px-1" />}
     </div>
   );
 }

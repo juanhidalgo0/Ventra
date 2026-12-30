@@ -1,4 +1,3 @@
-import { CalendarPlus, UserRound, Wallet } from 'lucide-react';
 import { clashIds, depositPaid, dueOf, hhmm, occupies, paidInFull, staffRanges, weekday, withSpill, type AgendaConfig, type Booking } from '../../services/agenda';
 import { money } from '../mobile/ui';
 
@@ -41,41 +40,16 @@ export default function DaySummary({ agenda, today, bookings, nowMin, showMoney,
   const paid = (b: Booking) => (b.payment ? Number(b.payment.amount) || 0 : 0) + depositPaid(b);
   const got = bookings.filter((b) => b.kind === 'booking').reduce((s, b) => s + paid(b), 0);
   const due = turnos.filter((b) => !b.payment && !paidInFull(b) && b.status !== 'AWAITING_PAYMENT').reduce((s, b) => s + dueOf(b), 0);
-  const tile = 'bg-white px-3 py-2 lg:px-4 lg:py-2.5 text-left min-w-0 flex gap-3 items-center transition-colors';
-  const disc = 'w-9 h-9 rounded-xl shrink-0 items-center justify-center';
-  const pct = got + due > 0 ? Math.round((got / (got + due)) * 100) : 0;
-  const tag = 'block text-chico text-slate-500 truncate';
-  const main = 'block text-medio lg:text-grande leading-tight font-bold text-slate-900 truncate tabular-nums';
+  const left = turnos.filter((b) => b.startMin >= nowMin && b.status !== 'DONE').length;
+  const link = 'ag-press min-h-[36px] inline-flex items-center text-left font-semibold text-slate-900 underline underline-offset-[3px] decoration-slate-300 hover:decoration-slate-900';
   const shown = next || live[0];
+  const free = shown?.loyalty && dueOf(shown) <= 0 ? ', gratis' : '';
   return (
-    <div data-tour="agenda-resumen" className={`grid gap-px bg-slate-200/80 rounded-2xl border border-slate-200/80 overflow-hidden ${showMoney ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      <button disabled={!shown} onClick={() => shown && onOpen(shown)} className={`${tile} ${shown ? 'hover:bg-rose-50/60' : ''}`}>
-        <span className={`${disc} hidden sm:flex bg-rose-600 text-white`}><UserRound className="w-5 h-5" /></span>
-        <span className="min-w-0">
-          <span className={tag}>{next ? `Próximo, ${next.startMin - nowMin > 0 ? inTime(next.startMin - nowMin) : 'ahora'}` : shown ? 'Atendiendo ahora' : 'Próximo'}</span>
-          <span className={main}>{shown ? `${hhmm(shown.startMin)} ${shown.customerName || 'Cliente'}` : 'No queda nadie'}</span>
-          {shown && <span className={`${tag} truncate hidden sm:block`}>{shown.serviceName}{showStaff && shown.staffName ? ` · ${shown.staffName}` : ''}</span>}
-        </span>
-      </button>
-      <button disabled={!gaps.length} onClick={() => gaps[0] && onNew({ day: today, staffId: gaps[0].staffId, start: gaps[0].s })} className={`${tile} ${gaps.length ? 'hover:bg-rose-50/60' : ''}`}>
-        <span className={`${disc} hidden sm:flex bg-sky-50 text-sky-700`}><CalendarPlus className="w-5 h-5" /></span>
-        <span className="min-w-0">
-          <span className={tag}>Lugar libre hoy</span>
-          <span className={main}>{gaps.length ? `${hhmm(gaps[0].s)} a ${hhmm(gaps[0].e % 1440)}` : 'Completo'}</span>
-          {gaps.length > 0 && <span className={`${tag} truncate hidden sm:block`}>{showStaff ? `${gaps[0].name}` : 'Tocá para dar un turno'}{gaps.length > 1 ? `${showStaff ? ',' : ''} y ${gaps.length - 1} rato${gaps.length > 2 ? 's' : ''} más` : ''}</span>}
-        </span>
-      </button>
-      {showMoney && (
-        <div className={tile}>
-          <span className={`${disc} hidden sm:flex bg-amber-50 text-amber-700`}><Wallet className="w-5 h-5" /></span>
-          <span className="min-w-0 flex-1">
-            <span className={tag}>Falta cobrar hoy</span>
-            <span className={main}>{money(due)}</span>
-            <span className="hidden sm:block mt-0.5 h-1 rounded-full bg-slate-100 overflow-hidden"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></span>
-            <span className={`${tag} truncate hidden sm:block`}>Ya cobrado: {money(got)}</span>
-          </span>
-        </div>
-      )}
+    <div data-tour="agenda-resumen" className="px-1 flex flex-wrap items-center gap-x-5 text-cuerpo text-slate-600">
+      <span className="min-h-[36px] inline-flex items-center">{left ? `${left} turno${left === 1 ? '' : 's'} por delante` : live.length ? 'Atendiendo el último' : turnos.length ? 'No queda nadie por hoy' : 'Hoy no hay turnos'}</span>
+      {shown && <button onClick={() => onOpen(shown)} className={`${link} order-last sm:order-none`}>{next ? 'Sigue' : 'Ahora'} {shown.customerName || 'un cliente'}, {next ? `${hhmm(shown.startMin)} (${next.startMin - nowMin > 0 ? inTime(next.startMin - nowMin) : 'ya'})` : `hasta las ${hhmm(shown.endMin)}`}{free}</button>}
+      {gaps.length > 0 ? <button onClick={() => onNew({ day: today, staffId: gaps[0].staffId, start: gaps[0].s })} className={`${link} !hidden sm:!inline-flex`}>Hay lugar a las {hhmm(gaps[0].s)}{showStaff ? ` con ${gaps[0].name}` : ''}</button> : agenda.staff.some((s) => staffRanges(s.hours?.[weekday(today)]).some((r) => r.e > nowMin)) && <span>Sin lugar por hoy</span>}
+      {showMoney && (due > 0 || got > 0) && <span className="min-h-[36px] inline-flex items-center gap-1 tabular-nums">{due > 0 ? <>Falta cobrar <b className="text-slate-900">{money(due)}</b>{got > 0 && ` · ya entró ${money(got)}`}</> : <>Entró <b className="text-slate-900">{money(got)}</b>, todo cobrado</>}</span>}
     </div>
   );
 }

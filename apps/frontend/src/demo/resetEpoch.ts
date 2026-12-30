@@ -7,7 +7,7 @@ import { IS_DEMO_BUILD } from './flag';
  * servidor (apps/backend/src/modules/system/demo-visitors.ts): al cambiar uno, cambiar el otro.
  * Se importa primero en main.tsx: los stores leen el navegador apenas se cargan.
  */
-export const DEMO_EPOCH = '2026-11-19';
+export const DEMO_EPOCH = '2026-12-29';
 const KEY = 'ventra_demo_epoch';
 
 if (IS_DEMO_BUILD) {

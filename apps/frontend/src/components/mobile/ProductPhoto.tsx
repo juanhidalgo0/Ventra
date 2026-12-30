@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { Camera, Images, Search, Trash2, X, ImageOff, ScanLine, ChevronRight, Pencil } from 'lucide-react';
 import api, { resolveServerUrl } from '../../services/api';
 import ImageCropModal from '../common/ImageCropModal';
+import { cutoutPhoto, type Cutout } from '../../services/photoCutout';
+import { useBusinessStore } from '../../stores/businessStore';
 import { Sheet, PrimaryButton, ProductThumb, headerInput } from './ui';
 
 /** Lado de la foto guardada: nítida en la ficha y liviana para la base y la sincronización. */
@@ -44,6 +46,7 @@ function fitSize(dataUrl: string): Promise<string> {
  * Foto del producto en la ficha del celular: verla en grande, sacarla con la cámara,
  * elegirla de la galería, buscarla en internet o quitarla. Se guarda en el producto,
  * así que aparece en todas las cajas y en la tienda online.
+ * Con un producto todavía sin crear (sin id) no guarda nada: devuelve la foto para mandarla en el alta.
  */
 export default function ProductPhoto({ product, onSaved }: { product: any; onSaved: (imageUrl: string | null) => void }) {
   const src = resolveServerUrl(product.imageUrl) || null;
@@ -53,10 +56,29 @@ export default function ProductPhoto({ product, onSaved }: { product: any; onSav
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  // Ropa: el fondo se quita solo al elegir la foto, y se muestra cómo quedó antes de guardarla
+  const autoCutout = useBusinessStore((s) => s.profiles.includes('INDUMENTARIA'));
+  const [cutFile, setCutFile] = useState<File | null>(null);
+  const [cut, setCut] = useState<Cutout | null>(null);
+  const cutRun = useRef(0);
+  const startCutout = async (file: File) => {
+    const run = ++cutRun.current;
+    setCropFile(null); setCut(null); setCutFile(file);
+    try {
+      const r = await cutoutPhoto(file);
+      if (run === cutRun.current) setCut(r);
+    } catch (err: any) {
+      if (run !== cutRun.current) return;
+      toast.error(err.message || 'No pudimos sacar el fondo');
+      setCutFile(null); setCropFile(file);
+    }
+  };
+  const closeCutout = () => { cutRun.current++; setCutFile(null); setCut(null); };
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
 
   const save = async (value: string | null) => {
+    if (!product.id) { onSaved(value); return true; }
     setSaving(true);
     try {
       const { data } = await api.patch(`/products/${product.id}`, { imageUrl: value ?? '' });
@@ -78,7 +100,7 @@ export default function ProductPhoto({ product, onSaved }: { product: any; onSav
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) return toast.error('Elegí una imagen');
-    setCropFile(file);
+    if (autoCutout) startCutout(file); else setCropFile(file);
   };
 
   const pick = (input: React.RefObject<HTMLInputElement>) => {
@@ -149,6 +171,30 @@ export default function ProductPhoto({ product, onSaved }: { product: any; onSav
         onClose={() => setSearching(false)}
         onPick={async (url) => { if (await save(url)) setSearching(false); }}
       />
+
+      <Sheet
+        open={!!cutFile}
+        onClose={closeCutout}
+        title={cut ? '¿Quedó bien?' : 'Preparando la foto…'}
+        footer={cut && (
+          <div className="space-y-2">
+            <PrimaryButton loading={saving} onClick={async () => { if (await save(cut.image)) closeCutout(); }}>Usar esta foto</PrimaryButton>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => { const f = cutFile; closeCutout(); setCropFile(f); }} className="h-12 rounded-2xl bg-slate-100 text-[14.5px] font-semibold text-slate-700 active:bg-slate-200">Usarla con fondo</button>
+              <button onClick={() => { closeCutout(); setMenu(true); }} className="h-12 rounded-2xl bg-slate-100 text-[14.5px] font-semibold text-slate-700 active:bg-slate-200">Otra foto</button>
+            </div>
+          </div>
+        )}
+      >
+        <div className="mx-auto w-full max-w-[300px] aspect-[4/5] rounded-2xl bg-slate-300 flex items-center justify-center overflow-hidden">
+          {cut
+            ? <img src={cut.image} alt="La foto sin fondo" className="w-full h-full object-contain" />
+            : <span className="w-8 h-8 border-[3px] border-white/60 border-t-rose-600 rounded-full animate-spin" />}
+        </div>
+        <p className="mt-3 text-center text-[13.5px] text-slate-600">
+          {!cut ? 'Le quitamos el fondo. Tarda unos segundos.' : cut.cropped ? 'La prenda llega hasta el borde de la foto y puede verse cortada. Si podés, sacala de un poco más lejos.' : 'Mirá los bordes y las mangas. Si falta algo, probá otra foto con un fondo de otro color.'}
+        </p>
+      </Sheet>
 
       {cropFile && (
         <ImageCropModal

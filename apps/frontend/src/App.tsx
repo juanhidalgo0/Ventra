@@ -74,6 +74,7 @@ const PromosScreen = lazy(() => import('./components/products/PromosScreen'));
 const DashboardScreen = lazy(() => import('./components/dashboard/DashboardScreen'));
 const ReportsScreen = lazy(() => import('./components/dashboard/ReportsScreen'));
 const EmployeeConsumptionScreen = lazy(() => import('./components/reports/EmployeeConsumptionScreen'));
+const BranchesScreen = lazy(() => import('./components/branches/BranchesScreen'));
 const VoidControlScreen = lazy(() => import('./components/reports/VoidControlScreen'));
 const ConectaScreen = lazy(() => import('./components/conecta/ConectaScreen'));
 const DesposteScreen = lazy(() => import('./components/carniceria/DesposteScreen'));
@@ -114,6 +115,7 @@ const AgendaPayoutsScreen = lazy(() => import('./components/agenda/AgendaPayouts
 const AgendaClientsScreen = lazy(() => import('./components/agenda/AgendaClientsScreen'));
 const VouchersScreen = lazy(() => import('./components/agenda/VouchersScreen'));
 const AgendaPaymentsScreen = lazy(() => import('./components/agenda/AgendaPaymentsScreen'));
+const AgendaMovesScreen = lazy(() => import('./components/agenda/AgendaMovesScreen'));
 const AgendaNumbersScreen = lazy(() => import('./components/agenda/AgendaNumbersScreen'));
 const PatientsScreen = lazy(() => import('./components/nutri/PatientsScreen'));
 const PatientScreen = lazy(() => import('./components/nutri/PatientScreen'));
@@ -793,6 +795,7 @@ export default function App() {
                     <Route path="/gastos" element={<OwnerMobileOr mobile={<MobileExpensesScreen />}><GastosScreen /></OwnerMobileOr>} />
                     <Route path="/reports" element={<OwnerMobileOr mobile={<MobileReportsScreen />}><ReportsScreen /></OwnerMobileOr>} />
                     <Route path="/employee-consumption" element={<EmployeeConsumptionScreen />} />
+                    <Route path="/sucursales" element={<OwnerOnlyRoute><BranchesScreen /></OwnerOnlyRoute>} />
                     <Route path="/anulaciones" element={<OwnerOnlyRoute><VoidControlScreen /></OwnerOnlyRoute>} />
                     {/* Ventra Conecta: mensajes de Instagram y Facebook con IA (todos los del equipo; Ajustes solo el dueño) */}
                     <Route path="/mensajes/*" element={<ConectaScreen />} />
@@ -814,6 +817,7 @@ export default function App() {
                     <Route path="/agenda/clientes" element={<AdminRoute><AgendaClientsScreen /></AdminRoute>} />
                     <Route path="/agenda/regalos" element={<AdminRoute><VouchersScreen /></AdminRoute>} />
                     <Route path="/agenda/cobros" element={<AdminRoute><AgendaPaymentsScreen /></AdminRoute>} />
+                    <Route path="/agenda/movimientos" element={<AdminRoute><AgendaMovesScreen /></AdminRoute>} />
                     <Route path="/agenda/numeros" element={<AdminRoute><AgendaNumbersScreen /></AdminRoute>} />
                     <Route path="/agenda/liquidacion" element={<AdminRoute><AgendaPayoutsScreen /></AdminRoute>} />
                     <Route path="/pacientes" element={<AdminRoute><PatientsScreen /></AdminRoute>} />

@@ -3,20 +3,21 @@ import { PageHeader } from '../ui/Page';
 import { ChevronLeft, ChevronRight, Banknote, Clock, Gift, Package } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useOnlineOrders, startOnlineOrdersSync } from '../../services/onlineStoreOrders';
-import { subscribeBookings, subscribePaidBetween, localNow, addDays, weekday, dayLabel, hhmm, startAtMs, PAY_METHODS, type Booking } from '../../services/agenda';
+import { subscribeBookings, subscribeCashClosings, subscribePaidBetween, isPlaceKind, type AgendaConfig, localNow, addDays, weekday, dayLabel, hhmm, startAtMs, PAY_METHODS, type Booking } from '../../services/agenda';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
 import { useOwnerMobile } from '../../utils/ownerMobile';
 import { ScreenHeader, money } from '../mobile/ui';
-import { depositPaid, dueOf, paidInFull } from '../../services/agendaCore';
+import { dueOf, paidInFull } from '../../services/agendaCore';
+import { CASH, ONLINE_METHOD as DEPOSIT_METHOD, cashGeneral, cashRows, moneyIn, type CashClosing } from '../../services/agendaCash';
 import { subscribeVouchers, type Voucher } from '../../services/agendaVouchers';
 import DayClose from './DayClose';
+import { loadStoreConfig } from '../../services/onlineStore';
+import { CashGeneral } from './CashClose';
 import { subscribeNutriPayments, type NutriPayment } from '../../services/nutri';
 import { useBusinessStore, isConsultorio } from '../../stores/businessStore';
 import ExportButtons from '../common/ExportButtons';
 import type { Report } from '../../utils/report';
 
-const DEPOSIT_METHOD = 'Mercado Pago (online)';
-const msOf = (t: any) => (t?.toMillis ? t.toMillis() : 0);
 
 export type Period = 'day' | 'week' | 'month';
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -73,7 +74,6 @@ export default function AgendaPaymentsScreen() {
   const [from, to] = rangeOf(period, anchor);
   // La plata cuenta el día que entró (cobro o pago online), no el día del turno: así cuadra con la caja y con Mercado Pago
   const fromMs = startAtMs(from, 0), toMs = startAtMs(to, 24 * 60);
-  const inPeriod = (t: any) => { const m = msOf(t); return m >= fromMs && m < toMs; };
 
   useEffect(() => { startOnlineOrdersSync(); }, []);
   useEffect(() => {
@@ -96,15 +96,13 @@ export default function AgendaPaymentsScreen() {
     // Lo que entró en el período de cada turno: el cobro y lo pagado online por Mercado Pago. Lo pagado online que hay
     // que devolver (el comercio canceló, o el turno completo que canceló el cliente) va aparte: no es plata del comercio.
     const rows = (paidList || []).filter((b) => b.kind === 'booking').map((b) => {
-      const pay = b.payment && inPeriod(b.payment.at) ? Number(b.payment.amount) || 0 : null;
-      const online = depositPaid(b) && inPeriod(b.deposit?.paidAt) ? depositPaid(b) : 0;
-      const refund = online && b.deposit?.refundNeeded ? online : 0;
-      return { b, pay, online: refund ? 0 : online, refund, amount: (pay || 0) + (refund ? 0 : online) };
+      return { b, ...moneyIn(b, fromMs, toMs) };
     });
     const paid = rows.filter((r) => r.pay !== null || r.online > 0).sort((x, y) => x.b.dateKey.localeCompare(y.b.dateKey) || x.b.startMin - y.b.startMin);
     const refunds = rows.filter((r) => r.refund > 0);
     const packTotal = packs.reduce((s, k) => s + (Number(k.amount) || 0), 0);
     const sales = vouchers.flatMap((v) => (v.sales || []).map((x) => ({ ...x, name: v.name }))).filter((x) => x.dateKey >= from && x.dateKey <= to).sort((a, b) => b.at - a.at);
+    const tips = paid.reduce((s, r) => s + r.tip + r.tipOnline, 0), tipsTill = paid.reduce((s, r) => s + r.tipTill, 0);
     const turnosTotal = paid.reduce((s, r) => s + r.amount, 0);
     const total = turnosTotal + packTotal + sales.reduce((s, x) => s + x.amount, 0);
     const byMethod = new Map<string, number>();
@@ -121,10 +119,23 @@ export default function AgendaPaymentsScreen() {
     const unpaid = (bookings || []).filter((b) => b.kind === 'booking' && !b.payment && !paidInFull(b) && (b.status === 'DONE' || ((b.status === 'CONFIRMED' || b.status === 'PENDING') && b.dateKey < today)));
     const methods = [...PAY_METHODS, ...[...byMethod.keys()].filter((m) => !PAY_METHODS.includes(m))]
       .map((m) => [m, byMethod.get(m) || 0] as const).filter(([, v]) => v > 0);
-    return { paid, sales, turnosTotal, refunds, total, methods, staff: [...byStaff].sort((a, b) => b[1] - a[1]), unpaid, packs: [...packs].sort((a, b) => b.paidAt - a.paidAt) };
+    return { tips, tipsTill, paid, sales, turnosTotal, refunds, total, methods, staff: [...byStaff].sort((a, b) => b[1] - a[1]), unpaid, packs: [...packs].sort((a, b) => b.paidAt - a.paidAt) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookings, paidList, packs, vouchers, today, fromMs, toMs]);
   const loading = bookings === null || paidList === null;
+
+  // Caja general: con dos profesionales o más, la caja de cada uno (en canchas y lavaderos no hay una por lugar)
+  const [agenda, setAgenda] = useState<Partial<AgendaConfig> | null>(null);
+  useEffect(() => { if (storeId) loadStoreConfig(storeId).then((c) => setAgenda((c as any).agenda || null)).catch(() => {}); }, [storeId]);
+  const team = period === 'day' && !isPlaceKind(agenda?.kind) && (agenda?.staff || []).filter((s) => s.active !== false).length > 1;
+  const [closings, setClosings] = useState<CashClosing[] | null>(null);
+  useEffect(() => {
+    setClosings(null);
+    return storeId && team ? subscribeCashClosings(storeId, from, setClosings, () => setClosings([])) : undefined;
+  }, [storeId, team, from]);
+  const rows = useMemo(() => (team && closings && paidList ? cashRows(paidList, closings, fromMs, toMs) : null), [team, closings, paidList, fromMs, toMs]);
+  const turnCash = rows ? cashGeneral(rows).cash - rows.reduce((s, r) => s + r.tipsTill, 0) : 0;
+  const allCash = data.methods.find(([m]) => m === CASH)?.[1] || 0;
 
   const subtitle = loading ? 'Cargando…' : `${money(data.total)} cobrado · ${data.paid.length} turno${data.paid.length === 1 ? '' : 's'}`;
   const isCurrent = from <= today && today <= to;
@@ -161,9 +172,9 @@ export default function AgendaPaymentsScreen() {
         },
         {
           title: 'Cobros',
-          columns: [{ header: 'Turno', type: 'datetime' }, { header: 'Cliente' }, { header: 'Servicio' }, { header: 'Profesional' }, { header: 'Medio de pago' }, { header: 'Cobrado en el local', type: 'money' }, { header: 'Pagado online', type: 'money' }, { header: 'Total', type: 'money' }],
-          rows: data.paid.map(({ b, pay, online, amount }) => [at(b), b.customerName || '', b.serviceName || '', b.staffName || '', pay !== null ? b.payment?.method || '' : '', pay, online || null, amount]),
-          totals: ['Total', '', '', '', '', data.paid.reduce((t, r) => t + (r.pay || 0), 0), data.paid.reduce((t, r) => t + (r.online || 0), 0), data.paid.reduce((t, r) => t + r.amount, 0)],
+          columns: [{ header: 'Turno', type: 'datetime' }, { header: 'Cliente' }, { header: 'Servicio' }, { header: 'Profesional' }, { header: 'Medio de pago' }, { header: 'Cobrado en el local', type: 'money' }, { header: 'Pagado online', type: 'money' }, { header: 'Total', type: 'money' }, ...(data.tips ? [{ header: 'Propina (aparte)', type: 'money' as const }] : [])],
+          rows: data.paid.map(({ b, pay, online, amount, tip, tipOnline }) => [at(b), b.customerName || '', b.serviceName || '', b.staffName || '', pay !== null ? b.payment?.method || '' : '', pay, online || null, amount, ...(data.tips ? [tip + tipOnline || null] : [])]),
+          totals: ['Total', '', '', '', '', data.paid.reduce((t, r) => t + (r.pay || 0), 0), data.paid.reduce((t, r) => t + (r.online || 0), 0), data.paid.reduce((t, r) => t + r.amount, 0), ...(data.tips ? [data.tips] : [])],
           emptyText: 'Sin cobros en el período',
         },
         ...(data.packs.length ? [{
@@ -217,11 +228,14 @@ export default function AgendaPaymentsScreen() {
       </section>
 
       {period === 'day' && !loading && <button onClick={() => setClosing(true)} className="ag-press w-full sm:w-auto h-12 px-6 rounded-2xl bg-slate-900 text-white text-medio font-semibold">Cerrar el día</button>}
-      {closing && period === 'day' && !loading && <DayClose storeId={storeId} dateKey={from} bookings={bookings || []} methods={data.methods} total={data.total} unpaid={data.unpaid.length} onClose={() => setClosing(false)} />}
+      {closing && period === 'day' && !loading && <DayClose storeId={storeId} dateKey={from} bookings={bookings || []} methods={data.methods} tipsTill={data.tipsTill} total={data.total} unpaid={data.unpaid.length} open={rows ? cashGeneral(rows).open : []} onClose={() => setClosing(false)} />}
+
+      {rows && <CashGeneral storeId={storeId} dateKey={from} rows={rows} bookings={bookings || []} shopCash={allCash - turnCash} onPayouts={() => navigate('/agenda/liquidacion')} />}
 
       <div className={`grid gap-4 ${mobile ? '' : 'md:grid-cols-2'}`}>
         <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
           <p className="text-medio font-bold text-slate-900 mb-3">Por medio de pago</p>
+          {data.tips > 0 && <p className="-mt-1 mb-3 text-cuerpo text-slate-600">Además, <b className="text-emerald-700">{money(data.tips)} de propinas</b> para el equipo. No están sumadas acá.</p>}
           {data.methods.length === 0 ? <p className="text-cuerpo text-slate-400">Todavía no hay cobros en este período.</p> : (
             <div className="space-y-3">
               {data.methods.map(([m, v]) => (
@@ -234,7 +248,7 @@ export default function AgendaPaymentsScreen() {
           )}
         </section>
 
-        {data.staff.length > 1 && (
+        {data.staff.length > 1 && !rows && (
           <section className="bg-white rounded-2xl border border-slate-200/80 p-4">
             <div className="flex items-center justify-between mb-3">
               <p className="text-medio font-bold text-slate-900">Por profesional</p>
@@ -268,7 +282,7 @@ export default function AgendaPaymentsScreen() {
       {data.refunds.length > 0 && (
         <section className="bg-red-50 border border-red-200 rounded-2xl p-4">
           <p className="text-medio font-bold text-red-900">Para devolver ({data.refunds.length})</p>
-          <p className="text-chico text-red-800 mt-0.5 mb-2">Pagaron online un turno que se canceló o que no se pudo dar. No suma en lo cobrado: devolvelo desde tu cuenta de Mercado Pago.</p>
+          <p className="text-chico text-red-800 mt-0.5 mb-2">Pagaron online un turno que se canceló o que no se pudo dar, o pagaron dos veces. No suma en lo cobrado: devolvelo desde tu cuenta de Mercado Pago y se borra solo de esta lista.</p>
           <div className="divide-y divide-red-200/70">
             {data.refunds.map(({ b, refund }) => (
               <div key={b.id} className="flex items-center gap-3 py-2 text-cuerpo">

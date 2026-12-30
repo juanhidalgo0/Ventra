@@ -173,14 +173,14 @@ export const TOURS = {
       { path: '/agenda/reservas', target: 'agenda-cfg-rules', title: paso(3, 'Tus reglas'), body: `Cada cuánto ofrecés horarios, **con cuánta anticipación** se reserva y si los ${c.w.turnos} se confirman solos. Más abajo podés pedir una **seña** para que no te dejen plantado.` },
       { path: '/agenda/avisos', target: 'agenda-cfg-avisos', title: paso(4, 'Que nadie se olvide'), demo: 'aviso', body: `Acá prendés los **recordatorios**: tus ${c.w.clientes} reciben un mensaje antes de venir y responden si confirman.` },
       { path: '/agenda/pagina', target: 'agenda-cfg-page', title: paso(5, 'Tu página y tu link'), demo: 'link', body: 'Acá cambiás el **nombre** y el **enlace**, y lo copiás. Pegalo en la **bio de Instagram** y en tu WhatsApp: es lo que trae las reservas.' },
-      { path: '/agenda', target: 'agenda-days', title: 'Tu día a día: elegí el día', body: `Listo, ya está armada. Esta es la pantalla de todos los días. Tocá una fecha para ver sus ${c.w.turnos}: abajo dice **cuántos hay**.` },
+      { path: '/agenda', target: 'agenda-days', title: 'Tu día a día: elegí el día', body: `Listo, ya está armada. Esta es la pantalla de todos los días. ${c.mobile ? `Tocá una fecha para ver sus ${c.w.turnos}: abajo dice **cuántos hay**.` : 'Con las flechas pasás de día, y si tocás la **fecha grande** elegís cualquier otra.'}` },
       { path: '/agenda', target: 'agenda-view', title: 'Miralo como te guste', demo: c.mobile || c.agendaKind === 'lavadero' ? undefined : 'planilla', body: place || !c.mobile
-        ? `Todo el día **separado por ${c.w.staffUno}**, en **lista**, o la **semana** entera. Si tocás un hueco libre, cargás un turno ahí mismo.`
-        : 'El **día** en lista o la **semana** entera, como prefieras.' },
+        ? `Todo el día **separado por ${c.w.staffUno}**, la **semana**, **3 días**, en **lista** o el **mes** entero. Si tocás un hueco libre, cargás un turno ahí mismo.`
+        : 'En **lista**, por **equipo**, **3 días**, la **semana** o el **mes** entero, como prefieras.' },
       { path: '/agenda', target: 'agenda-new', run: 'agenda:cerrarTurno', waitFor: 'agenda-nuevo', title: `Cargá un ${c.w.turno === 'clase' ? 'turno de clase' : 'turno'}`, body: `Para el ${c.w.cliente} que **te llama o te escribe**. Probalo: tocá este botón.` },
       { path: '/agenda', target: 'agenda-new-form', run: 'agenda:abrirTurno', lazy: true, title: 'Elegís y listo', body: `Elegís ${c.w.ejemplo}, el día y una hora. Solo aparecen los **horarios libres**: no se puede superponer. Ahora no cargamos nada, es para que lo veas.` },
       { path: '/agenda', target: 'agenda-list', run: 'agenda:cerrarTurno', title: `Cuando llega el ${c.w.cliente}`, demo: 'cobro', body: `Al terminar, tocá su turno y **Atendido**: queda **cobrado solo**. También podés **avisarle por WhatsApp**, cambiarlo de hora o marcar que **no vino**.` },
-      { path: '/agenda', target: 'agenda-block', title: 'Cuando no atendés', body: `Bloqueá ${c.w.bloqueo} y **nadie puede reservar** en ese rato.` },
+      { path: '/agenda', target: 'agenda-block', title: 'Cuando no atendés', body: `En **Más**, bloqueá ${c.w.bloqueo} y **nadie puede reservar** en ese rato.` },
       { path: '/agenda/clientes', title: `Tus ${c.w.clientes}`, body: `Se guardan **solos** con cada turno: cuántas veces vino cada uno, qué se hizo y tus notas.` },
       { path: '/agenda/cobros', title: 'Cuánto entró', body: `Lo cobrado por día, semana o mes, con qué medio${place ? '' : ` y por ${c.w.staffUno}`}.` },
       { path: '/agenda', target: 'agenda-preview', title: 'Mirala como la ven ellos', body: `Abrí tu página **como la ve un ${c.w.cliente}** y probá pedir un turno: es de prueba, no se crea nada.` },
@@ -190,9 +190,9 @@ export const TOURS = {
   },
   agenda: (c) => [
     { title: `La agenda de ${c.w.title}`, body: `Acá ves los ${c.w.turnos} de cada día: los que reservan tus **${c.w.clientes}** solos desde tu link y los que cargás vos.` },
-    { target: 'agenda-days', title: 'Elegí el día', body: `Tocá un día para ver sus ${c.w.turnos}. Debajo de cada fecha ves **cuántos ${c.w.turnos} tiene**, así encontrás rápido los días libres.` },
+    { target: 'agenda-days', title: 'Elegí el día', body: `${c.mobile ? `Tocá un día para ver sus ${c.w.turnos}. Debajo de cada fecha ves **cuántos ${c.w.turnos} tiene**.` : 'Con las flechas pasás de día y tocando la **fecha** elegís otra. En **Mes** ves de un vistazo los días más libres.'}` },
     { target: 'agenda-new', title: `${cap(c.w.turno)} a mano`, body: `Para el ${c.w.cliente} que **te llama o te escribe**: elegís ${c.w.ejemplo}, el día y uno de los **horarios libres**, que ya respetan la duración.` },
-    { target: 'agenda-block', title: 'Bloquear horarios', body: `¿No atendés en algún momento? Bloqueá ${c.w.bloqueo} y **nadie puede reservar** en ese horario.` },
+    { target: 'agenda-block', title: 'Bloquear horarios', body: `¿No atendés en algún momento? Desde **Más**, bloqueá ${c.w.bloqueo} y **nadie puede reservar** en ese horario.` },
     { target: 'agenda-staff', title: 'Una agenda por separado', body: `Filtrá por ${c.w.staff}: cada agenda tiene **su color, sus horarios y sus servicios**.` },
     { target: 'agenda-list', title: `Tus ${c.w.turnos}`, body: `Tocá uno para **confirmarlo**, avisarle por **WhatsApp**, marcarlo **atendido** (se cobra solo) o marcar si **no vino**. El que está en curso se marca en vivo.` },
     { target: 'agenda-preview', title: 'Mirala como tu cliente', body: `Abrí tu página **como la ven tus ${c.w.clientes}** y probá pedir un ${c.w.turno}: es de prueba, no se crea nada de verdad.` },

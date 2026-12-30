@@ -55,26 +55,47 @@ export function NoShowRule({ a, setA, toggle }: { a: AgendaConfig; setA: (a: Age
   );
 }
 
-/** Tarjeta de sellos: opcional, el dueño elige cada cuántos turnos y qué descuento (la aplica agendaBook) */
-export function LoyaltyRule({ a, setA, toggle }: { a: AgendaConfig; setA: (a: AgendaConfig) => void; toggle: (on: boolean, change: (v: boolean) => void) => React.ReactNode }) {
-  const r = a.loyalty || { enabled: false, every: 5, percent: 50 };
-  const set = (p: Partial<typeof r>) => setA({ ...a, loyalty: { ...r, ...p } });
-  const prize = r.percent >= 100 ? 'gratis' : `con ${r.percent}% de descuento`;
+/** Datos obligatorios de la reserva online (los controla agendaBook) */
+export function RequiredData({ a, setA, toggle }: { a: AgendaConfig; setA: (a: AgendaConfig) => void; toggle: (on: boolean, change: (v: boolean) => void) => React.ReactNode }) {
   return (
-    <div className="mt-5 pt-5 border-t border-slate-100">
+    <div>
       <div className="flex items-center gap-4">
         <div className="flex-1">
-          <p className="text-medio font-semibold text-slate-800">Tarjeta de sellos</p>
-          <p className="text-chico text-slate-500">{r.enabled ? `Cada ${r.every} turnos atendidos, el siguiente va ${prize}. El cliente ve su tarjeta en tu página y el descuento se aplica solo al reservar.` : 'Premiá a los que vuelven: cada tantos turnos, uno con descuento. Vos elegís cuántos y cuánto.'}</p>
+          <p className="text-medio font-semibold text-slate-800">Exigir nombre y apellido</p>
+          <p className="text-chico text-slate-500">{a.fullName ? 'Con el nombre solo no se puede reservar.' : 'Hoy alcanza con el nombre. El WhatsApp y el email se piden siempre.'}</p>
         </div>
-        {toggle(r.enabled, (v) => set({ enabled: v }))}
+        {toggle(!!a.fullName, (v) => setA({ ...a, fullName: v }))}
       </div>
-      {r.enabled && (
-        <div className="mt-3 grid sm:grid-cols-2 gap-3">
-          <label><span className={label}>Cada</span><select className={input} value={r.every} onChange={(e) => set({ every: Number(e.target.value) })}>{[3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n} turnos atendidos</option>)}</select></label>
-          <label><span className={label}>El siguiente va</span><select className={input} value={r.percent} onChange={(e) => set({ percent: Number(e.target.value) })}>{[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n === 100 ? 'Gratis' : `Con ${n}% de descuento`}</option>)}</select></label>
-        </div>
-      )}
+      <label className="block mt-4"><span className={label}>Fecha de nacimiento</span>
+        <select className={input} value={a.askBirth || ''} onChange={(e) => { const { askBirth: _, ...rest } = a; setA(e.target.value ? { ...rest, askBirth: e.target.value as 'optional' | 'required' } : rest); }}>
+          <option value="">No pedirla</option><option value="optional">Pedirla, sin obligar</option><option value="required">Obligatoria para reservar</option>
+        </select>
+      </label>
+      <p className="mt-1 text-chico text-slate-500">{a.askBirth ? 'Se la pedimos una sola vez en cada celular. Los próximos cumpleaños aparecen en Clientes.' : 'Sirve para saludar a tus clientes en su cumpleaños.'}</p>
+    </div>
+  );
+}
+
+const NOTICE: [number, string][] = [[0, 'Hasta la hora del turno'], [60, 'Hasta 1 hora antes'], [120, 'Hasta 2 horas antes'], [240, 'Hasta 4 horas antes'], [720, 'Hasta 12 horas antes'], [1440, 'Hasta 1 día antes'], [2880, 'Hasta 2 días antes']];
+export const POLICY_MAX = 500;
+/** Límite para cancelar (lo aplica agendaManage) y el texto del comercio */
+export function BookingPolicy({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfig) => void }) {
+  const min = a.cancelNoticeMin || 0;
+  return (
+    <div className="mt-5 pt-5 border-t border-slate-100 space-y-4">
+      <div>
+        <label><span className={label}>El cliente puede cancelar o cambiar su turno</span>
+          <select className={input} value={min} onChange={(e) => setA({ ...a, cancelNoticeMin: Number(e.target.value) })}>
+            {!NOTICE.some(([m]) => m === min) && <option value={min}>Hasta {min} minutos antes</option>}
+            {NOTICE.map(([m, t]) => <option key={m} value={m}>{t}</option>)}
+          </select></label>
+        <p className="mt-1 text-chico text-slate-500">{min ? 'Después de ese momento tiene que escribirte. Vos podés cancelar o cambiar siempre. El que recién reservó tiene 15 minutos para arrepentirse.' : 'Lo hace solo desde el link de su turno.'}</p>
+      </div>
+      <div>
+        <label><span className={label}>Política de reservas</span>
+          <textarea className={`${input} h-auto py-2.5 resize-none`} rows={3} maxLength={POLICY_MAX} value={a.policy || ''} onChange={(e) => setA({ ...a, policy: e.target.value })} placeholder="Ej.: Te esperamos 10 minutos. Si llegás más tarde, el turno se pierde." /></label>
+        <p className="mt-1 text-chico text-slate-500">El cliente lo lee antes de confirmar{min ? ', junto con el límite para cancelar' : ''}.</p>
+      </div>
     </div>
   );
 }

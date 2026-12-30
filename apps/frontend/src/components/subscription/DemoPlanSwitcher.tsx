@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, Smartphone, X } from 'lucide-react';
+import { Check, ChevronDown, RotateCcw, Smartphone, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { readDemoLink } from '../../demo/link';
+import { IS_DEMO_LOCAL } from '../../demo/flag';
 import { usePlanStore, planHome, PLANS, SOLD_PLANS, type PlanId } from '../../stores/planStore';
 import { useBusinessStore, type BusinessProfile } from '../../stores/businessStore';
 import { rubroForProfile } from '../../services/signupRubro';
@@ -27,7 +28,8 @@ function PhonePreview({ onClose }: { onClose: () => void }) {
   // Arranca en la pantalla actual; el celular del dueño abre en su inicio
   const src = window.location.href;
   useEffect(() => {
-    QRCode.toDataURL(window.location.origin, { margin: 1, width: 220 }).then(setQr).catch(() => {});
+    // La demo en el navegador vive en una carpeta (ventra.store/demo/): el QR lleva a esa carpeta
+    QRCode.toDataURL(IS_DEMO_LOCAL ? window.location.origin + window.location.pathname : window.location.origin, { margin: 1, width: 220 }).then(setQr).catch(() => {});
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -131,6 +133,13 @@ export default function DemoPlanSwitcher({ mobile }: { mobile: boolean }) {
             <span className="text-[13.5px] font-bold">Usar {PLANS[current].name} en mi negocio</span>
             <span className="text-[11px] text-white/80">7 días gratis · sin permanencia</span>
           </a>
+          {/* Demo en el navegador: lo que hizo el visitante queda en su navegador hasta que lo borra */}
+          {IS_DEMO_LOCAL && (
+            <button onClick={() => { if (window.confirm('¿Empezar la demo de nuevo? Se borra lo que cargaste y vendiste.')) (window as any).__ventraResetDemo?.(); }}
+              className="mt-1 w-full h-10 rounded-xl flex items-center justify-center gap-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-50">
+              <RotateCcw className="w-4 h-4" /> Reiniciar demo
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -50,7 +50,14 @@ export function useTurnDrag({ first, last, snap, why, check, onDrop }: {
       const far = Math.hypot(ev.clientX - x0, ev.clientY - y0);
       if (!armed) { if (far > 8) end(); return; }
       if (!cur && far < 6) return;
-      if (no) { toast.error(no, { id: 'no-drag' }); end(); return; }
+      if (no) {
+        toast.error(no, { id: 'no-drag' });
+        end();
+        // Al soltar llega un clic: que no abra un turno nuevo en el lugar donde quedó el mouse
+        justDragged.current = true;
+        window.addEventListener('pointerup', () => setTimeout(() => { justDragged.current = false; }, 50), { once: true });
+        return;
+      }
       ev.preventDefault();
       if (sc) {
         const r = sc.getBoundingClientRect();

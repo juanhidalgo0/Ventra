@@ -60,7 +60,7 @@ api.defaults.adapter = async (config: any) => {
     return { data: { url: 'https://auth.mercadopago.com.ar/authorization?reel=1', expiresInSeconds: 900 }, status: 200, statusText: 'OK', headers: {}, config };
   }
   if (url.startsWith('/subscription/status')) data = { ...(MP ? { email: 'juanhidalgobass@gmail.com' } : {}), ...(PLAN === 'agenda_pro'
-    ? { state: 'ACTIVE', enforced: true, plan: 'agenda_pro', planName: 'Ventra Agenda Pro', features: { caja: false, tienda: false, agenda: true, reminders: true }, daysLeft: 30 }
+    ? { state: 'ACTIVE', enforced: true, plan: 'agenda', planName: 'Ventra Agenda', features: { caja: false, tienda: false, agenda: true, reminders: true }, daysLeft: 30 }
     : PLAN === 'agenda'
     ? { state: 'ACTIVE', enforced: true, plan: 'agenda', planName: 'Ventra Agenda', features: { caja: false, tienda: false, agenda: true }, daysLeft: 30 }
     : PLAN === 'full'

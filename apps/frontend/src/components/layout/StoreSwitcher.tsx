@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeftRight, Check, ChevronDown, Lock, Loader2, Store, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, Check, ChevronDown, ChevronRight, LayoutGrid, Lock, Loader2, Store, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
@@ -19,8 +20,8 @@ import { readStoreLogo } from '../common/StoreLogoField';
  *
  * Sin grupo, sin permiso, sin internet o para un cajero: no se muestra nada.
  */
-interface GroupStore { uid: string; name: string; current: boolean; home: boolean; payer: boolean; hasPin: boolean; logo?: string | null }
-interface GroupList { group: { id: string; name: string; switchFrom: string } | null; canSwitch?: boolean; stores: GroupStore[] }
+export interface GroupStore { uid: string; name: string; current: boolean; home: boolean; payer: boolean; hasPin: boolean; logo?: string | null }
+export interface GroupList { group: { id: string; name: string; switchFrom: string } | null; canSwitch?: boolean; stores: GroupStore[] }
 
 const isWeb = () => !!webTenant();
 
@@ -63,7 +64,7 @@ async function loadGroup(): Promise<GroupList | null> {
 }
 
 /** El logo del comercio o, si no tiene, su inicial. */
-function StoreBadge({ store, size, active }: { store?: GroupStore; size: number; active?: boolean }) {
+export function StoreBadge({ store, size, active }: { store?: Pick<GroupStore, 'name' | 'logo'>; size: number; active?: boolean }) {
   const [broken, setBroken] = useState(false);
   const style = { width: size, height: size };
   if (store?.logo && !broken) {
@@ -78,18 +79,10 @@ function StoreBadge({ store, size, active }: { store?: GroupStore; size: number;
 }
 
 async function switchTo(to: string, pin: string | null): Promise<{ name: string | null }> {
-  if (isWeb()) {
-    const r = await fetch('/_ventra/group/switch', {
-      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to, pin }),
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(data.message || 'No se pudo cambiar de comercio'), { status: r.status });
-    return { name: data.name || null };
-  }
   try {
-    const { data } = await api.post('/store-group/switch', { to, pin });
-    openExternal(data.url);
+    // Con `api` y no con fetch: el anfitrión pide la sesión del administrador (y si venció, se renueva sola)
+    const { data } = await api.post(isWeb() ? `${window.location.origin}/_ventra/group/switch` : '/store-group/switch', { to, pin });
+    if (!isWeb()) openExternal(data.url);
     return { name: data.name || null };
   } catch (err: any) {
     throw Object.assign(new Error(err?.response?.data?.message || 'No se pudo cambiar de comercio'), { status: err?.response?.status });
@@ -100,9 +93,9 @@ async function switchTo(to: string, pin: string | null): Promise<{ name: string 
 let cached: Promise<GroupList | null> | null = null;
 const getGroup = () => (cached ||= loadGroup().catch(() => null));
 
-export function useStoreGroup() {
+export function useStoreGroupState(): { group: GroupList | null; loaded: boolean } {
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN');
-  const [data, setData] = useState<GroupList | null>(null);
+  const [data, setData] = useState<GroupList | null | undefined>(undefined);
   useEffect(() => {
     if (!isAdmin) return;
     let alive = true;
@@ -110,8 +103,11 @@ export function useStoreGroup() {
     return () => { alive = false; };
   }, [isAdmin]);
   const usable = isAdmin && !!data?.group && !!data.canSwitch && (data.stores || []).length > 1;
-  return usable ? data : null;
+  return { group: usable ? data! : null, loaded: !isAdmin || data !== undefined };
 }
+
+/** El grupo, solo si desde acá se puede ir a los otros comercios. */
+export const useStoreGroup = () => useStoreGroupState().group;
 
 /** El botón de la barra (PC y caja web) o el nombre del comercio tocable (celular). */
 export default function StoreSwitcher({ variant = 'bar', fallbackName }: { variant?: 'bar' | 'mobile' | 'more'; fallbackName?: string }) {
@@ -156,8 +152,10 @@ export default function StoreSwitcher({ variant = 'bar', fallbackName }: { varia
   );
 }
 
-function StorePicker({ data, onClose }: { data: GroupList; onClose: () => void }) {
-  const [askPin, setAskPin] = useState<GroupStore | null>(null);
+/** Elegir a qué comercio entrar. `start`: va directo a ese (la pantalla Sucursales). */
+export function StorePicker({ data, onClose, start }: { data: GroupList; onClose: () => void; start?: GroupStore }) {
+  const navigate = useNavigate();
+  const [askPin, setAskPin] = useState<GroupStore | null>(start?.hasPin ? start : null);
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -168,6 +166,10 @@ function StorePicker({ data, onClose }: { data: GroupList; onClose: () => void }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
+
+  // Desde Sucursales ya se eligió a cuál entrar
+  const started = useRef(false);
+  useEffect(() => { if (start && !start.hasPin && !started.current) { started.current = true; go(start, null); } });
 
   const go = async (s: GroupStore, withPin: string | null) => {
     if (s.current) return onClose();
@@ -188,7 +190,7 @@ function StorePicker({ data, onClose }: { data: GroupList; onClose: () => void }
       onClose();
     } catch (err: any) {
       setError(err.message || 'No se pudo cambiar de comercio');
-      if (err.status === 401 && s.hasPin) { setPin(''); setTimeout(() => pinRef.current?.focus(), 30); }
+      if (err.status === 403 && s.hasPin) { setPin(''); setTimeout(() => pinRef.current?.focus(), 30); }
     } finally {
       setBusy(null);
     }
@@ -207,7 +209,7 @@ function StorePicker({ data, onClose }: { data: GroupList; onClose: () => void }
             <p className="text-[15px] font-bold truncate">{askPin ? `PIN de ${askPin.name}` : data.group?.name || 'Mis comercios'}</p>
             <p className="text-[12px] text-slate-500">{askPin ? 'Ese comercio pide PIN para entrar.' : 'Elegí a qué comercio entrar.'}</p>
           </div>
-          <button type="button" onClick={() => (askPin ? setAskPin(null) : onClose())} disabled={!!busy} className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100" aria-label="Cerrar">
+          <button type="button" onClick={() => (askPin && !start ? setAskPin(null) : onClose())} disabled={!!busy} className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100" aria-label="Cerrar">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -255,6 +257,19 @@ function StorePicker({ data, onClose }: { data: GroupList; onClose: () => void }
               ))}
             </ul>
             {error && <p className="mt-3 text-[12.5px] text-red-600">{error}</p>}
+            <button
+              type="button"
+              onClick={() => { onClose(); navigate('/sucursales'); }}
+              disabled={!!busy}
+              className="mt-3 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-left transition-colors"
+            >
+              <span className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0"><LayoutGrid className="w-4 h-4" /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] font-semibold">Ver todas juntas</span>
+                <span className="block text-[11.5px] text-rose-100">Ventas, precios y mercadería de cada una</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-rose-100" />
+            </button>
             {!isWeb() && <p className="mt-3 text-[11.5px] text-slate-500">Esta PC sigue siendo de este comercio. El otro se abre en el navegador, con su caja en la nube.</p>}
           </>
         )}

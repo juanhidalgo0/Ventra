@@ -10,7 +10,7 @@ import api from '../services/api';
  */
 export interface PlanFeatures {
   caja: boolean; tienda: boolean; agenda: boolean;
-  /** Recordatorios automáticos por WhatsApp (Agenda Pro y Full). El cupo lo cuenta la nube. */
+  /** Recordatorios automáticos por WhatsApp: van con la agenda y se pagan por uso (la cuenta la lleva la nube). */
   reminders: boolean;
 }
 
@@ -20,14 +20,15 @@ export type PlanId = 'caja' | 'tienda' | 'agenda' | 'agenda_pro' | 'full';
  *  Caja ya no se vende (la caja va con Full): queda solo para las cuentas que lo tenían. */
 export const PLANS: Record<PlanId, { name: string; tagline: string; features: PlanFeatures }> = {
   caja: { name: 'Ventra Caja', tagline: 'Mostrador: caja, stock y reportes', features: { caja: true, tienda: false, agenda: false, reminders: false } },
-  tienda: { name: 'Ventra Tienda', tagline: 'Tienda online y agenda de turnos', features: { caja: false, tienda: true, agenda: true, reminders: false } },
-  agenda: { name: 'Ventra Agenda', tagline: 'Solo turnos, desde el celular', features: { caja: false, tienda: false, agenda: true, reminders: false } },
-  agenda_pro: { name: 'Ventra Agenda Pro', tagline: 'Turnos con recordatorio automático', features: { caja: false, tienda: false, agenda: true, reminders: true } },
+  tienda: { name: 'Ventra Tienda', tagline: 'Tienda online y agenda de turnos', features: { caja: false, tienda: true, agenda: true, reminders: true } },
+  agenda: { name: 'Ventra Agenda', tagline: 'Solo turnos, desde el celular', features: { caja: false, tienda: false, agenda: true, reminders: true } },
+  // Nombre viejo de la agenda: desde enero 2027 hay una sola
+  agenda_pro: { name: 'Ventra Agenda', tagline: 'Solo turnos, desde el celular', features: { caja: false, tienda: false, agenda: true, reminders: true } },
   full: { name: 'Ventra Full', tagline: 'Todo: caja, tienda y agenda', features: { caja: true, tienda: true, agenda: true, reminders: true } },
 };
 
 /** Los que se venden hoy: los que se ofrecen en la demo. */
-export const SOLD_PLANS: PlanId[] = ['tienda', 'agenda', 'agenda_pro', 'full'];
+export const SOLD_PLANS: PlanId[] = ['tienda', 'agenda', 'full'];
 
 const DEMO_PLAN_KEY = 'demo_plan';
 const readDemoPlan = (): PlanId => {
@@ -77,8 +78,8 @@ export const usePlanStore = create<PlanState>((set) => ({
         features: data?.features
           ? {
             caja: !!data.features.caja, tienda: !!data.features.tienda, agenda: data.features.agenda ?? !!data.features.tienda,
-            // Backends anteriores a Agenda Pro no lo mandan: se deduce del plan (el límite real lo pone la nube)
-            reminders: data.features.reminders ?? (!data.plan || ['full', 'agenda_pro', 'prueba'].includes(data.plan)),
+            // Van con la agenda (los backends viejos dicen que no en Agenda y Tienda)
+            reminders: data.features.agenda ?? !!data.features.tienda,
           }
           : { caja: true, tienda: true, agenda: true, reminders: true },
         loaded: true,

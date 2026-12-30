@@ -3,10 +3,11 @@ import { getVentraDb, ensureVentraSession, sessionProStaffId } from './ventraFir
 import { IS_DEMO_BUILD } from '../demo/flag';
 import { publicStoreUrl, RESERVED_SLUGS } from '../utils/storeLinks';
 import { claimStore } from './onlineStore';
-import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, clashIds, withWho, isDeskKey, dueOf, PAY_METHODS, type AgendaHold, type BookingChannel, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate, type WashStage } from './agendaCore';
+import { startAtMs, dayLabel, hhmm, localNow, clientKeyOf, aggregateClient, addDays, occupies, phoneKeyOf, nameKeyOf, waPhone, clashIds, withWho, isDeskKey, dueOf, prizePatch, PAY_METHODS, type AgendaHold, type BookingChannel, type AgendaConfig, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type BookingPayment, type AgendaClient, type StaffPrivate, type WashStage } from './agendaCore';
 import type { DayHours } from './onlineStore';
 
 export * from './agendaCore';
+import { closingId, type CashClosing } from './agendaCash';
 
 /**
  * Agenda de turnos de la tienda online (planes Tienda y Full).
@@ -32,43 +33,57 @@ export async function waRemindersAvailable(): Promise<boolean> {
 }
 
 /**
- * Cupo de recordatorios automáticos de la cuenta (lo cuenta la nube: firebase/functions/reminder-quota.js).
- * Mismos números que PLAN_REMINDERS y PACK de allá.
+ * Avisos automáticos por WhatsApp, pagados por uso: la cuenta y el cobro los lleva la nube
+ * (firebase/functions/reminder-quota.js, función ventraWaUsage).
  */
-export const REMINDER_PLAN_QUOTA: Record<string, number> = { agenda_pro: 200, full: 200, prueba: 200 };
-export const REMINDER_PACK = { qty: 100, price: 7500 };
-export interface ReminderQuota { included: number; used: number; extra: number; left: number }
-
-const monthKeyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).slice(0, 7);
-
-/** Cuánto le queda a la cuenta este mes, en vivo. El mes nuevo arranca de cero aunque la nube todavía no lo haya tocado. */
-export function subscribeReminderQuota(plan: string | null, onChange: (q: ReminderQuota) => void) {
-  const included = (plan && REMINDER_PLAN_QUOTA[plan]) || 0;
-  const emit = (d: any) => {
-    const used = d && d.month === monthKeyAR() ? Number(d.used) || 0 : 0;
-    const extra = Math.max(0, Number(d?.extra) || 0);
-    onChange({ included, used, extra, left: Math.max(0, included - used) + extra });
-  };
-  if (IS_DEMO_BUILD) { emit({ month: monthKeyAR(), used: 37, extra: 0 }); return () => {}; }
-  let unsub: (() => void) | null = null, cancelled = false;
-  ensureVentraSession().then((user) => {
-    if (cancelled || user.isAnonymous) return emit(null);
-    unsub = onSnapshot(doc(getVentraDb(), 'ventra_wa_quota', user.uid), (snap) => emit(snap.exists() ? snap.data() : null), () => emit(null));
-  }).catch(() => emit(null));
-  return () => { cancelled = true; unsub?.(); };
+export interface WaUsage {
+  enabled: boolean;
+  /** Este mes: cuántos salieron y cuánta plata */
+  used: number; amount: number;
+  /** Tope por mes que eligió el dueño */
+  cap: number;
+  /** Lo que todavía no se cobró (negativo = a favor) */
+  balance: number;
+  overdue: boolean;
+  /** Pesos por aviso */
+  price: number;
+  caps: number[]; defaultCap: number;
+  /** Por qué no lo puede prender ("" = puede) */
+  whyNot: string;
+  /** Se suma solo a la suscripción de Mercado Pago; si no, se paga con un link */
+  byDebit: boolean;
+  planAmount: number | null;
+  paidUntil: string | null;
 }
 
-/** Link de pago de un paquete de recordatorios. Se acredita solo cuando Mercado Pago confirma el pago. */
-export async function buyReminderPack(): Promise<string> {
+let demoUsage: WaUsage = {
+  enabled: true, used: 37, amount: 3700, cap: 15000, balance: 3700, overdue: false, price: 100,
+  caps: [5000, 10000, 15000, 20000, 30000, 50000], defaultCap: 15000, whyNot: '', byDebit: true, planAmount: 19900, paidUntil: new Date(Date.now() + 12 * 864e5).toISOString(),
+};
+
+async function waUsageCall(body: object): Promise<any> {
   const user = await ensureVentraSession();
-  const res = await fetch('https://us-central1-ventra-9cba5.cloudfunctions.net/buyReminderPack', {
+  const res = await fetch('https://us-central1-ventra-9cba5.cloudfunctions.net/ventraWaUsage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
-    body: '{}',
+    body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.initPoint) throw new Error(data.error || 'No se pudo iniciar el pago');
-  return data.initPoint;
+  if (!res.ok) throw new Error(data.error || 'No se pudo completar. Probá de nuevo.');
+  return data;
+}
+
+export async function waUsage(action: 'status' | 'enable' | 'disable' = 'status', cap?: number): Promise<WaUsage> {
+  if (IS_DEMO_BUILD) {
+    if (action !== 'status') demoUsage = { ...demoUsage, enabled: action === 'enable', cap: cap || demoUsage.cap };
+    return demoUsage;
+  }
+  return waUsageCall({ action, cap });
+}
+
+/** Link para pagar el saldo (cuentas sin débito automático). */
+export async function payWaUsage(): Promise<string> {
+  return (await waUsageCall({ action: 'pay' })).initPoint;
 }
 
 const bookingsCol = (storeId: string) => collection(getVentraDb(), 'ventra_stores', storeId, 'bookings');
@@ -221,6 +236,8 @@ export async function createManualBooking(storeId: string, b: {
   /** Cómo llegó (lo elige el comercio) y si es la primera vez que viene */
   channel?: BookingChannel | null;
   firstTime?: boolean;
+  /** Usa el premio de su tarjeta de turnos: qué descuento (100 = gratis) */
+  prize?: number;
 }) {
   await ensureVentraSession();
   const dur = Math.max(5, Number(b.service.durationMin) || 30);
@@ -239,6 +256,7 @@ export async function createManualBooking(storeId: string, b: {
     // En un turno fijo, "primera vez" es solo el primero
     ...(b.firstTime && !b.quiet ? { firstTime: true } : {}),
     ...Object.fromEntries(Object.entries(b.more || {}).filter(([, v]) => v !== undefined && v !== null)),
+    ...(b.prize ? prizePatch(b.service.price, b.prize) : {}),
     ...(/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) ? { customerEmail: email, ...(b.quiet ? { emails: { confirmed: true } } : {}) } : {}),
   };
   const ref = await addDoc(bookingsCol(storeId), { ...data, createdAt: serverTimestamp() });
@@ -266,7 +284,7 @@ export function seriesDates(b: { dateKey: string; startMin: number; service: Age
 export async function createSeries(storeId: string, b: Parameters<typeof createManualBooking>[1], days: string[]) {
   const seriesId = `s_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   // Un solo email de confirmación: el del primer turno (los demás le llegan con el recordatorio)
-  for (const [i, dateKey] of days.entries()) await createManualBooking(storeId, { ...b, dateKey, seriesId, quiet: i > 0 });
+  for (const [i, dateKey] of days.entries()) await createManualBooking(storeId, { ...b, dateKey, seriesId, quiet: i > 0, prize: i ? undefined : b.prize });
   return seriesId;
 }
 
@@ -336,7 +354,7 @@ export async function rescheduleBooking(storeId: string, b: Booking, to: { dateK
     dateKey: to.dateKey, startMin: to.startMin, endMin: to.startMin + dur,
     startAt: Timestamp.fromMillis(startAtMs(to.dateKey, to.startMin)),
     staffId: to.staff.id, staffName: to.staff.name, status, ...(to.price != null ? { price: to.price } : {}),
-    movedFrom: { dateKey: b.dateKey, startMin: b.startMin }, movedBy: 'owner', statusAt: serverTimestamp(),
+    movedFrom: { dateKey: b.dateKey, startMin: b.startMin }, movedBy: 'owner', movedAt: serverTimestamp(), statusAt: serverTimestamp(),
   };
   // El recordatorio automático (WhatsApp y email) vuelve a salir para el horario nuevo
   const del = deleteField();
@@ -364,10 +382,11 @@ export async function attendBooking(storeId: string, b: Booking) {
 }
 
 /** Corrige el medio o el monto de un cobro: sigue contando el día en que se cobró */
-export async function changePayment(storeId: string, b: Booking, p: { method: string; amount: number }) {
+export async function changePayment(storeId: string, b: Booking, p: { method: string; amount: number; /** Sin este dato, la propina queda como estaba */ tip?: number; tipCash?: 'staff' | 'till' }) {
   await ensureVentraSession();
   const amount = Math.max(0, Number(p.amount) || 0);
-  await updateDoc(doc(bookingsCol(storeId), b.id), { 'payment.method': p.method, 'payment.amount': amount });
+  await updateDoc(doc(bookingsCol(storeId), b.id), { 'payment.method': p.method, 'payment.amount': amount,
+    ...(p.tip === undefined ? {} : p.tip > 0 ? { 'payment.tip': Math.round(p.tip), 'payment.tipCash': p.tipCash || 'staff' } : { 'payment.tip': deleteField(), 'payment.tipCash': deleteField() }) });
   refreshClientOf(storeId, { ...b, payment: { ...b.payment, method: p.method, amount } });
 }
 
@@ -384,11 +403,34 @@ export async function markRain(storeId: string, id: string) {
 }
 
 /** Cobra el turno: queda como atendido con el medio y el monto (con caja, lo hace la venta del POS). */
-export async function chargeBooking(storeId: string, b: Booking, payment: { method: string; amount: number }) {
+export async function chargeBooking(storeId: string, b: Booking, payment: { method: string; amount: number; tip?: number; tipCash?: 'staff' | 'till' }, /** Cuándo entró la plata, si no es ahora (cierre de ayer) */ at?: Date) {
   await ensureVentraSession();
-  const p: BookingPayment = { method: payment.method, amount: Math.max(0, Number(payment.amount) || 0) };
-  await updateDoc(doc(bookingsCol(storeId), b.id), { status: 'DONE', statusAt: serverTimestamp(), payment: { ...p, at: serverTimestamp() } });
+  const p: BookingPayment = { method: payment.method, amount: Math.max(0, Number(payment.amount) || 0), ...(payment.tip && payment.tip > 0 ? { tip: Math.round(payment.tip), tipCash: payment.tipCash || 'staff' } : {}) };
+  await updateDoc(doc(bookingsCol(storeId), b.id), { status: 'DONE', statusAt: serverTimestamp(), payment: { ...p, at: at || serverTimestamp() } });
   refreshClientOf(storeId, { ...b, status: 'DONE', payment: p });
+}
+
+/** Premio de la tarjeta de turnos: el turno queda gratis o rebajado, o vuelve a su precio */
+export async function applyPrize(storeId: string, b: Booking, percent: number) {
+  await ensureVentraSession();
+  await updateDoc(doc(bookingsCol(storeId), b.id), prizePatch(b.price, percent));
+}
+export async function removePrize(storeId: string, b: Booking) {
+  if (!b.loyalty) return;
+  await ensureVentraSession();
+  await updateDoc(doc(bookingsCol(storeId), b.id), { price: b.loyalty.full, loyalty: deleteField() });
+}
+
+/** Se le pidió la reseña por WhatsApp: con emails.review no se la vuelve a pedir el email. La ficha la anota la nube */
+export async function markReviewAsked(storeId: string, b: Booking) {
+  await ensureVentraSession();
+  await updateDoc(doc(bookingsCol(storeId), b.id), { reviewWaAt: Date.now(), 'emails.review': Date.now() });
+}
+
+/** Punto de regalo en la tarjeta del cliente (uno por turno atendido) */
+export async function setBonus(storeId: string, b: Booking, on: boolean) {
+  await ensureVentraSession();
+  await updateDoc(doc(bookingsCol(storeId), b.id), { bonus: on ? 1 : deleteField() });
 }
 
 /** Deshace un cobro cargado por error (el turno sigue como atendido). */
@@ -504,7 +546,7 @@ export function subscribePending(storeId: string, onChange: (list: Booking[]) =>
  * Turnos con plata que entró entre dos momentos (ms), en vivo: cobrados (payment.at) o pagados online (deposit.paidAt).
  * Para los cobros del período: cuentan el día que entró la plata, no el día del turno (así cuadra con Mercado Pago).
  */
-export function subscribePaidBetween(storeId: string, fromMs: number, toMs: number, onChange: (list: Booking[]) => void, onError?: (e: Error) => void) {
+export function subscribePaidBetween(storeId: string, fromMs: number, toMs: number, onChange: (list: Booking[]) => void, onError?: (e: Error) => void, /** Solo los de un profesional (lo único que la nube le deja leer a él) */ staffId?: string) {
   const unsubs: (() => void)[] = [];
   let cancelled = false;
   const parts: Record<string, Booking[] | null> = { payment: null, deposit: null };
@@ -518,12 +560,37 @@ export function subscribePaidBetween(storeId: string, fromMs: number, toMs: numb
     if (cancelled) return;
     const from = Timestamp.fromMillis(fromMs), to = Timestamp.fromMillis(toMs);
     for (const [k, field] of [['payment', 'payment.at'], ['deposit', 'deposit.paidAt']] as const) {
-      unsubs.push(onSnapshot(query(bookingsCol(storeId), where(field, '>=', from), where(field, '<', to)),
+      unsubs.push(onSnapshot(query(bookingsCol(storeId), ...(staffId ? [where('staffId', '==', staffId)] : []), where(field, '>=', from), where(field, '<', to)),
         (snap) => { parts[k] = docsOf(snap); emit(); },
         (err) => { console.warn('[Agenda] Error escuchando cobros:', err.message); onError?.(err); }));
     }
   }).catch((err) => onError?.(err));
   return () => { cancelled = true; unsubs.forEach((u) => u()); };
+}
+
+const closingsCol = (storeId: string) => collection(getVentraDb(), 'ventra_stores', storeId, 'agenda_closings');
+
+/** Cierres de caja de un día, en vivo: todos (dueño) o los de un profesional */
+export function subscribeCashClosings(storeId: string, dateKey: string, onChange: (list: CashClosing[]) => void, onError?: (e: Error) => void, staffId?: string) {
+  let unsub: (() => void) | null = null;
+  let cancelled = false;
+  ensureVentraSession().then(() => {
+    if (cancelled) return;
+    unsub = onSnapshot(query(closingsCol(storeId), where('dateKey', '==', dateKey), ...(staffId ? [where('staffId', '==', staffId)] : [])),
+      (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }))),
+      (err) => { console.warn('[Agenda] Error escuchando cierres:', err.message); onError?.(err); });
+  }).catch((err) => onError?.(err));
+  return () => { cancelled = true; unsub?.(); };
+}
+
+/** Cierra la caja de un profesional ese día. Él no la puede volver a tocar (firestore.rules): la reabre el dueño. */
+export async function saveCashClosing(storeId: string, c: Omit<CashClosing, 'id' | 'closedAt'>) {
+  await ensureVentraSession();
+  await setDoc(doc(closingsCol(storeId), closingId(c.dateKey, c.staffId)), { ...c, closedAt: serverTimestamp() });
+}
+export async function deleteCashClosing(storeId: string, c: CashClosing) {
+  await ensureVentraSession();
+  await deleteDoc(doc(closingsCol(storeId), c.id));
 }
 
 /** Turnos entre dos días (inclusive), una sola lectura: para los cobros del período. */

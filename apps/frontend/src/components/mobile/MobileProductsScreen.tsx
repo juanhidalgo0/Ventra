@@ -8,6 +8,8 @@ import { useBusinessStore } from '../../stores/businessStore';
 import { hasFeature } from '../../stores/businessStore';
 import { ScreenHeader, headerInput, Chips, Sheet, PrimaryButton, MoneyInput, EmptyState, ProductThumb, money, qty, parseAmount } from './ui';
 import ProductPhoto from './ProductPhoto';
+import { ModelSizes, SizePicker, type SizeRow } from './Sizes';
+import { SIZE_AXIS, modelOf } from '../../utils/sizes';
 import BarcodeScanner, { canScanBarcodes } from './BarcodeScanner';
 import { useSearchParams } from 'react-router-dom';
 import ExpiringProductsModal from '../dashboard/ExpiringProductsModal';
@@ -55,13 +57,22 @@ export default function MobileProductsScreen({ initialFilter = 'ALL', title = 'P
       const token = p._searchToken || p.name?.toLowerCase() || '';
       return terms.every((t) => token.includes(t));
     });
-    return filter === 'ALL' && !terms.length ? [...list].sort((a: any, b: any) => (a.name || '').localeCompare(b.name || '', 'es')) : list;
+    return filter === 'ALL' && !terms.length ? [...list].sort((a: any, b: any) => (a.name || '').localeCompare(b.name || '', 'es', { numeric: true })) : list;
   }, [catalog, search, filter, lowIds]);
 
   useEffect(() => { setLimit(PAGE); listRef.current?.scrollTo({ top: 0 }); }, [search, filter]);
 
   const patchLocal = (id: string, changes: any) => {
     setProducts(usePOSStore.getState().products.map((p: any) => (p.id === id ? { ...p, ...changes } : p)));
+  };
+
+  const addLocal = (p: any) => {
+    const barcodes = [p.barcode].filter(Boolean);
+    setProducts([
+      { ...p, imageUrl: resolveServerUrl(p.imageUrl), _searchToken: `${p.name.toLowerCase()} ${p.sku?.toLowerCase() || ''} ${barcodes.join(' ')}`.trim() },
+      ...usePOSStore.getState().products,
+    ]);
+    loadLow();
   };
 
   const onCode = useCallback((code: string) => {
@@ -152,19 +163,12 @@ export default function MobileProductsScreen({ initialFilter = 'ALL', title = 'P
         productId={selectedId}
         onClose={() => setSelectedId(null)}
         onChanged={(id, changes) => { patchLocal(id, changes); loadLow(); }}
+        onCreated={addLocal}
       />
       <NewProductSheet
         open={creating}
         onClose={() => setCreating(false)}
-        onCreated={(p) => {
-          setCreating(false);
-          const barcodes = [p.barcode].filter(Boolean);
-          setProducts([
-            { ...p, imageUrl: resolveServerUrl(p.imageUrl), _searchToken: `${p.name.toLowerCase()} ${p.sku?.toLowerCase() || ''} ${barcodes.join(' ')}`.trim() },
-            ...usePOSStore.getState().products,
-          ]);
-          loadLow();
-        }}
+        onCreated={(p) => { setCreating(false); addLocal(p); }}
       />
       {scanning && <BarcodeScanner onCode={onCode} onClose={() => setScanning(false)} />}
       {showExpiring && <ExpiringProductsModal onClose={() => { params.delete('ver'); setParams(params, { replace: true }); }} />}
@@ -191,7 +195,7 @@ function ProductRow({ product: p, low, onClick }: { product: any; low: boolean; 
   );
 }
 
-function ProductSheet({ productId, onClose, onChanged }: { productId: string | null; onClose: () => void; onChanged: (id: string, changes: any) => void }) {
+function ProductSheet({ productId, onClose, onChanged, onCreated }: { productId: string | null; onClose: () => void; onChanged: (id: string, changes: any) => void; onCreated: (p: any) => void }) {
   const [product, setProduct] = useState<any | null>(null);
   const [price, setPrice] = useState('');
   const [cost, setCost] = useState('');
@@ -206,6 +210,16 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
   const [packUnits, setPackUnits] = useState('');
   const [packPrice, setPackPrice] = useState('');
   const [savingPack, setSavingPack] = useState(false);
+  // Modelo con talles (u otras opciones): los hermanos se ven y se cambian juntos
+  const products = usePOSStore((s) => s.products);
+  const model = useMemo(() => modelOf(products, product?.variantGroupId), [products, product?.variantGroupId]);
+  const isModel = model.length > 1;
+  const samePrice = model.every((p) => p.salePrice === model[0]?.salePrice);
+  const [applyAll, setApplyAll] = useState(false);
+  useEffect(() => { setApplyAll(isModel && samePrice); // solo al abrir: cambiar un precio no mueve el interruptor
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
+  const siblings = () => (applyAll && product ? model.filter((p) => p.id !== product.id) : []);
 
   useEffect(() => {
     if (!productId) return;
@@ -234,9 +248,13 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
     setSavingPrice(true);
     try {
       await api.patch(`/products/${product.id}`, { salePrice: priceValue, costPrice: costValue });
-      setProduct({ ...product, salePrice: priceValue, costPrice: costValue });
       onChanged(product.id, { salePrice: priceValue });
-      toast.success('Precio actualizado');
+      // A los demás talles va solo lo que cambió, así no se pisa un costo distinto
+      const change = { ...(priceValue !== product.salePrice ? { salePrice: priceValue } : {}), ...(costValue !== product.costPrice ? { costPrice: costValue } : {}) };
+      const rest = siblings();
+      for (const p of rest) { await api.patch(`/products/${p.id}`, change); onChanged(p.id, change); }
+      setProduct({ ...product, salePrice: priceValue, costPrice: costValue });
+      toast.success(rest.length ? `Precio actualizado en ${rest.length + 1} opciones` : 'Precio actualizado');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'No se pudo guardar');
     } finally {
@@ -288,6 +306,7 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
     setSavingDesc(true);
     try {
       await api.patch(`/products/${product.id}`, { description: desc.trim() });
+      for (const p of siblings()) await api.patch(`/products/${p.id}`, { description: desc.trim() });
       setProduct({ ...product, description: desc.trim() });
       onChanged(product.id, { description: desc.trim() });
       toast.success('Descripción guardada');
@@ -304,12 +323,26 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
       await api.patch(`/products/${product.id}`, { categoryId: c ? c.id : '' });
       setProduct({ ...product, categoryId: c?.id ?? null, category: c });
       onChanged(product.id, { categoryId: c?.id ?? null, category: c });
+      for (const p of siblings()) { await api.patch(`/products/${p.id}`, { categoryId: c ? c.id : '' }); onChanged(p.id, { categoryId: c?.id ?? null, category: c }); }
       toast.success(c ? `Categoría: ${c.name}` : 'Sin categoría');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'No se pudo cambiar la categoría');
     } finally {
       setSavingCategory(false);
     }
+  };
+
+  /** La foto nueva también en los otros talles (si el modelo tiene colores, solo en los del mismo color) */
+  const copyPhoto = async (imageUrl: string | null) => {
+    const own = model.find((p) => p.id === product.id)?.attrs || {};
+    const same = siblings().filter((p) => Object.keys(own).every((k) => k === SIZE_AXIS || p.attrs[k] === own[k]));
+    const link = imageUrl ? `/api/product-images/${encodeURIComponent(product.id)}` : null;
+    try {
+      for (const p of same) {
+        await api.patch(`/products/${p.id}`, { imageUrl: link ?? '' });
+        onChanged(p.id, { imageUrl: imageUrl ? resolveServerUrl(`/api/product-images/${encodeURIComponent(p.id)}?v=${Date.now()}`) : null });
+      }
+    } catch { toast.error('La foto quedó en este talle, pero no en todos los demás'); }
   };
 
   const toggleFavorite = async () => {
@@ -334,6 +367,7 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
               onSaved={(imageUrl) => {
                 setProduct({ ...product, imageUrl });
                 onChanged(product.id, { imageUrl: imageUrl ? resolveServerUrl(imageUrl) : null });
+                copyPhoto(imageUrl);
               }}
             />
             <div className="flex-1 min-w-0 pt-1">
@@ -346,6 +380,16 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
               <Star className={`w-5 h-5 ${product.isFavorite ? 'text-orange-500 fill-orange-400' : 'text-slate-400'}`} />
             </button>
           </div>
+
+          {isModel && (
+            <button type="button" role="switch" aria-checked={applyAll} onClick={() => setApplyAll(!applyAll)} className="w-full flex items-center justify-between gap-3 text-left rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3">
+              <span>
+                <span className="block text-[14px] font-semibold text-slate-800">Cambiar las {model.length} opciones juntas</span>
+                <span className="block text-[12px] text-slate-500">Foto, precio, descripción y categoría.</span>
+              </span>
+              <Switch on={applyAll} />
+            </button>
+          )}
 
           <section>
             <div className="grid grid-cols-2 gap-2">
@@ -396,7 +440,17 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
             </section>
           )}
 
-          {tracksStock && (
+          {isModel && tracksStock && (
+            <ModelSizes
+              key={product.id}
+              current={product}
+              model={model}
+              onStock={(id, stock) => { onChanged(id, { stock }); if (id === product.id) setProduct((p: any) => ({ ...p, stock })); }}
+              onCreated={onCreated}
+            />
+          )}
+
+          {tracksStock && !isModel && (
             <section className="rounded-2xl bg-slate-50 p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -433,7 +487,7 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
 
           <section>
             <p className="mb-1.5 text-[12.5px] font-medium text-slate-500">Descripción <span className="text-slate-400">(se ve en la tienda online)</span></p>
-            <textarea value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} rows={2} placeholder="Ej: salsa de tomate, muzzarella y aceitunas" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[14.5px] outline-none focus:border-rose-500 focus:bg-white resize-none" />
+            <textarea value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} rows={2} placeholder={useBusinessStore.getState().profiles.includes('GASTRONOMIA') ? 'Ej: salsa de tomate, muzzarella y aceitunas' : 'Se ve en la tienda online'} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[14.5px] outline-none focus:border-rose-500 focus:bg-white resize-none" />
             {desc.trim() !== (product.description || '').trim() && <PrimaryButton className="mt-2" onClick={saveDescription} loading={savingDesc}>Guardar descripción</PrimaryButton>}
           </section>
 
@@ -444,6 +498,14 @@ function ProductSheet({ productId, onClose, onChanged }: { productId: string | n
         </div>
       )}
     </Sheet>
+  );
+}
+
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span className={`relative w-12 h-7 rounded-full shrink-0 transition-colors ${on ? 'bg-rose-600' : 'bg-slate-300'}`}>
+      <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? 'left-6' : 'left-1'}`} />
+    </span>
   );
 }
 
@@ -483,11 +545,18 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
   const [withOptions, setWithOptions] = useState(false);
   const [optionName, setOptionName] = useState('Tamaño');
   const [options, setOptions] = useState<{ label: string; price: string }[]>([{ label: '', price: '' }, { label: '', price: '' }]);
+  // Ropa y calzado: un precio para el modelo y el stock de cada talle
+  const isClothes = useBusinessStore((s) => s.profiles.includes('INDUMENTARIA'));
+  const canSizes = !isFood && (isClothes || hasFeature('variants'));
+  const [withSizes, setWithSizes] = useState(false);
+  const [sizes, setSizes] = useState<SizeRow[]>([]);
+  const [photo, setPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setName(''); setDescription(''); setBarcode(''); setPrice(''); setCost(''); setStock(''); setCategory(null);
       setFoundImage(null); setUseFound(true); setCandidates([]); nameTouched.current = false;
+      setWithSizes(isClothes); setSizes([]); setPhoto(null);
       setWithOptions(false); setOptionName(isFood ? 'Tamaño' : 'Opción');
       setOptions(isFood ? [{ label: 'Chica', price: '' }, { label: 'Grande', price: '' }] : [{ label: '', price: '' }, { label: '', price: '' }]);
     }
@@ -504,7 +573,7 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
     try {
       const { data } = await api.post('/products/variant-matrix', {
         baseName: name.trim(),
-        base: { costPrice: parseAmount(cost), categoryId: category?.id, description: description.trim() || undefined, ...(isFood ? { unlimitedStock: true } : {}) },
+        base: { costPrice: parseAmount(cost), categoryId: category?.id, description: description.trim() || undefined, ...(isFood ? { unlimitedStock: true } : {}), ...(photo ? { imageUrl: photo } : {}) },
         variants: rows.map((o) => ({ attrs: { [axis]: o.label }, salePrice: o.price, ...(isFood ? {} : { stock: parseAmount(stock) }) })),
       });
       toast.success(`${name.trim()}: ${rows.length} opciones creadas`);
@@ -516,8 +585,29 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
     }
   };
 
+  /** Un modelo con talles: mismo precio y foto, cada talle con su stock */
+  const saveWithSizes = async () => {
+    if (parseAmount(price) <= 0) return toast.error('Poné el precio de venta');
+    if (!sizes.length) return toast.error('Elegí al menos un talle');
+    setBusy(true);
+    try {
+      const { data } = await api.post('/products/variant-matrix', {
+        baseName: name.trim(),
+        base: { salePrice: parseAmount(price), costPrice: parseAmount(cost), categoryId: category?.id, description: description.trim() || undefined, ...(photo ? { imageUrl: photo } : {}) },
+        variants: sizes.map((s) => ({ attrs: { [SIZE_AXIS]: s.size }, stock: s.stock })),
+      });
+      toast.success(`${name.trim()}: ${sizes.length} ${sizes.length === 1 ? 'talle creado' : 'talles creados'}`);
+      (Array.isArray(data) ? data : []).forEach((p: any) => onCreated({ ...p, category: p.category || category }));
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'No se pudo crear el producto');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const save = async () => {
     if (!name.trim()) return toast.error('Poné un nombre');
+    if (canSizes && withSizes) return saveWithSizes();
     if (withOptions) return saveWithOptions();
     if (parseAmount(price) <= 0) return toast.error('Poné el precio de venta');
     setBusy(true);
@@ -531,7 +621,7 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
         stock: parseAmount(stock),
         categoryId: category?.id,
         ...(isFood ? { unlimitedStock: true } : {}),
-        ...(foundImage && useFound ? { imageUrl: foundImage } : {}),
+        ...(photo ? { imageUrl: photo } : foundImage && useFound ? { imageUrl: foundImage } : {}),
       });
       toast.success('Producto creado');
       onCreated({ ...data, category: data.category || category });
@@ -569,7 +659,11 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
     <>
       <Sheet open={open} onClose={onClose} title="Nuevo producto" footer={<PrimaryButton onClick={save} loading={busy}>Crear producto</PrimaryButton>}>
         <div className="space-y-4 pt-1">
-          {!isFood && (
+          <div className="flex items-center gap-3">
+            <ProductPhoto product={{ name, barcode, imageUrl: photo }} onSaved={setPhoto} />
+            <p className="flex-1 text-[13px] text-slate-500">{isClothes ? 'Sacala entera y de frente, con buena luz, sobre un fondo liso de otro color. El fondo se quita solo.' : 'La foto se ve en la caja y en tu tienda online.'}</p>
+          </div>
+          {!isFood && !(canSizes && withSizes) && (
           <Field label="Código de barras (opcional)">
             <div className="flex gap-2">
               <input value={barcode} onChange={(e) => setBarcode(e.target.value)} inputMode="numeric" placeholder="7790895000997" className="flex-1 min-w-0 h-12 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white tabular-nums" />
@@ -580,7 +674,7 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
               )}
             </div>
             {looking && <p className="text-[12px] text-slate-500 mt-1.5">Buscando el nombre y la foto…</p>}
-            {foundImage && (
+            {foundImage && !photo && (
               <label className="mt-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
                 <img src={foundImage} alt="" className="w-12 h-12 object-contain rounded-lg bg-slate-50" />
                 <span className="flex-1 text-[13px] text-slate-700">Usar esta foto</span>
@@ -603,20 +697,30 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
           </Field>
           )}
           <Field label="Nombre">
-            <input value={name} onChange={(e) => { nameTouched.current = true; setName(e.target.value); }} autoFocus={isFood} placeholder={isFood ? 'Pizza muzzarella' : 'Coca-Cola 2,25 L'} className="w-full h-12 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white" />
+            <input value={name} onChange={(e) => { nameTouched.current = true; setName(e.target.value); }} autoFocus={isFood} placeholder={isFood ? 'Pizza muzzarella' : isClothes ? 'Camiseta Argentina titular' : 'Coca-Cola 2,25 L'} className="w-full h-12 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white" />
           </Field>
           <Field label="Descripción (opcional)">
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} rows={2} placeholder={isFood ? 'Salsa de tomate, muzzarella y aceitunas' : 'Se ve en la tienda online'} className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white resize-none" />
           </Field>
+          {canSizes && (
+            <button type="button" role="switch" aria-checked={withSizes} onClick={() => { setWithSizes(!withSizes); setWithOptions(false); }} className="w-full flex items-center justify-between gap-3 text-left rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3">
+              <span>
+                <span className="block text-[14px] font-semibold text-slate-800">Tiene talles</span>
+                <span className="block text-[12px] text-slate-500">Un solo precio y el stock de cada talle.</span>
+              </span>
+              <Switch on={withSizes} />
+            </button>
+          )}
+          {canSizes && withSizes && <SizePicker rows={sizes} onChange={setSizes} />}
+          {!(canSizes && withSizes) && (
           <button type="button" onClick={() => setWithOptions(!withOptions)} className="w-full flex items-center justify-between gap-3 text-left rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3">
             <span>
               <span className="block text-[14px] font-semibold text-slate-800">{isFood ? 'Tiene tamaños' : 'Tiene opciones'} con distinto precio</span>
               <span className="block text-[12px] text-slate-500">{isFood ? 'Ej.: pizza chica y grande' : 'Ej.: chico, mediano y grande'}</span>
             </span>
-            <span className={`relative w-12 h-7 rounded-full shrink-0 transition-colors ${withOptions ? 'bg-rose-600' : 'bg-slate-300'}`}>
-              <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${withOptions ? 'left-6' : 'left-1'}`} />
-            </span>
+            <Switch on={withOptions} />
           </button>
+          )}
           {withOptions ? (
             <div className="space-y-2">
               <Field label="Nombre de la opción">
@@ -637,7 +741,7 @@ function NewProductSheet({ open, onClose, onCreated }: { open: boolean; onClose:
               <Field label="Costo"><SmallMoney value={cost} onChange={setCost} /></Field>
             </div>
           )}
-          {!isFood && (
+          {!isFood && !(canSizes && withSizes) && (
             <Field label={withOptions ? 'Stock inicial de cada opción' : 'Stock inicial'}>
               <input value={stock} onChange={(e) => setStock(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder="0" className="w-full h-12 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white tabular-nums" />
             </Field>

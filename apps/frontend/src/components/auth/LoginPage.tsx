@@ -25,6 +25,7 @@ import { UserCards, NumberPad, type LoginUser } from './UserCards';
 import { usePlanStore, PLANS, SOLD_PLANS, type PlanId } from '../../stores/planStore';
 import { startDemo, applyDemoLink } from '../../demo/session';
 import { pendingDemoLink } from '../../demo/link';
+import { IS_DEMO_LOCAL } from '../../demo/flag';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -85,7 +86,8 @@ export default function LoginPage() {
 
   useEffect(() => {
     const rawHost = window.location.hostname;
-    const isLocalDesktopContext = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost.includes('tauri') || rawHost.endsWith('.localhost');
+    // La demo en el navegador nunca es una PC: entra siempre como la web, aunque se abra en localhost
+    const isLocalDesktopContext = !IS_DEMO_LOCAL && (!rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost.includes('tauri') || rawHost.endsWith('.localhost'));
     // Only show "back to server selection" when the user actually went through
     // that screen (desktop app choosing Iniciar Servidor / Conectar Cliente) —
     // irrelevant on the public web/demo deployment, which has no /setup flow.

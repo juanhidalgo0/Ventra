@@ -111,7 +111,8 @@ export interface Booking {
   /** Con el cobro online prendido, el cliente eligió pagar en el local (en efectivo) */
   payAt?: 'local';
   /** Pago online pedido al reservar (el turno completo; en turnos viejos, una seña) */
-  deposit?: { amount: number; status: 'pending' | 'paid'; full?: boolean; paidAmount?: number; paymentId?: string; refundNeeded?: boolean; paidAt?: any };
+  deposit?: { amount: number; /** refunded: se devolvió o lo desconocieron; ya no cuenta como pagado (lo escribe agenda.js payHook) */ status: 'pending' | 'paid' | 'refunded'; full?: boolean; paidAmount?: number; paymentId?: string; refundNeeded?: boolean; paidAt?: any; /** Propina que pagó junto con el turno (paidAmount no la incluye) */ tip?: number;
+    refundedAmount?: number; refundedAt?: any; refundReason?: 'refunded' | 'charged_back'; /** Pagó más de una vez: lo que hay que devolverle */ extraPayments?: { id: string; amount: number; at: number }[] };
   /** Día y hora anteriores, si se reprogramó */
   movedFrom?: { dateKey: string; startMin: number };
   /** Quién lo cambió de horario: el cliente desde su link o el comercio */
@@ -197,7 +198,8 @@ export function channelStats(list: Booking[], today: string): { rows: ChannelRow
 export interface AgendaHold { id: string; dateKey: string; startMin: number; endMin: number; staffId: string; staffName?: string; serviceName?: string; until: any }
 export const holdLive = (h: AgendaHold, now = Date.now()) => !!h.until?.toMillis && h.until.toMillis() > now;
 
-export interface BookingPayment { method: string; amount: number; at?: any }
+/** amount: el servicio, sin la propina. tip: propina con el mismo medio. tipCash: qué se hacía con la propina en efectivo al cobrar */
+export interface BookingPayment { method: string; amount: number; at?: any; tip?: number; tipCash?: 'staff' | 'till' }
 
 /** Medios de cobro de un turno. */
 export const PAY_METHODS = ['Efectivo', 'Transferencia', 'Mercado Pago', 'Débito', 'Crédito'];
@@ -282,6 +284,9 @@ export function aggregateClient(bookings: Booking[], todayKey: string): Omit<Age
     ...comebackOf(done),
   };
 }
+
+/** Pagos repetidos del mismo turno: plata del cliente que hay que devolver */
+export const extraPaid = (b: Partial<Booking>) => (b.deposit?.extraPayments || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
 
 /** Lo pagado online por Mercado Pago que quedó para el comercio (sin lo que hay que devolver) */
 export const depositKept = (b: Partial<Booking>) => (b.deposit?.status === 'paid' && !b.deposit.refundNeeded ? Number(b.deposit.paidAmount ?? b.deposit.amount) || 0 : 0);
@@ -441,6 +446,27 @@ export type StaffPay =
 /** goal: cuánto se propuso juntar por mes (la pone cada uno en Mis números) */
 export interface StaffPrivate { perms?: StaffPerms; pay?: StaffPay | null; goal?: number }
 
+// ─── Propinas ───
+/** Son de quien atendió: no entran en lo facturado, la comisión ni lo que gastó el cliente. online: también al pagar el turno completo */
+export interface TipsConfig { enabled: boolean; options: number[]; cash: 'staff' | 'till'; online?: boolean }
+export const TIP_DEFAULT: TipsConfig = { enabled: false, options: [10, 15, 20], cash: 'staff', online: false };
+/** Lo configurado, limpio; null si están apagadas */
+export function tipsOf(agenda?: Pick<AgendaConfig, 'tips'> | null): TipsConfig | null {
+  const t = agenda?.tips;
+  if (!t?.enabled) return null;
+  return { ...TIP_DEFAULT, ...t, options: [...new Set((t.options || []).map(Number).filter((p) => p > 0 && p <= 50))] };
+}
+/** Redondeada a $100. Misma cuenta que tipAmt en la página de reservas */
+export const tipAmount = (base: number, pct: number) => Math.round((base * pct) / 100 / 100) * 100;
+/** La propina en el local de un turno cobrado */
+export const localTip = (b: Partial<Booking>) => Math.max(0, Number(b.payment?.tip) || 0);
+/** La propina pagada online (si hay que devolver el pago, se devuelve también) */
+export const onlineTip = (b: Partial<Booking>) => (b.deposit?.status === 'paid' && !b.deposit.refundNeeded ? Math.max(0, Number(b.deposit.tip) || 0) : 0);
+/** De la propina en el local, la que quedó en manos del comercio: todo lo que no es efectivo, y el efectivo que fue a la caja */
+export const heldTip = (b: Partial<Booking>) => (b.payment && (b.payment.method !== PAY_METHODS[0] || b.payment.tipCash === 'till') ? localTip(b) : 0);
+/** Todo lo que pagó online, con la propina: lo que hay que devolver */
+export const paidOnlineAll = (b: Partial<Booking>) => depositPaid(b) + (b.deposit?.status === 'paid' ? Number(b.deposit.tip) || 0 : 0);
+
 /** Lo que dejó un turno atendido: lo cobrado (en la agenda o pagado online) o, si no se registró, el precio */
 export const bookingRevenue = (b: Booking) =>
   b.payment ? (Number(b.payment.amount) || 0) + creditOf(b) : paidInFull(b) ? depositPaid(b) + creditOf(b) : Math.max(Number(b.price) || 0, depositPaid(b));
@@ -459,24 +485,29 @@ export interface Payout {
   toStore: number;
   /** Con alquiler: el fijo del período (proporcional a los días si el período no coincide) */
   rent: number;
+  /** Propinas que le dejaron (aparte de lo facturado y de lo que le toca) */
+  tips: number;
+  /** De esas, las que tiene el local y hay que darle */
+  tipsHeld: number;
 }
 
 /** Liquidación de un profesional entre dos días (inclusive). Sin forma de cobro: todo queda para el local. */
 export function payoutFor(pay: StaffPay | null | undefined, bookings: Booking[], fromKey: string, toKey: string): Payout {
   const list = bookings.filter((b) => countsForPayout(b) && b.dateKey >= fromKey && b.dateKey <= toKey);
   const revenue = list.reduce((s, b) => s + bookingRevenue(b), 0);
+  const tips = list.reduce((s, b) => s + localTip(b) + onlineTip(b), 0), tipsHeld = list.reduce((s, b) => s + heldTip(b) + onlineTip(b), 0);
   const days = Math.round((startAtMs(toKey, 0) - startAtMs(fromKey, 0)) / 86400000) + 1;
   if (pay?.mode === 'commission') {
     const toStaff = Math.round(revenue * Math.min(100, Math.max(0, Number(pay.pct) || 0)) / 100);
-    return { count: list.length, revenue, toStaff, toStore: revenue - toStaff, rent: 0 };
+    return { count: list.length, revenue, toStaff, toStore: revenue - toStaff, rent: 0, tips, tipsHeld };
   }
   if (pay?.mode === 'chair') {
     const base = pay.every === 'week' ? 7 : 30;
     const whole = (pay.every === 'week' && days === 7) || (pay.every === 'month' && days >= 28);
     const rent = Math.round((Number(pay.amount) || 0) * (whole ? 1 : days / base));
-    return { count: list.length, revenue, toStaff: revenue - rent, toStore: rent, rent };
+    return { count: list.length, revenue, toStaff: revenue - rent, toStore: rent, rent, tips, tipsHeld };
   }
-  return { count: list.length, revenue, toStaff: 0, toStore: revenue, rent: 0 };
+  return { count: list.length, revenue, toStaff: 0, toStore: revenue, rent: 0, tips, tipsHeld };
 }
 
 /** Link de reservas que abre directo con un profesional (para que lo comparta en su Instagram) */
@@ -538,18 +569,67 @@ export interface AgendaConfig {
 export interface Booking {
   /** Pagado (entero o en parte) con una gift card o un abono. returned: se canceló y volvió el saldo */
   credit?: { code: string; kind: 'gift' | 'member'; label: string; amount: number; status: 'used' | 'returned' };
-  /** Premio de la tarjeta de sellos: el precio ya va con el descuento; full es el de lista */
+  /** Premio de la tarjeta de turnos: el precio ya va con el descuento; full es el de lista */
   loyalty?: { percent: number; full: number };
+  /** Punto de regalo para la tarjeta de turnos: lo suma a mano quien atiende, uno por turno atendido */
+  bonus?: 1;
+  /** Reservó en la página: ¿confirmó por WhatsApp que el número es suyo? Solo con la tarjeta prendida (agenda-identity.js) */
+  phoneVerified?: boolean;
+}
+
+// ─── Tarjeta de turnos ───
+// Misma cuenta que stampsOf / cardCountsOf / prizePatch de firebase/functions/agenda.js: mantener las dos iguales.
+export interface LoyaltyCard { every: number; percent: number; got: number; reward: boolean }
+const inList = (list: string[] | undefined, id?: string) => !Array.isArray(list) || list.includes(id || '');
+/** ¿El premio se puede usar en ese servicio? */
+export const prizeFits = (agenda: AgendaConfig, serviceId?: string) => inList(agenda.loyalty?.free, serviceId);
+/** ¿A este turno ya reservado se le puede poner el premio? No si ya lo tiene o si hay plata o un código de por medio */
+export const canTakePrize = (agenda: AgendaConfig, b: Booking) => !b.loyalty && !b.deposit && !b.payment && !b.credit && prizeFits(agenda, b.serviceId);
+export const prizePatch = (price: number | undefined, percent: number) => {
+  const full = Number(price) || 0;
+  return { price: Math.max(0, Math.round(full * (100 - percent) / 100)), loyalty: { percent, full } };
+};
+/** "gratis" o "con 50% de descuento" */
+export const prizeWord = (percent: number) => (percent >= 100 ? 'gratis' : `con ${percent}% de descuento`);
+/** Turnos atendidos por servicio y premios usados, sin aplicar la configuración */
+export function cardCountsOf(bookings: Booking[]): { stamps: { serviceId: string; n: number }[]; prizes: number } {
+  const list = bookings.filter((b) => b.kind === 'booking'), by = new Map<string, number>();
+  for (const b of list) if (b.status === 'DONE' && !b.loyalty) by.set(b.serviceId || '', (by.get(b.serviceId || '') || 0) + 1);
+  const extra = list.filter((b) => b.status === 'DONE' && b.bonus === 1).length;
+  if (extra) by.set('+', extra); // puntos de regalo: suman siempre
+  const used = ['PENDING', 'CONFIRMED', 'AWAITING_PAYMENT', 'DONE', 'NO_SHOW'];
+  return { stamps: [...by].map(([serviceId, n]) => ({ serviceId, n })), prizes: list.filter((b) => b.loyalty && used.includes(b.status)).length };
+}
+export function cardOf(agenda: AgendaConfig, c: { stamps: { serviceId: string; n: number }[]; prizes: number }): LoyaltyCard | null {
+  const l = agenda.loyalty;
+  if (!l?.enabled) return null;
+  const every = Math.min(20, Math.max(2, Math.round(Number(l.every) || 5)));
+  const percent = Math.min(100, Math.max(5, Math.round(Number(l.percent) || 50)));
+  const done = c.stamps.reduce((s, x) => s + (x.serviceId === '+' || inList(l.earn, x.serviceId) ? x.n : 0), 0);
+  const got = Math.max(0, done - every * (c.prizes || 0));
+  return { every, percent, got, reward: got >= every };
 }
 
 // ─── Agenda Pro (docs/plan-agenda-pro.md) ───
 // Va en un bloque aparte: las interfaces de arriba se completan acá (TypeScript junta las del mismo nombre).
 
 export interface AgendaConfig {
+  tips?: TipsConfig;
+  /** Precios por día y hora guardados pero apagados (agendaSlow.ts): nadie los usa */
+  ratesOff?: AgendaRate[];
   /** A los que faltan se les pide seña al reservar (agendaBook): desde cuántas faltas y qué % */
   noShowRule?: { enabled: boolean; after: number; percent: number };
-  /** Tarjeta de sellos (agendaBook): cada `every` turnos atendidos, el siguiente con `percent`% de descuento. Sin el campo, apagada */
-  loyalty?: { enabled: boolean; every: number; percent: number };
+  /** Tarjeta de turnos: cada `every` atendidos, el siguiente con `percent`% de descuento (100 = gratis). earn: servicios que
+   *  suman; free: en cuáles se usa el premio (sin la lista, todos). Sin el campo, apagada */
+  loyalty?: { enabled: boolean; every: number; percent: number; earn?: string[]; free?: string[]; /** Exigir que confirme su número por WhatsApp (apagado) */ verify?: boolean };
+  /** Hasta cuántos minutos antes el cliente puede cancelar o cambiar solo su turno (0 o sin el campo = hasta la hora del turno) */
+  cancelNoticeMin?: number;
+  /** Política de reservas: el texto del comercio que el cliente lee antes de confirmar */
+  policy?: string;
+  /** Pedir nombre Y apellido al reservar online */
+  fullName?: boolean;
+  /** Pedir la fecha de nacimiento al reservar online (sin el campo = no se pide) */
+  askBirth?: 'optional' | 'required';
   /** Lista de espera en la página (sin el campo = prendida) */
   waitlist?: { enabled: boolean };
   /** "Te toca": aviso a los clientes a los que les toca volver. auto = lo manda Ventra (con la plantilla aprobada) */
@@ -557,6 +637,8 @@ export interface AgendaConfig {
   /** Emails a los clientes (los manda Ventra, gratis). Sin el campo = prendidos.
    *  booking: confirmación, cambios, cancelación, lugar libre · review: pedido de reseña de Google · marketing: "te toca volver" */
   emails?: { booking?: boolean; review?: boolean; marketing?: boolean };
+  /** Resumen de la semana al email del dueño, los lunes (firebase/functions/agenda-weekly.js). Sin el campo = prendido */
+  ownerWeekly?: boolean;
   /** Link de reseñas de Google: sale en el pedido de reseña y en el link del turno atendido */
   reviewUrl?: string;
   /** A dónde llegan las respuestas de los clientes a los emails (lo ve el cliente al responder) */
@@ -566,6 +648,8 @@ export interface AgendaConfig {
 export interface Booking {
   /** Cuándo llegó el cliente (milisegundos) */
   arrivedAt?: number;
+  /** Se le pidió la reseña de Google por WhatsApp desde el turno */
+  reviewWaAt?: any;
   /** Emails que ya le mandó Ventra (agenda-emails.js): clave → cuándo */
   emails?: Record<string, any>;
   /** Recordatorio por email (email-reminders.js) */
@@ -589,6 +673,10 @@ export interface AgendaClient {
   dueNotifiedFor?: string;
   /** El último email que dejó en un turno */
   email?: string;
+  /** Fecha de nacimiento 'YYYY-MM-DD': la deja al reservar o la carga el comercio */
+  birth?: string;
+  /** Año en que se le mandó el saludo de cumpleaños (para no saludarlo dos veces) */
+  birthGreeted?: string;
 }
 
 /** Anotado en la lista de espera (ventra_stores/{id}/agenda_waitlist): lo escribe la función agendaWaitlist */
@@ -610,7 +698,7 @@ export const WAIT_PARTS: Record<WaitlistEntry['part'], string> = { any: 'Cualqui
 
 /** Una visita en la ficha del cliente (agenda_fichas/{clave}.visits): la arma la nube con las notas de los turnos */
 export interface FichaVisit { bookingId: string; dateKey: string; staffId?: string; staffName?: string; serviceName?: string; note?: string; photos?: string[] }
-export interface ClientFicha { key: string; name?: string; note?: string; noteBy?: string; visits?: FichaVisit[] }
+export interface ClientFicha { key: string; name?: string; note?: string; noteBy?: string; visits?: FichaVisit[]; stamps?: { serviceId: string; n: number }[]; prizes?: number }
 
 // Misma lógica que rhythmOf / comebackOf / fichaVisitsOf de firebase/functions/agenda.js y comebackDue de agenda-pro.js.
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
@@ -645,6 +733,81 @@ export function atRisk(c: AgendaClient, today: string) {
   if (!c.lastVisit || (c.visits || 0) < 3 || !c.rhythmDays || nextOf(c, today)) return false;
   return daysBetween(c.lastVisit, today) >= Math.min(60, c.rhythmDays * 2);
 }
+/** Días sin venir de quien ya vino alguna vez y no tiene turno; null si no corresponde */
+export const awayDays = (c: AgendaClient, today: string) => (!c.lastVisit || nextOf(c, today) ? null : Math.max(0, daysBetween(c.lastVisit, today)));
+/** De cada 100 turnos que terminaron en venir o faltar, a cuántos faltó (sin las faltas perdonadas) */
+export const missRate = (c: AgendaClient) => { const n = noShowsOf(c), t = n + (c.visits || 0); return t ? Math.round((n / t) * 100) : 0; };
+export type ClientOrder = 'recent' | 'away' | 'misses' | 'visits' | 'spent';
+/** Más faltas primero (a igual cantidad, el que falta más seguido) · más días sin venir primero, al final los que nunca vinieron */
+export function compareClients(order: ClientOrder, today: string) {
+  const last = (c: AgendaClient) => [nextOf(c, today)?.dateKey, c.lastVisit, c.firstDate].filter(Boolean).sort().pop() || '';
+  const by: Record<ClientOrder, (a: AgendaClient, b: AgendaClient) => number> = {
+    recent: () => 0,
+    away: (a, b) => (awayDays(b, today) ?? -1) - (awayDays(a, today) ?? -1),
+    misses: (a, b) => noShowsOf(b) - noShowsOf(a) || missRate(b) - missRate(a),
+    visits: (a, b) => (b.visits || 0) - (a.visits || 0),
+    spent: (a, b) => (b.spent || 0) - (a.spent || 0),
+  };
+  return (a: AgendaClient, b: AgendaClient) => by[order](a, b) || last(b).localeCompare(last(a)) || a.name.localeCompare(b.name);
+}
+/** Días que faltan para su cumpleaños (0 = hoy) y cuántos cumple. El 29/2 se festeja el 28 en los años comunes. null sin fecha. */
+export function birthdayIn(birth: string | undefined, today: string): { days: number; date: string; age: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth || '');
+  if (!m) return null;
+  for (const y of [+today.slice(0, 4), +today.slice(0, 4) + 1]) {
+    const leap = new Date(Date.UTC(y, 1, 29)).getUTCMonth() === 1;
+    const date = `${y}-${m[2]}-${m[2] === '02' && m[3] === '29' && !leap ? '28' : m[3]}`;
+    if (date >= today) return { days: daysBetween(today, date), date, age: y - +m[1] };
+  }
+  return null;
+}
+/** Cumple en los próximos 30 días y todavía no se lo saludó este año */
+export const birthdaySoon = (c: AgendaClient, today: string) => { const b = birthdayIn(c.birth, today); return !!b && b.days <= 30 && c.birthGreeted !== b.date.slice(0, 4); };
+/** Cliente nuevo: su primer turno fue en los últimos 30 días */
+export const isNewClient = (c: AgendaClient, today: string) => !!c.firstDate && c.firstDate <= today && daysBetween(c.firstDate, today) <= 30;
+/** "20/3/1990" → "1990-03-20"; '' si no es una fecha posible. Misma regla que birthOf en agenda.js */
+export function parseBirth(v: string, today: string): string {
+  const m = /^\s*(\d{1,2})\D(\d{1,2})\D(\d{4})\s*$/.exec(v);
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])), key = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[1] && key <= today && +m[3] > +today.slice(0, 4) - 110 ? key : '';
+}
+
+/**
+ * Posibles repetidos: el mismo nombre y apellido con dos teléfonos, o el mismo nombre una vez con teléfono y otra sin.
+ * Solo con el nombre de pila ("Juan") no alcanza si los dos tienen teléfono: son dos Juanes.
+ */
+export function duplicateGroups(clients: AgendaClient[]): AgendaClient[][] {
+  const by = new Map<string, AgendaClient[]>();
+  for (const c of clients) {
+    const k = nameKeyOf(c.name);
+    if (k.length < 3 || !((c.visits || 0) + (c.noShows || 0) + (c.cancelled || 0) || c.next)) continue;
+    by.set(k, [...(by.get(k) || []), c]);
+  }
+  return [...by].filter(([k, l]) => l.length > 1 && (k.includes('-') || l.some((c) => !c.phone))).map(([, l]) => l.sort((a, b) => (b.visits || 0) - (a.visits || 0) || Number(!!b.phone) - Number(!!a.phone)));
+}
+/** Al cargar un turno: el cliente que ya está cargado y parece ser este. phone: ese WhatsApp ya es de alguien con otro nombre */
+export function sameClient(clients: AgendaClient[], name: string, phone: string): { client: AgendaClient; why: 'phone' | 'name' } | null {
+  const pk = phoneKeyOf(phone), nk = nameKeyOf(name);
+  if (pk.length >= 8) {
+    const c = clients.find((x) => x.name && phoneKeyOf(x.phone) === pk);
+    if (c) return nk && nk !== nameKeyOf(c.name) ? { client: c, why: 'phone' } : null;
+  }
+  // Con nombre y apellido iguales, y sin teléfono o con otro
+  const c = nk.includes('-') ? clients.find((x) => x.phone && nameKeyOf(x.name) === nk) : undefined;
+  return c ? { client: c, why: 'name' } : null;
+}
+
+/** Movimiento de un turno (agenda_log): lo escribe la nube (firebase/functions/agenda-log.js) */
+export interface AgendaMove {
+  /** En un payfix: lo que cambió, si no fue el cobro */
+  what?: 'price' | 'tip';
+  id: string; type: 'created' | 'moved' | 'cancelled' | 'noshow' | 'done' | 'confirmed' | 'restored' | 'deleted' | 'paid' | 'unpaid' | 'payfix' | 'block' | 'unblock' | 'bonus' | 'unbonus';
+  by: 'client' | 'staff' | 'owner' | 'system' | 'app'; byName?: string; via?: string;
+  bookingId: string; kind: 'booking' | 'block'; dateKey: string; startMin: number; staffId?: string; staffName?: string; serviceName?: string; customerName?: string; reason?: string;
+  from?: { dateKey: string; startMin: number; staffName?: string }; amount?: number; method?: string; was?: number; wasMethod?: string; at: any;
+}
+
 export const daysSince = (dateKey: string, today: string) => daysBetween(dateKey, today);
 
 const FICHA_MAX = 12;
@@ -685,4 +848,26 @@ export function freedText(e: WaitlistEntry, businessName: string, link: string, 
 /** Mensaje para el que vino seguido y dejó de venir */
 export function missYouText(c: AgendaClient, businessName: string, link: string) {
   return `Hola ${first(c.name)}! Hace un tiempo que no te vemos${businessName ? ` por ${businessName}` : ''}. ¿Te reservamos un turno? 👉 ${link}`;
+}
+/** Saludo de cumpleaños, para mandar a mano por WhatsApp */
+export function birthdayText(c: AgendaClient, businessName: string, link: string, days: number) {
+  return `${days === 0 ? `¡Feliz cumple, ${first(c.name)}! 🎂` : `¡Hola ${first(c.name)}! Se viene tu cumple 🎂`}${businessName ? ` Te saluda el equipo de ${businessName}.` : ''}${link ? ` Si querés venir a festejarlo con un turno, reservá acá 👉 ${link}` : ''}`;
+}
+/** El link de reseñas de Google del comercio, si sirve (mismo control que reviewUrlOf de firebase/functions/agenda-emails.js) */
+export function reviewUrlOf(agenda: AgendaConfig) {
+  const u = String(agenda.reviewUrl || '').trim();
+  return /^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|g\.page|goo\.gl)\//i.test(u) ? u : '';
+}
+/** Pedido de reseña: sin ofrecer nada a cambio ni sugerir cuántas estrellas (reglas de Google) */
+export function reviewText(name: string, businessName: string, url: string) {
+  return `¡Hola${name.trim() ? ` ${first(name)}` : ''}! Gracias por venir${businessName ? ` a ${businessName}` : ''}. Si tenés 30 segundos, tu reseña en Google nos ayuda un montón 👉 ${url}`;
+}
+/** Qué día se le pidió la reseña por este turno (WhatsApp o email), o null */
+export function reviewAskedOn(b: Booking): string | null {
+  const ms = (v: any) => v?.toMillis?.() ?? (Number(v) || 0), at = Math.max(ms(b.reviewWaAt), ms(b.emails?.review));
+  return at ? localNow(at).dateKey : null;
+}
+/** Para el que vino hace poco por primera vez */
+export function welcomeText(c: AgendaClient, businessName: string, link: string) {
+  return `¡Hola ${first(c.name)}! Gracias por elegirnos${businessName ? `, te escribimos de ${businessName}` : ''}. ¿Cómo te fue?${link ? ` Cuando quieras volver, reservá acá 👉 ${link}` : ''}`;
 }

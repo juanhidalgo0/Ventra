@@ -36,7 +36,7 @@ export default function MobileReportsScreen() {
   useEffect(() => {
     setSummary(null); setDash(null);
     const { from, to } = rangeDates(range);
-    const params = { from: from.toISOString(), to: to.toISOString() };
+    const params = { from: from.toISOString(), to: to.toISOString(), tz: new Date().getTimezoneOffset() };
     Promise.all([api.get('/sales/today-summary', { params }), api.get('/sales/dashboard', { params })])
       .then(([s, d]) => { setSummary(s.data || {}); setDash(d.data || {}); })
       .catch(() => { setSummary({}); setDash({}); toast.error('No pudimos armar el reporte'); });

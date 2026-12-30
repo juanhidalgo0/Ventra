@@ -1,6 +1,6 @@
 // SOLO DESARROLLO: reemplaza a services/agenda en /reel-tienda.html (ver vite.reel.config.ts).
 // Los turnos viven en memoria, con algunos de ejemplo para hoy y mañana.
-import { dueOf } from '../services/agendaCore';
+import { dueOf, prizePatch } from '../services/agendaCore';
 import { localNow, addDays, weekday, startAtMs, dayLabel, hhmm, clientKeyOf, aggregateClient, type AgendaService, type AgendaStaff, type Booking, type BookingStatus, type AgendaClient, type StaffPrivate, type AgendaHold } from '../services/agendaCore';
 
 export * from '../services/agendaCore';
@@ -36,10 +36,16 @@ const PELU_LIST: Booking[] = [
   t('h5', -49, '10:00', 45, 'm', CORTE, 'Nicolás Díaz', '221 555-0101', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 }, firstTime: true, channel: 'instagram' }),
   t('h6', -44, '18:00', 45, 'm', CORTE, 'Tomás Ríos', '221 555-0110', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 }, firstTime: true, channel: 'instagram' }),
   t('h7', -23, '18:00', 45, 'm', CORTE, 'Tomás Ríos', '221 555-0110', { status: 'DONE', payment: { method: 'Mercado Pago', amount: 15000 }, visitNote: 'Fade alto, línea marcada. Pide que no le toquen la barba.' }),
+  // El mismo cliente cargado a mano sin teléfono: para "clientes repetidos"
+  t('dup', -12, '10:00', 45, 's', CORTE, 'Martina Gil', '', { status: 'DONE', source: 'manual', payment: { method: 'Efectivo', amount: 15000 } }),
   t('h8', -150, '12:00', 45, 's', CORTE, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
   t('h9', -120, '12:00', 45, 's', CORTE, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }),
   t('h10', -90, '12:00', 90, 's', COLOR, 'Martina Gil', '221 555-0111', { status: 'DONE', payment: { method: 'Transferencia', amount: 38000 } }),
 ];
+// Tarjeta de turnos: Lucas la completó y hoy usa el premio, Valentina lo tiene ganado sin usar, Juan la completa hoy
+const vino = (id: string, n: number, staff: 'm' | 's', name: string, phone: string) => Array.from({ length: n }, (_, i) => t(`${id}${i}`, -14 * (i + 1) - 4, '12:00', 45, staff, CORTE, name, phone, { status: 'DONE', payment: { method: 'Efectivo', amount: 15000 } }));
+PELU_LIST.push(...vino('lt', 4, 'm', 'Lucas Torres', '221 555-0106'), ...vino('vm', 5, 'm', 'Valentina Medina', '221 555-0104'), ...vino('jp', 4, 'm', 'Juan Paz', '221 555-0103'));
+{ const x = PELU_LIST.find((b) => b.id === 'p6')!; Object.assign(x, { price: 0, loyalty: { percent: 100, full: 19000 } }); Object.assign(PELU_LIST.find((b) => b.id === 'p5')!, { firstTime: true }); }
 let list: Booking[] = [
   { id: 'b1', kind: 'booking', dateKey: today, startMin: 600, endMin: 660, staffId: 'a', staffName: 'Mía', serviceId: 's1', serviceName: 'Asesoría de imagen', price: 25000, customerName: 'Carla Gómez', customerPhone: '11 5555-0004', status: 'CONFIRMED', source: 'online', code: 'K7PZ', remindedAt: 1, remindedBy: 'auto', reminder: { status: 'read' }, clientConfirmedAt: 1 },
   { id: 'b2', kind: 'booking', dateKey: today, startMin: 690, endMin: 720, staffId: 'a', staffName: 'Mía', serviceId: 's2', serviceName: 'Arreglo de ruedo', price: 6000, customerName: 'Lucía Fernández', customerPhone: '11 4444-1234', status: 'PENDING', source: 'online', code: 'Q2M8', customerNote: 'Son dos jeans' },
@@ -50,6 +56,10 @@ let list: Booking[] = [
   { id: 'h3', kind: 'booking', dateKey: addDays(today, -1), startMin: 660, endMin: 720, staffId: 'a', staffName: 'Mía', serviceId: 's1', serviceName: 'Asesoría de imagen', price: 25000, customerName: 'Martina López', customerPhone: '11 7777-2020', status: 'NO_SHOW', source: 'online', code: 'H3H3' },
   { id: 'b5', kind: 'booking', dateKey: addDays(today, 1), startMin: 630, endMin: 690, staffId: 'b', staffName: 'Lucía', serviceId: 's1', serviceName: 'Asesoría de imagen', price: 25000, customerName: 'Valentina Paz', customerPhone: '11 2222-1111', status: 'CONFIRMED', source: 'online', code: 'ZX45' },
 ];
+// ?cobrado=1: la barbería al final del día, con cobros de los dos profesionales
+if (new URLSearchParams(location.search).get('cobrado')) for (const [id, method] of [['p1', 'Efectivo'], ['p2', 'Efectivo'], ['p3', 'Efectivo'], ['p4', 'Transferencia'], ['p5', 'Mercado Pago']] as const) {
+  const b = PELU_LIST.find((x) => x.id === id)!; Object.assign(b, { status: 'DONE', payment: { method, amount: b.price } });
+}
 if (PELU) list = PELU_LIST;
 // ?rubro=canchas | ?rubro=lavadero
 const RUBRO = new URLSearchParams(location.search).get('rubro');
@@ -85,9 +95,15 @@ if (RUBRO === 'canchas') {
     bk('w10', 1, '09:00', 45, b1, la, 'Jorge Molina', car('OPQ543', 'Focus gris', 'auto', 'Auto')), bk('w11', -14, '10:00', 45, b1, la, 'Natalia Bravo', { ...car('AD345LM', 'Onix azul', 'auto', 'Auto'), status: 'DONE', payment: { method: 'Efectivo', amount: 18000 } }),
   ];
 }
+// ?pagos=1: un turno pagado dos veces y otro con el pago desconocido, para revisar cómo se ven
+if (PELU && /[?&]pagos=1/.test(location.search)) {
+  const ms = Date.now() - 3600000, at = { toMillis: () => ms } as any, now = list.filter((b) => b.dateKey === today && b.kind === 'booking');
+  if (now[0]) now[0].deposit = { status: 'paid', amount: now[0].price || 0, paidAmount: now[0].price || 0, paidAt: at, extraPayments: [{ id: '2', amount: now[0].price || 0, at: ms + 60000 }] };
+  if (now[1]) now[1].deposit = { status: 'refunded', amount: now[1].price || 0, paidAt: at, refundedAmount: now[1].price || 0, refundedAt: at, refundReason: 'charged_back' };
+}
 const subs = new Set<() => void>();
 const notes: Record<string, string> = {};
-const clientPatch: Record<string, Partial<AgendaClient>> = {};
+const clientPatch: Record<string, Partial<AgendaClient>> = PELU ? { p2215550101: { birth: `1994${today.slice(4)}` }, p2215550107: { birth: `1988${addDays(today, 6).slice(4)}` } } : {};
 // Lo que en producción hace la función ventraBookingWritten: el resumen de cada cliente
 const clientsNow = (): AgendaClient[] => {
   const groups = new Map<string, Booking[]>();
@@ -118,9 +134,9 @@ export function subscribePending(_storeId: string, onChange: (l: Booking[]) => v
   return () => { subs.delete(f); };
 }
 /** Cobros por el momento en que entró la plata: los de prueba sin fecha cuentan al terminar el turno (y la seña, el día antes) */
-export function subscribePaidBetween(_storeId: string, fromMs: number, toMs: number, onChange: (l: Booking[]) => void) {
+export function subscribePaidBetween(_storeId: string, fromMs: number, toMs: number, onChange: (l: Booking[]) => void, _e?: any, staffId?: string) {
   const ts = (ms: number) => ({ toMillis: () => ms });
-  const f = () => onChange(list.filter((b) => b.kind === 'booking' && (b.payment || b.deposit?.status === 'paid')).map((b) => ({
+  const f = () => onChange(list.filter((b) => b.kind === 'booking' && (!staffId || b.staffId === staffId) && (b.payment || b.deposit?.status === 'paid')).map((b) => ({
     ...b,
     ...(b.payment ? { payment: { ...b.payment, at: b.payment.at || ts(startAtMs(b.dateKey, b.endMin)) } } : {}),
     ...(b.deposit ? { deposit: { ...b.deposit, paidAt: b.deposit.paidAt || ts(startAtMs(b.dateKey, b.startMin) - 86400000) } } : {}),
@@ -131,15 +147,32 @@ export function subscribePaidBetween(_storeId: string, fromMs: number, toMs: num
   subs.add(f); setTimeout(f, 50);
   return () => { subs.delete(f); };
 }
+// Cierres de caja: en localStorage, para probar el del profesional y verlo como dueño
+const CK = 'reel_closings';
+const closingsNow = (): any[] => JSON.parse(localStorage.getItem(CK) || '[]').map((c: any) => ({ ...c, closedAt: { toMillis: () => c.closedAt } }));
+const putClosings = (l: any[]) => { localStorage.setItem(CK, JSON.stringify(l.map((c) => ({ ...c, closedAt: c.closedAt.toMillis() })))); emit(); };
+export function subscribeCashClosings(_s: string, dateKey: string, onChange: (l: any[]) => void, _e?: any, staffId?: string) {
+  const f = () => onChange(closingsNow().filter((c) => c.dateKey === dateKey && (!staffId || c.staffId === staffId)));
+  subs.add(f); setTimeout(f, 50);
+  return () => { subs.delete(f); };
+}
+export async function saveCashClosing(_s: string, c: any) { putClosings([...closingsNow(), { ...c, id: `${c.dateKey}_${c.staffId}`, closedAt: { toMillis: () => Date.now() } }]); }
+export async function deleteCashClosing(_s: string, c: any) { putClosings(closingsNow().filter((x) => x.id !== c.id)); }
 export async function createManualBooking(_s: string, b: { dateKey: string; startMin: number; service: AgendaService; staff: AgendaStaff; customerName: string; customerPhone?: string; customerNote?: string; more?: Partial<Booking> }) {
-  list = [...list, { id: 'm' + Date.now() + list.length, ...JSON.parse(JSON.stringify(b.more || {})), kind: 'booking', dateKey: b.dateKey, startMin: b.startMin, endMin: b.startMin + b.service.durationMin, staffId: b.staff.id, staffName: b.staff.name, serviceId: b.service.id, serviceName: b.service.name, price: b.service.price, customerName: b.customerName, customerPhone: b.customerPhone, customerNote: b.customerNote, status: 'CONFIRMED', source: 'manual', code: 'NEW1', ...((b as any).channel ? { channel: (b as any).channel } : {}), ...((b as any).firstTime ? { firstTime: true } : {}) }];
+  list = [...list, { id: 'm' + Date.now() + list.length, ...JSON.parse(JSON.stringify(b.more || {})), kind: 'booking', dateKey: b.dateKey, startMin: b.startMin, endMin: b.startMin + b.service.durationMin, staffId: b.staff.id, staffName: b.staff.name, serviceId: b.service.id, serviceName: b.service.name, price: b.service.price, customerName: b.customerName, customerPhone: b.customerPhone, customerNote: b.customerNote, status: 'CONFIRMED', source: 'manual', code: 'NEW1', ...((b as any).channel ? { channel: (b as any).channel } : {}), ...((b as any).firstTime ? { firstTime: true } : {}), ...((b as any).prize ? prizePatch(b.service.price, (b as any).prize) : {}) }];
   emit(); void startAtMs;
 }
 export async function createBlock(_s: string, b: { dateKey: string; startMin: number; endMin: number; staffId: string; staffName?: string; reason?: string }) {
   list = [...list, { id: 'k' + Date.now() + list.length, kind: 'block', status: 'BLOCK', ...b }]; emit();
 }
 export async function setBookingStatus(_s: string, id: string, status: BookingStatus) { list = list.map((b) => (b.id === id ? { ...b, status } : b)); emit(); }
-export async function chargeBooking(_s: string, b: Booking, payment: { method: string; amount: number }) { const at = { toMillis: () => Date.now() }; list = list.map((x) => (x.id === b.id ? { ...x, status: 'DONE', payment: { ...payment, at } } : x)); emit(); }
+export async function chargeBooking(_s: string, b: Booking, payment: { method: string; amount: number }, when?: Date) { const at = { toMillis: () => (when ? when.getTime() : Date.now()) }; list = list.map((x) => (x.id === b.id ? { ...x, status: 'DONE', payment: { ...payment, at } } : x)); emit(); }
+export async function applyPrize(_s: string, b: Booking, percent: number) { list = list.map((x) => (x.id === b.id ? { ...x, ...prizePatch(x.price, percent) } : x)); emit(); }
+export async function markReviewAsked(_s: string, b: Booking) { list = list.map((x) => (x.id === b.id ? { ...x, reviewWaAt: Date.now() } : x)); emit(); }
+export async function setBonus(_s: string, b: Booking, on: boolean) { list = list.map((x) => (x.id === b.id ? { ...x, bonus: on ? 1 : undefined } : x)); emit(); }
+export async function removePrize(_s: string, b: Booking) { list = list.map((x) => (x.id === b.id ? { ...x, price: x.loyalty?.full ?? x.price, loyalty: undefined } : x)); emit(); }
+export async function waBotBuy(_s: string) { return 'https://www.mercadopago.com.ar'; }
+export async function waBotCancel(_s: string): Promise<WaBot> { return waBotStatus(_s); }
 export async function unchargeBooking(_s: string, b: Booking) { list = list.map((x) => (x.id === b.id ? { ...x, payment: undefined } : x)); emit(); }
 export function subscribeClients(_s: string, onChange: (l: AgendaClient[]) => void) {
   // En Números: clientes con más historia, para que se vea un logro
@@ -158,7 +191,7 @@ export async function fetchBookingsRange(_s: string, fromKey: string, toKey: str
   return all.filter((b) => mine(b) && b.dateKey >= fromKey && b.dateKey <= toKey).sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startMin - b.startMin);
 }
 // Pantalla Números: 90 días de turnos viejos inventados (más jueves y viernes a la tarde), solo ahí
-const NUMEROS = () => location.hash.includes('/agenda/numeros');
+const NUMEROS = () => location.hash.includes('/agenda/numeros') || location.search.includes('historia=1');
 let past: Booking[] | null = null;
 function history(): Booking[] {
   if (past) return past;
@@ -192,15 +225,16 @@ export function whatsappToCustomer(b: Booking, businessName: string, kind: strin
 }
 
 // Lo que el servicio real tiene y esta vista no necesita simular de verdad
-export const REMINDER_PLAN_QUOTA: Record<string, number> = { agenda_pro: 200, full: 200, prueba: 200 };
-export const REMINDER_PACK = { qty: 100, price: 7500 };
-export interface ReminderQuota { included: number; used: number; extra: number; left: number }
-export function subscribeReminderQuota(plan: string | null, onChange: (q: ReminderQuota) => void) {
-  const included = (plan && REMINDER_PLAN_QUOTA[plan]) || 0;
-  setTimeout(() => onChange({ included, used: 37, extra: 0, left: Math.max(0, included - 37) }), 30);
-  return () => {};
+export type { WaUsage } from '../services/agenda';
+let waDemo = {
+  enabled: false, used: 0, amount: 0, cap: 15000, balance: 0, overdue: false, price: 100,
+  caps: [5000, 10000, 15000, 20000, 30000, 50000], defaultCap: 15000, whyNot: '', byDebit: true, planAmount: 19900 as number | null, paidUntil: new Date(Date.now() + 12 * 864e5).toISOString(),
+};
+export async function waUsage(action = 'status', cap?: number) {
+  if (action !== 'status') waDemo = { ...waDemo, enabled: action === 'enable', cap: cap || waDemo.cap, ...(action === 'enable' ? { used: 37, amount: 3700, balance: 3700 } : {}) };
+  return waDemo;
 }
-export async function buyReminderPack(): Promise<string> { return 'https://www.mercadopago.com.ar'; }
+export async function payWaUsage(): Promise<string> { return 'https://www.mercadopago.com.ar'; }
 export function seriesDates(b: { dateKey: string }, everyWeeks: number, times: number) {
   return { ok: Array.from({ length: times }, (_, i) => addDays(b.dateKey, i * 7 * everyWeeks)), taken: [] as string[] };
 }

@@ -5,8 +5,7 @@ import toast from 'react-hot-toast';
 import { copyWithToast } from '../../utils/copyText';
 import {
   Store, Copy, Share2, ExternalLink, ShoppingBag, Info, Truck, Clock, Palette, RefreshCw, ChevronRight,
-  MessageCircle, Image as ImageIcon, Check, Package, Search, Eye, EyeOff, Plus, Users,
-} from 'lucide-react';
+  MessageCircle, Image as ImageIcon, Check, Package, Search, Eye, EyeOff, Plus, Users, TrendingUp, Shirt } from 'lucide-react';
 import { hasFeature } from '../../stores/businessStore';
 import { readRouteDays, dayName } from '../../services/routeDays';
 import {
@@ -17,13 +16,16 @@ import {
 import api from '../../services/api';
 import { ScreenHeader, Sheet, PrimaryButton, EmptyState, ListSkeleton, money } from './ui';
 import ExtrasEditor from '../store/ExtrasEditor';
+import StoreDemand from '../settings/StoreDemand';
+import StockBoard from '../settings/StockBoard';
+import { usePOSStore } from '../../stores/posStore';
 import { publicStoreUrl, storeHost } from '../../utils/storeLinks';
 
 const WEEK = [
   { idx: 1, label: 'Lunes' }, { idx: 2, label: 'Martes' }, { idx: 3, label: 'Miércoles' }, { idx: 4, label: 'Jueves' },
   { idx: 5, label: 'Viernes' }, { idx: 6, label: 'Sábado' }, { idx: 0, label: 'Domingo' },
 ];
-type Panel = 'orders' | 'products' | 'info' | 'delivery' | 'hours' | 'look' | 'extras' | 'wholesale' | null;
+type Panel = 'orders' | 'products' | 'info' | 'delivery' | 'hours' | 'look' | 'extras' | 'wholesale' | 'demand' | 'stock' | null;
 
 const input = 'w-full h-12 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[15px] outline-none focus:border-rose-500 focus:bg-white';
 const waLink = (phone: string, text = '') => {
@@ -40,9 +42,11 @@ export default function MobileStoreScreen() {
   // ?seccion=comercios (desde Pedidos): abre directo la venta a comercios
   const [panel, setPanel] = useState<Panel>(() => (new URLSearchParams(window.location.hash.split('?')[1] || '').get('seccion') === 'comercios' ? 'wholesale' : null));
   const [error, setError] = useState(false);
+  const posProducts = usePOSStore((s) => s.products);
   const [publishing, setPublishing] = useState<{ done: number; total: number } | null>(null);
   /** Productos con cambios sin publicar (null = no se sabe, p. ej. sin conexión o POS sin actualizar) */
   const [pending, setPending] = useState<number | null>(null);
+  const [stockChanged, setStockChanged] = useState(false);
 
   useEffect(() => {
     resolveStoreId()
@@ -150,6 +154,12 @@ export default function MobileStoreScreen() {
         {!config ? <ListSkeleton rows={5} /> : (
           <>
             <Row icon={ShoppingBag} tint="bg-rose-50 text-rose-700" title="Pedidos" text={orders.length ? `${orders.length} recibidos${newOrders ? ` · ${newOrders} nuevos` : ''}` : 'Todavía no llegó ninguno'} badge={newOrders} onClick={() => setPanel('orders')} />
+            {(config.madeToOrder || config.rubro === 'INDUMENTARIA') && (
+              <Row icon={Shirt} tint="bg-emerald-50 text-emerald-700" title="Qué tengo en stock" text={config.madeToOrder ? 'Marcá los talles que tenés; el resto queda por encargue' : 'Marcá los talles que tenés de cada modelo'} onClick={() => setPanel('stock')} />
+            )}
+            {(config.madeToOrder || config.rubro === 'INDUMENTARIA') && (
+              <Row icon={TrendingUp} tint="bg-emerald-50 text-emerald-700" title="Lo que más piden" text="Modelos y talles más pedidos, y lo que buscan" onClick={() => setPanel('demand')} />
+            )}
             <Row icon={Info} tint="bg-sky-50 text-sky-700" title="Datos de la tienda" text="Nombre, dirección web, WhatsApp, aviso" onClick={() => setPanel('info')} />
             <Row icon={Truck} tint="bg-amber-50 text-amber-700" title="Pedidos, entregas y pagos" text={[config.orderChannel === 'APP' ? 'Solo app' : config.orderChannel === 'WHATSAPP' ? 'Solo WhatsApp' : 'App y WhatsApp', config.pickupEnabled !== false && 'Retiro', config.deliveryEnabled && 'Envío', config.goDeliveryEnabled && 'GoDelivery', (config.paymentMethods || []).length && `${(config.paymentMethods || []).length} medios de pago`].filter(Boolean).join(' · ')} onClick={() => setPanel('delivery')} />
             <Row icon={Clock} tint="bg-violet-50 text-violet-700" title="Horarios" text="Días y turnos de atención" onClick={() => setPanel('hours')} />
@@ -185,6 +195,19 @@ export default function MobileStoreScreen() {
           <InfoSheet open={panel === 'info'} config={config} storeId={storeId!} onClose={() => setPanel(null)} onSave={(p) => save(p).then(() => setPanel(null))} />
           <DeliverySheet open={panel === 'delivery'} config={config} onClose={() => setPanel(null)} onSave={(p) => save(p).then(() => setPanel(null))} />
           <HoursSheet open={panel === 'hours'} config={config} onClose={() => setPanel(null)} onSave={(p) => save(p).then(() => setPanel(null))} />
+          <Sheet open={panel === 'stock'} onClose={() => { setPanel(null); refreshPending(); }} title="Qué tengo en stock"
+            footer={stockChanged ? <PrimaryButton onClick={() => { setPanel(null); setStockChanged(false); publishCatalog(); }}>Publicar en la tienda</PrimaryButton> : undefined}>
+            {panel === 'stock' && (
+              <StockBoard products={posProducts} madeToOrder={!!config.madeToOrder} onStock={(id, stock) => {
+                const pos = usePOSStore.getState();
+                pos.setProducts(pos.products.map((p: any) => (p.id === id ? { ...p, stock } : p)));
+                setStockChanged(true);
+              }} />
+            )}
+          </Sheet>
+          <Sheet open={panel === 'demand'} onClose={() => setPanel(null)} title="Lo que más piden">
+            {panel === 'demand' && <StoreDemand storeId={storeId!} products={posProducts} onlyWhatsApp={config.orderChannel === 'WHATSAPP'} />}
+          </Sheet>
           <Sheet open={panel === 'extras'} onClose={() => setPanel(null)} title="Extras y agregados">
             <ExtrasEditor storeId={storeId!} initial={config.extraGroups || []} onSaved={(g) => setConfig({ ...config, extraGroups: g })} />
           </Sheet>
@@ -472,6 +495,7 @@ function DeliverySheet({ open, config, onClose, onSave }: { open: boolean; confi
     pickupEnabled: f.pickupEnabled !== false, deliveryEnabled: !!f.deliveryEnabled, goDeliveryEnabled: !!f.goDeliveryEnabled, deliveryCost: f.deliveryCost || 0,
     freeDeliveryFrom: f.freeDeliveryFrom || 0, deliveryZone: f.deliveryZone, minOrder: f.minOrder || 0,
     paymentMethods: f.paymentMethods, transferAlias: f.transferAlias, showOutOfStock: f.showOutOfStock !== false, alwaysInStock: !!f.alwaysInStock,
+    madeToOrder: !!f.madeToOrder, madeToOrderNote: (f.madeToOrderNote || '').trim(),
     orderChannel: f.orderChannel || 'BOTH', deliveryEta: (f.deliveryEta || '').trim(), pickupEta: (f.pickupEta || '').trim(),
   }));
   const pays = f.paymentMethods || [];
@@ -524,6 +548,10 @@ function DeliverySheet({ open, config, onClose, onSave }: { open: boolean; confi
           <Field label="Alias o CBU para transferencias"><input className={input} value={f.transferAlias || ''} onChange={(e) => setF({ ...f, transferAlias: e.target.value })} placeholder="mi.negocio.mp" /></Field>
         )}
         <Toggle title="Mostrar productos sin stock" text="Aparecen como agotados." on={f.showOutOfStock !== false} onChange={(v) => setF({ ...f, showOutOfStock: v })} />
+        {!f.alwaysInStock && <Toggle title="Tomar encargues" text="Lo que no tiene stock se puede pedir igual y sale como “Por encargue”." on={!!f.madeToOrder} onChange={(v) => setF({ ...f, madeToOrder: v })} />}
+        {!f.alwaysInStock && f.madeToOrder && (
+          <Field label="Demora del encargue"><input className={input} maxLength={80} value={f.madeToOrderNote || ''} onChange={(e) => setF({ ...f, madeToOrderNote: e.target.value })} placeholder="Demora entre 10 y 15 días" /></Field>
+        )}
         <Toggle title="Vender todo como disponible" text="Todos los productos se pueden pedir aunque figuren sin stock." on={!!f.alwaysInStock} onChange={(v) => setF({ ...f, alwaysInStock: v })} />
       </div>
     </Sheet>

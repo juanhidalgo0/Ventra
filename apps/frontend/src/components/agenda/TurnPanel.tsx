@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, UserX } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { bookingRevenue, clientKeyOf, daysSince, fetchClientBookings, localNow, setArrived, type Booking } from '../../services/agenda';
+import { bookingRevenue, clientKeyOf, dayLabel, daysSince, fetchClientBookings, hhmm, localNow, setArrived, type Booking } from '../../services/agenda';
 import { money } from '../mobile/ui';
 
 /** Partes del panel del turno: quién es el cliente, si vino y qué pasó con el turno. */
@@ -79,8 +79,12 @@ export function TurnHistory({ b, title }: { b: Booking; title: string }) {
   add(b.createdAt, b.source === 'online' ? 'Reservó online' : 'Se cargó a mano');
   add(b.clientConfirmedAt, 'Confirmó por WhatsApp', true);
   if (b.deposit?.status === 'paid') add(b.deposit.paidAt, `Pagó ${money(Number(b.deposit.paidAmount ?? b.deposit.amount) || 0)} por Mercado Pago`, true);
+  if (b.deposit?.status === 'refunded') add(b.deposit.refundedAt, `${b.deposit.refundReason === 'charged_back' ? 'Desconoció el pago' : 'Se le devolvió el pago'}: ${money(b.deposit.refundedAmount || 0)}`);
+  for (const x of b.deposit?.extraPayments || []) items.push({ at: x.at, text: `Pagó otra vez ${money(x.amount)}: hay que devolverlo` });
   add(b.arrivedAt, 'Llegó', true);
   if (b.payment) add(b.payment.at, `Cobrado ${money(b.payment.amount)} · ${b.payment.method}`, true);
+  if (b.movedFrom) add((b as any).movedAt, `${b.movedBy === 'client' ? 'El cliente lo cambió' : 'Se cambió'}: antes era ${dayLabel(b.movedFrom.dateKey, true).toLowerCase()} ${hhmm(b.movedFrom.startMin)}`);
+  if (b.status === 'CANCELLED') add((b as any).statusAt, b.cancelledBy === 'client' ? 'Lo canceló el cliente' : b.cancelledBy === 'owner' ? 'Lo canceló el local' : 'Se canceló');
   if (!items.length) return null;
   items.sort((x, y) => x.at - y.at);
   return (

@@ -61,9 +61,10 @@ export default function Achievements() {
         setFound(nextAchievement(data, st));
       } catch { /* sin conexión con la caja: se prueba en un rato */ }
     };
-    check();
+    // Al entrar se espera un poco: lee toda la historia y no tiene que demorar la pantalla que se abre
+    const first = setTimeout(check, 15 * 1000);
     const t = setInterval(check, 30 * 60 * 1000);
-    return () => { alive = false; clearInterval(t); };
+    return () => { alive = false; clearTimeout(first); clearInterval(t); };
   }, [enabled]);
 
   // Mostrarlo cuando no molesta: fuera de la caja, sin recorrido y sin otra ventana abierta

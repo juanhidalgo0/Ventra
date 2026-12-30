@@ -51,14 +51,14 @@ export default function AgendaPayoutsScreen() {
   const total = rows.reduce((a, r) => ({
     revenue: a.revenue + r.p.revenue,
     commissions: a.commissions + (r.pay?.mode === 'commission' ? r.p.toStaff : 0),
-    rents: a.rents + r.p.rent,
-  }), { revenue: 0, commissions: 0, rents: 0 });
+    rents: a.rents + r.p.rent, tips: a.tips + r.p.tipsHeld,
+  }), { revenue: 0, commissions: 0, rents: 0, tips: 0 });
   const loading = !staff || !bookings;
   const label = periodLabel(period, from, to, today);
   const isCurrent = from <= today && today <= to;
 
   const summary = () => [`Liquidación ${label}`, ...rows.map((r) => {
-    const head = `${r.s.name}: ${r.p.count} turno${r.p.count === 1 ? '' : 's'}, ${money(r.p.revenue)}`;
+    const head = `${r.s.name}: ${r.p.count} turno${r.p.count === 1 ? '' : 's'}, ${money(r.p.revenue)}${r.p.tipsHeld ? ` + ${money(r.p.tipsHeld)} de propinas para darle` : ''}`;
     if (r.pay?.mode === 'commission') return `${head} → le toca ${money(r.p.toStaff)} (${r.pay.pct}%)`;
     if (r.pay?.mode === 'chair') return `${head} → alquiler ${money(r.p.rent)}`;
     return head;
@@ -77,12 +77,13 @@ export default function AgendaPayoutsScreen() {
         { label: 'Facturado', value: total.revenue, type: 'money' },
         { label: 'Comisiones a pagar', value: total.commissions, type: 'money', tone: 'bad' },
         { label: 'Alquileres a cobrar', value: total.rents, type: 'money', tone: 'good' },
+        ...(total.tips ? [{ label: 'Propinas a entregar', value: total.tips, type: 'money' as const, tone: 'bad' as const }] : []),
       ],
       tables: [{
         title: 'Profesionales',
-        columns: [{ header: 'Profesional' }, { header: 'Cómo cobra' }, { header: 'Turnos atendidos', type: 'int' }, { header: 'Facturado', type: 'money' }, { header: 'Le toca (comisión)', type: 'money' }, { header: 'Paga de alquiler', type: 'money' }],
-        rows: rows.map(({ s, pay, p }) => [s.name, how(pay), p.count, p.revenue, pay?.mode === 'commission' ? p.toStaff : null, pay?.mode === 'chair' ? p.rent : null]),
-        totals: ['Total', '', rows.reduce((t, r) => t + r.p.count, 0), total.revenue, total.commissions, total.rents],
+        columns: [{ header: 'Profesional' }, { header: 'Cómo cobra' }, { header: 'Turnos atendidos', type: 'int' }, { header: 'Facturado', type: 'money' }, { header: 'Le toca (comisión)', type: 'money' }, { header: 'Paga de alquiler', type: 'money' }, ...(total.tips ? [{ header: 'Propinas a entregarle', type: 'money' as const }] : [])],
+        rows: rows.map(({ s, pay, p }) => [s.name, how(pay), p.count, p.revenue, pay?.mode === 'commission' ? p.toStaff : null, pay?.mode === 'chair' ? p.rent : null, ...(total.tips ? [p.tipsHeld] : [])]),
+        totals: ['Total', '', rows.reduce((t, r) => t + r.p.count, 0), total.revenue, total.commissions, total.rents, ...(total.tips ? [total.tips] : [])],
         emptyText: 'No hay profesionales cargados',
       }],
       notes: ['Cuentan los turnos marcados como atendidos o cobrados. Lo facturado es lo cobrado (o el precio del servicio si no se registró el cobro).'],
@@ -124,6 +125,7 @@ export default function AgendaPayoutsScreen() {
             <div className="text-right shrink-0">
               {pay?.mode === 'commission' && <><p className="text-grande font-bold text-emerald-700 tabular-nums">{money(p.toStaff)}</p><p className="text-chico text-slate-500">le toca</p></>}
               {pay?.mode === 'chair' && <><p className="text-grande font-bold text-slate-900 tabular-nums">{money(p.rent)}</p><p className="text-chico text-slate-500">te paga{p.rent !== pay.amount ? ' (proporcional)' : ''}</p></>}
+              {p.tipsHeld > 0 && <p className="text-cuerpo font-semibold text-emerald-700 tabular-nums">+ {money(p.tipsHeld)} de propinas</p>}
               {!pay && <button onClick={() => navigate('/agenda?ver=config')} className="text-chico font-semibold text-rose-700 flex items-center gap-1"><Settings className="w-3.5 h-3.5" /> Cargar</button>}
             </div>
           </div>
@@ -132,7 +134,7 @@ export default function AgendaPayoutsScreen() {
       {!loading && rows.length > 0 && (
         <button onClick={copy} className="w-full h-11 rounded-xl bg-white border border-slate-200 text-cuerpo font-semibold text-slate-700 flex items-center justify-center gap-2"><Copy className="w-4 h-4" /> Copiar la liquidación</button>
       )}
-      <p className="text-chico text-slate-400">Cuentan los turnos marcados como atendidos o cobrados. Lo facturado es lo cobrado (o el precio del servicio si no se registró el cobro).</p>
+      <p className="text-chico text-slate-400">Cuentan los turnos marcados como atendidos o cobrados. Lo facturado es lo cobrado (o el precio del servicio si no se registró el cobro).{total.tips > 0 ? ' Las propinas son las que tiene el local y hay que darle a cada uno: las que se llevó en efectivo no aparecen.' : ''}</p>
     </div>
   );
 

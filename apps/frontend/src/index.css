@@ -1325,6 +1325,20 @@ html:not(.dark) .ag-warm [data-col] > button.z-\[3\]:hover { box-shadow: var(--w
 /* Huecos libres: arena punteada en vez de verde */
 html:not(.dark) .ag-warm .ag-free { border-color: #E3C9A8; background-color: #FDF6EC; color: #93642F; }
 html:not(.dark) .ag-warm .ag-free:hover { border-color: #D4AE80; background-color: #FAEBD7; }
+html:not(.dark) .ag-warm .bg-slate-900 { background-color: #251F1A; }
+html:not(.dark) .ag-warm .border-slate-900 { border-color: #251F1A; }
+.ag-block { background: #E9E6E2; }
+:where(html).dark .ag-block { background: #2A2F38; }
+/* Talón de turno: muescas donde se corta */
+.ag-ticket { border-radius: 14px; -webkit-mask: radial-gradient(circle 7px at 76px 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 7px at 76px 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 7px at 76px 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 7px at 76px 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; }
+/* Rato libre: aparece al pasar por encima (o siempre, donde no hay mouse) */
+.ag-hole { border: 1.5px dashed transparent; color: transparent; }
+.ag-hole:hover, .ag-hole:focus-visible, .ag-hole.v { border-color: #7DBFA5; color: #0B5A43; }
+@media (hover: none) { .ag-hole { border-color: #A9DDC6; color: #0B5A43; } }
+:where(html).dark .ag-hole:hover, :where(html).dark .ag-hole:focus-visible, :where(html).dark .ag-hole.v { border-color: #2A624C; color: #7FD8B4; }
+/* Premio de la tarjeta de turnos: amarillo en claro y en oscuro */
+.ag-gold { background: #F6D34E; color: #33240A; }
+.ag-hora { font-family: 'Bricolage Grotesque Variable', 'Plus Jakarta Sans Variable', sans-serif; letter-spacing: -0.03em; }
 
 /* Las tarjetas de la página entran de a una, apenas */
 @media (prefers-reduced-motion: no-preference) {
@@ -1514,7 +1528,7 @@ html:not(.es-caja).dark .to-rose-100\/50 { --tw-gradient-to: rgb(52 211 153 / .0
 :where(html).dark .bg-amber-200.text-amber-950 { color: #FDE68A; }
 :where(html).dark .bg-orange-200 .bg-white\/60 { background-color: rgb(255 255 255 / .5); }
 /* Turnos de la agenda: el color de cada uno sobre grafito */
-:where(html).dark { --ag-base: #14181E; --ag-ink: #ffffff; --ag-done: #A7B0BC; --ag-off: #1C2129; --ag-off-line: #2A3039; }
+:where(html).dark { --ag-base: #14181E; --ag-ink: #ffffff; --ag-done: #A7B0BC; --ag-off: #1C2129; --ag-off-line: #2A3039; --ag-sand: #1F252D; --ag-sand-line: #343B45; --ag-owe: #FF9D95; }
 :where(html).dark .ag-skel { background-image: linear-gradient(90deg, #14181E 0%, #232931 40%, #14181E 80%); }
 }
 

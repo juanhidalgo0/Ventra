@@ -29,6 +29,7 @@ export function noticesOf(b: Booking): Notice[] {
   else if (s === 'noquota') out.push({ channel: 'whatsapp', text: 'Recordatorio: no salió, se terminaron los del mes', at: rAt, state: 'bad' });
   else if (s === 'sent' || s === 'delivered' || s === 'read') out.push({ channel: 'whatsapp', text: s === 'read' ? 'Recordatorio: lo leyó' : s === 'delivered' ? 'Recordatorio: le llegó' : 'Recordatorio enviado', at: rAt, state: s === 'read' ? 'seen' : 'ok' });
   if (b.remindedAt && b.remindedBy !== 'auto') out.push({ channel: 'whatsapp', text: 'Recordatorio que mandaste vos', at: msOf(b.remindedAt), state: 'ok' });
+  if (b.reviewWaAt) out.push({ channel: 'whatsapp', text: 'Pedido de reseña que mandaste vos', at: msOf(b.reviewWaAt), state: 'ok' });
   if (b.clientConfirmedAt) out.push({ channel: 'whatsapp', text: 'Respondió que viene', at: msOf(b.clientConfirmedAt), state: 'seen' });
   return out.sort((x, y) => x.at - y.at);
 }

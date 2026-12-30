@@ -150,6 +150,10 @@ export interface StoreConfig {
   showOutOfStock?: boolean;
   /** Todos los productos se venden como disponibles, aunque figuren sin stock (apagado por defecto) */
   alwaysInStock?: boolean;
+  /** Lo que no tiene stock se puede encargar: sale "Por encargue" y el pedido lo avisa (apagado por defecto) */
+  madeToOrder?: boolean;
+  /** Demora del encargue, como la ve el cliente ("Demora entre 10 y 15 días") */
+  madeToOrderNote?: string;
   /**
    * Cómo llegan los pedidos: BOTH = a la app y además el cliente lo manda por WhatsApp (lo de siempre),
    * APP = solo a la app (aviso al celular, sin pasar por WhatsApp), WHATSAPP = solo por WhatsApp (no queda en la app).
@@ -552,9 +556,12 @@ export async function publishProductImages(
         } else {
           const res = await fetch(src.startsWith('data:') ? src : resolveServerUrl(src) || src);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const jpeg = await shrinkToJpeg(await res.blob());
-          const ref = storageRef(storage, `ventra_stores/${storeId}/products/${id}_${key}.jpg`);
-          await uploadBytes(ref, jpeg, { contentType: 'image/jpeg', cacheControl: 'public,max-age=31536000,immutable' });
+          const original = await res.blob();
+          // Foto sin fondo (WebP liviano, ver photoCutout): se sube tal cual para no perder la transparencia
+          const asIs = original.type === 'image/webp' && original.size <= 150_000;
+          const photo = asIs ? original : await shrinkToJpeg(original);
+          const ref = storageRef(storage, `ventra_stores/${storeId}/products/${id}_${key}.${asIs ? 'webp' : 'jpg'}`);
+          await uploadBytes(ref, photo, { contentType: asIs ? 'image/webp' : 'image/jpeg', cacheControl: 'public,max-age=31536000,immutable' });
           const url = await getDownloadURL(ref);
           cache[id] = { key, url };
           result.set(id, url);

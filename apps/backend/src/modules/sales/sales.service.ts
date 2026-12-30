@@ -9,7 +9,8 @@ import { PRODUCT_WITHOUT_IMAGE } from '../../database/product-select';
 import { FiscalService } from '../fiscal/fiscal.service';
 import { consumeLotsFefo, restoreLots } from '../products/lots.util';
 import { GoService } from '../go/go.service';
-import { GOODS_PAYMENT_SQL, NOT_SALES, profitSplit, SOLD_ITEM_SQL, SOLD_SALE_SQL, SOLD_TOTAL_SQL, soldTotal } from './profit';
+import { GOODS_PAYMENT_SQL, profitSplit, SOLD_ITEM_SQL } from './profit';
+import { isDemoMode } from '../system/demo-visitors';
 import { settleDining, counterComanda } from '../gastro/dining';
 import { parseAddresses } from '../clients/client-addresses';
 
@@ -927,21 +928,25 @@ export class SalesService {
     const num = (v: any) => Number(v || 0);
     const d = (s: string) => { const x = new Date(s); if (Number.isNaN(x.getTime())) throw new BadRequestException('Fechas inválidas'); return x; };
     const today = d(q.today), yesterday = d(q.yesterday), thisMonth = d(q.thisMonth), lastMonth = d(q.lastMonth);
-    const shift = Math.trunc(Number(q.tzOffset) || 0) * 60;
-    const local = (fmt: string) => `strftime('${fmt}', s.created_at / 1000 - ${shift}, 'unixepoch')`;
-    const done = `s.status = 'COMPLETED'`;
-    const [totals, yest, bestDayBefore, lastMonthRow, bestMonthBefore] = await Promise.all([
-      this.prisma.$queryRawUnsafe<any[]>(`SELECT COUNT(*) AS n, MIN(s.created_at) AS first, COUNT(DISTINCT ${local('%Y-%m-%d')}) AS days FROM sales s WHERE ${done}`),
-      this.prisma.$queryRawUnsafe<any[]>(`SELECT COALESCE(SUM(s.total), 0) AS total, COUNT(*) AS n FROM sales s WHERE ${done} AND s.created_at >= ? AND s.created_at < ?`, yesterday, today),
-      this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT ${local('%Y-%m-%d')} AS day, SUM(s.total) AS total FROM sales s WHERE ${done} AND s.created_at < ?
-        GROUP BY 1 ORDER BY 2 DESC LIMIT 1`, yesterday),
-      this.prisma.$queryRawUnsafe<any[]>(`SELECT COALESCE(SUM(s.total), 0) AS total FROM sales s WHERE ${done} AND s.created_at >= ? AND s.created_at < ?`, lastMonth, thisMonth),
-      this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT ${local('%Y-%m')} AS month, SUM(s.total) AS total FROM sales s WHERE ${done} AND s.created_at < ?
-        GROUP BY 1 ORDER BY 2 DESC LIMIT 1`, lastMonth),
-    ]);
-    const firstRaw = totals[0]?.first;
+    const tzMs = Math.trunc(Number(q.tzOffset) || 0) * 60000;
+    // Una sola pasada por la historia: los días ya sumados alcanzan para todos los récords
+    const days = (await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT strftime('%Y-%m-%d', s.created_at / 1000 - ${tzMs / 1000}, 'unixepoch') AS day, SUM(s.total) AS total, COUNT(*) AS n, MIN(s.created_at) AS first
+      FROM sales s WHERE s.status = 'COMPLETED' GROUP BY 1 ORDER BY 1`)).map((x) => ({ day: String(x.day), total: num(x.total), n: num(x.n), first: x.first }));
+    const localDay = (x: Date) => new Date(x.getTime() - tzMs).toISOString().slice(0, 10);
+    const [dToday, dYesterday, dThisMonth, dLastMonth] = [today, yesterday, thisMonth, lastMonth].map(localDay);
+    const sumOf = (list: typeof days) => ({ total: list.reduce((t, x) => t + x.total, 0), n: list.reduce((t, x) => t + x.n, 0) });
+    const between = (a: string, b: string) => sumOf(days.filter((x) => x.day >= a && x.day < b));
+    const months = new Map<string, number>();
+    for (const x of days) if (x.day < dLastMonth) months.set(x.day.slice(0, 7), (months.get(x.day.slice(0, 7)) || 0) + x.total);
+    const top = <T extends { total: number }>(list: T[]): T[] => (list.length ? [list.reduce((a, b) => (b.total > a.total ? b : a))] : []);
+    const all = sumOf(days);
+    const totals = [{ n: all.n, days: days.length, first: days[0]?.first }];
+    const firstRaw = totals[0].first;
+    const yest = [between(dYesterday, dToday)];
+    const lastMonthRow = [between(dLastMonth, dThisMonth)];
+    const bestDayBefore = top(days.filter((x) => x.day < dYesterday));
+    const bestMonthBefore = top([...months].map(([month, total]) => ({ month, total })));
     return {
       salesCount: num(totals[0]?.n),
       daysWithSales: num(totals[0]?.days),
@@ -1044,7 +1049,75 @@ export class SalesService {
     };
   }
 
-  async getTodaySummary(from?: string, to?: string) {
+  /** Consultas del período en curso, para no repetirlas (el Dashboard pide resumen y gráfico a la vez) */
+  private periodInFlight = new Map<string, Promise<any[]>>();
+  private sharePeriod<T>(key: string, run: () => Promise<T[]>): Promise<T[]> {
+    // En la demo cada visitante tiene su base: ahí no se comparte nada
+    if (isDemoMode()) return run();
+    const running = this.periodInFlight.get(key);
+    if (running) return running;
+    const p = run().finally(() => this.periodInFlight.delete(key));
+    this.periodInFlight.set(key, p);
+    return p;
+  }
+
+  /**
+   * Lo vendido en un período, por día, hora y cliente, con su costo. Una sola pasada por las ventas:
+   * de acá salen los totales, el gráfico, las horas y los mejores clientes (el "+" del GROUP BY
+   * obliga a SQLite a entrar por la fecha y no a recorrer toda la historia por la clave). Antes cada número volvía
+   * a recorrer todas las ventas del mes. Las reglas son las de soldTotal y profitSplit (profit.ts).
+   */
+  private periodSales(gte: Date, lte: Date | null, tzMin = 0) {
+    return this.sharePeriod(`ventas|${+gte}|${lte ? +lte : ''}|${tzMin}`, async () => {
+      const at = `s.created_at / 1000 - ${Math.round(tzMin * 60)}`;
+      const rows = await this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT strftime('%Y-%m-%d %H', at, 'unixepoch') AS slot, client_id AS clientId,
+               SUM(sold) AS sales, SUM(cost) AS cost, COUNT(*) AS count
+        FROM (
+          SELECT ${at} AS at, s.client_id AS client_id,
+                 s.total - SUM(CASE WHEN ${SOLD_ITEM_SQL} THEN 0 ELSE si.total END) AS sold,
+                 SUM(CASE WHEN ${SOLD_ITEM_SQL} THEN si.quantity * COALESCE(p.cost_price, 0) ELSE 0 END) AS cost
+          FROM sales s JOIN sale_items si ON si.sale_id = s.id LEFT JOIN products p ON p.id = si.product_id
+          WHERE s.status = 'COMPLETED' AND s.created_at >= ?${lte ? ' AND s.created_at <= ?' : ''}
+          GROUP BY +s.id HAVING MAX(${SOLD_ITEM_SQL}) = 1
+        ) GROUP BY 1, 2`, gte, ...(lte ? [lte] : []));
+      return rows.map((x) => ({
+        day: String(x.slot).slice(0, 10), hour: Number(String(x.slot).slice(11)), clientId: x.clientId as string | null,
+        sales: Number(x.sales || 0), cost: Number(x.cost || 0), count: Number(x.count || 0),
+      }));
+    });
+  }
+
+  /** Cómo pagaron en un período, por día y medio */
+  private periodPayments(gte: Date, lte: Date | null, tzMin = 0) {
+    return this.sharePeriod(`pagos|${+gte}|${lte ? +lte : ''}|${tzMin}`, async () => {
+      const rows = await this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT strftime('%Y-%m-%d', s.created_at / 1000 - ${Math.round(tzMin * 60)}, 'unixepoch') AS date, pay.method AS method, SUM(pay.amount) AS amount
+        FROM payments pay JOIN sales s ON s.id = pay.sale_id
+        WHERE s.status = 'COMPLETED' AND s.created_at >= ?${lte ? ' AND s.created_at <= ?' : ''} GROUP BY 1, 2`, gte, ...(lte ? [lte] : []));
+      return rows.map((x) => ({ date: x.date as string, method: x.method as string, amount: Number(x.amount || 0) }));
+    });
+  }
+
+  /** Los más vendidos de un período. El producto se busca solo para los que quedan en la lista */
+  private async periodTop(gte: Date, lte: Date | null, by: 'quantity' | 'revenue', limit: number) {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT t.*, COALESCE(p.stock, 0) AS stock FROM (
+        SELECT si.product_id AS id, MAX(si.product_name) AS name, SUM(si.quantity) AS quantity, SUM(si.total) AS revenue
+        FROM sale_items si JOIN sales s ON s.id = si.sale_id
+        WHERE s.status = 'COMPLETED' AND s.created_at >= ?${lte ? ' AND s.created_at <= ?' : ''} AND ${SOLD_ITEM_SQL}
+        GROUP BY si.product_id ORDER BY ${by} DESC LIMIT ${limit}
+      ) t LEFT JOIN products p ON p.id = t.id ORDER BY t.${by} DESC`, gte, ...(lte ? [lte] : []));
+    return rows.map((x) => ({ id: x.id, name: x.name, quantity: Number(x.quantity || 0), revenue: Number(x.revenue || 0), stock: Number(x.stock || 0) }));
+  }
+
+  /** Minutos de diferencia con UTC que mandó la pantalla, o null si no mandó nada razonable */
+  private static validTz(tz?: number): number | null {
+    return Number.isFinite(tz) && Math.abs(tz as number) <= 14 * 60 ? (tz as number) : null;
+  }
+
+  /** `lite`: solo ventas, costo, gastos y tickets (el período anterior, para comparar) */
+  async getTodaySummary(from?: string, to?: string, tzOffsetMin?: number, lite = false) {
     let today = new Date();
     today.setHours(0, 0, 0, 0);
     let endOfPeriod = new Date();
@@ -1057,35 +1130,41 @@ export class SalesService {
       endOfPeriod = new Date(to);
     }
 
-    const lastWeek = new Date(today);
-    lastWeek.setDate(lastWeek.getDate() - 7);
-    const startOfMonth = new Date(today);
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
+    // El mes empieza a las 0 h del comercio. Sin tz, con la hora del servidor (en la nube es UTC)
+    const tz = SalesService.validTz(tzOffsetMin);
+    let startOfMonth = new Date(today);
+    if (tz !== null) {
+      const local = new Date(today.getTime() - tz * 60000);
+      startOfMonth = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) + tz * 60000);
+    } else {
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0, 0, 0, 0);
+    }
 
     // Todo se suma en la base: traer las ventas para sumarlas acá tardaba cada vez más
     const num = (v: any) => Number(v || 0);
-    const completedIn = `s.status = 'COMPLETED' AND s.created_at >= ? AND s.created_at <= ?`;
+    const sum = (rows: any[], k: string) => rows.reduce((t, x) => t + x[k], 0);
+    // Gastos del período. Las compras y los pagos a proveedores no van: la mercadería ya se
+    // descuenta como costo al venderla (antes una compra en efectivo se restaba hasta tres veces)
+    const expensesQuery = () => this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT COALESCE(SUM(amount), 0) AS total FROM cash_movements
+        WHERE type = 'EXPENSE' AND created_at >= ? AND created_at <= ? AND NOT ${GOODS_PAYMENT_SQL}`, today, endOfPeriod);
+    if (lite) {
+      const [sold, exp] = await Promise.all([this.periodSales(today, endOfPeriod, tz ?? 0), expensesQuery()]);
+      return { totalSales: sum(sold, 'count'), totalRevenue: sum(sold, 'sales'), totalCost: sum(sold, 'cost'), expenses: num(exp[0]?.total) };
+    }
+    const wholeMonth = +startOfMonth === +today;
     const [
-      totalsRows, costRows, paymentRows, weeklyRows, monthlyRows,
+      soldRows, paymentRows, monthSoldRows, monthPaymentRows,
       monthlyPurchasesAgg, monthlySuppPaymentsAgg, totalProducts, lowStockRaw,
       expenseRows, clientBalanceAgg, purchaseDebtAgg,
       openSessions, latestMovements,
     ] = await Promise.all([
-      this.prisma.$queryRawUnsafe<any[]>(`SELECT COUNT(*) AS count, COALESCE(SUM(${SOLD_TOTAL_SQL}), 0) AS total FROM sales s WHERE ${completedIn} AND ${SOLD_SALE_SQL}`, today, endOfPeriod),
-      this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT COALESCE(SUM(si.quantity * COALESCE(p.cost_price, 0)), 0) AS cost
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
-        WHERE ${completedIn} AND ${SOLD_ITEM_SQL}`, today, endOfPeriod),
-      this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT pay.method AS method, COALESCE(SUM(pay.amount), 0) AS total
-        FROM payments pay JOIN sales s ON s.id = pay.sale_id
-        WHERE ${completedIn} GROUP BY pay.method`, today, endOfPeriod),
-      this.prisma.$queryRawUnsafe<any[]>(`SELECT COALESCE(SUM(${SOLD_TOTAL_SQL}), 0) AS total FROM sales s WHERE ${completedIn} AND ${SOLD_SALE_SQL}`, lastWeek, endOfPeriod),
-      this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT (SELECT COALESCE(SUM(${SOLD_TOTAL_SQL}), 0) FROM sales s WHERE ${completedIn} AND ${SOLD_SALE_SQL}) AS revenue,
-               (SELECT COALESCE(SUM(pay.amount), 0) FROM payments pay JOIN sales s ON s.id = pay.sale_id
-                 WHERE pay.method = 'CASH' AND ${completedIn}) AS cash`, startOfMonth, endOfPeriod, startOfMonth, endOfPeriod),
+      this.periodSales(today, endOfPeriod, tz ?? 0),
+      this.periodPayments(today, endOfPeriod, tz ?? 0),
+      // Viendo un mes entero, el resumen del mes es lo mismo que el período
+      wholeMonth ? null : this.periodSales(startOfMonth, endOfPeriod, tz ?? 0),
+      wholeMonth ? null : this.periodPayments(startOfMonth, endOfPeriod, tz ?? 0),
       this.prisma.purchase.aggregate({
         _sum: { total: true },
         where: { createdAt: { gte: startOfMonth, lte: endOfPeriod }, status: 'COMPLETED' }
@@ -1098,11 +1177,7 @@ export class SalesService {
       this.prisma.$queryRawUnsafe<any[]>(
         `SELECT COUNT(*) as count FROM products WHERE is_active = 1 AND stock <= min_stock;`
       ).catch(() => [{ count: 0 }]),
-      // Gastos del período. Las compras y los pagos a proveedores no van: la mercadería ya se
-      // descuenta como costo al venderla (antes una compra en efectivo se restaba hasta tres veces)
-      this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT COALESCE(SUM(amount), 0) AS total FROM cash_movements
-        WHERE type = 'EXPENSE' AND created_at >= ? AND created_at <= ? AND NOT ${GOODS_PAYMENT_SQL}`, today, endOfPeriod),
+      expensesQuery(),
       // Sum of all active client debt balances
       this.prisma.client.aggregate({ _sum: { balance: true }, where: { isActive: true } }),
       // Lo que se debe a proveedores: sin las anuladas ni las boletas que todavía no se confirmaron
@@ -1126,17 +1201,16 @@ export class SalesService {
        FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
        WHERE s.status = 'INTERNAL' AND s.created_at >= ? AND s.created_at <= ?`, startOfMonth, endOfPeriod,
     ).catch(() => [{ total: 0 }]);
-    const totalSales = num(totalsRows[0]?.count);
-    const totalRevenue = num(totalsRows[0]?.total);
-    const totalCost = num(costRows[0]?.cost);
+    const totalSales = sum(soldRows, 'count');
+    const totalRevenue = sum(soldRows, 'sales');
+    const totalCost = sum(soldRows, 'cost');
     const netProfit = totalRevenue - totalCost;
 
     const paymentBreakdown: Record<string, number> = { CASH: 0 };
-    for (const row of paymentRows) paymentBreakdown[row.method] = num(row.total);
+    for (const row of paymentRows) paymentBreakdown[row.method] = (paymentBreakdown[row.method] || 0) + row.amount;
 
-    const weeklyTotal = num(weeklyRows[0]?.total);
-    const monthlyRevenue = num(monthlyRows[0]?.revenue);
-    const monthlyCash = num(monthlyRows[0]?.cash);
+    const monthlyRevenue = sum(monthSoldRows || soldRows, 'sales');
+    const monthlyCash = sum((monthPaymentRows || paymentRows).filter((x) => x.method === 'CASH'), 'amount');
     const monthlyPurchaseTotal = monthlyPurchasesAgg._sum?.total || 0;
     const monthlySuppPaymentTotal = monthlySuppPaymentsAgg._sum?.amount || 0;
     const lowStockCount = num(lowStockRaw[0]?.count);
@@ -1169,7 +1243,6 @@ export class SalesService {
       totalRevenue,
       totalCost,
       netProfit,
-      weeklyTotal,
       paymentBreakdown,
       averageTicket: totalSales > 0 ? totalRevenue / totalSales : 0,
       totalProducts,
@@ -1209,24 +1282,24 @@ export class SalesService {
     else prevFrom.setDate(prevFrom.getDate() - 7);
     const prevTo = new Date(prevFrom.getTime() + (now.getTime() - from.getTime()));
 
+    const tz = now.getTimezoneOffset();
     const periodTotals = async (gte: Date, lte: Date) => {
-      const [sales, movements] = await Promise.all([
-        this.prisma.sale.findMany({
-          where: { createdAt: { gte, lte }, status: 'COMPLETED' },
-          select: {
-            total: true,
-            createdAt: true,
-            payments: { select: { method: true, amount: true } },
-            items: { select: { productId: true, productName: true, quantity: true, total: true, product: { select: { costPrice: true } } } },
-          },
-        }),
+      const [rows, movements] = await Promise.all([
+        this.periodSales(gte, lte, tz),
         this.prisma.cashMovement.findMany({ where: { createdAt: { gte, lte }, type: 'EXPENSE' }, select: { amount: true, description: true } }),
       ]);
-      const { revenue, cost, expenses, profit, salesCount } = profitSplit(sales, movements);
-      return { sales, revenue, cost, expenses, profit, tickets: salesCount };
+      const revenue = rows.reduce((t, x) => t + x.sales, 0);
+      const cost = rows.reduce((t, x) => t + x.cost, 0);
+      const { expenses } = profitSplit([], movements);
+      return { rows, revenue, cost, expenses, profit: revenue - cost - expenses, tickets: rows.reduce((t, x) => t + x.count, 0) };
     };
 
-    const [cur, prev] = await Promise.all([periodTotals(from, now), periodTotals(prevFrom, prevTo)]);
+    const [cur, prev, paymentRows, topProducts] = await Promise.all([
+      periodTotals(from, now),
+      periodTotals(prevFrom, prevTo),
+      this.periodPayments(from, now, tz),
+      this.periodTop(from, now, 'revenue', 5),
+    ]);
 
     // Por hora en el día; por día en semana y mes
     const buckets: { key: string; label: string; revenue: number }[] = [];
@@ -1236,7 +1309,7 @@ export class SalesService {
       const d = new Date(from);
       while (d <= now) {
         buckets.push({
-          key: `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,
+          key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
           label: period === 'week' ? d.toLocaleDateString('es-AR', { weekday: 'short' }) : String(d.getDate()),
           revenue: 0,
         });
@@ -1246,19 +1319,10 @@ export class SalesService {
     const bucketIndex = new Map(buckets.map((b, i) => [b.key, i]));
 
     const paymentBreakdown: Record<string, number> = {};
-    const top: Record<string, { name: string; quantity: number; revenue: number }> = {};
-    for (const s of cur.sales) {
-      const t = s.createdAt;
-      const key = period === 'day' ? String(t.getHours()) : `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`;
-      const idx = bucketIndex.get(key);
-      if (idx !== undefined) buckets[idx].revenue += soldTotal(s);
-      for (const p of s.payments) paymentBreakdown[p.method] = (paymentBreakdown[p.method] || 0) + p.amount;
-      for (const it of s.items) {
-        if (NOT_SALES.includes(it.productId)) continue;
-        if (!top[it.productId]) top[it.productId] = { name: it.productName, quantity: 0, revenue: 0 };
-        top[it.productId].quantity += it.quantity;
-        top[it.productId].revenue += it.total;
-      }
+    for (const p of paymentRows) paymentBreakdown[p.method] = (paymentBreakdown[p.method] || 0) + p.amount;
+    for (const x of cur.rows) {
+      const idx = bucketIndex.get(period === 'day' ? String(x.hour) : x.day);
+      if (idx !== undefined) buckets[idx].revenue += x.sales;
     }
 
     const [lowStockItems, lowStockCountRaw, openSessions] = await Promise.all([
@@ -1298,7 +1362,7 @@ export class SalesService {
       previous: { revenue: prev.revenue, profit: prev.profit, tickets: prev.tickets },
       buckets: buckets.map(({ label, revenue }) => ({ label, revenue })),
       paymentBreakdown,
-      topProducts: Object.values(top).sort((a, b) => b.revenue - a.revenue).slice(0, 5),
+      topProducts: topProducts.map(({ name, quantity, revenue }) => ({ name, quantity, revenue })),
       lowStock: {
         count: Number(lowStockCountRaw[0]?.count || 0),
         items: lowStockItems.map((p) => ({ id: p.id, name: p.name, stock: Number(p.stock), minStock: Number(p.minStock) })),
@@ -1315,70 +1379,48 @@ export class SalesService {
   async getDashboardData(period: 'day' | 'week' | 'month' = 'day', from?: string, to?: string, top?: number, tzOffsetMin?: number, lite = false) {
     // Cuántos más vendidos (la tienda online pide más para armar "Lo más pedido" sin bebidas)
     const topLimit = Math.min(50, Math.max(1, Math.floor(top || 10)));
-    const conditions = [`s.status = 'COMPLETED'`];
-    const params: Date[] = [];
-    if (from || to) {
-      if (from) { conditions.push('s.created_at >= ?'); params.push(new Date(from)); }
-      if (to) { conditions.push('s.created_at <= ?'); params.push(new Date(to)); }
-    } else {
-      const now = new Date();
-      let fromDate = new Date();
-      if (period === 'day') fromDate.setHours(0, 0, 0, 0);
-      else if (period === 'week') fromDate.setDate(now.getDate() - 7);
-      else if (period === 'month') fromDate.setMonth(now.getMonth() - 1);
-      conditions.push('s.created_at >= ?');
-      params.push(fromDate);
+    let gte = from ? new Date(from) : new Date(0);
+    const lte = to ? new Date(to) : null;
+    if (!from && !to) {
+      gte = new Date();
+      if (period === 'day') gte.setHours(0, 0, 0, 0);
+      else if (period === 'week') gte.setDate(gte.getDate() - 7);
+      else if (period === 'month') gte.setMonth(gte.getMonth() - 1);
     }
-    const where = conditions.join(' AND ');
     // Día del comercio: con tz (minutos, como getTimezoneOffset) la venta de las 22 h del 30 queda
     // en el 30 y no en el 1 del mes siguiente. Sin tz, en UTC como siempre (otros que lo piden)
-    const tzSec = Number.isFinite(tzOffsetMin) && Math.abs(tzOffsetMin as number) <= 14 * 60 ? Math.round(tzOffsetMin as number) * 60 : 0;
-    const day = `strftime('%Y-%m-%d', s.created_at / 1000 - ${tzSec}, 'unixepoch')`;
-    const num = (v: any) => Number(v || 0);
-    const hour = `CAST(strftime('%H', s.created_at / 1000 - ${tzSec}, 'unixepoch') AS INTEGER)`;
-    const none = Promise.resolve([] as any[]);
-
-    // Todo agrupado en la base: traer cada venta con sus ítems tardaba segundos en un mes
-    const [dayRows, costRows, productRows, clientRows, hourRows, payDayRows] = await Promise.all([
-      this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT ${day} AS date, SUM(${SOLD_TOTAL_SQL}) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} AND ${SOLD_SALE_SQL} GROUP BY 1 ORDER BY 1`, ...params),
-      this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT ${day} AS date, SUM(si.quantity * COALESCE(p.cost_price, 0)) AS cost
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
-        WHERE ${where} AND ${SOLD_ITEM_SQL} GROUP BY 1`, ...params),
-      lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT si.product_id AS id, MAX(si.product_name) AS name, SUM(si.quantity) AS quantity,
-               SUM(si.total) AS revenue, COALESCE(MAX(p.stock), 0) AS stock
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
-        WHERE ${where} AND ${SOLD_ITEM_SQL} GROUP BY si.product_id ORDER BY quantity DESC LIMIT ${topLimit}`, ...params),
-      lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT c.id AS id, c.name AS name, c.dni AS dni, c.phone AS phone,
-               COUNT(*) AS salesCount, SUM(${SOLD_TOTAL_SQL}) AS totalSpent
-        FROM sales s JOIN clients c ON c.id = s.client_id
-        WHERE ${where} AND ${SOLD_SALE_SQL} GROUP BY c.id ORDER BY totalSpent DESC LIMIT 10`, ...params),
-      // Gráfico del dashboard: a qué hora se vende (hora del comercio) y cómo pagaron cada día
-      lite ? none : this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT ${hour} AS hour, SUM(${SOLD_TOTAL_SQL}) AS sales, COUNT(*) AS count FROM sales s WHERE ${where} AND ${SOLD_SALE_SQL} GROUP BY 1 ORDER BY 1`, ...params),
-      lite ? none : this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT ${day} AS date, pay.method AS method, SUM(pay.amount) AS amount
-        FROM payments pay JOIN sales s ON s.id = pay.sale_id
-        WHERE ${where} GROUP BY 1, 2`, ...params),
+    const tz = SalesService.validTz(tzOffsetMin) ?? 0;
+    const [rows, productRows, payRows] = await Promise.all([
+      this.periodSales(gte, lte, tz),
+      lite ? [] : this.periodTop(gte, lte, 'quantity', topLimit),
+      lite ? [] : this.periodPayments(gte, lte, tz),
     ]);
 
-    const costByDay = new Map(costRows.map((r) => [r.date, num(r.cost)]));
-    const chartData: any = {};
-    for (const r of dayRows) {
-      const sales = num(r.sales);
-      chartData[r.date] = { date: r.date, sales, profit: sales - (costByDay.get(r.date) || 0), count: num(r.count) };
-    }
+    type Acc = { sales: number; cost: number; count: number };
+    const groupBy = <K>(list: typeof rows, key: (x: (typeof rows)[number]) => K) => {
+      const m = new Map<K, Acc>();
+      for (const x of list) {
+        const a = m.get(key(x)) || { sales: 0, cost: 0, count: 0 };
+        a.sales += x.sales; a.cost += x.cost; a.count += x.count;
+        m.set(key(x), a);
+      }
+      return m;
+    };
+    const history = [...groupBy(rows, (x) => x.day)].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+      .map(([date, a]) => ({ date, sales: a.sales, profit: a.sales - a.cost, count: a.count }));
+    const best = lite ? [] : [...groupBy(rows.filter((x) => x.clientId), (x) => x.clientId as string)].sort((a, b) => b[1].sales - a[1].sales).slice(0, 10);
+    const clients = best.length
+      ? await this.prisma.client.findMany({ where: { id: { in: best.map(([id]) => id) } }, select: { id: true, name: true, dni: true, phone: true } })
+      : [];
+    const clientById = new Map(clients.map((c) => [c.id, c]));
 
     return {
-      stats: chartData,
-      history: Object.values(chartData),
-      topProducts: productRows.map((r) => ({ id: r.id, name: r.name, quantity: num(r.quantity), revenue: num(r.revenue), stock: num(r.stock) })),
-      topClients: clientRows.map((r) => ({ id: r.id, name: r.name, dni: r.dni, phone: r.phone, salesCount: num(r.salesCount), totalSpent: num(r.totalSpent) })),
-      byHour: hourRows.map((r) => ({ hour: num(r.hour), sales: num(r.sales), count: num(r.count) })),
-      payByDay: payDayRows.map((r) => ({ date: r.date, method: r.method, amount: num(r.amount) })),
+      stats: Object.fromEntries(history.map((h) => [h.date, h])),
+      history,
+      topProducts: productRows,
+      topClients: best.filter(([id]) => clientById.has(id)).map(([id, a]) => ({ ...clientById.get(id), salesCount: a.count, totalSpent: a.sales })),
+      byHour: lite ? [] : [...groupBy(rows, (x) => x.hour)].sort((a, b) => a[0] - b[0]).map(([hour, a]) => ({ hour, sales: a.sales, count: a.count })),
+      payByDay: payRows,
     };
   }
 

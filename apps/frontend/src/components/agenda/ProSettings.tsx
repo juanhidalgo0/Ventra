@@ -1,5 +1,6 @@
-import { Hourglass, Repeat, Mail, Star, Megaphone } from 'lucide-react';
-import type { AgendaConfig } from '../../services/agenda';
+import { BarChart3, Hourglass, Repeat, Mail, Star } from 'lucide-react';
+import { reviewUrlOf, type AgendaConfig } from '../../services/agenda';
+import { ReviewPoster } from './Reviews';
 
 /**
  * Configurar → opciones de la agenda Pro: lista de espera en la página, aviso de "te toca volver" y emails a los clientes.
@@ -28,8 +29,8 @@ export function AgendaProSettings({ a, setA }: { a: AgendaConfig; setA: (a: Agen
     <section className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 divide-y divide-slate-100">
       <Row icon={Hourglass} title="Lista de espera" on={waitOn} onChange={(v) => setA({ ...a, waitlist: { enabled: v } })}
         hint="Si un día está lleno, el cliente se anota desde tu página. Cuando alguien cancela, se lo ofrecemos al primero que encaja." />
-      <Row icon={Repeat} title="Avisar solo cuando les toca volver" on={autoOn} onChange={(v) => setA({ ...a, comeback: { ...a.comeback, auto: v } })}
-        hint="Calculamos cada cuánto viene cada cliente. Prendido, Ventra le escribe por WhatsApp con su barbero de siempre (cuando el aviso automático esté habilitado) o, si no se puede, por email. Siempre podés avisar a mano desde Clientes → Les toca volver." />
+      <Row icon={Repeat} title="Avisar solo cuando les toca volver" on={autoOn && a.emails?.marketing !== false} onChange={(v) => setA({ ...a, comeback: { ...a.comeback, auto: v }, ...(v ? { emails: { ...a.emails, marketing: true } } : {}) })}
+        hint="Calculamos cada cuánto viene cada cliente. Prendido, Ventra le manda un email gratis con el link para reservar, si te dejó su correo. Por WhatsApp le avisás vos con un toque, desde Clientes → Les toca volver." />
     </section>
   );
 }
@@ -46,14 +47,36 @@ function TextField({ id, type, label, hint, placeholder, value, bad, onChange }:
   );
 }
 // Mismos controles que la nube (agenda-emails.js reviewUrlOf, agenda-mail.js replyOf): lo que no pasa, no se usa
-const REVIEW_RE = /^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|g\.page|goo\.gl)\//i;
 const EMAIL_RE = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]{2,}$/;
+
+/** Reseñas de Google: el link (email, página, WhatsApp y cartel) y el cartel con QR */
+export function ReviewSettings({ a, setA, businessName }: { a: AgendaConfig; setA: (a: AgendaConfig) => void; businessName: string }) {
+  const url = reviewUrlOf(a);
+  return (
+    <div className="space-y-4">
+      <TextField id="ag-review" type="url" label="Link de tus reseñas" placeholder="https://g.page/r/…" value={a.reviewUrl || ''} onChange={(v) => setA({ ...a, reviewUrl: v.trim() })}
+        hint="Buscá tu negocio en Google con tu cuenta, tocá Pedir opiniones y copiá el link. Sin él no se piden reseñas."
+        bad={a.reviewUrl && !url ? 'No es un link de Google: tiene que empezar con https://g.page o https://maps.app.goo.gl' : ''} />
+      <ReviewPoster url={url} businessName={businessName} />
+    </div>
+  );
+}
+
+/** El mail de los lunes para el dueño (firebase/functions/agenda-weekly.js). Sin el campo = prendido. */
+export function WeeklySummarySetting({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfig) => void }) {
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5">
+      <Row icon={BarChart3} title="Resumen de los lunes para vos" on={a.ownerWeekly !== false} onChange={(v) => setA({ ...a, ownerWeekly: v })}
+        hint="Cada lunes a las 9 te llega un email con los turnos, lo cobrado y las faltas de la semana, y a cuántos clientes conviene escribirles. Va al correo de tu cuenta." />
+    </section>
+  );
+}
 
 /** Emails a los clientes (firebase/functions/agenda-emails.js). Sin el campo = prendidos. */
 export function AgendaEmailSettings({ a, setA }: { a: AgendaConfig; setA: (a: AgendaConfig) => void }) {
   const em = a.emails || {};
-  const review = a.reviewUrl || '', reply = a.replyEmail || '';
-  const setEm = (k: 'booking' | 'review' | 'marketing', v: boolean) => setA({ ...a, emails: { ...em, [k]: v } });
+  const reply = a.replyEmail || '';
+  const setEm = (k: 'booking' | 'review', v: boolean) => setA({ ...a, emails: { ...em, [k]: v } });
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5">
       <p className="text-medio font-bold text-slate-900">Más emails a tus clientes</p>
@@ -62,12 +85,7 @@ export function AgendaEmailSettings({ a, setA }: { a: AgendaConfig; setA: (a: Ag
         <Row icon={Mail} title="Avisos del turno" on={em.booking !== false} onChange={(v) => setEm('booking', v)}
           hint="Confirmado (con el turno para el calendario), cambio de horario, cancelado, pago no completado, te esperábamos y lugar libre de la lista de espera." />
         <Row icon={Star} title="Pedir reseña en Google" on={em.review !== false} onChange={(v) => setEm('review', v)}
-          hint="2 horas después del turno atendido, con el link de tus reseñas de Google. A todos por igual y como mucho una vez cada 3 meses por cliente." />
-        <Row icon={Megaphone} title={'"Te toca volver" por email'} on={em.marketing !== false} onChange={(v) => setEm('marketing', v)}
-          hint="Con el aviso automático prendido, si no se le puede escribir por WhatsApp le llega por email. Tiene link para darse de baja." />
-        <TextField id="ag-review" type="url" label="Link de tus reseñas de Google" placeholder="https://g.page/r/…" value={review} onChange={(v) => setA({ ...a, reviewUrl: v.trim() })}
-          hint="Sin este link no se piden reseñas. Buscá tu negocio en Google con tu cuenta, tocá Pedir opiniones y copiá el link."
-          bad={review && !REVIEW_RE.test(review) ? 'No es un link de Google: tiene que empezar con https://g.page o https://maps.app.goo.gl' : ''} />
+          hint="2 horas después del turno atendido, con tu link de Reseñas en Google (más abajo). A todos por igual y como mucho una vez cada 3 meses por cliente." />
         <TextField id="ag-reply" type="email" label="Tu email para las respuestas" placeholder="tunegocio@gmail.com" value={reply} onChange={(v) => setA({ ...a, replyEmail: v.trim() })}
           hint="Si un cliente responde un aviso, te llega acá. El cliente ve esta dirección. Vacío: le avisamos que no responda."
           bad={reply && !EMAIL_RE.test(reply) ? 'Revisá el email' : ''} />

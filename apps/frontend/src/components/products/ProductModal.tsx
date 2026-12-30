@@ -35,6 +35,7 @@ import { toast } from 'react-hot-toast';
 import { usePOSStore } from '../../stores/posStore';
 import ImageSearchPicker from './ImageSearchPicker';
 import ExpiryLotsEditor, { PendingLot } from './ExpiryLotsEditor';
+import { cutoutPhoto } from '../../services/photoCutout';
 import { hasFeature, useFeature, useBusinessStore, SCALE_PROFILES, useTradeList, tradeListName } from '../../stores/businessStore';
 
 /** Costo de UNA unidad (el precio mayorista es por unidad; en un paquete el costo cargado es del paquete) */
@@ -448,6 +449,7 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
 
   const [suggestedImageUrl, setSuggestedImageUrl] = useState<string | null>(null);
   const [isSearchingImage, setIsSearchingImage] = useState(false);
+  const [isCuttingImage, setIsCuttingImage] = useState(false);
   // Las fotos encontradas por código (hasta 3) para elegir en la vista grande
   const [imageCandidates, setImageCandidates] = useState<{ imageUrl: string; doubtful: boolean }[]>([]);
   const [showImagePicker, setShowImagePicker] = useState(false);
@@ -636,7 +638,17 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!useBusinessStore.getState().profiles.includes('INDUMENTARIA')) return loadPhoto(file);
+    // Ropa: el fondo se quita solo (igual que en el celular). Si no se puede, queda la foto como es
+    e.target.value = '';
+    setIsCuttingImage(true);
+    cutoutPhoto(file)
+      .then((r) => { setFormData(prev => ({ ...prev, imageUrl: r.image })); toast.success('Foto sin fondo. Mirá que no falte nada antes de guardar.'); })
+      .catch((err) => { toast.error(`${err.message || 'No pudimos sacar el fondo.'} Quedó la foto con su fondo.`); loadPhoto(file); })
+      .finally(() => setIsCuttingImage(false));
+  };
 
+  const loadPhoto = (file: File) => {
     const reader = new FileReader();
     reader.onload = (event) => {
       const img = new Image();
@@ -1342,10 +1354,10 @@ export default function ProductModal({ onClose, onSuccess, product, onPacksChang
                   ) : (
                     <ImageIcon className="w-6 h-6 text-slate-300" />
                   )}
-                  {isSearchingImage && (
+                  {(isSearchingImage || isCuttingImage) && (
                     <div className="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center text-white text-nota font-bold">
                       <RefreshCw className="w-4 h-4 animate-spin mb-1" />
-                      Buscando...
+                      {isCuttingImage ? 'Quitando el fondo' : 'Buscando...'}
                     </div>
                   )}
                 </button>

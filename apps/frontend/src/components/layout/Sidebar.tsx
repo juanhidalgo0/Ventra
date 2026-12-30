@@ -45,12 +45,13 @@ import { MangoLogo as BrandLogo } from '../common/MangoLogo';
 import { hasFeature, useBusinessStore } from '../../stores/businessStore';
 import { usePlanStore, isAgendaOnly } from '../../stores/planStore';
 import { useAgendaWords } from '../common/tour/tourContext';
-import { UserCog, SlidersHorizontal, BellRing } from 'lucide-react';
+import { UserCog, SlidersHorizontal, BellRing, ListChecks, Building2 } from 'lucide-react';
 import { menuAllows, isConsultorio, usedFeatures } from '../../stores/businessStore';
 import { ComingSoonBadge } from '../common/ComingSoon';
 import { COMING_SOON } from '../../utils/comingSoon';
 import { isProductionRole } from '../../services/workRole';
 import SidebarPlanCard from './SidebarPlanCard';
+import { useStoreGroup } from './StoreSwitcher';
 import { Sparkles } from 'lucide-react';
 import { openYearReview } from '../yearReview/YearReview';
 import { isReviewVisible, reviewYear, yearReviewSeen } from '../yearReview/yearReviewData';
@@ -184,10 +185,13 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
   const conectaOn = useConectaOn();
   const conectaPending = useConectaPending(conectaOn);
   const limited = isStaffLimited();
+  // Varios comercios en un grupo: todos juntos en una pantalla (solo el administrador, ver StoreSwitcher)
+  const storeGroup = useStoreGroup();
   const menuGroupsAll = [
     {
       title: 'Gestión',
       items: [
+        ...(storeGroup ? [{ label: 'Sucursales', icon: Building2, path: '/sucursales' }] : []),
         ...(distrib ? [{ label: 'Hoy', icon: Sun, path: '/hoy' }] : []),
         // Restaurante: el salón es el botón principal; acá, el mostrador (para llevar, barra) y la cocina
         ...(hasFeature('tables') ? [{ label: 'Mostrador', icon: ShoppingBag, path: '/pos' }, ...(kitchenOn ? [{ label: 'Cocina', icon: ChefHat, path: '/cocina' }] : [])] : []),
@@ -242,6 +246,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
             { label: 'Cobros', path: '/agenda/cobros' },
             ...(consultorio ? [] : [{ label: 'Gift cards y abonos', path: '/agenda/regalos' }]),
             { label: 'Números', path: '/agenda/numeros' },
+            { label: 'Movimientos', path: '/agenda/movimientos' },
           ],
         } : { label: consultorio ? 'Agenda' : 'Agenda de turnos', icon: CalendarDays, path: '/agenda' }] : []),
         // Solo turnos: los turnos se cobran en la agenda, no en la caja: clientes y cobros propios
@@ -279,7 +284,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, onCloseMobile }: 
         // Tu año en Ventra: arriba de todo y con "Nuevo" del 2 de enero a fin de febrero (solo el dueño)
         ...(isOwner && yearVisible ? [{ label: `Tu ${reviewYear()} en Ventra`, icon: Sparkles, path: '#year-review', action: () => openYearReview(), isNew: !yearSeen }] : []),
         // Cómo viene la agenda en frases, mapa de calor y logros
-        ...(user?.role === 'ADMIN' && agendaOnly ? [{ label: 'Números', icon: TrendingUp, path: '/agenda/numeros' }] : []),
+        ...(user?.role === 'ADMIN' && agendaOnly ? [{ label: 'Números', icon: TrendingUp, path: '/agenda/numeros' }, { label: 'Movimientos', icon: ListChecks, path: '/agenda/movimientos' }] : []),
         { label: 'Reportes', icon: BarChart3, path: '/reports' },
         ...(isOwner ? [{ label: 'División de ganancias', icon: Users2, path: '/earnings-division' }] : []),
       ]

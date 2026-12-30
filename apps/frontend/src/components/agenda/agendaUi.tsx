@@ -1,40 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Heart, Repeat, Sparkles, StickyNote, X } from 'lucide-react';
-import type { Booking, BookingStatus } from '../../services/agenda';
+import { X } from 'lucide-react';
+import type { BookingStatus } from '../../services/agenda';
 
 /** Piezas compartidas por las pantallas de la agenda (turnos, clientes y cobros). */
-
-/** Marcas del turno que se ven de un vistazo en la agenda (con su leyenda abajo) */
-const MARKS = [
-  { key: 'picked', Icon: Heart, label: 'Te eligió a vos', cls: 'text-pink-500 fill-pink-500', has: (b: Booking) => !!b.staffPicked },
-  { key: 'first', Icon: Sparkles, label: 'Primera vez', cls: 'text-amber-500', has: (b: Booking) => !!b.firstTime },
-  { key: 'note', Icon: StickyNote, label: 'Tiene nota', cls: 'text-sky-600', has: (b: Booking) => !!(b.customerNote || b.visitNote) },
-  { key: 'fixed', Icon: Repeat, label: 'Turno fijo', cls: 'text-violet-600', has: (b: Booking) => !!b.seriesId },
-] as const;
-const markTitle = (key: string, b: Booking) => (key === 'picked' ? `Eligió a ${b.staffName || 'quien lo atiende'}` : key === 'note' ? `Nota: ${b.customerNote || b.visitNote}` : MARKS.find((m) => m.key === key)!.label);
-
-/** Los íconos del turno. `plain`: del color del texto (sobre un fondo lleno). `max`: en lugares angostos, solo los más importantes */
-export function TurnMarks({ b, plain, size = 'w-3.5 h-3.5', max = 4 }: { b: Booking; plain?: boolean; size?: string; max?: number }) {
-  const on = MARKS.filter((m) => m.has(b)).slice(0, max);
-  if (!on.length) return null;
-  return (
-    <span className="inline-flex items-center gap-1 shrink-0">
-      {on.map(({ key, Icon, cls }) => <span key={key} title={markTitle(key, b)} aria-label={markTitle(key, b)} className="inline-flex"><Icon className={`${size} ${plain ? key === 'picked' ? 'fill-current' : '' : cls}`} strokeWidth={2.4} /></span>)}
-    </span>
-  );
-}
-
-/** Qué quiere decir cada ícono (debajo de la agenda) */
-export function TurnMarksLegend({ paid, holds, className = '' }: { paid?: boolean; holds?: boolean; className?: string }) {
-  return (
-    <span className={`flex flex-wrap items-center gap-x-3.5 gap-y-1 text-chico text-slate-500 ${className}`}>
-      {MARKS.map(({ key, Icon, cls, label }) => <span key={key} className="inline-flex items-center gap-1"><Icon className={`w-3.5 h-3.5 ${cls}`} strokeWidth={2.4} /> {label}</span>)}
-      {paid && <span className="inline-flex items-center gap-1"><span className="w-4 h-4 p-0.5 rounded-full bg-emerald-600 text-white"><Check className="w-3 h-3" strokeWidth={3} /></span> Pagado</span>}
-      {holds && <span className="inline-flex items-center gap-1"><span className="w-3.5 h-3 rounded-sm border-2 border-dashed border-amber-400" /> Reservando online</span>}
-    </span>
-  );
-}
-
 
 export const STATUS: Record<BookingStatus, { label: string; cls: string }> = {
   PENDING: { label: 'Por confirmar', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },

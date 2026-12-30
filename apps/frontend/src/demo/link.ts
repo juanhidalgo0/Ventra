@@ -3,7 +3,7 @@ import { IS_DEMO_BUILD } from './flag';
 /**
  * SOLO DEMO PÚBLICA. Link personalizado que manda el bot de Instagram
  * (firebase/functions/ig-flow.js, demoUrl): ?negocio=Almacén Doña Rosa&perfil=KIOSKO, o
- * &plan=agenda_pro&agenda=barberia. La demo se abre sola con ese nombre y los ejemplos del rubro.
+ * &plan=agenda&agenda=barberia. La demo se abre sola con ese nombre y los ejemplos del rubro.
  * Se importa al principio de main.tsx: los stores leen el navegador apenas se cargan.
  */
 export interface DemoLink { name: string; profile: string; plan: string; agenda: string }
@@ -16,7 +16,7 @@ if (IS_DEMO_BUILD) {
     const q = new URLSearchParams(location.search);
     const name = (q.get('negocio') || '').replace(/[\p{Cc}\p{Cf}<>]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (name.length >= 2) {
-      const link: DemoLink = { name, profile: clean(q.get('perfil'), /^[A-Z]{4,20}$/), plan: clean(q.get('plan'), /^[a-z_]{3,20}$/) || 'full', agenda: clean(q.get('agenda'), /^[a-z]{3,20}$/) };
+      const link: DemoLink = { name, profile: clean(q.get('perfil'), /^[A-Z]{4,20}$/), plan: clean(q.get('plan'), /^[a-z_]{3,20}$/).replace('agenda_pro', 'agenda') || 'full', agenda: clean(q.get('agenda'), /^[a-z]{3,20}$/) };
       sessionStorage.removeItem('ventra_demo_link_used');
       sessionStorage.setItem(KEY, JSON.stringify(link));
       // La demo anterior de este navegador (sesión, tienda y agenda de ejemplo) no sigue

@@ -1,7 +1,8 @@
-import { collection, doc, query, where, onSnapshot, updateDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, where, orderBy, limit, onSnapshot, updateDoc, setDoc, getDoc, writeBatch, deleteField, serverTimestamp } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getBlob } from 'firebase/storage';
 import { getVentraDb, getVentraStorage, ensureVentraSession } from './ventraFirebase';
-import { localNow, type AgendaClient, type Booking, type ClientFicha, type WaitlistEntry } from './agendaCore';
+import { fetchClientBookings } from './agenda';
+import { localNow, nameKeyOf, phoneKeyOf, type AgendaMove, type AgendaClient, type Booking, type ClientFicha, type WaitlistEntry } from './agendaCore';
 
 /**
  * Agenda Pro (docs/plan-agenda-pro.md): lista de espera, "te toca" y ficha del cliente.
@@ -35,6 +36,59 @@ export async function markWaitlistNotified(storeId: string, id: string) {
 /** Ya se le avisó que le tocaba volver: no vuelve a aparecer hasta su próxima visita */
 export async function markComebackSent(storeId: string, c: AgendaClient) {
   await setDoc(doc(storeDoc(storeId), 'agenda_clients', c.key), { dueNotifiedFor: c.dueDate || '', dueNotifiedAt: serverTimestamp(), dueNotifiedBy: 'owner' }, { merge: true });
+}
+
+/** Ya se lo saludó por el cumpleaños de ese año */
+export async function markBirthGreeted(storeId: string, c: AgendaClient, year: string) {
+  await setDoc(doc(storeDoc(storeId), 'agenda_clients', c.key), { birthGreeted: year }, { merge: true });
+}
+export async function saveClientBirth(storeId: string, c: AgendaClient, birth: string) {
+  await ensureVentraSession();
+  await setDoc(doc(storeDoc(storeId), 'agenda_clients', c.key), { birth: birth || deleteField(), key: c.key }, { merge: true });
+}
+
+/**
+ * Une dos fichas del mismo cliente: los turnos de `other` pasan a `keep` (queda anotado en cada turno de quién venían) y se
+ * juntan las notas, el cumpleaños y las faltas perdonadas. El resumen lo recalcula la nube con cada turno que cambia.
+ * Los turnos van primero: si se corta a la mitad no se pierde nada, y se puede volver a unir.
+ */
+export async function mergeClients(storeId: string, keep: AgendaClient, other: AgendaClient) {
+  await ensureVentraSession();
+  const store = storeDoc(storeId), fichas = collection(store, 'agenda_fichas'), clients = collection(store, 'agenda_clients');
+  const list = await fetchClientBookings(storeId, other.key, other.name);
+  for (let i = 0; i < list.length; i += 400) {
+    const batch = writeBatch(getVentraDb());
+    for (const b of list.slice(i, i + 400)) {
+      batch.update(doc(store, 'bookings', b.id), {
+        customerName: keep.name, customerNameKey: nameKeyOf(keep.name), customerPhone: keep.phone || '', customerPhoneKey: phoneKeyOf(keep.phone),
+        mergedFrom: { name: b.customerName || '', phone: b.customerPhone || '' },
+      });
+    }
+    await batch.commit();
+  }
+  const [fk, fo] = await Promise.all([getDoc(doc(fichas, keep.key)), getDoc(doc(fichas, other.key))]);
+  const join = (a?: string, b?: string) => [a, b].map((x) => (x || '').trim()).filter((x, i, l) => x && l.indexOf(x) === i).join('\n').slice(0, 1000);
+  const note = join(keep.note, other.note), team = join(fk.data()?.note, fo.data()?.note);
+  const forgiven = (Number((keep as any).noShowForgiven) || 0) + (Number((other as any).noShowForgiven) || 0);
+  const batch = writeBatch(getVentraDb());
+  batch.set(doc(clients, keep.key), { key: keep.key, ...(note ? { note } : {}), ...(keep.birth || other.birth ? { birth: keep.birth || other.birth } : {}), ...(forgiven ? { noShowForgiven: forgiven } : {}) }, { merge: true });
+  if (team && team !== (fk.data()?.note || '')) batch.set(doc(fichas, keep.key), { key: keep.key, name: keep.name, note: team, noteBy: fk.data()?.noteBy || fo.data()?.noteBy || '' }, { merge: true });
+  batch.delete(doc(clients, other.key));
+  if (fo.exists()) batch.delete(doc(fichas, other.key));
+  await batch.commit();
+  return list.length;
+}
+
+/** Los últimos `max` movimientos de los turnos, en vivo (solo el dueño) */
+export function subscribeMoves(storeId: string, max: number, onChange: (list: AgendaMove[]) => void, onError?: () => void) {
+  let unsub: (() => void) | null = null, cancelled = false;
+  ensureVentraSession().then(() => {
+    if (cancelled) return;
+    unsub = onSnapshot(query(collection(storeDoc(storeId), 'agenda_log'), orderBy('at', 'desc'), limit(max)),
+      (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }) as AgendaMove)),
+      (err) => { console.warn('[Agenda] Error leyendo los movimientos:', err.message); onError?.(); });
+  }).catch(() => onError?.());
+  return () => { cancelled = true; unsub?.(); };
 }
 
 // ─── Ficha del cliente ───

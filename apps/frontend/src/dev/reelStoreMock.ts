@@ -45,12 +45,14 @@ if (new URLSearchParams(location.search).get('rubro') === 'pelu') {
     ...config, businessName: 'Estudio Norte', rubro: 'PELUQUERIA', subdomain: 'estudio-norte', whatsappNumber: '2215550100', isPublished: true,
     hours: semana('09:00', '20:00'),
     agenda: {
+      ...(new URLSearchParams(location.search).get('tarjeta') === '0' ? {} : { loyalty: { enabled: true, every: 5, percent: 100 } }),
       enabled: true, kind: 'peluqueria', slotStepMin: 30, bufferMin: 0, minNoticeMin: 60, maxDaysAhead: 30, autoConfirm: true,
       reminders: { enabled: true, when: 'dayBefore20' },
       staff: [
         { id: 'm', name: 'Diego', color: '#0E7A5A', hours: semana('09:00', '19:00'), active: true },
         { id: 's', name: 'Sofi', color: '#D97757', hours: semana('10:00', '20:00'), active: true },
-      ],
+      ].slice(0, Number(new URLSearchParams(location.search).get('equipo')) || 2).concat(Array.from({ length: Math.max(0, (Number(new URLSearchParams(location.search).get('equipo')) || 0) - 2) }, (_, i) => (
+        { id: 'x' + i, name: ['Maximiliano', 'Ana', 'Luciano', 'Bauti', 'Mora', 'Santi'][i % 6], color: ['#2563EB', '#B45309', '#7C3AED', '#0891B2'][i % 4], hours: semana('10:00', '19:00'), active: true }))),
       services: [
         { id: 'corte', name: 'Corte', durationMin: 45, price: 15000, active: true },
         { id: 'barba', name: 'Corte y barba', durationMin: 45, price: 19000, active: true },

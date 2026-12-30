@@ -5,6 +5,10 @@ import toast from 'react-hot-toast';
 import EditExpenseCategories from '../common/ExpenseCategoriesModal';
 import { useExpenseCategories } from '../../services/expenseCategories';
 import { activeNames, currentName, OTHER, WAGES } from '../../utils/expenseCategories';
+import { generalHourlyRate, hourlyRateFor, readHourlyRates, wageAmount, withHourlyRate } from '../../utils/hourlyRates';
+import { setStoreSetting } from '../../services/storeSettings';
+import { useAuthStore } from '../../stores/authStore';
+import MoneyField from '../ui/MoneyField';
 import { X, Receipt, ArrowDownRight, Wallet, Info, Trash2, Edit2 } from 'lucide-react';
 
 export default function GastosModal({ sessionId, terminalName, onClose, editingGasto }: { sessionId?: string; terminalName?: string; onClose: () => void; editingGasto?: any }) {
@@ -24,7 +28,14 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
   const [usersList, setUsersList] = useState<any[]>([]);
   const [selectedUser, setSelectedUser] = useState('');
   const [hoursWorked, setHoursWorked] = useState(0);
-  const rate = Number(localStorage.getItem('hourly_rate') || 1500);
+  // El valor de la hora lo cambia solo el dueño (también con el candado); queda recordado por empleado
+  const role = useAuthStore((s) => s.user?.role);
+  const canEditRate = role === 'ADMIN' || sessionStorage.getItem('admin_unlocked') === 'true';
+  const [rate, setRate] = useState<number>(generalHourlyRate);
+  const selectedId = String(usersList.find((u) => u.username === selectedUser)?.id || '');
+  useEffect(() => {
+    if (selectedId) setRate(hourlyRateFor(readHourlyRates(), selectedId, generalHourlyRate()));
+  }, [selectedId]);
   const [selectedMovement, setSelectedMovement] = useState<any | null>(null);
 
   useEffect(() => {
@@ -78,7 +89,7 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
 
   useEffect(() => {
     if (category === 'Cobrar Sueldo' && !localEditingGasto) {
-      const computedAmount = hoursWorked * rate;
+      const computedAmount = wageAmount(hoursWorked, rate);
       setAmount(computedAmount);
       setDescription(`Liquidación de sueldo para ${selectedUser} por ${hoursWorked} horas trabajadas (Valor hora: $${rate})`);
     }
@@ -159,6 +170,10 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
           description: finalDescription
         });
         toast.success('✅ Gasto registrado correctamente');
+        if (category === 'Cobrar Sueldo' && canEditRate && selectedId) {
+          const rates = readHourlyRates();
+          if (rate !== hourlyRateFor(rates, selectedId, generalHourlyRate())) setStoreSetting('hourly_rates', JSON.stringify(withHourlyRate(rates, selectedId, rate)));
+        }
       }
       onClose();
     } catch (err: any) { toast.error(err.response?.data?.message || 'Error'); }
@@ -259,7 +274,7 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
               </div>
 
               {category === 'Cobrar Sueldo' && (
-                <div className="grid grid-cols-2 gap-4 pt-1 col-span-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-1 col-span-2">
                   <div>
                     <label className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 uppercase tracking-wider mb-1.5">Personal</label>
                     <select value={selectedUser} onChange={(e) => setSelectedUser(e.target.value)} className="w-full bg-white dark:bg-slate-800 border border-slate-400 dark:border-slate-600 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all appearance-none">
@@ -280,6 +295,22 @@ export default function GastosModal({ sessionId, terminalName, onClose, editingG
                       placeholder="Ej: 1.5 o 8"
                     />
                   </div>
+                  <div className="col-span-2 sm:col-span-1">
+                    <label htmlFor="gasto-valor-hora" className="block text-[10px] font-semibold text-slate-700 dark:text-slate-400 uppercase tracking-wider mb-1.5">Valor de la hora</label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500 pointer-events-none">$</span>
+                      <MoneyField
+                        id="gasto-valor-hora"
+                        bare
+                        value={rate}
+                        onChange={(n) => setRate(Number(n) || 0)}
+                        disabled={!canEditRate}
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-400 dark:border-slate-600 rounded-lg pl-7 pr-3 py-2.5 text-sm font-medium tabular-nums text-slate-700 dark:text-slate-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                        placeholder="0"
+                      />
+                    </div>
+                  </div>
+                  {canEditRate && <p className="col-span-full -mt-2 text-[11.5px] text-slate-500 dark:text-slate-400">Si lo cambiás, queda guardado para {selectedUser || 'este empleado'} la próxima vez.</p>}
                 </div>
               )}
 

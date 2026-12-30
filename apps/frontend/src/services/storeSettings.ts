@@ -22,6 +22,8 @@ const SHARED: Record<string, string> = {
   onboarding_done: 'onboarding_done',
   /** Ya compartió el link de reservas alguna vez (paso de "Primeros pasos") */
   agenda_link_shared: 'agenda_link_shared',
+  /** Lista de control de la agenda: lo que el dueño marcó "Está bien así" (JSON de ids, ver services/agendaCheck) */
+  agenda_check_ok: 'agenda_check_ok',
   store_name: 'gd_store_name',
   /** Datos del comercio para la nota de venta y el remito (si no, los de facturación) */
   store_address: 'gd_store_address',
@@ -45,6 +47,8 @@ const SHARED: Record<string, string> = {
   allow_negative_stock: 'allow_negative_stock',
   low_stock_alerts: 'low_stock_alerts',
   hourly_rate: 'hourly_rate',
+  /** Valor de la hora propio de cada empleado (JSON { id: pesos }, ver utils/hourlyRates) */
+  hourly_rates: 'hourly_rates',
   pos_disable_change_calculator: 'pos_disable_change_calculator',
   /** Posnets del comercio (JSON [{ id, name }]): los mismos botones de cobro en todas las cajas */
   posnet_configs: 'posnet_configs',

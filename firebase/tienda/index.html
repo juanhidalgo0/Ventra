@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{if(localStorage.getItem('ventra_fondo_'+location.pathname.split('/')[1]))document.documentElement.className+=' fondo-osc'}catch(e){}</script>
 <style>
   :root{
     --brand:#0E6E52;
@@ -405,6 +406,32 @@
   @keyframes spPiso{0%{transform:translateY(-190px) rotate(-8deg);opacity:0}6%{opacity:1}18%,90%{transform:none;opacity:1}100%{transform:none;opacity:0}}
   .sp-taq .sp-name{font:italic 900 32px 'Rubik','Plus Jakarta Sans',sans-serif;letter-spacing:-.03em;color:#26130B;margin-top:18px}
   .sp-taq .sp-sub{font:500 15.5px 'Inter',sans-serif;color:#26130B}
+  /* Camisetas: el sorteo visto desde arriba. La moneda con el logo sale volando en el círculo central; al caer se abre la
+     portada desde ahí y la moneda viaja a su lugar en la barra (splashOut, en camisetas.js) */
+  .sp-cam{display:none}
+  @property --r{syntax:'<length>';inherits:false;initial-value:0px}
+  html.fondo-osc,html.fondo-osc body{background:#0B0A08}
+  #splash.camisetas{background:none;animation-delay:0s;animation-duration:.01s}
+  #splash.camisetas .sk-in{display:none}
+  #splash.camisetas .sp-cam{display:grid;place-items:center;height:100%}
+  .sp-cam .capa{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;background:#F3C23C}
+  .sp-cam .capa.neg{background:radial-gradient(circle min(70vmax,620px) at 50% 50%,#3A2E10,#0B0A08)}
+  .sp-cam.abre .capa{-webkit-mask:radial-gradient(circle at 50% 50%,transparent var(--r),#000 calc(var(--r) + 1px));mask:radial-gradient(circle at 50% 50%,transparent var(--r),#000 calc(var(--r) + 1px))}
+  .sp-cam svg{width:min(88vw,520px);overflow:visible;fill:none;stroke:#F3C23C;stroke-width:2.5;opacity:.5}
+  .sp-cam svg circle{stroke-dasharray:1;animation:spTraza .8s cubic-bezier(.6,0,.2,1) both}.sp-cam svg path{stroke-dasharray:1;animation:spTraza .7s .15s cubic-bezier(.6,0,.2,1) both}
+  @keyframes spTraza{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  .sp-cam .sombra,.sp-cam .viaje{position:absolute;inset:0;margin:auto;width:min(40vw,190px);height:min(40vw,190px)}
+  .sp-cam .sombra{border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75) 60%,transparent);animation:spSombra 1.2s infinite both}
+  .sp-cam .sombra:has(+ [hidden]){visibility:hidden}.sp-cam .viaje{perspective:900px}
+  .sp-cam .alto,.sp-cam .mon{width:100%;height:100%;transform-style:preserve-3d}
+  .sp-cam .alto{animation:spAlto 1.2s infinite both}
+  .sp-cam .mon{position:relative;animation:spGira 1.2s infinite both}
+  .sp-cam .mon>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .sp-cam .mon b{inset:7%;width:86%;height:86%;border-radius:50%;background:#C98F22}.sp-cam .mon b:nth-child(odd){background:#8A5A0C}
+  .sp-cam .mon img{transform:translateZ(6px);backface-visibility:hidden;-webkit-backface-visibility:hidden}.sp-cam .mon .cruz{transform:rotateX(180deg) translateZ(6px)}
+  @keyframes spAlto{0%,8%{transform:scale(1);animation-timing-function:cubic-bezier(.15,.6,.4,1)}44%{transform:scale(1.6);animation-timing-function:cubic-bezier(.6,0,.85,.4)}80%{transform:scale(1);animation-timing-function:ease-out}88%{transform:scale(1.07);animation-timing-function:ease-in}95%,100%{transform:scale(1)}}
+  @keyframes spGira{0%,8%{transform:rotateX(0)}80%{transform:rotateX(1440deg) rotateZ(0)}88%{transform:rotateX(1440deg) rotateZ(3deg)}95%,100%{transform:rotateX(1440deg) rotateZ(0)}}
+  @keyframes spSombra{0%,8%{transform:translate(4%,6%) scale(1);opacity:.9;animation-timing-function:cubic-bezier(.15,.6,.4,1)}44%{transform:translate(34%,46%) scale(1.25);opacity:.35;animation-timing-function:cubic-bezier(.6,0,.85,.4)}80%,100%{transform:translate(4%,6%) scale(1);opacity:.9}}
   #splash.barberia{background:#0B0B0C}
   #splash.barberia .sk-in{display:none}
   #splash.barberia .sp-barb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;height:100%}
@@ -469,6 +496,8 @@
   .ax-btn{min-height:42px;padding:5px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
   .ax-btn.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand);color:var(--brand-ink)}
   .ax-btn.off{opacity:.45;text-decoration:line-through}
+  .mto-s{font-weight:600;font-size:12px;color:var(--ink-2,#64748b)}
+  .tag-out.tag-mto{background:#111;color:#fff}
   .ax-btn .sw{width:30px;height:30px;border-radius:8px;overflow:hidden;background:#fff;flex:none;display:flex;align-items:center;justify-content:center}
   .ax-btn .sw img{width:100%;height:100%;object-fit:contain}
   .ax-btn .sw .ph{font-size:12px}
@@ -677,10 +706,14 @@
   .bk-link{margin-left:auto;font-weight:700;color:var(--brand);font-size:13.5px;padding:4px 2px}
   .bk-pay{display:grid;gap:8px;margin:0 0 6px}
   .bk-pay .bk-opt{padding:12px 14px}
+  .bk-tip{margin:14px 0 4px} .bk-tip>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:8px}
+  .bk-tip button{min-height:52px;padding:6px 4px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:650;cursor:pointer} .bk-tip button small{display:block;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+  .bk-tip button.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
   .bk-pay .bk-opt-main>span{font-size:12.5px;color:var(--ink-3);line-height:1.35}
   .bk-pay .bk-opt.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 6%,#fff);box-shadow:0 0 0 1px var(--brand) inset}
   .bk-radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-2);flex-shrink:0;transition:border .15s}
   .bk-opt.on .bk-radio{border:6px solid var(--brand)}
+  .bk-policy{margin:14px 0 0;padding:12px 14px;border-radius:14px;border:1px solid var(--line,rgba(128,128,128,.25));font-size:13.5px;line-height:1.5;color:var(--ink-2)} .bk-policy>b{color:var(--ink)} .bk-policy p{margin:4px 0 0}
   .bk-sub{font-size:13px;font-weight:800;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
   .bk-ctx svg.i{width:16px;height:16px;color:var(--brand);flex-shrink:0}
   .bk-ctx b{color:var(--ink)}
@@ -777,7 +810,7 @@
   .nb-b{display:flex;align-items:center;justify-content:center;gap:6px;height:42px;border:0;border-radius:12px;background:var(--brand-soft);color:var(--ink);font:700 13.5px Inter,sans-serif;text-decoration:none;cursor:pointer}
   .nb-b svg{width:16px;height:16px;color:var(--brand)}
   .nb-prize{margin:10px 0 0;font:700 13px Inter,sans-serif;color:var(--ok,#16A34A)}
-  /* Tarjeta de sellos (agenda.loyalty, la prende el dueño) */
+  /* Tarjeta de turnos (agenda.loyalty, la prende el dueño) y Mis turnos */
   .stp{margin-top:16px;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
   .stp-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
   .stp-h b{font:800 16px 'Plus Jakarta Sans',sans-serif;color:var(--ink)}
@@ -792,6 +825,21 @@
   .stp p{margin:0;font:500 13.5px/1.45 Inter,sans-serif;color:var(--ink-2)}
   .stp-ok{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--brand-soft);color:var(--ink);font:600 14px/1.4 Inter,sans-serif;text-align:left}
   .stp-ok b{color:var(--brand)}
+  .stp-d i{color:var(--ink-3);font:700 13px Inter,sans-serif}.stp-d i.on{color:#fff}
+  .stp-d i.prize,.stp.full .stp-d i.prize{background:#F6D34E;border-color:#F6D34E;color:#33240A}
+  .stp-ok.gold,.stp-ok.gold b{background:#F6D34E;color:#33240A}
+  .stp .stp-n{margin-top:6px;font-size:12.5px;color:var(--ink-3)}
+  .stp-b{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin-top:12px;border:0;border-radius:12px;background:var(--brand-soft);color:var(--ink);font:700 14px Inter,sans-serif;text-decoration:none;cursor:pointer}
+  .stp-b.wa{background:#1FAF55;color:#06230f}.stp-b svg{width:18px;height:18px}
+  .cnf{margin:14px 0 0;padding:14px 16px;border-radius:16px;background:#FDF3C4;color:#33240A;text-align:left}
+  .cnf b{font:800 16px 'Plus Jakarta Sans',sans-serif}.cnf p{margin:6px 0;color:inherit;font:500 14px/1.45 Inter,sans-serif}.cnf small{font:500 12.5px/1.4 Inter,sans-serif;color:#5A4212}
+  .me-hi{margin:0 0 14px;font:500 14.5px/1.45 Inter,sans-serif;color:var(--ink-2)}.me-hi+.stp{margin-top:0}
+  .me-t{margin:20px 0 8px;font:800 16px 'Plus Jakarta Sans',sans-serif;color:var(--ink)}.me-no{color:var(--ink-3);font-size:14px;margin:0}
+  .me-tk{display:grid;grid-template-columns:76px 1fr;align-items:center;width:100%;margin-top:8px;padding:0;border:0;border-radius:14px;background:var(--brand-soft);color:var(--ink);text-align:left;cursor:pointer;overflow:hidden}
+  .me-tk time{align-self:stretch;display:grid;place-items:center;font:800 18px 'Plus Jakarta Sans',sans-serif;border-right:2px dashed color-mix(in srgb,currentColor 26%,transparent)}
+  .me-tk span{padding:11px 14px;font:500 13.5px/1.4 Inter,sans-serif;min-width:0}.me-tk b{display:block;font-size:14.5px}.me-tk em{display:block;font-style:normal;font-weight:700}
+  .me-tk.gold{background:#F6D34E;color:#33240A}
+  .me-out{margin:16px 0 0;font:500 13px/1.5 Inter,sans-serif;color:var(--ink-3)}.me-out button{border:0;background:none;padding:8px 0;font:600 13px Inter,sans-serif;color:var(--ink-2);text-decoration:underline;cursor:pointer}
   @keyframes stpIn{from{transform:scale(.3);opacity:0}}
   @keyframes stpLate{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--brand) 22%,transparent)}}
   .again{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:16px;padding:12px 14px;border-radius:18px;background:var(--brand-soft);border:1.5px solid var(--brand-soft-2)}
@@ -1179,7 +1227,7 @@
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sk-in"><div class="sk-top"><span class="sk-logo" id="spLogo"></span><span class="sk-name" id="spName"></span><span class="sk-bt"></span><span class="sk-bt"></span></div><div class="sk-hero"></div><div class="sk-row"><i></i><i></i><i></i></div><div class="sk-cats"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="sk-grid"><b></b><b></b><b></b><b></b></div></div><div class="sp-ens"><svg viewBox="0 0 200 140" aria-hidden="true"><g transform="translate(100 64) scale(1.45) translate(-96 -60)"><g class="sp-i i1"><path d="M58 62c-4-12 8-18 15-12 3-10 17-11 21-2 9-4 18 3 15 13z" fill="#8CC63F"/></g><g class="sp-i i2"><path d="M96 60c-2-11 9-15 15-9 5-7 17-4 17 5 8 0 11 8 7 13z" fill="#5F9E3A"/></g><g class="sp-i i3"><circle cx="82" cy="58" r="10" fill="#E8382B"/><circle cx="80" cy="56" r="7" fill="#F4614C"/></g><g class="sp-i i4"><ellipse cx="118" cy="57" rx="13" ry="10" fill="#FFFEF9"/><circle cx="118" cy="57" r="5.5" fill="#FFC53D"/></g><g class="sp-i i5"><path d="M98 52c4-6 12-7 16-2-6 0-10 3-12 7z" fill="#B9D75B"/></g></g><path d="M20 66h160c0 38-36 66-80 66S20 104 20 66z" fill="#E0B681"/><path d="M20 66h160c-2 6-6 12-10 17H30c-4-5-8-11-10-17z" fill="#EBCB9E"/><ellipse cx="100" cy="66" rx="80" ry="7" fill="#D2A46C"/></svg><div class="sp-name" id="spName2"></div><div class="sp-sub">Preparando la carta…</div></div><div class="sp-horno"><svg viewBox="-60 -60 120 120" aria-hidden="true"><g class="sp-gira"><circle r="52" fill="#C9772E"/><circle r="49" fill="#E39A4A"/><circle r="43" fill="#B8341F"/><path d="M-38-8C-40-26-24-40-6-41 14-43 34-30 39-12 43 6 37 24 22 35 6 44-16 42-30 31-41 20-37 6-38-8Z" fill="#F6C24F"/><circle cx="-14" cy="-16" r="6" fill="#C7392A"/><circle cx="16" cy="-6" r="6" fill="#C7392A"/><circle cx="-4" cy="18" r="6" fill="#C7392A"/><circle cx="22" cy="20" r="2.8" fill="none" stroke="#2B2220" stroke-width="2"/><circle cx="-24" cy="8" r="2.8" fill="none" stroke="#2B2220" stroke-width="2"/></g><path class="sp-corte" d="M-48 0H48" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M0-48V48" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M-34-34 34 34" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M34-34-34 34" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/></svg><div class="sp-name" id="spName3"></div><div class="sp-sub">Calentando el horno…</div></div><div class="sp-barb"><svg viewBox="0 0 60 330" aria-hidden="true"><defs><clipPath id="spVidrio"><rect x="8" y="40" width="44" height="250" rx="22"/></clipPath></defs><circle cx="30" cy="16" r="13" fill="#D4D4D8"/><rect x="4" y="26" width="52" height="16" rx="5" fill="#D4D4D8"/><g clip-path="url(#spVidrio)"><rect x="8" y="40" width="44" height="250" fill="#F7F5F0"/><g class="sp-rayas"><path d="M-10 -80 L70 -110 V-94 L-10 -64 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 -64 L70 -94 V-78 L-10 -48 Z" fill="#1E3A8A"/><path d="M-10 -32 L70 -62 V-46 L-10 -16 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 -16 L70 -46 V-30 L-10 0 Z" fill="#1E3A8A"/><path d="M-10 16 L70 -14 V2 L-10 32 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 32 L70 2 V18 L-10 48 Z" fill="#1E3A8A"/><path d="M-10 64 L70 34 V50 L-10 80 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 80 L70 50 V66 L-10 96 Z" fill="#1E3A8A"/><path d="M-10 112 L70 82 V98 L-10 128 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 128 L70 98 V114 L-10 144 Z" fill="#1E3A8A"/><path d="M-10 160 L70 130 V146 L-10 176 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 176 L70 146 V162 L-10 192 Z" fill="#1E3A8A"/><path d="M-10 208 L70 178 V194 L-10 224 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 224 L70 194 V210 L-10 240 Z" fill="#1E3A8A"/><path d="M-10 256 L70 226 V242 L-10 272 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 272 L70 242 V258 L-10 288 Z" fill="#1E3A8A"/><path d="M-10 304 L70 274 V290 L-10 320 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 320 L70 290 V306 L-10 336 Z" fill="#1E3A8A"/><path d="M-10 352 L70 322 V338 L-10 368 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 368 L70 338 V354 L-10 384 Z" fill="#1E3A8A"/><path d="M-10 400 L70 370 V386 L-10 416 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 416 L70 386 V402 L-10 432 Z" fill="#1E3A8A"/><path d="M-10 448 L70 418 V434 L-10 464 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 464 L70 434 V450 L-10 480 Z" fill="#1E3A8A"/></g></g><rect x="4" y="288" width="52" height="16" rx="5" fill="#D4D4D8"/></svg><div class="sp-name" id="spName4"></div><div class="sp-sub">Afilando las tijeras…</div></div><div class="sp-taq"><svg viewBox="-72 -204 176 214" aria-hidden="true"><path d="M-60-124C-50-148 4-158 46-148 82-142 98-122 97-98 95-56 72-18 30-7L0 0Z" fill="#E39A22" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-60-124C-60-58-48 0 0 0S60-58 60-124Z" fill="#7B3F14"/><g class="p p1"><g transform="translate(-22 -30) rotate(8)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(4 -20) rotate(-10)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(28 -34) rotate(12)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(-38 -50) rotate(-8)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(-12 -48) rotate(10)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(14 -50) rotate(-6)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(42 -56) rotate(8)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g></g><g transform="translate(0 -6) scale(.82 1)"><g class="p p2"><path d="M-68-76c2-20 18-20 20 0 2-24 18-24 20 0 2-20 18-20 20 0 2-24 18-24 20 0 2-20 18-20 20 0 2-24 18-24 20 0 2-20 14-20 16 0C50-66 30-72 14-66S-20-72-38-66-68-70-68-76Z" fill="#8ECB3D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g></g><g transform="translate(0 -8) scale(.88 1)"><g class="p p3"><path d="M-62-108Q0-118 62-108V-96C58-84 48-84 42-96S22-78 14-92-8-84-14-94-34-76-42-92-56-84-62-96Z" fill="#FF9F1C" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g></g><g transform="translate(0 -8) scale(.9 1)"><g class="p p4"><g transform="translate(-46 -128) rotate(8)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(-22 -128) rotate(-12)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(2 -128) rotate(6)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(26 -128) rotate(-8)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(48 -128) rotate(12)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g></g></g><g transform="translate(0 -6)"><g class="p p5"><g transform="translate(-36 -160) rotate(-14)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g><g transform="translate(-8 -166) rotate(10)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g><g transform="translate(22 -160) rotate(-6)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g><g transform="translate(44 -156) rotate(18)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g></g></g><path d="M-60-124C-60-58-48 0 0 0S60-58 60-124" fill="none" stroke="#26130B" stroke-width="17.5" stroke-linecap="round"/><path d="M-60-124C-60-58-48 0 0 0S60-58 60-124" fill="none" stroke="#FFC13B" stroke-width="12" stroke-linecap="round"/><path d="M-62-114C-61-57-49-3-2-3" fill="none" stroke="#FFE08E" stroke-width="2.6" stroke-linecap="round"/><circle cx="-60" cy="-105" r="2" fill="#B9660D"/><circle cx="-54" cy="-62" r="2" fill="#B9660D"/><circle cx="-27" cy="-9" r="2" fill="#B9660D"/><circle cx="30" cy="-11" r="2" fill="#B9660D"/><circle cx="54" cy="-64" r="2" fill="#B9660D"/><circle cx="60" cy="-106" r="2" fill="#B9660D"/></svg><div class="sp-name" id="spName6"></div><div class="sp-sub">Apilando tu taco…</div></div><div class="sp-hel"><svg viewBox="-104 -136 208 252" aria-hidden="true"><g transform="translate(-37 -18)"><g class="b b1"><path d="M-45 4C-48-27-27-46 0-46S48-27 45 4C53 9 50 21 40 20 35 29 24 23 18 27 10 33 1 25-6 28-14 33-22 25-28 26-37 29-41 21-44 19-53 17-52 8-45 4Z" fill="#6B4029"/><path d="M-38-12C-18-31 14-35 35-20M-40 4C-18-11 18-15 40-1" stroke="#8A593D" stroke-width="7" fill="none" stroke-linecap="round"/></g></g><g transform="translate(37 -18)"><g class="b b2"><path d="M-45 4C-48-27-27-46 0-46S48-27 45 4C53 9 50 21 40 20 35 29 24 23 18 27 10 33 1 25-6 28-14 33-22 25-28 26-37 29-41 21-44 19-53 17-52 8-45 4Z" fill="#86D2DC"/><path d="M-38-12C-18-31 14-35 35-20M-40 4C-18-11 18-15 40-1" stroke="#B5E8EE" stroke-width="7" fill="none" stroke-linecap="round"/></g></g><g transform="translate(0 -75)"><g class="b b3"><path d="M-45 4C-48-27-27-46 0-46S48-27 45 4C53 9 50 21 40 20 35 29 24 23 18 27 10 33 1 25-6 28-14 33-22 25-28 26-37 29-41 21-44 19-53 17-52 8-45 4Z" fill="#F7B4C1"/><path d="M-38-12C-18-31 14-35 35-20M-40 4C-18-11 18-15 40-1" stroke="#FFD6DD" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-26 -12l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M-8 -26l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M10 -8l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M22 -18l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M-14 8l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M16 10l8-2 2 4-8 2z" fill="#3B1D10"/></g></g><path d="M-89 6-74 96Q-72 104-60 106 0 114 60 106 72 104 74 96L89 6Z" fill="#F8FAFD"/><path d="M50 6 42 108Q72 105 74 96L89 6Z" fill="#D5DEE9"/><rect x="-92" width="184" height="15" rx="7.5" fill="#fff"/><rect x="-88" y="15" width="176" height="4" fill="#8FA1B8" fill-opacity=".28"/></svg><div class="sp-name" id="spName5"></div><div class="sp-sub">Sirviendo tus gustos…</div></div></div>
+<div id="splash" aria-hidden="true"><div class="sk-in"><div class="sk-top"><span class="sk-logo" id="spLogo"></span><span class="sk-name" id="spName"></span><span class="sk-bt"></span><span class="sk-bt"></span></div><div class="sk-hero"></div><div class="sk-row"><i></i><i></i><i></i></div><div class="sk-cats"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="sk-grid"><b></b><b></b><b></b><b></b></div></div><div class="sp-ens"><svg viewBox="0 0 200 140" aria-hidden="true"><g transform="translate(100 64) scale(1.45) translate(-96 -60)"><g class="sp-i i1"><path d="M58 62c-4-12 8-18 15-12 3-10 17-11 21-2 9-4 18 3 15 13z" fill="#8CC63F"/></g><g class="sp-i i2"><path d="M96 60c-2-11 9-15 15-9 5-7 17-4 17 5 8 0 11 8 7 13z" fill="#5F9E3A"/></g><g class="sp-i i3"><circle cx="82" cy="58" r="10" fill="#E8382B"/><circle cx="80" cy="56" r="7" fill="#F4614C"/></g><g class="sp-i i4"><ellipse cx="118" cy="57" rx="13" ry="10" fill="#FFFEF9"/><circle cx="118" cy="57" r="5.5" fill="#FFC53D"/></g><g class="sp-i i5"><path d="M98 52c4-6 12-7 16-2-6 0-10 3-12 7z" fill="#B9D75B"/></g></g><path d="M20 66h160c0 38-36 66-80 66S20 104 20 66z" fill="#E0B681"/><path d="M20 66h160c-2 6-6 12-10 17H30c-4-5-8-11-10-17z" fill="#EBCB9E"/><ellipse cx="100" cy="66" rx="80" ry="7" fill="#D2A46C"/></svg><div class="sp-name" id="spName2"></div><div class="sp-sub">Preparando la carta…</div></div><div class="sp-horno"><svg viewBox="-60 -60 120 120" aria-hidden="true"><g class="sp-gira"><circle r="52" fill="#C9772E"/><circle r="49" fill="#E39A4A"/><circle r="43" fill="#B8341F"/><path d="M-38-8C-40-26-24-40-6-41 14-43 34-30 39-12 43 6 37 24 22 35 6 44-16 42-30 31-41 20-37 6-38-8Z" fill="#F6C24F"/><circle cx="-14" cy="-16" r="6" fill="#C7392A"/><circle cx="16" cy="-6" r="6" fill="#C7392A"/><circle cx="-4" cy="18" r="6" fill="#C7392A"/><circle cx="22" cy="20" r="2.8" fill="none" stroke="#2B2220" stroke-width="2"/><circle cx="-24" cy="8" r="2.8" fill="none" stroke="#2B2220" stroke-width="2"/></g><path class="sp-corte" d="M-48 0H48" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M0-48V48" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M-34-34 34 34" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/><path class="sp-corte" d="M34-34-34 34" stroke="#FFF3E6" stroke-width="2.4" stroke-linecap="round"/></svg><div class="sp-name" id="spName3"></div><div class="sp-sub">Calentando el horno…</div></div><div class="sp-barb"><svg viewBox="0 0 60 330" aria-hidden="true"><defs><clipPath id="spVidrio"><rect x="8" y="40" width="44" height="250" rx="22"/></clipPath></defs><circle cx="30" cy="16" r="13" fill="#D4D4D8"/><rect x="4" y="26" width="52" height="16" rx="5" fill="#D4D4D8"/><g clip-path="url(#spVidrio)"><rect x="8" y="40" width="44" height="250" fill="#F7F5F0"/><g class="sp-rayas"><path d="M-10 -80 L70 -110 V-94 L-10 -64 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 -64 L70 -94 V-78 L-10 -48 Z" fill="#1E3A8A"/><path d="M-10 -32 L70 -62 V-46 L-10 -16 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 -16 L70 -46 V-30 L-10 0 Z" fill="#1E3A8A"/><path d="M-10 16 L70 -14 V2 L-10 32 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 32 L70 2 V18 L-10 48 Z" fill="#1E3A8A"/><path d="M-10 64 L70 34 V50 L-10 80 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 80 L70 50 V66 L-10 96 Z" fill="#1E3A8A"/><path d="M-10 112 L70 82 V98 L-10 128 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 128 L70 98 V114 L-10 144 Z" fill="#1E3A8A"/><path d="M-10 160 L70 130 V146 L-10 176 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 176 L70 146 V162 L-10 192 Z" fill="#1E3A8A"/><path d="M-10 208 L70 178 V194 L-10 224 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 224 L70 194 V210 L-10 240 Z" fill="#1E3A8A"/><path d="M-10 256 L70 226 V242 L-10 272 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 272 L70 242 V258 L-10 288 Z" fill="#1E3A8A"/><path d="M-10 304 L70 274 V290 L-10 320 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 320 L70 290 V306 L-10 336 Z" fill="#1E3A8A"/><path d="M-10 352 L70 322 V338 L-10 368 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 368 L70 338 V354 L-10 384 Z" fill="#1E3A8A"/><path d="M-10 400 L70 370 V386 L-10 416 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 416 L70 386 V402 L-10 432 Z" fill="#1E3A8A"/><path d="M-10 448 L70 418 V434 L-10 464 Z" style="fill:var(--brand,#C8102E)"/><path d="M-10 464 L70 434 V450 L-10 480 Z" fill="#1E3A8A"/></g></g><rect x="4" y="288" width="52" height="16" rx="5" fill="#D4D4D8"/></svg><div class="sp-name" id="spName4"></div><div class="sp-sub">Afilando las tijeras…</div></div><div class="sp-taq"><svg viewBox="-72 -204 176 214" aria-hidden="true"><path d="M-60-124C-50-148 4-158 46-148 82-142 98-122 97-98 95-56 72-18 30-7L0 0Z" fill="#E39A22" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-60-124C-60-58-48 0 0 0S60-58 60-124Z" fill="#7B3F14"/><g class="p p1"><g transform="translate(-22 -30) rotate(8)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(4 -20) rotate(-10)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(28 -34) rotate(12)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(-38 -50) rotate(-8)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(-12 -48) rotate(10)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(14 -50) rotate(-6)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g><g transform="translate(42 -56) rotate(8)"><path d="M-13-5C-9-12 8-12 13-6 16 1 12 10 4 10-5 12-14 9-14 3Z" fill="#6F3A21" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-8-5C-3-8 3-8 8-5" stroke="#B5714A" stroke-width="2.6" fill="none"/></g></g><g transform="translate(0 -6) scale(.82 1)"><g class="p p2"><path d="M-68-76c2-20 18-20 20 0 2-24 18-24 20 0 2-20 18-20 20 0 2-24 18-24 20 0 2-20 18-20 20 0 2-24 18-24 20 0 2-20 14-20 16 0C50-66 30-72 14-66S-20-72-38-66-68-70-68-76Z" fill="#8ECB3D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g></g><g transform="translate(0 -8) scale(.88 1)"><g class="p p3"><path d="M-62-108Q0-118 62-108V-96C58-84 48-84 42-96S22-78 14-92-8-84-14-94-34-76-42-92-56-84-62-96Z" fill="#FF9F1C" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g></g><g transform="translate(0 -8) scale(.9 1)"><g class="p p4"><g transform="translate(-46 -128) rotate(8)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(-22 -128) rotate(-12)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(2 -128) rotate(6)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(26 -128) rotate(-8)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g><g transform="translate(48 -128) rotate(12)"><path d="M-10-4-4-10H10V5L4 10H-10Z" fill="#E3331D" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-9-4H4L9-9" stroke="#FF9C83" stroke-width="2.4" fill="none"/></g></g></g><g transform="translate(0 -6)"><g class="p p5"><g transform="translate(-36 -160) rotate(-14)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g><g transform="translate(-8 -166) rotate(10)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g><g transform="translate(22 -160) rotate(-6)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g><g transform="translate(44 -156) rotate(18)"><path d="M-14 9-1-13 14 7Q0 12-14 9Z" fill="#FFC531" stroke="#26130B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-2" cy="2" r="1.5" fill="#C77A12"/></g></g></g><path d="M-60-124C-60-58-48 0 0 0S60-58 60-124" fill="none" stroke="#26130B" stroke-width="17.5" stroke-linecap="round"/><path d="M-60-124C-60-58-48 0 0 0S60-58 60-124" fill="none" stroke="#FFC13B" stroke-width="12" stroke-linecap="round"/><path d="M-62-114C-61-57-49-3-2-3" fill="none" stroke="#FFE08E" stroke-width="2.6" stroke-linecap="round"/><circle cx="-60" cy="-105" r="2" fill="#B9660D"/><circle cx="-54" cy="-62" r="2" fill="#B9660D"/><circle cx="-27" cy="-9" r="2" fill="#B9660D"/><circle cx="30" cy="-11" r="2" fill="#B9660D"/><circle cx="54" cy="-64" r="2" fill="#B9660D"/><circle cx="60" cy="-106" r="2" fill="#B9660D"/></svg><div class="sp-name" id="spName6"></div><div class="sp-sub">Apilando tu taco…</div></div><div class="sp-hel"><svg viewBox="-104 -136 208 252" aria-hidden="true"><g transform="translate(-37 -18)"><g class="b b1"><path d="M-45 4C-48-27-27-46 0-46S48-27 45 4C53 9 50 21 40 20 35 29 24 23 18 27 10 33 1 25-6 28-14 33-22 25-28 26-37 29-41 21-44 19-53 17-52 8-45 4Z" fill="#6B4029"/><path d="M-38-12C-18-31 14-35 35-20M-40 4C-18-11 18-15 40-1" stroke="#8A593D" stroke-width="7" fill="none" stroke-linecap="round"/></g></g><g transform="translate(37 -18)"><g class="b b2"><path d="M-45 4C-48-27-27-46 0-46S48-27 45 4C53 9 50 21 40 20 35 29 24 23 18 27 10 33 1 25-6 28-14 33-22 25-28 26-37 29-41 21-44 19-53 17-52 8-45 4Z" fill="#86D2DC"/><path d="M-38-12C-18-31 14-35 35-20M-40 4C-18-11 18-15 40-1" stroke="#B5E8EE" stroke-width="7" fill="none" stroke-linecap="round"/></g></g><g transform="translate(0 -75)"><g class="b b3"><path d="M-45 4C-48-27-27-46 0-46S48-27 45 4C53 9 50 21 40 20 35 29 24 23 18 27 10 33 1 25-6 28-14 33-22 25-28 26-37 29-41 21-44 19-53 17-52 8-45 4Z" fill="#F7B4C1"/><path d="M-38-12C-18-31 14-35 35-20M-40 4C-18-11 18-15 40-1" stroke="#FFD6DD" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-26 -12l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M-8 -26l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M10 -8l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M22 -18l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M-14 8l8-2 2 4-8 2z" fill="#3B1D10"/><path d="M16 10l8-2 2 4-8 2z" fill="#3B1D10"/></g></g><path d="M-89 6-74 96Q-72 104-60 106 0 114 60 106 72 104 74 96L89 6Z" fill="#F8FAFD"/><path d="M50 6 42 108Q72 105 74 96L89 6Z" fill="#D5DEE9"/><rect x="-92" width="184" height="15" rx="7.5" fill="#fff"/><rect x="-88" y="15" width="176" height="4" fill="#8FA1B8" fill-opacity=".28"/></svg><div class="sp-name" id="spName5"></div><div class="sp-sub">Sirviendo tus gustos…</div></div><div class="sp-cam"><div class="capa"></div><div class="capa neg"><svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="198" pathLength="1"/><path d="M-1200 200H1600" pathLength="1"/></svg></div><div class="sombra"></div><div class="viaje" id="spViaje" hidden><div class="alto"><div class="mon"><b style="transform:translateZ(-5px)"></b><b style="transform:translateZ(-3px)"></b><b style="transform:translateZ(-1px)"></b><b style="transform:translateZ(1px)"></b><b style="transform:translateZ(3px)"></b><b style="transform:translateZ(5px)"></b><img id="spLogo7" alt=""><img id="spCruz7" class="cruz" alt=""></div></div></div></div></div>
 <div id="app"></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -1650,7 +1698,7 @@ async function init(){
     cfg.pickupEnabled = cfg.pickupEnabled!==false;
     cfg.paymentMethods = (cfg.paymentMethods&&cfg.paymentMethods.length)?cfg.paymentMethods:['Efectivo','Transferencia'];
     applyBrand(cfg);
-    if(cfg.skin==='ensaladera'||cfg.skin==='horno'||cfg.skin==='barberia'||cfg.skin==='heladeria'||cfg.skin==='taqueria') S.skin=await loadSkin(cfg.skin);
+    if(cfg.skin==='ensaladera'||cfg.skin==='horno'||cfg.skin==='barberia'||cfg.skin==='heladeria'||cfg.skin==='taqueria'||cfg.skin==='camisetas') S.skin=await loadSkin(cfg.skin);
 
     var list=S.turnoOnly?[]:await loadCatalog(doc.ref, cfg);
     // Venta a comercios: el link personal del cliente (?c=…) trae sus datos y su último pedido
@@ -1682,6 +1730,9 @@ async function init(){
         if(fu) list.forEach(function(p){ var v=fu[p.id]; if(typeof v!=='number'||p.paused) return; p.avail=Math.max(0,v); p.inStock=p.avail>0; });
       }catch(e){ console.warn('Stock libre no disponible',e); }
     }
+    // Por encargue (cfg.madeToOrder): lo que no tiene stock se puede pedir igual, avisando que se encarga.
+    // Los pausados siguen sin poder pedirse. No va con la venta a comercios (ahí manda el stock libre).
+    if(cfg.madeToOrder && !WS()) list.forEach(function(p){ if(p.inStock===false && !p.paused){ p.inStock=true; p.mto=true; } });
     // Fotos cargadas por Ventra para la tienda (cfg.photos: id → foto), igual que las descripciones:
     // la foto propia del producto manda, y sobreviven a cada "Sincronizar" porque no viven en el catálogo
     var ph=cfg.photos||{};
@@ -1706,7 +1757,7 @@ async function init(){
     list.forEach(function(p){ if(p.isGroup&&!p.diet&&p.variants&&p.variants[0]&&p.variants[0].diet) p.diet=p.variants[0].diet; });
     list.forEach(function(p){ p._q=normalize(p.name+' '+(p.nameEs||'')+' '+(p.brand||'')+' '+(p.category||'')+' '+(p.description||'')+' '+dietWords(p)); });
     if(cfg.showOutOfStock===false) list=list.filter(function(p){return p.inStock!==false || p.paused;});
-    list.sort(function(a,b){ return (b.inStock!==false)-(a.inStock!==false) || String(a.name).localeCompare(String(b.name),'es'); });
+    list.sort(function(a,b){ return (b.inStock!==false)-(a.inStock!==false) || (a.mto?1:0)-(b.mto?1:0) || String(a.name).localeCompare(String(b.name),'es'); });
     S.products=list;
     list.forEach(function(p){ S.byId[p.id]=p; });
     // En la carta, las categorías de bebidas cargadas sueltas (Agua, Cerveza, Gaseosas) van dentro de "Bebidas"
@@ -1757,8 +1808,10 @@ function splashKey(slug){ return 'ventra_splash_'+slug; }
   if(c&&c.skin==='horno'){ $('#splash').classList.add('horno'); $('#spName3').textContent=c.name||''; }
   if(c&&c.skin==='barberia'){ $('#splash').classList.add('barberia'); $('#spName4').textContent=c.name||''; }
   if(c&&c.skin==='heladeria'){ $('#splash').classList.add('heladeria'); $('#spName5').textContent=c.name||''; }
+  if(c&&c.skin==='camisetas') splashCam(c.logo);
   if(c&&c.skin==='taqueria'){ $('#splash').classList.add('taqueria'); $('#spName6').textContent=c.name||''; }
 })();
+function splashCam(logo){ $('#splash').classList.add('camisetas'); var i=$('#spLogo7'); if(logo){ i.onload=function(){ $('#spViaje').hidden=false; }; if(i.getAttribute('src')!==logo) i.src=$('#spCruz7').src=logo; } }
 function splashBrand(cfg,slug){
   var brand=legibleBrand(cfg.primaryColor);
   document.documentElement.style.setProperty('--brand',brand);
@@ -1774,12 +1827,16 @@ function splashBrand(cfg,slug){
   if(cfg.skin==='horno'){ $('#splash').classList.add('horno'); $('#spName3').textContent=cfg.businessName||''; }
   if(cfg.skin==='barberia'){ $('#splash').classList.add('barberia'); $('#spName4').textContent=cfg.businessName||''; }
   if(cfg.skin==='heladeria'){ $('#splash').classList.add('heladeria'); $('#spName5').textContent=cfg.businessName||''; }
+  if(cfg.skin==='camisetas') splashCam(cfg.logoUrl);
   if(cfg.skin==='taqueria'){ $('#splash').classList.add('taqueria'); $('#spName6').textContent=cfg.businessName||''; }
+  // Fondo oscuro desde el primer instante la próxima vez (ver el script del head)
+  try{ var fk='ventra_fondo_'+location.pathname.split('/')[1]; if(cfg.skin==='camisetas') localStorage.setItem(fk,'1'); else localStorage.removeItem(fk); }catch(e){}
   try{ localStorage.setItem(splashKey(slug),JSON.stringify({logo:cfg.logoUrl||'',color:brand,name:cfg.businessName||'',skin:cfg.skin||''})); }catch(e){}
 }
 function hideSplash(){
   var el=$('#splash'); if(!el||el.classList.contains('out')) return;
   // Si la tienda llegó antes de que aparezca (350 ms), se saca sin que se vea. Si ya se vio, queda al menos 700 ms para que no parpadee
+  if(window.splashOut && window.splashOut(el,1200-(Date.now()-SPLASH_SKIN))) return;
   var t=Date.now()-SPLASH_T0;
   // Las que tienen pantalla de carga propia la muestran un momentito aunque la página ya esté: es parte de la marca
   if(SPLASH_SKIN) t=Date.now()-SPLASH_SKIN-1200;
@@ -1811,6 +1868,8 @@ function groupVariants(list){
     if(!g.isGroup) return;
     g.variants.sort(function(a,b){ return a.price-b.price || String(a.optLabel).localeCompare(String(b.optLabel),'es'); });
     var avail=g.variants.filter(function(v){ return v.inStock!==false; });
+    var ready=avail.filter(function(v){ return !v.mto; }); if(ready.length) avail=ready;
+    g.mto=avail.length>0 && !ready.length;
     g.price=(avail[0]||g.variants[0]).price;
     g.fromPrice=g.variants.some(function(v){ return v.price!==g.price; });
     g.inStock=avail.length>0;
@@ -1824,6 +1883,20 @@ function groupVariants(list){
   });
   return out;
 }
+/* Por encargue: el aviso con la demora que cargó el comercio */
+/* Lo que se escribe en el buscador, para que el comercio vea qué piden ("Lo que más piden"): solo el texto y cuántos
+   encontró. Se anota al dejar de escribir, una vez por palabra en cada visita. */
+var SEARCHED={}, searchT=0;
+function logSearch(text,found){
+  clearTimeout(searchT); if(!(S.cfg.madeToOrder||S.cfg.rubro==='INDUMENTARIA')||WS()) return;
+  searchT=setTimeout(function(){
+    var q=normalize(text).replace(/\s+/g,' ').trim().slice(0,40);
+    if(q.length<3||SEARCHED[q]||Object.keys(SEARCHED).length>=20) return; SEARCHED[q]=1;
+    db.collection('ventra_stores').doc(S.storeId).collection('searches').add({q:q,found:found(),at:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});
+  },1800);
+}
+function mtoText(){ var n=String(S.cfg.madeToOrderNote||'').trim(); return 'Por encargue'+(n?': '+n.charAt(0).toLowerCase()+n.slice(1):'. Te confirmamos precio y demora antes de pedirlo')+(/[.!?]$/.test(n)?'':'.'); }
+function mtoInCart(){ return cartItems().some(function(x){ return x.p.mto; }); }
 /* Tarjeta donde se ve un producto (la del grupo si es una opción) */
 function cardIdOf(id){ var p=S.byId[id]; return p&&p.groupId?p.groupId:id; }
 function groupQty(g){ return g.variants.reduce(function(a,v){ return a+qtyOf(v.id); },0); }
@@ -2302,8 +2375,10 @@ function render(){
   $('#app').innerHTML=h;
 
   renderList(); refreshCartBar();
+  if(loyaltyCfg()&&!loyaltyCfg().verify) cardLoad().catch(function(){});
+  else if(meRead().s) meLoad().then(function(ok){ if(!ok&&meConf()){ S.meN=0; meWait(); } });
   var q=$('#q');
-  if(q) q.addEventListener('input',function(){ S.q=q.value; $('#searchBox').classList.toggle('has',!!S.q); renderList(); });
+  if(q) q.addEventListener('input',function(){ S.q=q.value; $('#searchBox').classList.toggle('has',!!S.q); renderList(); logSearch(S.q,function(){ return document.querySelectorAll('#list [data-id]').length; }); });
   // Link propio de un profesional (?con=<id>): la reserva abre directo con esa persona
   var conId=(new URLSearchParams(location.search).get('con')||'').replace(/[^\w-]/g,'').slice(0,40);
   S.onlyStaff=conId&&agendaOn()?agStaff().filter(function(x){ return x.id===conId; })[0]||null:null;
@@ -2344,7 +2419,7 @@ function render(){
 function cartaCard(p){
   var cut=cutOf(p.imageUrl), qty=p.isGroup?groupQty(p):qtyOf(p.id), out=p.inStock===false;
   var vars=p.isGroup&&p.variants?p.variants.slice(0,4).map(function(v){ return '<span class="vc-var">'+esc(v.optLabel||v.name)+'</span>'; }).join(''):'';
-  var tag=out?'<span class="tag-out">'+T(p.paused?'No disponible hoy':'Agotado')+'</span>':Number(p.rank)>0&&Number(p.rank)<=5&&p.imageUrl?'<span class="vc-top">'+ic('flame')+T('Destacado')+'</span>':'';
+  var tag=out?'<span class="tag-out">'+T(p.paused?'No disponible hoy':'Agotado')+'</span>':p.mto?'<span class="tag-out tag-mto">Por encargue</span>':Number(p.rank)>0&&Number(p.rank)<=5&&p.imageUrl?'<span class="vc-top">'+ic('flame')+T('Destacado')+'</span>':'';
   return '<article class="card vc'+(out?' out':'')+(p.imageUrl||!S.food?'':' noimg')+(cut?' cut':'')+'" id="p-'+esc(p.id)+'" data-act="product" data-id="'+esc(p.id)+'">'
     + (p.clientPct&&!out?'<span class="tag-client" title="Tu descuento">-'+p.clientPct+'%</span>':'')
     + (p.imageUrl||!S.food?'<div class="card-img" data-act="product" data-id="'+esc(p.id)+'">'+imgOrPh(cut||p.imageUrl,p.name)+tag+'</div>':tag)
@@ -2395,7 +2470,7 @@ function storeCard(){ return S.carta&&!(S.food&&S.products.length===1)?cartaCard
 function productCard(p){
   var qty=p.isGroup?groupQty(p):qtyOf(p.id), out=p.inStock===false;
   var noImg=S.food&&!p.imageUrl;
-  var tag=out?'<span class="tag-out">'+T(p.paused?'No disponible hoy':'Agotado')+'</span>':'';
+  var tag=out?'<span class="tag-out">'+T(p.paused?'No disponible hoy':'Agotado')+'</span>':p.mto?'<span class="tag-out tag-mto">Por encargue</span>':'';
   return '<article class="card'+(out?' out':'')+(noImg?' noimg':'')+'" id="p-'+esc(p.id)+'" data-act="product" data-id="'+esc(p.id)+'">'
     + (S.food?'':tag)
     + (p.clientPct&&!out?'<span class="tag-client" title="Tu descuento">-'+p.clientPct+'%</span>':'')
@@ -2625,7 +2700,7 @@ function renderMenu(){
     +'</div></div>';
 }
 function openSheet(id){ $('#scrim').classList.add('show'); $('#'+id).classList.add('show'); document.body.style.overflow='hidden'; }
-function closeSheets(){ $('#scrim').classList.remove('show'); document.querySelectorAll('.sheet.show').forEach(function(s){s.classList.remove('show');}); document.body.style.overflow=''; S.openProduct=null; }
+function closeSheets(){ S.meOpen=false; $('#scrim').classList.remove('show'); document.querySelectorAll('.sheet.show').forEach(function(s){s.classList.remove('show');}); document.body.style.overflow=''; S.openProduct=null; }
 
 /* Ficha de un producto que se vende por bulto: cuántos bultos y cuántas unidades sueltas */
 function renderPackSheet(p){
@@ -2683,7 +2758,7 @@ function attrOf(v,k){ return String((v.variantAttrs||{})[k]||''); }
 function bestVariant(g,sel,axis,val){
   var cands=g.variants.filter(function(v){ return attrOf(v,axis)===val; });
   function score(v){
-    var s=v.inStock===false?0:1000;
+    var s=v.inStock===false?0:v.mto?500:1000;
     Object.keys(sel.variantAttrs||{}).forEach(function(k){ if(k!==axis && attrOf(v,k)===attrOf(sel,k)) s+=10; });
     return s;
   }
@@ -2704,9 +2779,9 @@ function axisPickers(g,sel,axes){
         var off=!same || same.inStock===false;
         var img=isColor?(g.variants.filter(function(v){ return attrOf(v,k)===val && v.imageUrl; })[0]||{}).imageUrl:'';
         return '<button class="ax-btn'+(attrOf(sel,k)===val?' on':'')+(off?' off':'')+'" data-act="pd-opt" data-id="'+esc(to.id)+'" aria-pressed="'+(attrOf(sel,k)===val)+'">'
-          +(img?'<span class="sw">'+imgOrPh(img,val)+'</span>':'')+esc(nice(val))+'</button>';
+          +(img?'<span class="sw">'+imgOrPh(img,val)+'</span>':'')+esc(nice(val))+(!off&&same.mto?'<small class="mto-s">encargue</small>':'')+'</button>';
       }).join('')+'</div>';
-  }).join('')+(sel.inStock===false?'<p class="pd-desc" style="color:var(--ink-3)">Esta combinación no está disponible.</p>':'')
+  }).join('')+(sel.inStock===false?'<p class="pd-desc" style="color:var(--ink-3)">Esta combinación no está disponible.</p>':sel.mto?'<p class="pd-desc mto-n">'+esc(mtoText())+'</p>':'')
     +(g.fromPrice?'<p class="pd-desc" style="margin-top:8px">'+money(sel.price)+' esta opción</p>':'');
 }
 /* Todas las fotos del producto (una por color): tocar una elige ese color */
@@ -2726,7 +2801,7 @@ function renderProductSheet(id){
   S.pdQty = S.pdQty || 1;
   if(p.isGroup){
     var avail=p.variants.filter(function(v){ return v.inStock!==false; });
-    if(!S.pdOpt || !S.byId[S.pdOpt] || S.byId[S.pdOpt].groupId!==p.id) S.pdOpt=(avail[0]||p.variants[0]).id;
+    if(!S.pdOpt || !S.byId[S.pdOpt] || S.byId[S.pdOpt].groupId!==p.id) S.pdOpt=(avail.filter(function(v){ return !v.mto; })[0]||avail[0]||p.variants[0]).id;
     sel=S.byId[S.pdOpt];
     var axes=variantAxes(p);
     if(p.variants.length>1 && axes.length){
@@ -2734,7 +2809,7 @@ function renderProductSheet(id){
     } else if(p.variants.length>1){
       opts='<p class="opt-title">Elegí una opción</p><div class="opts">'+p.variants.map(function(v){
         var off=v.inStock===false;
-        return '<button class="opt-row'+(v.id===sel.id?' on':'')+'" data-act="pd-opt" data-id="'+esc(v.id)+'"'+(off?' disabled':'')+'><span class="rad"></span><b>'+esc(v.optLabel)+(off?' <small style="font-weight:600;color:var(--ink-3)">· no disponible</small>':'')+'</b><span class="p">'+money(v.price)+'</span></button>';
+        return '<button class="opt-row'+(v.id===sel.id?' on':'')+'" data-act="pd-opt" data-id="'+esc(v.id)+'"'+(off?' disabled':'')+'><span class="rad"></span><b>'+esc(v.optLabel)+(off?' <small style="font-weight:600;color:var(--ink-3)">· no disponible</small>':v.mto?' <small class="mto-s">· por encargue</small>':'')+'</b><span class="p">'+money(v.price)+'</span></button>';
       }).join('')+'</div>';
     }
   }
@@ -2781,7 +2856,7 @@ function renderProductSheet(id){
     +'<h2 class="pd-name display" style="'+(p.brand&&!S.food?'margin-top:2px':'')+'">'+esc(p.name)+'</h2>'
     +'<div class="pd-price">'+(S.client&&Number(sel.retailPrice)>Number(sel.price)+0.005?'<s style="display:block;font:600 13px Inter;color:var(--ink-3)">'+money(sel.retailPrice)+'</s>':'')+money(sel.price)+'<small style="font:600 13px Inter;color:var(--ink-3)"> '+unitLabel(p.unit)+'</small>'+(sel.clientPct?' <span class="ws-tag">Tu descuento '+sel.clientPct+'%</span>':'')+'</div>'
     +(p.description?'<p class="pd-desc">'+esc(p.description)+'</p>':'')
-    +opts+half+extras
+    +opts+(sel.mto&&!(p.isGroup&&p.variants.length>1&&variantAxes(p).length)?'<p class="pd-desc mto-n">'+esc(mtoText())+'</p>':'')+half+extras
     +(S.food&&!out?'<div class="pd-note field"><label for="pdNote">Aclaración (opcional)</label><textarea id="pdNote" maxlength="140" placeholder="'+esc(S.skin&&S.skin.nota&&S.skin.nota(p)||'Ej: sin aceitunas, bien cocida')+'">'+esc(note)+'</textarea></div>':'')
     +(qty?'<p class="pd-desc" style="color:var(--brand-ink);font-weight:600">Ya tenés '+qty+' en tu pedido.</p>':'')
     +'</div>'
@@ -2790,7 +2865,7 @@ function renderProductSheet(id){
       :'<div class="qty-big"><button data-act="pd-dec" aria-label="Menos">'+ic('minus')+'</button><span>'+S.pdQty+'</span><button data-act="pd-inc" aria-label="Más">'+ic('plus')+'</button></div>'
        +(S.skin&&S.skin.falta&&S.skin.falta(p)?'<button class="btn btn-brand btn-block av" style="flex:1;white-space:nowrap" data-act="pd-add">'+esc(S.skin.falta(p))+'</button>'
          :S.pdHalfOn&&!S.pdHalf&&halfOk(p)?'<button class="btn btn-brand btn-block av" style="flex:1;--av:.5;white-space:nowrap" data-act="pd-add">Elegí la otra mitad</button>'
-         :'<button class="btn btn-brand btn-block" style="flex:1" data-act="pd-add">'+T('Agregar')+' '+money(unit*S.pdQty)+'</button>'))
+         :'<button class="btn btn-brand btn-block" style="flex:1" data-act="pd-add">'+(sel.mto?'Encargar':T('Agregar'))+' '+money(unit*S.pdQty)+'</button>'))
     +'</div>';
   S.pdNote=null;
 }
@@ -2807,7 +2882,7 @@ function renderCartSheet(){
   } else {
     body=items.map(function(x){
       return '<div class="line">'+(S.skin&&S.skin.lineImg&&S.skin.lineImg(x)||(S.food&&!x.p.imageUrl?'':'<div class="line-img">'+imgOrPh(x.p.imageUrl,x.p.name)+'</div>'))
-        +'<div class="line-info"><p class="line-name">'+esc(x.title)+'</p>'+(x.extras.length?'<div class="line-extras">+ '+x.extras.map(function(e){ return esc(e.name); }).join(', ')+'</div>':'')+(S.notes[x.key]?'<div class="line-note">“'+esc(S.notes[x.key])+'”</div>':'')+'<div class="line-price">'+money(x.unit)+' · <b style="color:var(--ink)">'+money(x.unit*x.qty)+'</b></div></div>'
+        +'<div class="line-info"><p class="line-name">'+esc(x.title)+'</p>'+(x.p.mto?'<div class="line-extras mto-s">Por encargue</div>':'')+(x.extras.length?'<div class="line-extras">+ '+x.extras.map(function(e){ return esc(e.name); }).join(', ')+'</div>':'')+(S.notes[x.key]?'<div class="line-note">“'+esc(S.notes[x.key])+'”</div>':'')+'<div class="line-price">'+money(x.unit)+' · <b style="color:var(--ink)">'+money(x.unit*x.qty)+'</b></div></div>'
         +'<div class="stepper"><button data-act="dec" data-id="'+esc(x.key)+'" aria-label="Quitar uno">'+ic(x.qty===1?'trash':'minus')+'</button><span>'+x.qty+'</span><button data-act="inc" data-id="'+esc(x.key)+'" aria-label="Agregar uno">'+ic('plus')+'</button></div></div>';
     }).join('');
   }
@@ -2820,6 +2895,7 @@ function renderCartSheet(){
       +(c.deliveryEnabled&&c.freeDeliveryFrom>0&&c.deliveryCost>0&&sub<c.freeDeliveryFrom?'<div class="sum" style="padding-bottom:8px">Sumá '+money(c.freeDeliveryFrom-sub)+' y el envío es gratis</div>':'')
       +(disc?'<div class="sum"><span>Productos</span><span>'+money(sub)+'</span></div>':'')+promoHtml()
       +'<div class="sum total"><span>'+T('Subtotal')+'</span><span>'+money(sub-disc)+'</span></div>'
+      +(mtoInCart()?'<div class="note" style="margin:10px 0 0">'+esc(mtoText())+'</div>':'')
       +(closed?'<div class="note" style="margin:10px 0 0">'+esc(closed)+'</div>':'')
       +'<button class="btn btn-brand btn-block" style="margin-top:12px" data-act="to-checkout"'+(missing>0||closed?' disabled':'')+'>'+T('Continuar')+'</button></div>':'');
 }
@@ -3037,7 +3113,8 @@ async function sendOrder(btn){
     if(x.half) it.half={productId:x.half.id,name:x.half.name};
     // id "grupo:opción", el mismo de los extras del salón: con eso Ventra lo pasa a la mesa con su precio
     if(x.extras.length) it.extras=x.extras.map(function(e){ return e.id?{id:e.id,name:e.name,price:Number(e.price)||0}:{name:e.name,price:Number(e.price)||0}; });
-    if(S.notes[x.key]) it.note=S.notes[x.key];
+    var nt=[x.p.mto?'POR ENCARGUE':'',S.notes[x.key]||''].filter(Boolean).join(' · ');
+    if(nt) it.note=nt;
     // Por bulto: precio del bulto y cantidad de bultos (Ventra lo pasa a unidades)
     if(lineSize(x.key)>1) it.packSize=lineSize(x.key);
     return it;
@@ -3144,6 +3221,10 @@ function bookedWa(o){
   if(o.id) L.push('','Ver, cambiar o cancelar mi turno: '+manageUrl(o.id,o.code,o.link));
   return S.cfg.whatsappNumber?'https://wa.me/'+waPhone(S.cfg.whatsappNumber)+'?text='+encodeURIComponent(L.join('\n')):'';
 }
+/* Pasó el límite para cancelar: el cliente le avisa al comercio */
+function lateWaUrl(d,m){
+  return S.cfg.whatsappNumber?'https://wa.me/'+waPhone(S.cfg.whatsappNumber)+'?text='+encodeURIComponent('Hola! Te escribo por mi turno de '+d.serviceName+' del '+dayText(d.date)+', '+d.time+' hs (#'+m.code+').'):'';
+}
 function calBtn(style){ return '<button class="btn btn-ghost btn-block" style="height:48px;'+(style||'')+'" data-act="cal-add">'+ic('clock')+'Agregar a mi calendario</button>'; }
 function payBtn(url,amount){ return '<a class="btn btn-brand btn-block" style="height:52px;font-size:15.5px" href="'+esc(url)+'">Pagar '+money(amount)+' con Mercado Pago</a>'; }
 
@@ -3158,7 +3239,7 @@ function manageCall(body){
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ if(!r.ok) throw new Error(d.error||'No se pudo cargar el turno'); return d; }); });
 }
 function openManage(id,code,paying,link){
-  var mg=S.mg={id:id,code:code,link:link||null,state:'loading',paying:!!paying}; renderManage(); openSheet('bookSheet');
+  var mg=S.mg={id:id,code:code,link:link||null,state:'loading',paying:!!paying}; S.meOpen=false; renderManage(); openSheet('bookSheet');
   manageCall(link?{link:link,action:'get'}:{id:id,code:code,action:'get'})
     .then(function(d){ mg.data=d; syncLastBk(d); if(d.id){ mg.id=d.id; mg.code=d.code; } if(d.link) mg.link=d.link; mg.state='show'; if(mgHacer(mg)) return; renderManage(); mgWatch(mg,0); })
     .catch(function(e){ mg.state='error'; mg.err=e.message; renderManage(); });
@@ -3195,7 +3276,7 @@ function payReturn(){
 }
 /* Turno esperando el pago (volvió de Mercado Pago): se vuelve a consultar solo hasta que se acredita */
 /* Esperando el pago: con el link para pagar, o volvió pagado y todavía no se acreditó (aunque el plazo haya vencido) */
-function mgWaiting(mg,d){ return !!d && (!!d.payUrl || (!!mg.paying && !!d.deposit && d.deposit.status!=='paid' && (d.status==='AWAITING_PAYMENT'||d.status==='CANCELLED'))); }
+function mgWaiting(mg,d){ return !!d && (!!d.payUrl || (!!mg.paying && !!d.deposit && d.deposit.status!=='paid' && d.deposit.status!=='refunded' && (d.status==='AWAITING_PAYMENT'||d.status==='CANCELLED'))); }
 function mgWatch(mg,n){
   if(!mg.data||!mgWaiting(mg,mg.data)) return;
   if(n>=40){ if(mg.paying){ mg.slow=true; renderManage(); } return; }
@@ -3232,14 +3313,14 @@ function renderManage(){
         +(paidOnline?(dep.refund?' Por la devolución de lo que pagaste, escribile al comercio.':sena?' La seña no se devuelve.':' Por lo que pagaste, escribile al comercio.'):'')+'</p>':'')
       +(confirming&&m.slow?'<p style="font-size:13px">Todavía no nos llegó la confirmación de Mercado Pago. Si pagaste, escribile a '+esc(S.cfg.businessName)+' con el comprobante.</p>':'')
       +(off?'':creditLine(d.credit,paidOnline?dep.amount:0))
-      +(d.deposit&&d.deposit.status==='paid'?'<p style="font-size:13px">'+(d.deposit.full===false?'Seña pagada':'Pagado')+' con Mercado Pago: <b>'+money(d.deposit.amount)+'</b>'+(m.paying&&!off?'. Te esperamos.':'')+'</p>':'')
+      +(d.deposit&&d.deposit.status==='paid'?'<p style="font-size:13px">'+(d.deposit.full===false?'Seña pagada':'Pagado')+' con Mercado Pago: <b>'+money(d.deposit.amount)+'</b>'+(d.deposit.tip?' + '+money(d.deposit.tip)+' de propina':'')+(m.paying&&!off?'. Te esperamos.':'')+'</p>':'')
       +(m.paying&&paidOnline&&!off&&!confirming?emailSentHtml(emailOf(m.id)):'')
       +(m.paying&&!off&&d.canCancel?'<p style="font-size:12.5px;color:var(--ink-3)">Mandale el aviso por WhatsApp al comercio: te queda el link de tu turno para verlo, cambiarlo o cancelarlo.</p>':'')
       +(d.payUrl?'<p style="font-size:13px;display:flex;align-items:center;justify-content:center;gap:8px"><span class="spin" style="width:16px;height:16px;border-width:2px"></span>Si ya pagaste, se confirma solo en unos segundos.</p>':'')+'</div>';
     var visited=!off&&!confirming&&(d.status==='DONE'||(d.status==='CONFIRMED'&&(d.date<localNow().dateKey||(d.date===localNow().dateKey&&toMin(d.time)+(Number(d.durationMin)||30)<=localNow().min))));
     if(visited&&reviewUrl()) body+=reviewHtml(d.staffName||'');
     if(confirming) foot='';
-    else if(d.payUrl) foot='<div class="sheet-foot">'+payBtn(d.payUrl,d.deposit.amount)+'<button class="btn btn-soft btn-block" style="height:44px;margin-top:8px;color:#b91c1c" data-act="mg-cancel">Cancelar el turno</button></div>';
+    else if(d.payUrl) foot='<div class="sheet-foot">'+payBtn(d.payUrl,d.deposit.amount+(d.deposit.tip||0))+'<button class="btn btn-soft btn-block" style="height:44px;margin-top:8px;color:#b91c1c" data-act="mg-cancel">Cancelar el turno</button></div>';
     else if(d.canCancel){
       S.cal={serviceName:d.serviceName,staffName:d.staffName,date:d.date,time:d.time,durationMin:d.durationMin,code:m.code,id:m.id,link:m.link};
       var paidWa=m.paying&&d.deposit&&d.deposit.status==='paid'?bookedWa({serviceName:d.serviceName,staffName:d.staffName,date:d.date,time:d.time,code:m.code,id:m.id,link:m.link,paid:d.deposit.amount,sena:d.deposit.full===false}):'';
@@ -3252,6 +3333,12 @@ function renderManage(){
         +calBtn()
         +(d.canMove&&agendaOn()?'<button class="btn btn-soft btn-block" style="height:48px;margin-top:8px" data-act="mg-move">Cambiar día u horario</button>':'')
         +'<button class="btn btn-ghost btn-block" style="height:44px;margin-top:4px;border:0;color:#b91c1c" data-act="mg-cancel">Cancelar mi turno</button></div>';
+    }
+    else if(d.late){
+      S.cal={serviceName:d.serviceName,staffName:d.staffName,date:d.date,time:d.time,durationMin:d.durationMin,code:m.code,id:m.id,link:m.link};
+      body+='<div class="bk-policy" style="text-align:center"><p>Se podía cancelar o cambiar hasta <b>'+noticeText(d.cancelNoticeMin)+' antes</b>. Si no podés venir, avisale a '+esc(S.cfg.businessName)+'.</p></div>';
+      var lateWa=lateWaUrl(d,m);
+      foot='<div class="sheet-foot">'+calBtn()+(lateWa?'<a class="btn btn-wa btn-block" style="height:48px;margin-top:8px" href="'+esc(lateWa)+'" target="_blank" rel="noopener">'+ic('wa')+'Avisar por WhatsApp</a>':'')+'</div>';
     }
     else if(agendaOn()) foot='<div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:48px" data-act="mg-book">Reservar otro turno</button></div>';
   }
@@ -3266,6 +3353,41 @@ function cancelMine(btn){
   manageCall({id:S.mg.id,code:S.mg.code,action:'cancel'})
     .then(function(d){ S.mg.data=d; syncLastBk(d); S.mg.justCancelled=true; renderManage(); toast('Turno cancelado'); })
     .catch(function(e){ btn.disabled=false; toast(e.message); });
+}
+
+/* Datos obligatorios y política de reservas: los elige el comercio en Reservas y señas (mismas reglas que agenda.js) */
+function wantBirth(){ var v=AG().askBirth; return v==='optional'||v==='required'?v:''; }
+function noticeText(min){ function n(v,w){ return v+' '+w+(v===1?'':'s'); } return min>=1440&&min%1440===0?n(min/1440,'día'):min>=60&&min%60===0?n(min/60,'hora'):n(min,'minuto'); }
+function hasSurname(v){ return String(v||'').trim().split(/\s+/).filter(function(w){ return w.replace(/[^A-Za-zÀ-ÿ]/g,'').length>=2; }).length>=2; }
+/* "20/3/1990" → "1990-03-20"; "" si esa fecha no existe o no puede ser */
+function birthKey(v){
+  var m=/^\s*(\d{1,2})\D(\d{1,2})\D(\d{4})\s*$/.exec(v||''); if(!m) return '';
+  var d=new Date(Date.UTC(+m[3],m[2]-1,+m[1])), k=m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2), hoy=localNow().dateKey;
+  return d.getUTCMonth()===m[2]-1&&d.getUTCDate()===+m[1]&&k<=hoy&&+m[3]>+hoy.slice(0,4)-110?k:'';
+}
+/* Pone las barras solo mientras se escribe */
+function birthMask(el){
+  var raw=el.value, d; if(/\D$/.test(raw)&&!/\D\D$/.test(raw)) raw=raw.replace(/(^|\D)(\d)(?=\D)/g,'$10$2');
+  // La fecha entera de una vez (autocompletar del celular o pegada): 1990-03-20 o 20/3/1990
+  var iso=/^\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*$/.exec(raw), all=/^\s*(\d{1,2})\D(\d{1,2})\D(\d{4})\s*$/.exec(raw);
+  if(iso) raw=('0'+iso[3]).slice(-2)+('0'+iso[2]).slice(-2)+iso[1]; else if(all) raw=('0'+all[1]).slice(-2)+('0'+all[2]).slice(-2)+all[3];
+  d=raw.replace(/\D/g,'');
+  // Sin el cero adelante: un día no empieza con 4 a 9 ni un mes con 2 a 9
+  if(d[0]>'3') d='0'+d; if(d[2]>'1') d=d.slice(0,2)+'0'+d.slice(2);
+  d=d.slice(0,8);
+  el.value=d.slice(0,2)+(d.length>2||(d.length===2&&/\D$/.test(raw))?'/':'')+d.slice(2,4)+(d.length>4||(d.length===4&&/\D$/.test(raw))?'/':'')+d.slice(4);
+}
+/* Se pide una sola vez: después queda guardada en este celular */
+function birthHtml(saved){
+  var w=wantBirth(); if(!w||saved.birth) return '';
+  return '<div class="field" id="b-birth"><label for="bBirth">Fecha de nacimiento'+(w==='optional'?' (opcional)':'')+'</label><input id="bBirth" inputmode="numeric" autocomplete="bday" maxlength="10" oninput="birthMask(this)" placeholder="día/mes/año, ej. 20/03/1990"><div class="err">Escribila así: 20/03/1990.</div></div>';
+}
+/* Lo que el cliente tiene que saber antes de confirmar: el límite para cancelar, la seña y el texto del comercio */
+function policyHtml(){
+  var a=AG(), min=Number(a.cancelNoticeMin)||0, L=[];
+  if(min) L.push('Podés cancelar o cambiar el turno hasta <b>'+noticeText(min)+' antes</b>.');
+  if(a.policy) L.push(esc(a.policy).replace(/\n+/g,'<br>'));
+  return L.length?'<div class="bk-policy"><b>Política de reservas</b>'+L.map(function(x){ return '<p>'+x+'</p>'; }).join('')+'</div>':'';
 }
 
 window.addEventListener('pageshow',function(e){ if(e.persisted && S.storeId){ closeSheets(); payReturn(); } });
@@ -3287,13 +3409,21 @@ var BK_CHANNEL=(function(){
   try{ sessionStorage.setItem('ventra_ch',c); }catch(e){}
   return c;
 })();
+/* Este navegador: dos clientes con la misma conexión (el wifi del local, los datos del celular) no se sacan el apartado */
+var BK_CID='';
+function bkCid(){
+  if(BK_CID) return BK_CID;
+  try{ BK_CID=sessionStorage.getItem('bk_cid')||''; }catch(e){}
+  if(!BK_CID){ BK_CID=Math.random().toString(36).slice(2,12)+Date.now().toString(36); try{ sessionStorage.setItem('bk_cid',BK_CID); }catch(e){} }
+  return BK_CID;
+}
 /* Horario apartado mientras completa sus datos: nadie más lo toma (5 min). Si se ocupó, se entera antes de escribir. */
 function bkHoldTake(){
   var b=S.bk; if(!b||b.move||S.cfg.isDemo||b.time==null||!b.day) return;
   var sv=bkService(), prev=S.bkHold, mark=b.day+'|'+b.time+'|'+b.serviceId;
   if(prev&&prev.mark===mark) return;
   S.bkHold={mark:mark,pending:true};
-  fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'hold',storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,time:hhmm(b.time),sizeId:sv?sv.sizeId:null,extraIds:b.extraIds||[],prev:prev&&prev.id?{id:prev.id,key:prev.key}:null})})
+  fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'hold',cid:bkCid(),storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,time:hhmm(b.time),sizeId:sv?sv.sizeId:null,extraIds:b.extraIds||[],prev:prev&&prev.id?{id:prev.id,key:prev.key}:null})})
     .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(d){ return {status:res.status,d:d}; }); })
     .then(function(r){
       if(!S.bkHold||S.bkHold.mark!==mark) return;
@@ -3307,7 +3437,7 @@ function bkHoldTake(){
 /* Volvió a elegir otro horario: se suelta el que tenía */
 function bkHoldRelease(){
   var h=S.bkHold; S.bkHold=null;
-  if(h&&h.id) fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'release',storeId:S.storeId,prev:{id:h.id,key:h.key}}),keepalive:true}).catch(function(){});
+  if(h&&h.id) fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'release',cid:bkCid(),storeId:S.storeId,prev:{id:h.id,key:h.key}}),keepalive:true}).catch(function(){});
 }
 function bkHoldFor(b){ var h=S.bkHold; return h&&h.id&&h.mark===b.day+'|'+b.time+'|'+b.serviceId?{id:h.id,key:h.key}:null; }
 // Emails al cliente (confirmación, recordatorio, cambios…): habilitados el 2026-12-07. En true no se pide el email
@@ -3357,7 +3487,7 @@ document.addEventListener('input',function(e){ if(e.target&&MAIL_INPUTS.test(e.t
 // autorizados" del cliente OAuth (Google Cloud → Credenciales). No anda adentro de Instagram, Facebook y otras apps.
 var GOOGLE_CLIENT='23136382753-dsehholf9308hqv8qnkd4pf87k3f8keo.apps.googleusercontent.com';
 var GOOGLE_HOSTS=['ventra.store'];
-function googleOk(){ return wantEmail()&&!S.cfg.isDemo&&GOOGLE_HOSTS.indexOf(location.hostname)>=0&&!/Instagram|FBAN|FBAV|FB_IAB|Messenger|musical_ly|TikTok|Bytedance|Line\/|WhatsApp|; wv\)/i.test(navigator.userAgent); }
+function googleOk(){ return !S.cfg.isDemo&&GOOGLE_HOSTS.indexOf(location.hostname)>=0&&!/Instagram|FBAN|FBAV|FB_IAB|Messenger|musical_ly|TikTok|Bytedance|Line\/|WhatsApp|; wv\)/i.test(navigator.userAgent); }
 function jwtData(tok){ var p=String(tok).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); return JSON.parse(decodeURIComponent(atob(p).split('').map(function(c){ return '%'+('0'+c.charCodeAt(0).toString(16)).slice(-2); }).join(''))); }
 function googleFill(r){
   try{
@@ -3714,7 +3844,7 @@ function nextBkHtml(){
   return '<div class="nb" id="nextBk"><div class="nb-top">'+(st?staffAv(st,'nb-av'):'<span class="nb-av">'+ic('clock')+'</span>')
     +'<div class="nb-tx"><small>Tu próximo turno</small><b>'+esc(capFirst(shortDay(l.date)))+', '+esc(l.time)+' hs</b><span>'+esc(l.serviceName||(sv&&sv.name)||'')+(who&&!agPlace()?agCon(esc(firstName(who))):'')+'</span></div>'
     +'<span class="nb-left">'+esc(nextBkLeft(l))+'</span></div>'
-    +(l.st&&l.st.reward?'<p class="nb-prize">Va '+prizeText(l.st.percent)+' por tu tarjeta de sellos</p>':'')
+    +(l.st&&l.st.reward?'<p class="nb-prize">Va '+prizeText(l.st.percent)+' por tu tarjeta de turnos</p>':'')
     +'<div class="nb-acts">'+(mp?'<a class="nb-b" href="'+esc(mp)+'" target="_blank" rel="noopener">'+ic('pin')+'Cómo llegar</a>':'')
     +'<button class="nb-b" data-act="nb-manage">'+ic('clock')+'Cambiar o cancelar</button></div></div>';
 }
@@ -3725,27 +3855,147 @@ function syncLastBk(d){
   saveLastBk(l);
   if(bookOnly()) setTimeout(renderList,0);
 }
-/* Tarjeta de sellos (agenda.loyalty, la prende el dueño): cada N turnos atendidos, el siguiente con descuento.
-   Los sellos los cuenta agendaBook al reservar; acá se muestran los que trajo su última reserva. */
-function loyaltyCfg(){ var L=AG().loyalty; if(!L||L.enabled!==true) return null; return {every:Math.min(20,Math.max(2,Math.round(+L.every||5))),percent:Math.min(100,Math.max(5,Math.round(+L.percent||50)))}; }
+/* Tarjeta de turnos (agenda.loyalty, la prende el dueño): cada N turnos atendidos, el siguiente gratis o con descuento.
+   La cuenta la lleva el servidor (agenda.js). Acá se ve cuando el cliente confirmó que el número es suyo (Mis turnos). */
+function loyaltyCfg(){ var L=AG().loyalty; if(!L||L.enabled!==true) return null; return {every:Math.min(20,Math.max(2,Math.round(+L.every||5))),percent:Math.min(100,Math.max(5,Math.round(+L.percent||50))),earn:Array.isArray(L.earn)?L.earn:null,free:Array.isArray(L.free)?L.free:null,verify:L.verify===true}; }
 function prizeText(p){ return p>=100?'gratis':'con '+p+'% de descuento'; }
-function stampsHtml(){
+function andList(a){ return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1]; }
+/* Qué servicios suman y en cuáles se usa el premio, si el dueño eligió algunos */
+function loyaltyNote(L){
+  var names=function(ids){ return agServices().filter(function(v){ return ids.indexOf(v.id)>=0; }).map(function(v){ return v.name; }); }, t=[];
+  if(L.earn) t.push('Suman turnos: '+andList(names(L.earn))+'.');
+  if(L.free) t.push('El premio vale para: '+andList(names(L.free))+'.');
+  return t.join(' ');
+}
+function stampDots(L,got,coming){
+  var dots=''; for(var i=0;i<L.every;i++) dots+='<i class="'+(i<got?'on':i<got+coming?'next':'')+'" style="--i:'+i+'">'+(i<got?ic('check'):i+1)+'</i>';
+  return '<div class="stp-d" role="img" aria-label="'+got+' de '+L.every+' turnos">'+dots+'<i class="prize">'+(L.percent>=100?'GRATIS':'−'+L.percent+'%')+'</i></div>';
+}
+function stampsHtml(inSheet){
   var L=loyaltyCfg(); if(!L) return '';
-  var l=lastBk(), st=l&&l.st, nx=nextBk(), every=L.every;
-  var won=!!(st&&st.reward&&nx), got=won?every:st?Math.max(0,Math.min(every,st.got)):0, coming=nx&&st&&!won&&got<every?1:0, left=every-got-coming;
-  var dots=''; for(var i=0;i<every;i++) dots+='<i class="'+(i<got?'on':i<got+coming?'next':'')+'" style="--i:'+i+'">'+(i<got?ic('check'):'')+'</i>';
-  dots+='<i class="prize">'+(L.percent>=100?'GRATIS':'−'+L.percent+'%')+'</i>';
-  var txt=won?'¡Completaste la tarjeta! Tu próximo turno va '+prizeText(L.percent)+'.'
-    :!st?'Cada '+every+' turnos, el siguiente va '+prizeText(L.percent)+'. Suma un sello cada vez que venís.'
-    :got>=every?'¡Completaste la tarjeta! El próximo turno que reserves va '+prizeText(L.percent)+'.'
-    :'Llevás '+got+(coming?' y tu próximo turno suma otro':'')+'. '+(left<=0?'Con ese completás la tarjeta y el siguiente va '+prizeText(L.percent)+'.':'Te falta'+(left>1?'n '+left:' 1')+' para que el siguiente vaya '+prizeText(L.percent)+'.');
-  return '<div class="stp'+(won||got>=every?' full':'')+'"><div class="stp-h"><b>Tarjeta de sellos</b><small>'+(st?got+' de '+every:'Cada '+every+' turnos')+'</small></div><div class="stp-d">'+dots+'</div><p>'+esc(txt)+'</p></div>';
+  var me=S.me&&S.me.data, l=lastBk(), nx=nextBk(), card=!me&&S.me&&S.me.card, st=me?me.stamps:card||(l&&l.st), every=L.every;
+  var won=me?(me.upcoming||[]).some(function(u){ return u.prize; }):!!(l&&l.st&&l.st.reward&&nx), has=!!st&&(me||card?st.got>=every:!won&&st.got>=every);
+  var got=st?Math.max(0,Math.min(every,st.got)):0, coming=!has&&got<every&&(me?(me.upcoming||[]).some(function(u){ return !u.prize; }):nx&&st&&!won)?1:0, left=every-got-coming;
+  var txt=has?'Tenés un turno '+prizeText(L.percent)+' para usar. Se aplica solo cuando reservás.'
+    :won?'Tu próximo turno va '+prizeText(L.percent)+' por la tarjeta que completaste.'
+    :!st?'Cada '+every+' turnos, el siguiente va '+prizeText(L.percent)+'. Se guarda con tu número de teléfono, sin registrarte.'
+    :(got?'Llevás '+got+(coming?' y tu próximo turno suma otro':'')+'. ':coming?'Tu próximo turno es el primero que suma. ':'')+(left<=0?'Con ese completás la tarjeta y el siguiente va '+prizeText(L.percent)+'.':'Te falta'+(left>1?'n '+left:' 1')+' para que el siguiente vaya '+prizeText(L.percent)+'.');
+  var note=loyaltyNote(L), c=!me&&meConf();
+  return '<div class="stp'+(has||won&&!got?' full':'')+'"><div class="stp-h"><b>Tarjeta de turnos</b><small>'+(st?got+' de '+every:'Cada '+every+' turnos')+'</small></div>'+stampDots(L,got,coming)+'<p>'+esc(txt)+'</p>'+(note?'<p class="stp-n">'+esc(note)+'</p>':'')
+    +(inSheet||S.cfg.isDemo?'':me?'<button class="stp-b" data-act="me-open">Ver mis turnos</button>'
+      :card?''
+      :c?'<a class="stp-b wa" data-act="me-go" href="'+esc(c.url)+'" target="_blank" rel="noopener">'+ic('wa')+'Confirmar mi número</a>'
+      :'<button class="stp-b" data-act="me-open">Ver mi tarjeta</button>')+'</div>';
 }
 /* En la confirmación del turno: cómo quedó su tarjeta */
 function stampLine(s){
   if(!s) return '';
-  if(s.reward) return '<p class="stp-ok">Completaste tu tarjeta de sellos: este turno va <b>'+prizeText(s.percent)+'</b>'+(s.full?'. Pagás '+money(s.price)+' en vez de '+money(s.full)+'.':'.')+'</p>';
-  return '<p class="stp-ok">Tarjeta de sellos: llevás <b>'+s.got+' de '+s.every+'</b>. Cuando vengas, suma uno.</p>';
+  if(s.reward) return '<p class="stp-ok gold">Completaste la tarjeta: este turno va <b>'+prizeText(s.percent)+'</b>'+(s.full?(s.price>0?'. Pagás '+money(s.price)+' en vez de '+money(s.full)+'.':'. No pagás nada en el local.'):'.')+'</p>';
+  return '<p class="stp-ok">Tarjeta de turnos: llevás <b>'+Math.min(s.got,s.every)+' de '+s.every+'</b>. '+(s.got>=s.every?'Tenés un premio para usar.':'Cuando vengas, suma uno.')+'</p>';
+}
+
+/* ───────── Mis turnos: su número de WhatsApp, confirmado una vez en este celular (agenda-identity.js) ─────────
+   Sin cuenta ni contraseña: manda un mensaje ya escrito al WhatsApp de Ventra y con eso prueba que el número es suyo. */
+function meKey(){ return 'ventra_me_'+S.storeId; }
+function meRead(){ try{ return JSON.parse(localStorage.getItem(meKey())||'null')||{}; }catch(e){ return {}; } }
+function meWrite(o){ try{ if(o) localStorage.setItem(meKey(),JSON.stringify(o)); else localStorage.removeItem(meKey()); }catch(e){} }
+/* El mensaje que falta mandar (vale dos días) */
+function meConf(){ var m=meRead(); return m.conf&&!m.ok&&Date.now()-(m.at||0)<47*36e5?m.conf:null; }
+function meKeep(conf,phone){ meWrite({s:conf.session,conf:{url:conf.url,code:conf.code},at:Date.now(),phone:phone||''}); S.me={}; }
+function meCall(body){
+  return fetch(MANAGE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({storeId:S.storeId},body))})
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ if(!r.ok){ var e=new Error(d.error||'No se pudo cargar'); e.expired=!!d.expired; throw e; } return d; }); });
+}
+/* Sin confirmación (lo normal): los sellos del número con el que reservó en este celular. Los turnos no: con saber un
+   número cualquiera vería los de otro (agenda-identity.js) */
+function cardLoad(phone){
+  var L=loyaltyCfg(), p=phone||meRead().p; if(!L||L.verify||S.cfg.isDemo) return Promise.resolve(false);
+  if(!p&&lastBk()) try{ p=(JSON.parse(localStorage.getItem('ventra_customer')||'{}')||{}).phone; }catch(e){}
+  if(!p||!phoneOk(p)) return Promise.resolve(false);
+  return meCall({action:'card',phone:p}).then(function(d){ if(!d.stamps) return false; S.me={card:d.stamps}; meWrite({p:p}); if(bookOnly()) renderList(); return true; });
+}
+/* Trae su tarjeta y sus turnos. Si todavía no confirmó, no cambia nada */
+function meLoad(){
+  var m=meRead(); if(!loyaltyCfg()||!m.s||S.cfg.isDemo) return Promise.resolve(false);
+  return meCall({action:'me',session:m.s}).then(function(d){
+    if(!d.verified) return false;
+    var was=!!(S.me&&S.me.data); S.me={data:d};
+    if(!m.ok) meWrite({s:m.s,ok:1});
+    // El turno de arriba de la página: el que tiene de verdad, aunque lo haya pedido desde otro celular
+    var u=d.upcoming&&d.upcoming[0], l=lastBk();
+    if(u) saveLastBk({serviceId:u.serviceId,serviceName:u.serviceName,staffId:u.staffId,staffName:u.staffName,date:u.date,time:u.time,id:u.id,code:u.code,link:u.link,st:{every:d.stamps&&d.stamps.every,percent:u.prize?u.prize.percent:d.stamps&&d.stamps.percent,got:d.stamps?d.stamps.got:0,reward:!!u.prize}});
+    else if(l&&nextBk()&&l.id){ l.x=1; saveLastBk(l); }
+    if(bookOnly()) renderList();
+    if(!was&&!m.ok) meJust();
+    return true;
+  }).catch(function(e){ if(e.expired){ meWrite(null); S.me=null; if(bookOnly()) renderList(); } return false; });
+}
+/* Recién confirmó: se actualiza lo que esté mirando */
+function meJust(){
+  var b=S.bk, d=S.me.data;
+  if(!$('#bookSheet').classList.contains('show')){ toast('Listo: tu número quedó confirmado'); return; }
+  if(S.meOpen){ renderMe(); return; }
+  if(b&&b.step==='done'&&b.result&&b.result.confirm){
+    var u=(d.upcoming||[]).filter(function(x){ return x.id===b.result.id; })[0];
+    b.result.confirm=null; b.result.confirmed=1;
+    b.result.stamps=d.stamps?{every:d.stamps.every,percent:u&&u.prize?u.prize.percent:d.stamps.percent,got:d.stamps.got,reward:!!(u&&u.prize),full:u&&u.prize?u.prize.full:0,price:u?u.price:0}:null;
+    renderBooking();
+  }
+}
+/* Mientras espera que mande el mensaje: pregunta cada unos segundos, un rato, y al volver a la página */
+function meWait(){
+  clearTimeout(S.meT); S.meN=(S.meN||0)+1; if(S.meN>60||!meConf()) return;
+  S.meT=setTimeout(function(){ if(document.hidden){ S.meN--; meWait(); return; } meLoad().then(function(ok){ if(!ok) meWait(); }); },S.meN<20?3000:8000);
+}
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S.storeId&&S.cfg&&meConf()){ S.meN=0; meLoad().then(function(ok){ if(!ok) meWait(); }); } });
+/* Después de reservar: falta confirmar */
+function confirmHtml(c,L){
+  if(!c||!L) return '';
+  return '<div class="cnf"><b>Confirmá que el número es tuyo</b><p>Tocá el botón y mandá el mensaje, que ya va escrito. Es una sola vez: así guardás tu tarjeta y cada '+L.every+' turnos el siguiente va '+prizeText(L.percent)+'.</p><small>Tu turno ya está '+(S.bk&&S.bk.result&&S.bk.result.status==='PENDING'?'pedido':'reservado')+' aunque no lo hagas ahora.</small></div>';
+}
+function openMe(){ S.meOpen=true; S.bk={step:'service'}; renderMe(); openSheet('bookSheet'); if(loyaltyCfg()&&loyaltyCfg().verify) if(S.me&&S.me.data||meRead().s) meLoad().then(function(){ if(S.meOpen&&$('#bookSheet').classList.contains('show')) renderMe(); }); }
+function renderMe(){
+  var L=loyaltyCfg(), d=S.me&&S.me.data, c=meConf(), saved={}, body, foot=''; if(!L) return;
+  try{ saved=JSON.parse(localStorage.getItem('ventra_customer')||'{}')||{}; }catch(e){}
+  if(d){
+    body=(d.name?'<p class="me-hi">Hola, '+esc(firstName(d.name))+'.</p>':'')+stampsHtml(true)
+      +'<h4 class="me-t">Tus próximos turnos</h4>'
+      +((d.upcoming||[]).map(function(u){
+        return '<button class="me-tk'+(u.prize?' gold':'')+'" data-act="me-turn" data-id="'+esc(u.id)+'" data-v="'+esc(u.code)+'" data-link="'+esc(u.link||'')+'"><time>'+esc(u.time)+'</time><span><b>'+esc(capFirst(dayText(u.date)))+'</b>'+esc(u.serviceName)+(u.staffName?agCon(esc(agPlace()?u.staffName:firstName(u.staffName))):'')
+          +'<em>'+(u.prize?(u.price>0?'Con premio: '+money(u.price):'Gratis por tu tarjeta'):u.status==='PENDING'?'Por confirmar':u.price?money(u.price):'')+'</em></span></button>';
+      }).join('')||'<p class="me-no">No tenés turnos reservados.</p>')
+      +'<p class="me-out">Tocá un turno para cambiarlo o cancelarlo. <button data-act="me-out">Salir de este celular</button></p>';
+    foot='<div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:52px" data-act="mg-book">Reservar un turno</button></div>';
+  } else if(!L.verify){
+    var card=S.me&&S.me.card;
+    body=card?stampsHtml(true)+'<p class="me-out"><button data-act="me-other">Ver con otro número</button></p>'
+      :'<p class="me-hi">Escribí el teléfono con el que sacás turnos y mirá cuántos llevás.</p><div class="field" id="m-phone"><label for="mPhone">Tu WhatsApp</label><input id="mPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí tu número completo, con el código de área</div></div>';
+    foot='<div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:52px" data-act="'+(card?'mg-book':'me-start')+'">'+(card?'Reservar un turno':'Ver mi tarjeta')+'</button></div>';
+  } else if(c){
+    body='<div class="cnf"><b>Falta mandar el mensaje</b><p>Tocá el botón, se abre WhatsApp con el mensaje escrito, y mandalo sin cambiarlo. Cuando llega, tu tarjeta aparece acá sola.</p><small>Tu código es '+esc(c.code)+'</small></div>';
+    foot='<div class="sheet-foot"><a class="btn btn-wa btn-block" style="height:52px" data-act="me-go" href="'+esc(c.url)+'" target="_blank" rel="noopener">'+ic('wa')+'Abrir WhatsApp</a><button class="btn btn-ghost btn-block" style="height:44px;margin-top:4px;border:0" data-act="me-other">Usar otro número</button></div>';
+  } else {
+    body='<p class="me-hi">Entrá con tu WhatsApp, el mismo con el que sacás turnos. Sin contraseña: te confirmamos con un mensaje.</p>'
+      +'<div class="field" id="m-name"><label for="mName">Tu nombre</label><input id="mName" autocomplete="name" value="'+esc(saved.name||'')+'" placeholder="Nombre y apellido"><div class="err">Escribí tu nombre</div></div>'
+      +'<div class="field" id="m-phone"><label for="mPhone">Tu WhatsApp</label><input id="mPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí tu número completo, con el código de área</div></div>';
+    foot='<div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:52px" data-act="me-start">Seguir</button></div>';
+  }
+  $('#bookSheet').innerHTML='<div class="grab"></div><div class="sheet-head"><h3 class="display">'+(d?'Mis turnos':'Mi tarjeta de turnos')+'</h3><button class="sheet-close" data-act="close" aria-label="Cerrar">'+ic('x')+'</button></div><div class="sheet-body">'+body+'</div>'+foot;
+}
+function meStart(btn){
+  if(!loyaltyCfg().verify){
+    var ph=$('#mPhone').value.trim(), bad=!phoneOk(ph); $('#m-phone').classList.toggle('invalid',bad); if(bad) return;
+    btn.disabled=true; btn.textContent='Un momento…';
+    cardLoad(ph).then(function(ok){ if(!ok) throw new Error('No se pudo cargar tu tarjeta'); if(S.meOpen) renderMe(); })
+      .catch(function(e){ btn.disabled=false; btn.textContent='Ver mi tarjeta'; toast(e instanceof TypeError?'Sin conexión. Probá de nuevo.':e.message); });
+    return;
+  }
+  var name=$('#mName').value.trim(), phone=$('#mPhone').value.trim(), badN=name.length<2, badP=!phoneOk(phone);
+  $('#m-name').classList.toggle('invalid',badN); $('#m-phone').classList.toggle('invalid',badP); if(badN||badP) return;
+  try{ localStorage.setItem('ventra_customer',JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('ventra_customer')||'{}')||{},{name:name,phone:phone}))); }catch(e){}
+  btn.disabled=true; btn.textContent='Un momento…';
+  meCall({action:'start',phone:phone,name:name}).then(function(c){ meKeep(c,phone); if(S.meOpen) renderMe(); S.meN=0; meWait(); })
+    .catch(function(e){ btn.disabled=false; btn.textContent='Seguir'; toast(e instanceof TypeError?'Sin conexión. Probá de nuevo.':e.message); });
 }
 function googleChip(){
   var r=Number(AG().googleRating), n=Number(AG().googleReviews)||0, u=reviewUrl();
@@ -3820,7 +4070,7 @@ function renderWait(el,sv){
     +'<p class="bk-sub" style="margin-top:16px">Para avisarte</p>'
     +'<div class="g-fill" id="gFill"></div><div class="field" id="w-name"><label for="wName">Nombre y apellido</label><input id="wName" autocomplete="name" value="'+esc(saved.name||'')+'" placeholder="Juana Pérez"><div class="err">Escribí tu nombre.</div></div>'
     +'<div class="field" id="w-phone"><label for="wPhone">WhatsApp</label><input id="wPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí tu WhatsApp con código de área, sin 0 ni 15 (ej. 11 2345 6789).</div></div>'
-    +(wantEmail()?'<div class="field" id="w-email"><label for="wEmail">Email (opcional, también te avisamos por acá)</label><input id="wEmail" type="email" inputmode="email" autocomplete="email" value="'+esc(saved.email||'')+'" placeholder="juana@gmail.com"><div class="err">Revisá tu email.</div>'+hintBtn('wEmail')+'</div>':'')
+    +('<div class="field" id="w-email"><label for="wEmail">Email (también te avisamos por acá)</label><input id="wEmail" type="email" inputmode="email" autocomplete="email" value="'+esc(saved.email||'')+'" placeholder="juana@gmail.com" required><div class="err">Escribí tu email completo (ej. juana@gmail.com).</div>'+hintBtn('wEmail')+'</div>')
     +'<p style="font-size:11.5px;line-height:1.45;color:var(--ink-3);margin:10px 0 0">Tus datos los recibe '+esc(S.cfg.businessName)+' solo para avisarte de este turno. <a href="https://ventra.store/privacidad.html#clientes" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Privacidad</a></p>'
     +'</div><div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:52px;font-size:15.5px" data-act="wl-send">Anotarme en la lista</button></div>';
   mountGoogle();
@@ -3831,7 +4081,7 @@ function wlPickPart(btn){
 }
 async function wlSend(btn){
   var b=S.bk, name=$('#wName').value.trim(), phone=$('#wPhone').value.trim(), email=$('#wEmail')?$('#wEmail').value.trim():'', ok=true;
-  var emOk=!email||/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email);
+  var emOk=/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email);
   if($('#w-email')) $('#w-email').classList.toggle('invalid',!emOk); if(!emOk) ok=false;
   $('#w-name').classList.toggle('invalid',name.length<2); if(name.length<2) ok=false;
   $('#w-phone').classList.toggle('invalid',!phoneOk(phone)); if(!phoneOk(phone)) ok=false;
@@ -4013,12 +4263,14 @@ function renderBookingStep(){
       +(sv.rateName?'<p class="bk-rate">'+ic('clock')+'<span>'+esc(sv.rateName)+'</span></p>':'')
       +courtsHtml()+carFields()
       +'<p class="bk-sub">Para confirmarte '+(AG().kind==='deportes'?'la reserva':'el turno')+'</p>'
-      +'<div class="g-fill" id="gFill"></div><div class="field" id="b-name"><label for="bName">Nombre y apellido</label><input id="bName" autocomplete="name" value="'+esc(saved.name||'')+'" placeholder="Juana Pérez"><div class="err">Escribí tu nombre.</div></div>'
+      +'<div class="g-fill" id="gFill"></div><div class="field" id="b-name"><label for="bName">Nombre y apellido</label><input id="bName" autocomplete="name" value="'+esc(saved.name||'')+'" placeholder="Juana Pérez"><div class="err">'+(AG().fullName?'Escribí tu nombre y apellido.':'Escribí tu nombre.')+'</div></div>'
       +'<div class="field" id="b-phone"><label for="bPhone">WhatsApp</label><input id="bPhone" type="tel" inputmode="tel" autocomplete="tel" value="'+esc(saved.phone||'')+'" placeholder="11 2345 6789"><div class="err">Escribí tu WhatsApp con código de área, sin 0 ni 15 (ej. 11 2345 6789).</div></div>'
-      +(EMAIL_REMINDERS_SOON||(AG().emailReminders&&AG().emailReminders.enabled===false)?'':'<div class="field" id="b-email"><label for="bEmail">Email (opcional: te mandamos la confirmación y el recordatorio)</label><input id="bEmail" type="email" inputmode="email" autocomplete="email" value="'+esc(saved.email||'')+'" placeholder="juana@gmail.com"><div class="err">Revisá tu email.</div>'+hintBtn('bEmail')+'</div>')
+      +birthHtml(saved)
+      +('<div class="field" id="b-email"><label for="bEmail">Email'+(wantEmail()?' (te mandamos la confirmación y el recordatorio)':'')+'</label><input id="bEmail" type="email" inputmode="email" autocomplete="email" value="'+esc(saved.email||'')+'" placeholder="juana@gmail.com" required><div class="err">Escribí tu email completo (ej. juana@gmail.com).</div>'+hintBtn('bEmail')+'</div>')
       +'<div class="field"><label for="bNote">Algo que quieras aclarar (opcional)</label><textarea id="bNote" placeholder="'+(AG().kind==='deportes'?'Ej: somos 10, llegamos 15 minutos antes':AG().kind==='lavadero'?'Ej: tiene pelos de perro atrás':'Ej: es para mi hija de 8 años')+'"></textarea></div>'
-      +'<div class="vc" id="bkVoucher">'+voucherHtml(sv)+'</div><div id="bkPayBox">'+payHtml(sv)+'</div>'
-      +'<p style="font-size:11.5px;line-height:1.45;color:var(--ink-3);margin:10px 0 0">Tus datos los recibe '+esc(S.cfg.businessName)+' solo para tu turno y para escribirte sobre él. <a href="https://ventra.store/privacidad.html#clientes" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Privacidad</a></p>'
+      +'<div class="vc" id="bkVoucher">'+voucherHtml(sv)+'</div><div id="bkPayBox">'+payHtml(sv)+tipHtml(sv)+'</div>'
+      +policyHtml()
+      +'<p style="font-size:11.5px;line-height:1.45;color:var(--ink-3);margin:10px 0 0">Tus datos los recibe '+esc(S.cfg.businessName)+' para tu turno y para avisarte cuándo te toca volver (te das de baja con un toque). <a href="https://ventra.store/privacidad.html#clientes" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Privacidad</a></p>'
       +'</div><div class="sheet-foot"><button class="btn btn-brand btn-block" style="height:52px;font-size:15.5px" data-act="bk-confirm">'+bkConfirmLabel(sv)+'</button></div>';
     mountGoogle(); loadVoucher();
     return;
@@ -4028,9 +4280,9 @@ function renderBookingStep(){
     el.innerHTML=bkHead('',false)+'<div class="sheet-body"><div class="done"><div class="done-ic"><span class="spin" style="width:40px;height:40px;border-width:4px;border-color:rgba(255,255,255,.35);border-top-color:#fff"></span></div>'
       +'<h3 class="display">Te llevamos a Mercado Pago</h3>'
       +'<p><b style="color:var(--ink)">'+esc(rp.serviceName)+'</b>'+(rp.staffName?agCon(esc(rp.staffName)):'')+'<br>'+esc(capFirst(dayText(rp.date)))+', '+esc(rp.time)+' hs</p>'
-      +'<p>Pagás '+(sv&&(rp.credit?rp.credit.rest:sv.price)>rp.deposit?'la seña de ':'')+'<b>'+money(rp.deposit)+'</b> y el turno queda confirmado solo.</p>'
+      +'<p>Pagás '+(sv&&(rp.credit?rp.credit.rest:sv.price)>rp.deposit?'la seña de ':'')+'<b>'+money(rp.deposit)+'</b>'+(rp.tip?' más '+money(rp.tip)+' de propina':'')+' y el turno queda confirmado solo.</p>'
       +'<span class="code">#'+esc(rp.code)+'</span></div></div>'
-      +'<div class="sheet-foot">'+payBtn(rp.payUrl,rp.deposit)
+      +'<div class="sheet-foot">'+payBtn(rp.payUrl,rp.deposit+(rp.tip||0))
       +'<p style="text-align:center;font-size:12.5px;color:var(--ink-3);margin:8px 0 0">Si no se abrió solo, tocá el botón.</p></div>';
     return;
   }
@@ -4046,14 +4298,17 @@ function renderBookingStep(){
       +'<p><b style="color:var(--ink)">'+esc(r.serviceName)+'</b>'+(r.staffName?agCon(esc(r.staffName)):'')+'<br>'+esc(capFirst(dayText(r.date)))+', '+esc(r.time)+' hs</p>'
       +(pending?'<p>'+esc(S.cfg.businessName)+' te lo va a confirmar por WhatsApp.</p>':'')
       +creditLine(r.credit)
+      +(r.confirmed?'<p class="stp-ok">Tu número quedó confirmado en este celular.</p>':'')
       +stampLine(r.stamps)
+      +confirmHtml(r.confirm,loyaltyCfg())
       +(r.id&&S.em&&S.em.id===r.id?emailSentHtml(S.em):'')
       +'<span class="code">#'+esc(r.code)+'</span>'
       +(S.cfg.address?'<p style="font-size:13px">'+esc(S.cfg.address)+'</p>':'')
       +(r.id?'<p style="font-size:13px">Si no podés ir, cancelalo desde <a href="'+esc(manageUrl(r.id,r.code,r.link))+'" style="color:var(--brand);font-weight:600">el link de tu turno</a>'+(wa?' (también va en el mensaje de WhatsApp).':'.')+'</p>':'')+'</div></div>'
       +'<div class="sheet-foot">'
+      +(r.confirm?'<a class="btn btn-wa btn-block" style="height:52px;margin-bottom:8px" data-act="me-go" href="'+esc(r.confirm.url)+'" target="_blank" rel="noopener">'+ic('wa')+'Confirmar mi número</a>':'')
       +(AG().kind==='deportes'?'<a class="btn btn-wa btn-block" href="'+esc(groupWa(r,sv))+'" target="_blank" rel="noopener">'+ic('wa')+'Pasalo al grupo</a>':'')
-      +(wa?'<a class="btn '+(AG().kind==='deportes'?'btn-ghost':'btn-wa')+' btn-block"'+(AG().kind==='deportes'?' style="margin-top:8px;height:48px"':'')+' href="'+esc(wa)+'" target="_blank" rel="noopener">'+ic('wa')+'Avisar'+(AG().kind==='deportes'?' al complejo':'')+' por WhatsApp</a>':'')
+      +(wa?'<a class="btn '+(AG().kind==='deportes'||r.confirm?'btn-ghost':'btn-wa')+' btn-block"'+(AG().kind==='deportes'?' style="margin-top:8px;height:48px"':r.confirm?' style="height:48px"':'')+' href="'+esc(wa)+'" target="_blank" rel="noopener">'+ic('wa')+'Avisar'+(AG().kind==='deportes'?' al complejo':r.confirm?' al local':'')+' por WhatsApp</a>':'')
       +calBtn('margin-top:8px')
       +'<button class="btn btn-ghost btn-block" style="margin-top:8px;height:48px;border:0" data-act="close">Listo</button>'
       +'<p style="text-align:center;font-size:11.5px;color:var(--ink-3);margin:10px 0 0"><a href="'+esc(ventraLink('reserva'))+'" target="_blank" rel="noopener" style="color:inherit">¿Das turnos? Armá tu agenda online con <b>Ventra</b></a></p></div>';
@@ -4163,7 +4418,7 @@ function bkConfirmLabel(sv){
   var dep=bkDep(sv), price=bkRest(sv);
   if(dep&&depositNewOnly()) return 'Reservar turno';
   if(dep&&depositRequired()) return (price>dep?'Reservar y pagar la seña · ':'Reservar y pagar · ')+money(dep);
-  return dep&&S.bk.pay!=='local'?'Reservar y pagar · '+money(dep):'Confirmar turno'+(price>0?' · '+money(price):'');
+  return dep&&S.bk.pay!=='local'?'Reservar y pagar · '+money(dep+bkTip(sv)):'Confirmar turno'+(price>0?' · '+money(price):'');
 }
 /* ── Gift cards y abonos: el código se recuerda en este celular y se descuenta del turno. La cuenta de verdad la hace
    la nube al reservar (firebase/functions/agenda-vouchers.js); acá es para mostrarla. S.vc = {code, data, err, open} ── */
@@ -4196,6 +4451,25 @@ function vcCover(sv){
 function vcUsed(d){ return d.kind==='gift'&&!d.items.some(function(i){ return i.left>0; }); }
 function bkRest(sv){ var c=vcCover(sv); return Math.max(0,(Number(sv&&sv.price)||0)-(c&&c.amount||0)); }
 function bkDep(sv){ var d=depositOf(sv), c=vcCover(sv); return c&&!c.error?Math.min(d,bkRest(sv)):d; }
+/* Propina al pagar el turno completo online (agenda.tips.online). Misma cuenta que tipAmount (app) y tope de tipFor (agenda.js) */
+function tipAmt(base,p){ return Math.round(base*p/100/100)*100; }
+function tipOpts(sv){
+  var t=AG().tips, dep=bkDep(sv), rest=bkRest(sv);
+  if(!t||!t.enabled||!t.online||!dep||dep<rest||depositRequired()) return [];
+  return (t.options||[]).map(Number).filter(function(p,i,l){ return p>0&&p<=50&&l.indexOf(p)===i&&tipAmt(rest,p)>0; });
+}
+function bkTip(sv){ var p=Number(S.bk.tipPct)||0; return p&&S.bk.pay!=='local'&&tipOpts(sv).indexOf(p)>=0?tipAmt(bkRest(sv),p):0; }
+function tipHtml(sv){
+  var o=tipOpts(sv), cur=Number(S.bk.tipPct)||0, st=agStaff().filter(function(x){ return x.id===S.bk.staffId; })[0]; if(!o.length) return '';
+  if(o.indexOf(cur)<0) cur=0;
+  return '<div class="bk-tip" id="bkTip"'+(S.bk.pay==='local'?' hidden':'')+'><p class="bk-sub">¿Querés dejar propina'+(st?' para '+esc(String(st.name||'').split(' ')[0]):'')+'? Es opcional</p><div role="group" aria-label="Propina">'
+    +[0].concat(o).map(function(p){ return '<button type="button" data-act="bk-tip" data-v="'+p+'" class="'+(p===cur?'on':'')+'" aria-pressed="'+(p===cur)+'">'+(p?p+' %<small>'+money(tipAmt(bkRest(sv),p))+'</small>':'Sin propina')+'</button>'; }).join('')+'</div></div>';
+}
+function bkPickTip(btn){
+  S.bk.tipPct=Number(btn.getAttribute('data-v'))||0;
+  document.querySelectorAll('#bkTip button').forEach(function(x){ var on=x===btn; x.classList.toggle('on',on); x.setAttribute('aria-pressed',String(on)); });
+  var c=document.querySelector('#bookSheet [data-act="bk-confirm"]'); if(c) c.innerHTML=bkConfirmLabel(bkService());
+}
 function payHtml(sv){
   var b=S.bk, dep=bkDep(sv), price=bkRest(sv);
   if(dep&&depositNewOnly()) return '<p class="bk-sub" style="margin-top:6px">Seña solo la primera vez</p><div class="bk-pay"><div class="bk-opt on"><span class="bk-opt-main"><b>Si ya viniste, no pagás nada ahora</b><span>'
@@ -4218,7 +4492,7 @@ function voucherHtml(sv){
 function vcRefresh(){
   var sv=bkService(), a=$('#bkVoucher'), p=$('#bkPayBox'), c=$('#bookSheet [data-act="bk-confirm"]');
   if(!a||!sv) return;
-  a.innerHTML=voucherHtml(sv); p.innerHTML=payHtml(sv); if(c&&!c.disabled) c.innerHTML=bkConfirmLabel(sv);
+  a.innerHTML=voucherHtml(sv); p.innerHTML=payHtml(sv)+tipHtml(sv); if(c&&!c.disabled) c.innerHTML=bkConfirmLabel(sv);
 }
 /* Código recordado: se consulta al llegar a los datos. Si ya no existe o no tiene saldo, se olvida sin molestar */
 function loadVoucher(){
@@ -4361,6 +4635,7 @@ function pickGift(btn){
 /* Elige cómo paga sin volver a dibujar el paso (no se pierde lo que ya escribió) */
 function bkPickPay(btn){
   var v=btn.getAttribute('data-v')==='local'?'local':'mp'; S.bk.pay=v;
+  var tb=$('#bkTip'); if(tb) tb.hidden=v==='local';
   document.querySelectorAll('#bookSheet [data-act="bk-pay"]').forEach(function(x){ var on=x===btn; x.classList.toggle('on',on); x.setAttribute('aria-pressed',String(on)); });
   var c=document.querySelector('#bookSheet [data-act="bk-confirm"]'); if(c) c.innerHTML=bkConfirmLabel(bkService());
 }
@@ -4406,16 +4681,19 @@ function bkBack(){
 }
 async function confirmBooking(btn){
   var b=S.bk, name=$('#bName').value.trim(), phone=$('#bPhone').value.trim(), note=$('#bNote').value.trim(), ok=true;
-  $('#b-name').classList.toggle('invalid',name.length<2); if(name.length<2) ok=false;
+  var badName=name.length<2||(AG().fullName===true&&!hasSurname(name));
+  $('#b-name').classList.toggle('invalid',badName); if(badName) ok=false;
   var digits=phone.replace(/\D/g,'');
   var badPhone=!phoneOk(phone);
   $('#b-phone').classList.toggle('invalid',badPhone); if(badPhone) ok=false;
   var email=$('#bEmail')?$('#bEmail').value.trim():'';
-  var badEmail=!!email&&!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email);
+  var badEmail=!!$('#bEmail')&&!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email);
   if($('#b-email')) $('#b-email').classList.toggle('invalid',badEmail); if(badEmail) ok=false;
+  var bEl=$('#bBirth'), birth=bEl?birthKey(bEl.value):'';
+  if(bEl){ var badBirth=!birth&&(wantBirth()==='required'||!!bEl.value.trim()); $('#b-birth').classList.toggle('invalid',badBirth); if(badBirth) ok=false; }
   if(!ok){ if(badEmail) showHint($('#bEmail')); toast('Revisá los datos marcados'); return; }
   if(hintStops($('#bEmail'))) return;
-  try{ var prev=JSON.parse(localStorage.getItem('ventra_customer')||'{}'); localStorage.setItem('ventra_customer',JSON.stringify(Object.assign(prev,{name:name,phone:phone},email?{email:email}:{}))); }catch(e){}
+  try{ var prev=JSON.parse(localStorage.getItem('ventra_customer')||'{}'); if(!bEl&&wantBirth()) birth=prev.birth||''; localStorage.setItem('ventra_customer',JSON.stringify(Object.assign(prev,{name:name,phone:phone},email?{email:email}:{},birth?{birth:birth}:{}))); }catch(e){}
   var sv0=bkService(), car={plate:$('#bPlate')?$('#bPlate').value.toUpperCase().replace(/[^A-Z0-9]/g,''):'',model:$('#bModel')?$('#bModel').value.trim():''};
   if($('#bPlate')) saveCar({plate:car.plate,model:car.model,sizeId:sv0&&sv0.sizeId||null});
   var label=btn.innerHTML;
@@ -4434,8 +4712,8 @@ async function confirmBooking(btn){
       toast('Es una página de muestra: el turno no se guardó');
       return;
     }
-    var res=await fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,time:hhmm(b.time),name:name,phone:phone,email:email,note:note,sizeId:sv0?sv0.sizeId:null,extraIds:b.extraIds||[],plate:car.plate,model:car.model,pay:b.pay==='local'&&!depositRequired()?'local':'mp',voucher:(function(c){ return c&&!c.error?vcState().code:''; })(vcCover(sv0)),
-      channel:BK_CHANNEL,picked:!!(b.staffId&&b.staffId!=='ANY'&&(b.pre||b.chose)),hold:bkHoldFor(b)})});
+    var res=await fetch(BOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storeId:S.storeId,serviceId:b.serviceId,staffId:b.staffId||'ANY',date:b.day,time:hhmm(b.time),name:name,phone:phone,email:email,birth:birth||undefined,note:note,sizeId:sv0?sv0.sizeId:null,extraIds:b.extraIds||[],plate:car.plate,model:car.model,pay:b.pay==='local'&&!depositRequired()?'local':'mp',tip:bkTip(sv0)||undefined,voucher:(function(c){ return c&&!c.error?vcState().code:''; })(vcCover(sv0)),
+      session:loyaltyCfg()&&loyaltyCfg().verify?meRead().s||'':undefined,channel:BK_CHANNEL,picked:!!(b.staffId&&b.staffId!=='ANY'&&(b.pre||b.chose)),hold:bkHoldFor(b)})});
     var data=await res.json().catch(function(){ return {}; });
     if(!res.ok){
       toast(data.error||'No se pudo reservar');
@@ -4447,7 +4725,9 @@ async function confirmBooking(btn){
     S.vc=null; /* el saldo cambió: se vuelve a consultar en la próxima reserva */
     S.em=email&&data.id?{id:data.id,code:data.code,email:email.toLowerCase()}:null;
     if(data.payUrl&&S.em) try{ sessionStorage.setItem('ventra_em',JSON.stringify(S.em)); }catch(e){}
-    b.name=name; b.result=data; b.step='done'; renderBooking();
+    b.name=name; b.result=data; b.step='done';
+    if(data.confirm){ meKeep(data.confirm,phone); S.meN=0; meWait(); } else if(meRead().ok) meLoad(); else if(loyaltyCfg()&&!loyaltyCfg().verify) cardLoad(phone).catch(function(){});
+    renderBooking();
     // Pago con Mercado Pago: se abre el pago enseguida; al pagar, Mercado Pago avisa y el turno se confirma solo
     if(data.payUrl){
       try{ sessionStorage.setItem(PAYING_KEY,JSON.stringify({s:S.storeId,id:data.id,code:data.code,sv:b.serviceId})); }catch(e){}
@@ -4652,7 +4932,14 @@ document.addEventListener('click',function(e){
     case 'bk-time': bkPickTime(t); break;
     case 'bk-back': bkBack(); break;
     case 'bk-confirm': confirmBooking(t); break;
+    case 'me-open': openMe(); break;
+    case 'me-start': meStart(t); break;
+    case 'me-go': S.meN=0; meWait(); break; /* el link abre WhatsApp */
+    case 'me-other': meWrite(null); S.me=null; renderMe(); break;
+    case 'me-turn': openManage(id,t.getAttribute('data-v'),false,t.getAttribute('data-link')||null); break;
+    case 'me-out': if(confirm('¿Salir de este celular? Tu tarjeta queda guardada: para volver a verla confirmás tu número de nuevo.')){ meWrite(null); S.me=null; try{ localStorage.removeItem(lastKey()); }catch(x){} closeSheets(); if(bookOnly()) renderList(); } break;
     case 'bk-pay': bkPickPay(t); break;
+    case 'bk-tip': bkPickTip(t); break;
     case 'vc-open': vcState().open=true; vcRefresh(); $('#vcIn').focus(); break;
     case 'vc-use': useVoucher(t); break;
     case 'vc-off': vcSave(''); S.vc={code:''}; vcRefresh(); break;

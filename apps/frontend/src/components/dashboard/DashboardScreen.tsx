@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useLayoutEffect, useRef } from 'react';
 import { methodLabel } from '../../utils/paymentMethods';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
@@ -36,6 +36,7 @@ import { SkeletonCards, Skeleton } from '../ui/Skeleton';
 import ExportButtons from '../common/ExportButtons';
 import DashboardChart from './DashboardChart';
 import DayTicket from './DayTicket';
+import { getSeen, saveSeen, seenOwner } from './lastSeen';
 import { HIDDEN_MONEY, HideMoney, useHideMoney } from '../../utils/hideMoney';
 import type { Report } from '../../utils/report';
 
@@ -48,6 +49,9 @@ export default function DashboardScreen() {
   const [prevHistory, setPrevHistory] = useState<any[]>([]);
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Mostrando lo último visto: 'loading' mientras llegan los números nuevos, 'failed' si no llegaron
+  const [refresh, setRefresh] = useState<'loading' | 'failed' | null>(null);
+  const [shownAt, setShownAt] = useState(0);
   const [showLowStock, setShowLowStock] = useState(false);
   const [hidden, toggleHidden] = useHideMoney();
 
@@ -142,40 +146,67 @@ export default function DashboardScreen() {
     return hist.length ? out : [];
   };
 
-  useEffect(() => {
+  // Antes de pintar: si el período ya se vio, no llega a verse la pantalla gris
+  useLayoutEffect(() => {
     loadData();
   }, [filterMode, selectedMonth, selectedYear, selectedDay, startDate, endDate]);
 
+  // Si se cambia de período antes de que termine, la respuesta vieja no pisa a la nueva
+  const loadSeq = useRef(0);
   const loadData = async () => {
-    setIsLoading(true);
+    const seq = ++loadSeq.current;
+    const stale = () => seq !== loadSeq.current;
+    const { from, to } = getDateRange();
+    const key = `${from}|${to}`;
+    const who = seenOwner();
+    const last = getSeen(key);
+    setSummary(last?.summary ?? null);
+    setDashboardData(last?.dashboard ?? null);
+    setPrevSummary(last?.prevSummary ?? null);
+    setPrevHistory(last?.prevHistory ?? []);
+    setShownAt(last?.at ?? 0);
+    setIsLoading(!last);
+    setRefresh(last ? 'loading' : null);
+    // tz: los días y el mes en la hora del comercio, no en UTC
+    const tz = new Date().getTimezoneOffset();
+    let summaryNow: any = {}, dashboardNow: any = {};
     try {
-      const { from, to } = getDateRange();
-      const params: any = {};
-      if (from) params.from = from;
-      if (to) params.to = to;
-
-      const prev = getPrevRange();
-      const [resSummary, resDashboard, resPrev, resPrevDays] = await Promise.all([
-        api.get('/sales/today-summary', { params }),
-        // tz: los días del gráfico en la hora del comercio, no en UTC
-        api.get('/sales/dashboard', { params: { ...params, tz: new Date().getTimezoneOffset() } }),
-        api.get('/sales/today-summary', { params: { from: prev.from, to: prev.to }, silent: true } as any).catch(() => ({ data: null })),
-        // Mes en curso: el anterior completo, así la línea punteada y el acumulado muestran todo el mes
-        api.get('/sales/dashboard', { params: { ...prevFull(), tz: new Date().getTimezoneOffset(), lite: 1 }, silent: true } as any).catch(() => ({ data: null })),
-      ]).catch(() => [ { data: {} }, { data: {} }, { data: null }, { data: null } ]);
-      
-      setSummary(resSummary.data || {});
-      setPrevSummary(resPrev.data || null);
-      setPrevHistory(prevDays(resPrevDays?.data?.history || []));
-      setDashboardData(resDashboard.data || {});
+      const [resSummary, resDashboard] = await Promise.all([
+        api.get('/sales/today-summary', { params: { from, to, tz } }),
+        api.get('/sales/dashboard', { params: { from, to, tz } }),
+      ]);
+      if (stale()) return;
+      summaryNow = resSummary.data || {};
+      dashboardNow = resDashboard.data || {};
+      setSummary(summaryNow);
+      setDashboardData(dashboardNow);
     } catch {
+      if (stale()) return;
+      // Con números a la vista no se pisan con ceros: se avisa de qué hora son
+      if (last) { setRefresh('failed'); return; }
       setSummary({});
-      setPrevSummary(null);
-      setPrevHistory([]);
       setDashboardData({});
-    } finally { 
-      setIsLoading(false); 
+      setIsLoading(false);
+      return;
     }
+    setIsLoading(false);
+    setRefresh(null);
+    const at = Date.now();
+    saveSeen(who, key, { summary: summaryNow, dashboard: dashboardNow, prevSummary: last?.prevSummary ?? null, prevHistory: last?.prevHistory ?? [], at });
+
+    // Las comparaciones llegan después, sin demorar la pantalla
+    const prev = getPrevRange();
+    const quiet = (url: string, params: any) => api.get(url, { params, silent: true } as any).catch(() => ({ data: null }));
+    const [resPrev, resPrevDays] = await Promise.all([
+      quiet('/sales/today-summary', { from: prev.from, to: prev.to, tz, lite: 1 }),
+      // Mes en curso: el anterior completo, así la línea punteada y el acumulado muestran todo el mes
+      quiet('/sales/dashboard', { ...prevFull(), tz, lite: 1 }),
+    ]);
+    if (stale()) return;
+    const prevHist = prevDays(resPrevDays.data?.history || []);
+    setPrevSummary(resPrev.data || null);
+    setPrevHistory(prevHist);
+    saveSeen(who, key, { summary: summaryNow, dashboard: dashboardNow, prevSummary: resPrev.data || null, prevHistory: prevHist, at });
   };
 
   const fmt = (p: number) => hidden ? HIDDEN_MONEY : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(p || 0);
@@ -368,13 +399,23 @@ export default function DashboardScreen() {
               <Button variant="secundario" onClick={toggleHidden} aria-pressed={hidden} title={hidden ? 'Mostrar los importes' : 'Tapar los importes'} aria-label={hidden ? 'Mostrar los importes' : 'Tapar los importes'}>
                 {hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </Button>
-              <ExportButtons build={buildReport} />
+              <ExportButtons build={buildReport} disabled={refresh === 'loading'} />
             </>
           }
         />
         <p className="text-[19px] sm:text-[21px] leading-snug font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">
           {headline}
           {lowStock > 0 && <>{' '}<button type="button" onClick={() => setShowLowStock(true)} className="text-left text-amber-700 dark:text-amber-400 underline underline-offset-4 decoration-1 hover:decoration-2 cursor-pointer">{lowStock === 1 ? 'Falta reponer 1 producto' : `Faltan reponer ${lowStock.toLocaleString('es-AR')} productos`}</button>.</>}
+          {refresh === 'loading' && (
+            <span role="status" className="ml-3 inline-flex items-center gap-1.5 align-middle whitespace-nowrap text-[12px] font-medium tracking-normal text-slate-500 dark:text-slate-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />Actualizando…
+            </span>
+          )}
+          {refresh === 'failed' && (
+            <button type="button" onClick={loadData} className="ml-3 align-middle text-left text-[12px] font-semibold tracking-normal text-amber-800 bg-amber-50 hover:bg-amber-100 dark:text-amber-300 dark:bg-amber-500/10 px-2 py-0.5 rounded-full cursor-pointer">
+              Sin actualizar: datos de las {new Date(shownAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} · Reintentar
+            </button>
+          )}
         </p>
         {/* Tu año en Ventra: en enero y febrero, hasta que el dueño lo abre */}
         <YearReviewBanner onlyUnseen />

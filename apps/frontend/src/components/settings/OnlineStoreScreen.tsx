@@ -1,4 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import StoreDemand from './StoreDemand';
+import StockBoard from './StockBoard';
 import { useClientPreview, openPublicPage, demoShareInstead } from '../../services/clientPreview';
 import { isStaffLimited, STAFF_LIMIT_MSG } from '../../utils/staffLimit';
 import { useNavigate } from 'react-router-dom';
@@ -89,7 +91,7 @@ const EDIT_KEYS = [
   'primaryColor', 'secondaryColor', 'logoUrl', 'bannerUrl', 'announcement',
   'pickupEnabled', 'deliveryEnabled', 'goDeliveryEnabled', 'deliveryCost', 'freeDeliveryFrom', 'deliveryZone',
   'deliveryEta', 'pickupEta', 'minOrder', 'transferAlias', 'paymentMethods',
-  'hours', 'showOutOfStock', 'alwaysInStock', 'wholesale',
+  'hours', 'showOutOfStock', 'alwaysInStock', 'madeToOrder', 'madeToOrderNote', 'wholesale',
 ] as const;
 type EditKey = typeof EDIT_KEYS[number];
 
@@ -98,7 +100,7 @@ type SectionId = 'resumen' | 'negocio' | 'productos' | 'apariencia' | 'entregas'
 const SECTIONS: { id: SectionId; label: string; icon: any; keys: EditKey[] }[] = [
   { id: 'resumen', label: 'Resumen', icon: LayoutDashboard, keys: [] },
   { id: 'negocio', label: 'Datos del negocio', icon: Store, keys: ['businessName', 'subdomain', 'description', 'rubro', 'whatsappNumber', 'instagram', 'facebook', 'address', 'orderChannel'] },
-  { id: 'productos', label: 'Productos', icon: Package, keys: ['showOutOfStock', 'alwaysInStock'] },
+  { id: 'productos', label: 'Productos', icon: Package, keys: ['showOutOfStock', 'alwaysInStock', 'madeToOrder', 'madeToOrderNote'] },
   { id: 'apariencia', label: 'Apariencia', icon: Palette, keys: ['primaryColor', 'secondaryColor', 'logoUrl', 'bannerUrl', 'announcement'] },
   { id: 'entregas', label: 'Entregas y pagos', icon: Truck, keys: ['pickupEnabled', 'deliveryEnabled', 'goDeliveryEnabled', 'deliveryCost', 'freeDeliveryFrom', 'deliveryZone', 'deliveryEta', 'pickupEta', 'minOrder', 'transferAlias', 'paymentMethods'] },
   { id: 'comercios', label: 'Venta a comercios', icon: Users, keys: ['wholesale'] },
@@ -503,6 +505,11 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
               onVisible={() => setVisible(true)}
             />
           )}
+          {tab === 'resumen' && (config.madeToOrder || config.rubro === 'INDUMENTARIA') && (
+            <Card title="Lo que más piden" text="Modelos y talles más pedidos en tu tienda, y lo que buscan los clientes.">
+              <StoreDemand storeId={storeId} products={products} onlyWhatsApp={config.orderChannel === 'WHATSAPP'} />
+            </Card>
+          )}
 
           {tab === 'negocio' && (
             <>
@@ -580,6 +587,14 @@ function OnlineStoreEditor({ storeId }: { storeId: string }) {
             </>
           )}
 
+          {tab === 'productos' && !isLoadingProducts && (config.madeToOrder || config.rubro === 'INDUMENTARIA') && (
+            <Card title="Qué tengo en stock" text="Se guarda al tocar. Después publicá los cambios para que se vean en tu tienda.">
+              <div className="max-h-[560px] overflow-y-auto pr-1">
+                <StockBoard products={products} madeToOrder={!!config.madeToOrder}
+                  onStock={(id, stock) => setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, stock } : p)))} />
+              </div>
+            </Card>
+          )}
           {tab === 'productos' && (
             <ProductsSection
               products={products}
@@ -987,6 +1002,10 @@ function ProductsSection({ products, isLoading, diff, publishedCount, pendingTog
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <ToggleCard title="Mostrar productos sin stock" text="Aparecen como agotados." on={config.showOutOfStock !== false} onChange={(v) => update({ showOutOfStock: v })} />
           <ToggleCard title="Vender todo como disponible" text="Se pueden pedir aunque figuren sin stock." on={!!config.alwaysInStock} onChange={(v) => update({ alwaysInStock: v })} />
+          {!config.alwaysInStock && <ToggleCard title="Tomar encargues" text="Lo que no tiene stock se puede pedir igual y sale como “Por encargue”." on={!!config.madeToOrder} onChange={(v) => update({ madeToOrder: v })} />}
+          {!config.alwaysInStock && config.madeToOrder && (
+            <Field label="Demora del encargue" hint="La ve el cliente antes de pedir"><input type="text" maxLength={80} value={config.madeToOrderNote || ''} onChange={(e) => update({ madeToOrderNote: e.target.value })} className={inputBase} placeholder="Demora entre 10 y 15 días" /></Field>
+          )}
         </div>
       </Card>
     </>

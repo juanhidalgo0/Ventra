@@ -5,14 +5,14 @@ import {
   Wallet, Receipt, Users, BarChart3, Truck, ShoppingBag, Tag, ClipboardCheck,
   Landmark, FileText, Settings, LogOut, ChevronRight, Store, Bell, CalendarDays, Banknote, ClipboardList,
   Printer, ShieldAlert, Beef,
-  Gift, ChefHat, UtensilsCrossed , TrendingUp, MessagesSquare } from 'lucide-react';
+  Building2, Gift, ChefHat, UtensilsCrossed , TrendingUp, MessagesSquare, ListChecks } from 'lucide-react';
 import { useConectaOn } from '../../services/conecta';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/authStore';
 import { useOwnerAccess } from '../../utils/managerAccess';
 import { money } from './ui';
 import InstallAppCard from './InstallAppCard';
-import StoreSwitcher from '../layout/StoreSwitcher';
+import StoreSwitcher, { useStoreGroup } from '../layout/StoreSwitcher';
 import PushCard from './PushCard';
 import AskWhatsApp from '../common/AskWhatsApp';
 import { useOnlineOrders, useOrdersVisible, isNewOrder } from '../../services/onlineStoreOrders';
@@ -26,6 +26,7 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
   {
     title: 'Plata',
     items: [
+      { path: '/sucursales', label: 'Sucursales', hint: 'Todas juntas', icon: Building2, tint: 'bg-rose-50 text-rose-700' },
       { path: '/cash-control', label: 'Cajas', hint: 'Abiertas y cierres', icon: Wallet, tint: 'bg-rose-50 text-rose-700' },
       { path: '/anulaciones', label: 'Anulaciones', hint: 'Premium · lo que se saca del ticket', icon: ShieldAlert, tint: 'bg-red-50 text-red-700' },
       { path: '/gastos', label: 'Gastos', hint: 'Del mes', icon: Receipt, tint: 'bg-red-50 text-red-600' },
@@ -62,6 +63,7 @@ const SECTIONS: { title: string; items: Tile[] }[] = [
       { path: '/agenda/clientes', label: 'Clientes', hint: 'De la agenda', icon: Users, tint: 'bg-sky-50 text-sky-700' },
       { path: '/agenda/cobros', label: 'Cobros', hint: 'De los turnos', icon: Banknote, tint: 'bg-emerald-50 text-emerald-700' },
       { path: '/agenda/numeros', label: 'Números', hint: 'Cómo viene el mes', icon: TrendingUp, tint: 'bg-amber-50 text-amber-700' },
+      { path: '/agenda/movimientos', label: 'Movimientos', hint: 'Quién tocó cada turno', icon: ListChecks, tint: 'bg-slate-100 text-slate-700' },
       { path: '/agenda/regalos', label: 'Gift cards', hint: 'Y abonos', icon: Gift, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/equipo', label: 'Equipo', hint: 'Quiénes atienden', icon: Users, tint: 'bg-rose-50 text-rose-700' },
       { path: '/agenda/servicios', label: 'Servicios', hint: 'Y precios', icon: Tag, tint: 'bg-sky-50 text-sky-700' },
@@ -78,6 +80,7 @@ export default function MobileMoreScreen() {
   const owner = useOwnerAccess();
   const kitchenOn = useGastroConfig((s) => s.config.kitchenScreen);
   const conectaOn = useConectaOn();
+  const storeGroup = useStoreGroup();
   const [owed, setOwed] = useState<number | null>(null);
   const planFeatures = usePlanStore((s) => s.features);
   const intents = useBusinessStore((s) => s.intents);
@@ -92,6 +95,7 @@ export default function MobileMoreScreen() {
       && (i.path !== '/desposte' || (hasFeature('desposte') && owner))
       && ((i.path !== '/anulaciones' && i.path !== '/earnings-division') || owner)
       && (i.path !== '/mensajes' || conectaOn)
+      && (i.path !== '/sucursales' || !!storeGroup)
       && (i.path !== '/pacientes/obras-sociales' || consultorio)
       // Solo turnos (o consultorio): agenda, clientes y cobros ya son pestañas
       && !((isAgendaOnly(planFeatures) || consultorio) && ['/agenda', '/agenda/clientes', '/agenda/cobros'].includes(i.path))

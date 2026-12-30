@@ -67,22 +67,20 @@ interface StoredSubscription {
 
 /**
  * Qué incluye el plan. Caja = sistema de ventas; Tienda = tienda online (trae la agenda);
- * Agenda = solo turnos online, sin productos ni caja; Agenda Pro = Agenda + recordatorios
- * automáticos por WhatsApp; Full = todo.
+ * Agenda = solo turnos online, sin productos ni caja (agenda_pro es su nombre viejo); Full = todo.
  * Sin plan conocido (PCs sin vincular, instalaciones viejas, cuentas sin plan) se habilita
  * todo, igual que antes de que existieran los planes.
  */
 export interface PlanFeatures {
   caja: boolean; tienda: boolean; agenda: boolean;
-  /** Recordatorios automáticos por WhatsApp (el cupo lo lleva la nube, ver reminder-quota.js) */
+  /** Recordatorios automáticos por WhatsApp (van con la agenda y se pagan por uso, ver reminder-quota.js) */
   reminders: boolean;
 }
 
 export function planFeatures(plan: string | null | undefined): PlanFeatures {
   if (plan === 'caja') return { caja: true, tienda: false, agenda: false, reminders: false };
-  if (plan === 'tienda') return { caja: false, tienda: true, agenda: true, reminders: false };
-  if (plan === 'agenda') return { caja: false, tienda: false, agenda: true, reminders: false };
-  if (plan === 'agenda_pro') return { caja: false, tienda: false, agenda: true, reminders: true };
+  if (plan === 'tienda') return { caja: false, tienda: true, agenda: true, reminders: true };
+  if (plan === 'agenda' || plan === 'agenda_pro') return { caja: false, tienda: false, agenda: true, reminders: true };
   return { caja: true, tienda: true, agenda: true, reminders: true };
 }
 

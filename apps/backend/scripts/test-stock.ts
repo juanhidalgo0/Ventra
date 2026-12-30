@@ -2067,6 +2067,13 @@ async function main() {
     assert.strictEqual(dash.totalRevenue - dashAntes.totalRevenue, 1000, 'Dashboard: el fiado cobrado no es venta');
     assert.strictEqual(dash.expenses - dashAntes.expenses, 50, 'Dashboard: ni la compra ni el pago al proveedor son gasto');
     for (const [k, v] of [['totalRevenue', d.revenue], ['totalSales', d.tickets], ['totalCost', d.cost], ['expenses', d.expenses]] as const) assert.ok(Math.abs(dash[k] - v) < 0.01, `Dashboard ${k}: ${dash[k]} y en el celular ${v}`);
+    // Pedido a la vez y en versión liviana (la comparación con el período anterior): los mismos números
+    const [entero, liviano]: any[] = await Promise.all([sales.getTodaySummary(), sales.getTodaySummary(undefined, undefined, undefined, true)]);
+    for (const k of ['totalRevenue', 'totalSales', 'totalCost', 'expenses']) assert.ok(Math.abs(entero[k] - liviano[k]) < 0.01, `resumen liviano ${k}`);
+    // Con la hora del comercio, el mes arranca a sus 0 h: viendo el mes entero, resumen del mes = período
+    const mes0 = new Date(); mes0.setDate(1); mes0.setHours(0, 0, 0, 0);
+    const mes: any = await sales.getTodaySummary(mes0.toISOString(), new Date().toISOString(), mes0.getTimezoneOffset());
+    assert.ok(Math.abs(mes.monthlyStats.revenue - mes.totalRevenue) < 0.01, 'resumen del mes = ventas del mes');
     const graf: any = await sales.getDashboardData('day');
     assert.ok(Math.abs(graf.history.reduce((s: number, h: any) => s + h.sales, 0) - d.revenue) < 0.01, 'el gráfico del Dashboard suma lo mismo');
     assert.ok(Math.abs(graf.history.reduce((s: number, h: any) => s + h.profit, 0) - (d.revenue - d.cost)) < 0.01);

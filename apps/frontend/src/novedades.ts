@@ -34,6 +34,36 @@ export interface VersionNovedades {
 
 export const NOVEDADES: VersionNovedades[] = [
   {
+    version: '1.0.156',
+    fecha: '2026-12-30',
+    items: [
+      { tipo: 'mejora', titulo: 'Pagos repetidos y devoluciones, a la vista', detalle: 'Si un cliente paga dos veces, Ventra te avisa para que se lo devuelvas. Y cuando devolvés un pago o el banco lo desconoce, deja de contar como cobrado.', plan: 'agenda' },
+      { tipo: 'mejora', titulo: 'Los cambios de precio quedan anotados', detalle: 'En Movimientos ves quién cambió el precio o la propina de un turno, cuánto era antes y cuánto es ahora.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Precio de horas flojas', detalle: 'Ventra te muestra qué mañanas o tardes quedan vacías y bajás el precio solo ahí, con un toque. Se prende en Agenda → Configurar → Servicios.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Propinas para cada profesional', detalle: 'Se anotan al cobrar o las suma el cliente al pagar online, y la liquidación te dice cuánto darle a cada uno. Se prende en Reservas y señas.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Quién falta más y quién dejó de venir', detalle: 'En Clientes, ordená por faltas, visitas o gasto, o mirá quiénes no vienen hace 30, 60, 90 días o 6 meses y escribiles con un toque.', plan: 'agenda', pedido: true },
+      { tipo: 'mejora', titulo: 'Turnos sin marcar, al cerrar la caja', detalle: 'Cuando cada profesional cierra su caja, ve los turnos que le quedaron sin marcar y los resuelve ahí: vino, y cómo pagó, o no vino.', plan: 'agenda', pedido: true },
+      { tipo: 'nuevo', titulo: 'Resumen de los lunes en tu email', detalle: 'Cada lunes a las 9: turnos, lo cobrado y las faltas de la semana, y a cuántos clientes conviene escribirles. Se apaga en Agenda → Configurar.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Lista de control de tu agenda', detalle: 'En Agenda → Configurar, Ventra revisa precios, horarios, gift cards, avisos y turnos, te dice qué está mal cargado y te lleva a corregirlo.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Recordatorios por WhatsApp: pagás solo los que usás', detalle: 'Los prendés en Agenda → Configurar → Avisos a clientes, elegís un tope por mes y ves cuánto llevás. $100 cada uno; los que no llegan no se cobran. Mandarlos con un toque sigue siendo gratis.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Tarjeta de turnos con premio', detalle: 'Cada tantos turnos, el siguiente va gratis o con descuento. El cliente suma con su teléfono, sin registrarse, y vos podés regalarle un punto. Se prende en Reservas y señas.', plan: 'agenda', pedido: true },
+      { tipo: 'nuevo', titulo: 'Cada profesional cierra su caja', detalle: 'Cuenta su efectivo al final del día y vos ves la caja general de todos.', plan: 'agenda', pedido: true },
+      { tipo: 'nuevo', titulo: 'Movimientos: quién hizo cada cosa', detalle: 'Quién reservó, cambió, canceló o cobró cada turno, y cuándo.', plan: 'agenda', pedido: true },
+      { tipo: 'nuevo', titulo: 'Tus condiciones, antes de reservar', detalle: 'Escribí tu política, poné hasta cuándo se puede cancelar y elegí si pedís apellido y fecha de nacimiento.', plan: 'agenda', pedido: true },
+      { tipo: 'mejora', titulo: 'El email es obligatorio al reservar', detalle: 'Cada cliente que reserva online queda en tu ficha con WhatsApp y email, y le llegan todos los avisos.', plan: 'agenda' },
+      { tipo: 'nuevo', titulo: 'Reseñas en Google más fáciles', detalle: 'Pedísela por WhatsApp desde el turno atendido o imprimí el cartel con QR para el espejo.', plan: 'agenda', pedido: true },
+      { tipo: 'mejora', titulo: 'Clientes nuevos, cumpleaños y repetidos', detalle: 'En Clientes ves quién vino por primera vez y quién cumple años, y juntás en uno al que quedó anotado dos veces.', plan: 'agenda', pedido: true },
+      { tipo: 'nuevo', titulo: 'Las fotos de ropa, sin fondo y solas', detalle: 'Elegís la foto de la prenda y Ventra le saca el fondo, desde el celular o la computadora. Sale mejor si la ponés entera sobre un fondo liso de otro color.', plan: 'tienda', rubros: ['INDUMENTARIA'] },
+      { tipo: 'nuevo', titulo: 'Cargá los talles desde el celular', detalle: 'Un modelo con todos sus talles y el stock de cada uno, en una sola pantalla. Si cambiás el precio o la foto, cambia en todos.', rubros: ['INDUMENTARIA'] },
+      { tipo: 'nuevo', titulo: 'Vendé también por encargue', detalle: 'Lo que no tenés en stock se puede pedir igual en tu tienda, con la demora que vos pongas. Se prende en Tienda online, con "Tomar encargues".', plan: 'tienda' },
+      { tipo: 'nuevo', titulo: 'Marcá qué tenés en stock', detalle: 'En Tienda online, tocás los talles que tenés de cada modelo y listo. Los demás quedan por encargue o agotados.', plan: 'tienda', rubros: ['INDUMENTARIA'] },
+      { tipo: 'nuevo', titulo: 'Lo que más te piden', detalle: 'En Tienda online ves qué productos y talles piden más, y qué buscan que todavía no tenés.', plan: 'tienda', rubros: ['INDUMENTARIA'] },
+      { tipo: 'nuevo', titulo: 'El valor de la hora, por empleado', detalle: 'Al pagar un sueldo en Gastos, cambiás el valor de la hora ahí mismo y Ventra se acuerda del de cada uno. También se cargan en Configuración → Personal.', plan: 'caja', pedido: true },
+      { tipo: 'nuevo', titulo: 'Todas tus sucursales en una pantalla', detalle: 'Si tenés varios comercios en un grupo, ves las ventas de todos juntos, cambiás precios y pasás mercadería de uno a otro. Está en el menú, en Sucursales.', plan: 'caja' },
+      { tipo: 'mejora', titulo: 'El inicio abre más rápido', detalle: 'Los números de ventas y ganancias cargan antes, sobre todo si tenés mucha historia.', plan: 'caja' },
+    ],
+  },
+  {
     version: '1.0.155',
     fecha: '2026-12-28',
     items: [

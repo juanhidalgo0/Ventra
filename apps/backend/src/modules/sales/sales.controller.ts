@@ -75,7 +75,9 @@ export class SalesController {
   @Get('today-summary')
   @UseGuards(RolesGuard)
   @Roles('ADMIN')
-  getTodaySummary(@Query('from') from?: string, @Query('to') to?: string) { return this.salesService.getTodaySummary(from, to); }
+  getTodaySummary(@Query('from') from?: string, @Query('to') to?: string, @Query('tz') tz?: string, @Query('lite') lite?: string) {
+    return this.salesService.getTodaySummary(from, to, tz !== undefined ? Number(tz) : undefined, lite === '1');
+  }
 
   /** Consumo de empleados (sin cargo) del mes, por empleado y valuado al costo. ?month=AAAA-MM */
   @Get('employee-consumption')
